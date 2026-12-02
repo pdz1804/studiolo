@@ -31,15 +31,15 @@ Status: DONE. Branch `worktree-agent-ace1af4cba61862a4`, built on main `cd3b77e`
 5. **Scheduler resolution is the 5 s tick;** nothing sleeps, retries are rows, so they survive a restart.
 6. **Run now** creates a queued row and emits `automation.run_queued`; the scheduler hears it after commit (the action cannot start work inside its own write transaction). It needs the running app: CLI/MCP report "Automations only run while Studiolo is open." Skill/automation/grade actions are UI+CLI only; a test proves agents and MCP are refused.
 7. **Automations got their own nav page** per the brief; the concept prototype has them as a third tab of Agents. Deviation recorded.
-8. **Event topics are an allow-list** (`capture.fetched/failed`, `review.drafted/accepted`, `task.created/moved`, `recall.graded`); `run.*` and `automation.*` are excluded so an automation cannot hear itself.
+8. **Event topics are an allow-list** (`capture.fetched/failed`, `review.accepted`, `task.created/moved`, `recall.graded`); `run.*` and `automation.*` are excluded so an automation cannot hear itself.
 9. **Restoring an automation brings it back switched off**, so nothing fires by surprise.
 10. **No new dependency** (no croniter, no watchfiles), so no notices row.
 
 ## Tests and gates (all green, from the worktree root)
 
-- `pnpm check`: ruff format + check, pyright strict (0 errors), import-linter (2 contracts kept), pytest 407 passed, coverage 94% (gate 80), biome, tsc, vitest (23 files, 142 tests), build, openapi drift: "All checks passed."
+- `pnpm check`: ruff format + check, pyright strict (0 errors), import-linter (2 contracts kept), pytest 409 passed, coverage 94% (gate 80), biome, tsc, vitest (24 files, 144 tests), build, openapi drift: "All checks passed."
 - `pnpm design-check`: 0 anti-patterns (4 advisory notes, all in the concept file).
-- `pnpm e2e` on lane ports 8795 / 8797 / 8798 / 4195: 37 passed.
+- `pnpm e2e` on lane ports 8795 / 8797 / 8798 / 4195: 38 passed (final run after the review fixes).
 - New backend tests: `test_skills.py` (loader, hot reload on one app, broken/unknown grants, save/duplicate/delete/restore, owner-only surfaces, narrowing, `/skill` over HTTP), `test_automations.py` (cron, digest on a fake clock landing as a draft with the vault untouched, missed-run-once incl. start-up, retry/backoff 30/120/480 then give-up, retry that succeeds, approval gating then approve, event fencing, file triggers, run now, on/off/delete/restore, stale attempts closed), `test_recall.py`.
 - New e2e (`skills-automations.spec.ts`, in the `capture-e2e` project on the scripted model): grade a note from the Library reader (axe and screenshot); create a skill; drop a folder on disk and see it appear; `/` in chat reaches the model (marker answer + "Followed the skill" step); create an automation, Run now, see the run recorded; Trash restore of both; 390 px no horizontal scroll. axe (wcag2a/aa, 21a/aa) clean on skills, automations and the mobile views.
 
@@ -52,6 +52,7 @@ Status: DONE. Branch `worktree-agent-ace1af4cba61862a4`, built on main `cd3b77e`
 - At 390 px the mobile nav strip scrolls horizontally, so "Automations" is partly off-screen until scrolled (existing strip behaviour; five items no longer fit).
 - `review.drafted` is NOT an automation trigger: `library.draft` is the one ungated agent write, so an automation on that topic with a drafting agent could re-trigger itself through its own drafts. `review.accepted` and the others stay.
 - The digest relies on the model comparing dates from `created`/`updated` fields; there is no server-side week filter.
+- `e2e/library.spec.ts` "a stale edit shows the conflict message" failed once in 15 repeated runs (a strict-locator match when the list snippet refreshes before the assertion); it passed in both full runs and is not touched by this phase.
 - A file-trigger path is polled in full every tick (capped at 2000 files).
 
 Phu Nguyen — HCMC, VN
