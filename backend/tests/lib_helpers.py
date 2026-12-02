@@ -1,5 +1,6 @@
 """Helpers for the Library, capture and agent tests: action calls, a local site, scripted models."""
 
+import asyncio
 import re
 import threading
 from collections.abc import AsyncIterator, Callable, Iterator
@@ -116,9 +117,11 @@ def draft_then_done(title: str = "Học tiếng Việt ở Sài Gòn") -> Functi
 
 
 def streaming_model(
-    respond: Callable[[list[ModelMessage], AgentInfo], ModelResponse],
+    respond: Callable[[list[ModelMessage], AgentInfo], ModelResponse], delay: float = 0.0
 ) -> FunctionModel:
     """A FunctionModel that streams `respond`'s answer word by word (text) or as tool calls.
+
+    `delay` pauses between words so a browser test can watch the answer grow.
 
     Chat runs always use the streaming path, so scripted chat models must be streamable.
     """
@@ -130,6 +133,8 @@ def streaming_model(
         for index, part in enumerate(response.parts):
             if isinstance(part, TextPart):
                 for chunk in re.findall(r"\S+\s*", part.content):
+                    if delay:
+                        await asyncio.sleep(delay)
                     yield chunk
             elif isinstance(part, ToolCallPart):
                 yield {

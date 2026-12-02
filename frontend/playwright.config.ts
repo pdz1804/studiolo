@@ -9,6 +9,7 @@ import { defineConfig, devices } from "@playwright/test";
 process.env.STUDIOLO_API_PORT ??= "8765";
 process.env.STUDIOLO_CAPTURE_PORT ??= "8767";
 process.env.STUDIOLO_FIXTURE_PORT ??= "8768";
+process.env.STUDIOLO_PREVIEW_PORT ??= "4173";
 process.env.STUDIOLO_E2E_HOME ??= mkdtempSync(join(tmpdir(), "studiolo-e2e-"));
 process.env.STUDIOLO_E2E_CAPTURE_HOME ??= mkdtempSync(join(tmpdir(), "studiolo-e2e-capture-"));
 
@@ -16,7 +17,8 @@ const BACKEND_PORT = Number(process.env.STUDIOLO_API_PORT);
 const CAPTURE_PORT = Number(process.env.STUDIOLO_CAPTURE_PORT);
 const STUDIOLO_HOME = process.env.STUDIOLO_E2E_HOME;
 const CAPTURE_HOME = process.env.STUDIOLO_E2E_CAPTURE_HOME;
-const PREVIEW_PORT = 4173;
+const PREVIEW_PORT = Number(process.env.STUDIOLO_PREVIEW_PORT);
+const BROWSER_SPECS = /(capture-draft|chat-agents)\.spec\.ts/;
 // The capture server serves its own build so it never races the preview server's `vite build`.
 const CAPTURE_DIST = resolve("node_modules", ".cache", "studiolo-e2e-capture-dist");
 
@@ -50,12 +52,12 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      testIgnore: /capture-draft\.spec\.ts/,
+      testIgnore: BROWSER_SPECS,
       use: { ...devices["Desktop Chrome"], baseURL: `http://127.0.0.1:${PREVIEW_PORT}` },
     },
     {
       name: "capture-e2e",
-      testMatch: /capture-draft\.spec\.ts/,
+      testMatch: BROWSER_SPECS,
       use: { ...devices["Desktop Chrome"], baseURL: `http://127.0.0.1:${CAPTURE_PORT}` },
     },
   ],
@@ -65,14 +67,18 @@ export default defineConfig({
       url: `http://127.0.0.1:${BACKEND_PORT}/api/health`,
       reuseExistingServer: false,
       timeout: 60_000,
-      env: { STUDIOLO_HOME },
+      env: { STUDIOLO_HOME, STUDIOLO_UI_PORTS: String(PREVIEW_PORT) },
     },
     {
       command: `pnpm build && pnpm preview`,
       url: `http://127.0.0.1:${PREVIEW_PORT}`,
       reuseExistingServer: false,
       timeout: 120_000,
-      env: { STUDIOLO_HOME, STUDIOLO_API_PORT: String(BACKEND_PORT) },
+      env: {
+        STUDIOLO_HOME,
+        STUDIOLO_API_PORT: String(BACKEND_PORT),
+        STUDIOLO_PREVIEW_PORT: String(PREVIEW_PORT),
+      },
     },
     {
       command:
