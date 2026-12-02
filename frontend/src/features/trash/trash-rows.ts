@@ -1,9 +1,11 @@
 import { type QueryClient, useQueries } from "@tanstack/react-query";
 import { api } from "../../api/actions";
 import { agentKeys, refreshAgents } from "../agents/queries";
+import { automationKeys, refreshAutomations } from "../automations/queries";
 import { refreshBoard } from "../board/queries";
 import { chatKeys, refreshThreads } from "../chat/queries";
 import { keys as libraryKeys, refreshLibrary } from "../library/queries";
+import { refreshSkills, skillKeys } from "../skills/queries";
 
 /**
  * Everything the Trash page can show, whatever module it came from. A module adds one branch to
@@ -12,7 +14,7 @@ import { keys as libraryKeys, refreshLibrary } from "../library/queries";
  */
 /** The kinds the Library trash list returns (notes, collections and Board tasks). */
 export type LibraryTrashKind = "note" | "collection" | "task";
-export type TrashKind = LibraryTrashKind | "thread" | "agent";
+export type TrashKind = LibraryTrashKind | "thread" | "agent" | "skill" | "automation";
 
 export type TrashRow = {
   key: string;
@@ -31,14 +33,18 @@ export const KIND_LABEL: Record<TrashKind, string> = {
   task: "Task",
   thread: "Chat",
   agent: "Agent",
+  skill: "Skill",
+  automation: "Automation",
 };
 
 export function useTrashRows(): { rows: TrashRow[]; isPending: boolean; error: unknown } {
-  const [library, threads, agents] = useQueries({
+  const [library, threads, agents, skills, automations] = useQueries({
     queries: [
       { queryKey: libraryKeys.trash, queryFn: api.trash },
       { queryKey: chatKeys.threads, queryFn: api.threads },
       { queryKey: agentKeys.agents, queryFn: api.agents },
+      { queryKey: skillKeys.skills, queryFn: api.skills },
+      { queryKey: automationKeys.list, queryFn: api.automations },
     ],
   });
   const rows: TrashRow[] = [
@@ -66,13 +72,34 @@ export function useTrashRows(): { rows: TrashRow[]; isPending: boolean; error: u
       deletedAt: null,
       canPurge: false,
     })),
+    ...(skills.data?.trashed ?? []).map((s) => ({
+      key: `skill-${s.id}`,
+      kind: "skill" as const,
+      id: s.id,
+      title: `/${s.id}`,
+      deletedAt: null,
+      canPurge: false,
+    })),
+    ...(automations.data?.trashed ?? []).map((a) => ({
+      key: `automation-${a.id}`,
+      kind: "automation" as const,
+      id: a.id,
+      title: a.name,
+      deletedAt: a.deleted_at ?? null,
+      canPurge: false,
+    })),
   ].sort(
     (a, b) => (b.deletedAt ?? "").localeCompare(a.deletedAt ?? "") || a.key.localeCompare(b.key),
   );
   return {
     rows,
-    isPending: library.isPending || threads.isPending || agents.isPending,
-    error: library.error ?? threads.error ?? agents.error,
+    isPending:
+      library.isPending ||
+      threads.isPending ||
+      agents.isPending ||
+      skills.isPending ||
+      automations.isPending,
+    error: library.error ?? threads.error ?? agents.error ?? skills.error ?? automations.error,
   };
 }
 
@@ -80,6 +107,8 @@ export function useTrashRows(): { rows: TrashRow[]; isPending: boolean; error: u
 export async function restoreRow(row: TrashRow, client: QueryClient): Promise<void> {
   if (row.kind === "thread") await api.restoreThread(row.id);
   else if (row.kind === "agent") await api.restoreAgent(row.id);
+  else if (row.kind === "skill") await api.restoreSkill(row.id);
+  else if (row.kind === "automation") await api.restoreAutomation(row.id);
   else await api.restoreFromTrash({ kind: row.kind, id: row.id });
   await refreshTrashSources(client);
 }
@@ -91,10 +120,17 @@ export async function refreshTrashSources(client: QueryClient): Promise<void> {
     refreshBoard(client),
     refreshThreads(client),
     refreshAgents(client),
+    refreshSkills(client),
+    refreshAutomations(client),
   ]);
 }
 
-/** The Library trash target for a row that can be deleted for good, or null for chats and agents. */
+/** The Library trash target for a row that can be deleted for good, or null for chats, agents, skills and automations. */
 export function libraryTarget(row: TrashRow): { kind: LibraryTrashKind; id: string } | null {
-  return row.kind === "thread" || row.kind === "agent" ? null : { kind: row.kind, id: row.id };
+  return row.kind === "thread" ||
+    row.kind === "agent" ||
+    row.kind === "skill" ||
+    row.kind === "automation"
+    ? null
+    : { kind: row.kind, id: row.id };
 }

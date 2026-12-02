@@ -8,6 +8,13 @@ afterEach(() => vi.unstubAllGlobals());
 const none = {
   "chat.threads.list": () => ({ threads: [], trashed: [] }),
   "agents.list": () => ({ agents: [], trashed: [], grantable: [] }),
+  "skills.list": () => ({ skills: [], trashed: [], grantable: [] }),
+  "automations.list": () => ({
+    automations: [],
+    trashed: [],
+    topics: [],
+    scheduler_running: true,
+  }),
 };
 const items = [
   { kind: "note", id: "n-1", title: "Old note", deleted_at: "2026-12-02T08:00:00Z" },
@@ -47,6 +54,37 @@ describe("TrashPage", () => {
         id: "t-1",
       }),
     );
+  });
+
+  it("lists trashed skills and automations and restores each by its own action", async () => {
+    const calls = stubApi({
+      ...none,
+      "library.trash.list": () => ({ items: [] }),
+      "skills.list": () => ({
+        skills: [],
+        grantable: [],
+        trashed: [{ id: "my-flow", tier: "yours", manifest: null, error: null }],
+      }),
+      "automations.list": () => ({
+        automations: [],
+        topics: [],
+        scheduler_running: true,
+        trashed: [{ id: "a-1", name: "Sunday digest", deleted_at: "2026-12-02T10:00:00Z" }],
+      }),
+      "skills.restore": () => ({ id: "my-flow" }),
+      "automations.restore": () => ({ id: "a-1", name: "Sunday digest" }),
+    });
+    renderWithProviders(<TrashPage />);
+    expect(await screen.findByText("/my-flow")).toBeInTheDocument();
+    expect(screen.getByText("Skill")).toBeInTheDocument();
+    expect(screen.getByText("Automation")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /forever/ })).toBeNull(); // no purge for these
+    fireEvent.click(screen.getByRole("button", { name: "Restore /my-flow" }));
+    fireEvent.click(screen.getByRole("button", { name: "Restore Sunday digest" }));
+    await waitFor(() => {
+      expect(calls.find((c) => c.action === "skills.restore")?.body).toEqual({ id: "my-flow" });
+      expect(calls.find((c) => c.action === "automations.restore")?.body).toEqual({ id: "a-1" });
+    });
   });
 
   it("teaches what goes here when Trash is empty", async () => {

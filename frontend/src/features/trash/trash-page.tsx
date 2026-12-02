@@ -110,8 +110,8 @@ export function TrashPage() {
         <div className="empty">
           <b>Trash is empty.</b>
           <p>
-            When you delete a note, a task, a collection, a chat or an agent it lands here first, so
-            nothing is lost by accident.
+            When you delete a note, a task, a collection, a chat, an agent, a skill or an automation
+            it lands here first, so nothing is lost by accident.
           </p>
         </div>
       ) : (

@@ -1,6 +1,6 @@
 ---
 title: "Skills + Automations"
-status: pending
+status: completed
 priority: P1
 ---
 

@@ -1,0 +1,7 @@
+.recall {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  margin: 10px 0 2px;
+}

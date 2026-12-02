@@ -77,7 +77,7 @@ def _why(exc: Exception) -> str:
     return str(exc)
 
 
-def _read(folder: Path, tier: Tier) -> SkillRecord:
+def _read(folder: Path, tier: Tier) -> SkillRecord | None:
     skill_id = folder.name
     path = folder / SKILL_FILE
     try:
@@ -90,6 +90,8 @@ def _read(folder: Path, tier: Tier) -> SkillRecord:
             raise ValueError(f"the name '{manifest.name}' must match the folder name '{skill_id}'")
         if not body:
             raise ValueError("the skill has no instructions after the frontmatter")
+    except FileNotFoundError:
+        return None  # the folder was moved or deleted while we were reading the list
     except (OSError, ValueError, yaml.YAMLError, ValidationError) as exc:
         log.warning("skill folder %s is not usable: %s", folder, exc)
         return SkillRecord(id=skill_id, tier=tier, manifest=None, error=_why(exc))
@@ -102,7 +104,8 @@ def _read(folder: Path, tier: Tier) -> SkillRecord:
 def _load_dir(directory: Path, tier: Tier) -> list[SkillRecord]:
     if not directory.is_dir():
         return []
-    return [_read(p, tier) for p in sorted(directory.iterdir()) if (p / SKILL_FILE).is_file()]
+    found = (_read(p, tier) for p in sorted(directory.iterdir()) if (p / SKILL_FILE).is_file())
+    return [record for record in found if record is not None]
 
 
 def system_skills() -> list[SkillRecord]:

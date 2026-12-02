@@ -27,7 +27,7 @@ Design: 02 Vở Ô Li Notebook, light only (`DESIGN.md`, `concept/studiolo-app.h
 | 5 | [Library + Capture](./phase-05-library-and-capture.md) | Completed |
 | 6 | [Board](./phase-06-board.md) | Completed |
 | 7 | [Agent runtime + Chat + MCP](./phase-07-agent-runtime-chat-mcp.md) | Completed |
-| 8 | [Skills + Automations](./phase-08-skills-automations.md) | In Progress |
+| 8 | [Skills + Automations](./phase-08-skills-automations.md) | Completed |
 | 9 | [Desktop shell](./phase-09-desktop-shell.md) | In Progress |
 
 ## Exit criteria

@@ -23,6 +23,13 @@ export const NAV_ITEMS = [
     ready: true,
   },
   {
+    to: "/automations",
+    label: "Automations",
+    blurb: "Runs while Studiolo is open.",
+    group: "main",
+    ready: true,
+  },
+  {
     to: "/trash",
     label: "Trash",
     blurb: "Deleted items you can restore.",
