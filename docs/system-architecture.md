@@ -74,6 +74,12 @@ Adding a feature means adding a module that registers actions. The UI, agents, M
 - **Distiller.** A pydantic-ai agent bound to the `fast` Model Profile (provider and model from `STUDIOLO_FAST_*`, key from the OS keychain with an env fallback). Its only tool calls `library.draft` through the kernel on the `agent` surface with the taint flag set, under a request and tool-call budget. Runs and steps are saved as they happen (`runs`, `run_steps`); the run is driven with `Agent.iter`, so a step is on disk before the next model call.
 - **Search.** `search.query` fuses FTS5 keyword ranking (diacritics folded) with vector ranking when an embedder is configured (`STUDIOLO_EMBEDDING_MODEL`, optional `embeddings` extra). Chunks store `embedding_model_id`, `dim` and `normalization`; only vectors of the current model are compared. Vectors are filled by the `EmbeddingWorker` after commit (event-driven plus a start-up sweep), never inside a write transaction, so a slow model load cannot block writers. `system.info` reports `search_mode`.
 
+## Model Profiles, agents and the tool adapter
+
+- **Profiles** (`agents/profile_store.py`, table `model_profiles`): `fast`, `deep`, `offline` and the owner's own. Resolution is database, then `STUDIOLO_<NAME>_*` environment, then nothing. Keys live only in the OS keychain (one entry per provider) and are never in the database, events, logs or API output.
+- **Agents** (`agents/specs.py`): System specs ship in `system/agents/*.yaml` (read-only); Yours are YAML files in `vault/.studiolo/agents`, deleted ones move to `agents-trash`. Specs name a profile, never a model id.
+- **Tool adapter** (`agents/tools.py`): registry actions on the `agent` surface the spec grants become tools that call `invoke`. A write comes back as a pending approval and the tool says it has NOT happened; the adapter never passes `approved=True`. Once any tool result carries untrusted content (`tainted`), the run, and then the thread, is tainted: later calls carry the flag and dangerous actions are hidden and refused.
+
 ## Streaming path
 
 Chat and run endpoints stream the agent run through Server-Sent Events, frame by frame.
@@ -92,7 +98,7 @@ sequenceDiagram
   A-->>B: SSE frames, unbuffered
 ```
 
-Never call `run()` or `run_sync()` and then chunk the result, and nothing on the path may buffer. A test proves the first frame arrives before the model finishes. This path arrives with the agent runtime phase; the foundation only has `GET /api/health`.
+Never call `run()` or `run_sync()` and then chunk the result, and nothing on the path may buffer. A test proves the first frame arrives before the model finishes. `POST /api/chat/{thread}/stream` is that path. It runs `adapter.run_stream_native()` through a recorder that writes tool steps to the run log, then `transform_stream()` into SSE for the AI SDK `useChat`. The client sends only its newest message; the model history lives in the thread row. The first-frame test is `test_first_frame_reaches_the_client_before_the_model_finishes`.
 
 ## Contract between backend and frontend
 

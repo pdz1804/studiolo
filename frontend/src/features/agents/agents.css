@@ -23,6 +23,9 @@
 .item-list {
   display: grid;
   gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .item-row {
   display: grid;
@@ -51,6 +54,10 @@
 }
 .profile-row {
   align-items: start;
+}
+.profile-row .row-acts {
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 .profiles {
   display: grid;
@@ -180,6 +187,12 @@
 }
 
 @media (max-width: 900px) {
+  .profile-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .profile-row .row-acts {
+    justify-content: flex-start;
+  }
   .agents-v {
     padding: 22px 16px;
   }

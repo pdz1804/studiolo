@@ -29,6 +29,11 @@ export function validateAgentsSearch(raw: Record<string, unknown>): AgentsSearch
   };
 }
 
+function actionCount(actions: string[] | undefined): string {
+  const n = actions?.length ?? 0;
+  return `${n} ${n === 1 ? "action" : "actions"}`;
+}
+
 function AgentRow({
   agent,
   current,
@@ -59,7 +64,7 @@ function AgentRow({
         <span className="ir-desc">{spec?.description ?? agent.error}</span>
         {spec && (
           <span className="ir-meta">
-            {spec.profile} · {(spec.allowed_actions ?? []).length} actions
+            {spec.profile} · {actionCount(spec.allowed_actions)}
             {spec.chat ? (agent.enabled ? " · on" : " · off") : " · runs on capture"}
           </span>
         )}
