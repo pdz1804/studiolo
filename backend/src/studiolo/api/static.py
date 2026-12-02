@@ -41,8 +41,11 @@ def mount_spa(app: FastAPI, dist: Path, token: str) -> None:
     def spa(path: str, request: Request) -> Response:
         if path == "api" or path.startswith("api/"):
             raise AppError(ErrorCode.NOT_FOUND, "no such API route")
-        target = (root / path).resolve()
-        if path not in ("", "index.html") and target.is_file() and target.is_relative_to(root):
+        # Normalise first and refuse anything outside `root` before touching the filesystem, so a
+        # crafted path (`../`, absolute, drive letter) is never even probed for existence.
+        target = Path(os.path.realpath(os.path.join(root, path)))
+        inside = os.path.commonpath([str(root), str(target)]) == str(root)
+        if path not in ("", "index.html") and inside and target.is_file():
             cache = IMMUTABLE if path.startswith("assets/") else "no-cache"
             return FileResponse(target, headers={"Cache-Control": cache})
         index = root / "index.html"

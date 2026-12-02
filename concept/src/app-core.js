@@ -451,7 +451,7 @@
 
   /* ---------------- routing / render ---------------- */
   const VIEWS = {library:renderLibrary, board:renderBoard, chat:renderChat, agents:renderAgents, trash:renderTrash, settings:renderSettings};
-  function go(v){ if (!VIEWS[v]) v = "library"; UI.view = v; if (location.hash.slice(1) !== v) history.replaceState(null, "", "#" + v); render(); }
+  function go(v){ if (!Object.hasOwn(VIEWS, v)) v = "library"; UI.view = v; if (location.hash.slice(1) !== v) history.replaceState(null, "", "#" + v); render(); }
   function render(){ renderNav(); VIEWS[UI.view](); renderPanel(); }
 
   /* ---------------- events ---------------- */
