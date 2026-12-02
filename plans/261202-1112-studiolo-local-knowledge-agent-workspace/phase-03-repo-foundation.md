@@ -1,6 +1,6 @@
 ---
 title: "Repo foundation"
-status: pending
+status: completed
 priority: P1
 ---
 
@@ -33,3 +33,10 @@ Context: AGENTS.md (layout, rules, standards), ADR 0002/0003, prd.md §6.3 and �
 - Every hook and CI command passes locally: `pnpm check` (runs all of them).
 - import-linter fails on a deliberate module→module import (checked once, then reverted).
 - **Owner OK needed:** create the GitHub repo, push, and turn on branch protection with required checks (verified with `gh api`). Not done without the owner.
+
+## Result (2026-12-02 16:50)
+
+- Built: backend (uv, Python 3.12, FastAPI, typer CLI), frontend (Vite, React 19, TanStack, notebook tokens, generated client), lefthook hooks, commitlint, 4 workflows plus dependabot, MIT, code standards and architecture docs.
+- Layers (enforced by import-linter): `cli → api|mcp → modules → agents → kernel → storage → contracts`; modules never import each other.
+- Gates: `pnpm check` exit 0 (re-run by the controller), `pnpm e2e` 2/2, `pnpm design-check` 0 anti-patterns. Code review: 0 critical; 3 high and 7 medium findings fixed (see `reports/`).
+- **Owner OK still needed:** GitHub repo + push + branch protection (required checks: `ci-ok`, `analyze (python)`, `analyze (javascript-typescript)`, `gitleaks`). The workflows have not run on GitHub yet.

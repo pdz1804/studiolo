@@ -1,0 +1,27 @@
+{
+  "name": "studiolo",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "packageManager": "pnpm@11.5.2",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "check": "node scripts/check.mjs",
+    "e2e": "pnpm --dir frontend e2e",
+    "lint": "biome check .",
+    "design-check": "impeccable detect frontend/src concept/studiolo-app.html",
+    "export-openapi": "node scripts/export-openapi.mjs",
+    "check:openapi-drift": "node scripts/check-openapi-drift.mjs",
+    "prepare": "lefthook install"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.9",
+    "@commitlint/cli": "^20.5.3",
+    "@commitlint/config-conventional": "^20.5.3",
+    "impeccable": "4.12.1",
+    "lefthook": "^2.2.4"
+  }
+}

@@ -1,0 +1,58 @@
+# Studiolo
+
+A local-first private study. It joins three things that are usually scattered:
+
+- a **Library** of what you learned (Markdown notes in a vault);
+- a **Board** of what you must do;
+- **agents** (Chat, Agents, Skills, Automations) that help with both.
+
+Every capability is a typed action in one Action Registry. The web UI, the built-in agents, the MCP server and the CLI all call that same registry. Everything runs on your machine and binds to `127.0.0.1` only.
+
+> Status: repo foundation. The skeleton builds, tests and runs; product features arrive phase by phase (see `plans/`).
+
+## Quick start
+
+Requirements: [uv](https://docs.astral.sh/uv/), Node 22+, [pnpm](https://pnpm.io/). No Docker.
+
+```bash
+pnpm install                 # JS deps + installs git hooks (lefthook)
+uv sync --directory backend  # Python 3.12 env + deps
+pnpm dev                     # API on 127.0.0.1:8000, UI on 127.0.0.1:5173
+```
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Run backend and frontend together |
+| `pnpm check` | Every gate CI runs: ruff, pyright, import-linter, pytest + coverage, biome, tsc, vitest, build, OpenAPI drift |
+| `pnpm lint` | Biome over `frontend/` and `scripts/` |
+| `pnpm e2e` | Playwright smoke test against the real backend and a production build |
+| `pnpm export-openapi` | Regenerate `backend/openapi.json` and the TypeScript client |
+| `pnpm check:openapi-drift` | Fail if the committed contract differs from the API |
+| `uv run --directory backend studiolo serve` | Run only the API |
+
+First e2e run needs the browser: `pnpm --dir frontend exec playwright install chromium`.
+
+## Layout
+
+```
+backend/    Python 3.12 (uv): src/studiolo/{contracts,kernel,storage,agents,api,mcp,cli,modules/*}
+frontend/   React 19 + TypeScript (pnpm): src/{app,features,ui,api}
+scripts/    cross-platform repo scripts (Node)
+docs/       ADRs, system architecture, code standards
+plans/      versioned plans
+concept/    design concepts (not shipped)
+```
+
+## Contributing
+
+Read [AGENTS.md](AGENTS.md) first: it holds the decisions, the dependency rules and the code standards. Details: [docs/code-standards.md](docs/code-standards.md), [docs/system-architecture.md](docs/system-architecture.md). Commits follow conventional commits.
+
+## License
+
+MIT. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+---
+
+Phu Nguyen — HCMC, VN

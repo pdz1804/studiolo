@@ -1,0 +1,186 @@
+/* App shell: blue notebook cover (sidebar) beside an ô-li page. Colours come from tokens.css. */
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 15px / 1.5 var(--f-ui);
+  caret-color: var(--accent);
+}
+::selection {
+  background: var(--sel);
+  color: var(--ink);
+}
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+h1,
+p {
+  margin: 0;
+}
+.muted {
+  color: var(--muted);
+}
+.mono {
+  font-family: var(--f-mono);
+  font-size: 13px;
+}
+
+.app {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  min-height: 100%;
+}
+
+/* the cover */
+.side {
+  background: var(--side-bg);
+  color: var(--side-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 12px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #ffffff;
+  color: #16579a;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 0 4px 14px;
+  box-shadow:
+    inset 0 0 0 2px #1f6fb8,
+    inset 0 0 0 4px #ffffff,
+    inset 0 0 0 5px #9cc5ea;
+}
+.brand-mark {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-sm);
+  background: #1f6fb8;
+  color: #ffffff;
+  font: 400 20px var(--f-display);
+}
+.brand-name {
+  font: 400 24px / 1 var(--f-display);
+}
+.nav {
+  display: grid;
+  gap: 2px;
+}
+.nav a {
+  display: flex;
+  align-items: center;
+  padding: 9px 12px;
+  border-radius: var(--r-sm);
+  color: var(--side-muted);
+  text-decoration: none;
+  font-weight: 500;
+}
+.nav a:hover {
+  color: var(--side-ink);
+  background: var(--side-hover);
+}
+.nav a[aria-current="page"] {
+  background: var(--side-active);
+  color: var(--side-active-ink);
+  font-weight: 600;
+}
+.side-foot {
+  margin-top: auto;
+  padding: 10px 12px 0;
+  border-top: 1px solid var(--side-line);
+  font: 400 16px var(--f-display);
+  color: var(--side-muted);
+}
+
+/* the page: ô-li grid with a red margin rule */
+.view {
+  position: relative;
+  background:
+    linear-gradient(to right, var(--grid-strong) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(to bottom, var(--grid-strong) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px) 0 0 / 6px 6px,
+    var(--bg);
+}
+.view::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--margin);
+  pointer-events: none;
+}
+.page {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  padding: 32px 40px;
+}
+.view-title {
+  font: var(--title-font);
+  color: var(--accent-ink);
+}
+
+.status {
+  justify-self: start;
+  padding: 4px 12px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  box-shadow: var(--lift);
+}
+.status-ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+  border-color: var(--ok);
+}
+.status-bad {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+@media (max-width: 720px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .side {
+    position: static;
+    height: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 10px 12px;
+  }
+  .brand {
+    margin: 0 8px 0 0;
+  }
+  .nav {
+    display: flex;
+    overflow-x: auto;
+    min-width: 0;
+    flex: 1;
+  }
+  .side-foot {
+    display: none;
+  }
+  .page {
+    padding: 24px 20px;
+  }
+}

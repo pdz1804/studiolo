@@ -1,0 +1,33 @@
+# Hooks mirror CI. Install with `pnpm install` (the prepare script runs `lefthook install`).
+pre-commit:
+  parallel: true
+  jobs:
+    - name: ruff format
+      root: "backend/"
+      glob: "*.py"
+      run: uv run ruff format {staged_files}
+      stage_fixed: true
+    - name: ruff check
+      root: "backend/"
+      glob: "*.py"
+      run: uv run ruff check {staged_files}
+    - name: biome
+      glob: "{frontend,scripts}/**/*.{ts,tsx,js,mjs,json,css}"
+      exclude: "frontend/src/api/generated/**"
+      run: pnpm exec biome check --no-errors-on-unmatched {staged_files}
+
+commit-msg:
+  jobs:
+    - name: commitlint
+      run: pnpm exec commitlint --edit {1}
+
+pre-push:
+  jobs:
+    - name: pyright
+      run: uv run --project backend --directory backend pyright
+    - name: pytest
+      run: uv run --project backend --directory backend pytest
+    - name: tsc
+      run: pnpm --dir frontend typecheck
+    - name: vitest
+      run: pnpm --dir frontend test

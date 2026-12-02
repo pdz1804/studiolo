@@ -1,0 +1,59 @@
+/* Design tokens: "Vở Ô Li Notebook" (see DESIGN.md). Light only, by owner decision:
+   the app always reads as white ô-li paper, even when the OS asks for a dark theme. */
+:root {
+  /* paper and ink */
+  --bg: #fdfdff;
+  --surface: #ffffff;
+  --surface-2: #f3f1fb;
+  --ink: #1c1b2b;
+  --muted: #585670;
+  --line: #e3e0f1;
+  --line-strong: #c9c4e3;
+
+  /* mực tím: your hand, primary actions */
+  --accent: #5b3fc4;
+  --on-accent: #ffffff;
+  --accent-soft: #efeafd;
+  --accent-ink: #4a2fb0;
+  --link: #4a2fb0;
+
+  /* teacher's red pen: only what needs you */
+  --danger: #c8102e;
+  --on-danger: #ffffff;
+  --danger-soft: #fdeaed;
+  --warn: #8a5a00;
+  --warn-soft: #fff5df;
+  --ok: #1f7a45;
+  --ok-soft: #e4f5ea;
+
+  /* the cover: sidebar */
+  --side-bg: #1f6fb8;
+  --side-ink: #ffffff;
+  --side-muted: #e4f0fb;
+  --side-hover: rgba(255, 255, 255, 0.12);
+  --side-active: #ffffff;
+  --side-active-ink: #16579a;
+  --side-line: rgba(255, 255, 255, 0.25);
+
+  /* ô-li page */
+  --grid-line: rgba(109, 91, 208, 0.07);
+  --grid-strong: rgba(109, 91, 208, 0.13);
+  --margin: #e05168;
+  --sel: #ddd3ff;
+  --focus: #5b3fc4;
+
+  /* shape */
+  --r: 8px;
+  --r-sm: 6px;
+  --lift: 0 1px 0 rgba(28, 27, 43, 0.05);
+  --panel-shadow: 0 12px 40px -12px rgba(28, 27, 43, 0.28);
+
+  /* type */
+  --f-ui: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+  --f-display: "Patrick Hand", "Be Vietnam Pro", cursive;
+  --f-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --brand-font: 700 19px var(--f-ui);
+  --title-font: 400 40px / 1.05 var(--f-display);
+
+  color-scheme: light;
+}

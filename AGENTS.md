@@ -13,7 +13,7 @@ Every capability is a typed **action** in one **Action Registry**. The web UI, t
 
 ## Status
 
-These are pre-code docs. The repo holds PRODUCT.md, the design concept (`concept/`), ADRs and the plans. The code arrives phase by phase; see `plans/` and run `/plans-kanban` to see the board.
+The repo is no longer docs-only: the phase 3 skeleton exists (backend and frontend packages, scripts, hooks, CI, `GET /api/health`). Product features arrive phase by phase; see `plans/` and run `/plans-kanban` to see the board.
 
 ## Decisions (read before changing anything structural)
 
@@ -34,9 +34,11 @@ To add a decision, copy `docs/adr/0000-template.md` to the next number. Never ed
 ## Planned layout
 
 ```
-backend/    Python (uv): src/studiolo/{kernel,storage,agents,api,mcp,cli,modules/*}
+backend/    Python (uv): src/studiolo/{contracts,storage,kernel,agents,modules/*,api,mcp,cli}
 frontend/   React + TS (pnpm): src/{app,features/<module>,ui,api}
-system/     agents/*.yaml, skills/<name>/SKILL.md   (ship with the app)
+scripts/    cross-platform repo scripts (Node): dev, check, OpenAPI export and drift check
+.github/    workflows (ci, codeql, dependency-review, secret-scan) and dependabot
+system/     agents/*.yaml, skills/<name>/SKILL.md   (planned; ships with the app)
 docs/       adr/, system-architecture.md, code-standards.md
 plans/      versioned plans; every phase file carries status frontmatter
 concept/    design concepts (not shipped)
@@ -44,7 +46,7 @@ concept/    design concepts (not shipped)
 
 ## Rules that are never negotiable
 
-1. **Dependency direction:** `api|mcp|cli → modules → kernel|storage|agents → contracts`.
+1. **Dependency direction:** `cli → api|mcp → modules → agents → kernel → storage → contracts` (`cli` is the composition root; `api` and `mcp` are independent siblings). Enforced by import-linter.
    - A module never imports another module.
    - Cross-module workflows live in application services.
 2. **Every capability is an action**, with input and output schemas, a permission (`read|write|dangerous`), and its surfaces. Nothing is exposed to MCP or agents by default.

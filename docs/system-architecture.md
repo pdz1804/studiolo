@@ -1,0 +1,89 @@
+# System architecture
+
+How Studiolo is put together. The decisions behind it are in [docs/adr/](adr/). Rules for contributors are in [AGENTS.md](../AGENTS.md).
+
+## Layers and dependency direction
+
+Imports point downward only. Siblings in one band never import each other. import-linter enforces this in CI and in `pnpm check`.
+
+| Band | Packages | Role |
+|---|---|---|
+| Composition | `cli` | Builds the app and runs it (`serve`, `export-openapi`) |
+| Surfaces | `api`, `mcp` | Transports that expose registered actions |
+| Modules | `modules/{library,capture,board,chat,skills,automations}` | Features. Independent of each other |
+| Agents | `agents` | Agent runtime; reads the Action Registry in `kernel` |
+| Kernel | `kernel` | Action Registry and approval gate; persists through `storage` |
+| Storage | `storage` | Vault write service and SQLite |
+| Contracts | `contracts` | Pydantic types and error codes shared by every layer |
+
+```mermaid
+flowchart TD
+  CLI["cli (composition root)"] --> SURF["api | mcp"]
+  SURF --> MODS["modules (independent of each other)"]
+  MODS --> AGENTS["agents"]
+  AGENTS --> KERNEL["kernel"]
+  KERNEL --> STORAGE["storage"]
+  STORAGE --> CONTRACTS["contracts"]
+```
+
+Cross-module workflows (for example "capture a page, then file a task") live in application services above the modules, not in a module.
+
+## The Action Registry hub
+
+Every capability is one typed action: input and output schemas, a permission (`read`, `write` or `dangerous`) and the surfaces it is exposed on. Nothing is exposed to MCP or agents by default.
+
+```mermaid
+flowchart LR
+  UI["Web UI<br/>HTTP + typed client"] --> REG
+  AG["Built-in agents<br/>tool adapter"] --> REG
+  MCP["MCP server"] --> REG
+  CLI["CLI"] --> REG
+
+  REG{{"Action Registry<br/>schemas, permission, surfaces"}}
+  REG --> GATE["Approval gate"]
+  GATE --> MOD["Modules<br/>library, capture, board,<br/>chat, skills, automations"]
+  MOD --> VAULT[("Vault<br/>Markdown notes")]
+  MOD --> DB[("SQLite<br/>tasks, chats, runs, index")]
+  MOD -.-> KEY[("OS keychain<br/>secrets")]
+```
+
+Adding a feature means adding a module that registers actions. The UI, agents, MCP and CLI pick it up through the registry. Writes pass the approval gate; writes influenced by untrusted web content always ask the user.
+
+## Storage
+
+- **Vault**: Markdown notes on disk. Notes are written only through the write service: a UUID in the frontmatter, a temp file then an atomic rename, and a database transaction plus outbox.
+- **SQLite**: everything else (tasks, chats, runs, search index, embeddings with their model, dimension and normalization).
+- **OS keychain**: API keys and tokens. Nothing secret lives in the repo or the vault.
+
+## Streaming path
+
+Chat and run endpoints stream the agent run through Server-Sent Events, frame by frame.
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant A as API (FastAPI)
+  participant R as Agent runtime
+  participant M as Model
+  B->>A: POST run (fetch stream)
+  A->>R: run_stream_events()
+  R->>M: streaming request
+  M-->>R: token deltas
+  R-->>A: events
+  A-->>B: SSE frames, unbuffered
+```
+
+Never call `run()` or `run_sync()` and then chunk the result, and nothing on the path may buffer. A test proves the first frame arrives before the model finishes. This path arrives with the agent runtime phase; the foundation only has `GET /api/health`.
+
+## Contract between backend and frontend
+
+```
+Pydantic models → FastAPI → backend/openapi.json → @hey-api/openapi-ts → frontend/src/api/generated/
+```
+
+Both generated artifacts are committed. CI regenerates them and fails on any difference. The frontend only talks to its own origin; the dev server and `vite preview` proxy `/api` to the loopback backend.
+
+## Runtime shape
+
+- One Python process (FastAPI via uvicorn) bound to `127.0.0.1`; one React single-page app.
+- No Docker, no cloud service required. The desktop shell (a later phase) wraps the same two parts.
