@@ -142,17 +142,43 @@ def claim_run(session: Session, run_id: UUID, now: datetime) -> bool:
     return result.rowcount == 1
 
 
-def due_retries(session: Session, now: datetime) -> list[UUID]:
-    """Move attempts whose backoff is over back to queued; each is returned exactly once."""
+def queued_ids(session: Session) -> list[UUID]:
+    """Return the attempts waiting for a worker, oldest first."""
     rows = session.execute(
-        text("SELECT id, retry_at FROM automation_runs WHERE status = 'retrying'")
+        text("SELECT id FROM automation_runs WHERE status = 'queued' ORDER BY created_at, rowid")
     ).all()
-    ready = [UUID(str(r[0])) for r in rows if datetime.fromisoformat(str(r[1])) <= now]
-    for run_id in ready:
-        session.execute(
-            text("UPDATE automation_runs SET status = 'queued', retry_at = NULL WHERE id = :i"),
-            {"i": str(run_id)},
+    return [UUID(str(r[0])) for r in rows]
+
+
+def due_retries(session: Session, now: datetime) -> list[UUID]:
+    """Move attempts whose backoff is over back to queued; each is returned exactly once.
+
+    A retry of an automation that was switched off or deleted is cancelled instead, with a reason.
+    """
+    rows = session.execute(
+        text(
+            "SELECT r.id, r.retry_at, a.enabled, a.deleted_at FROM automation_runs r "
+            "JOIN automations a ON a.id = r.automation_id WHERE r.status = 'retrying'"
         )
+    ).all()
+    ready: list[UUID] = []
+    for row in rows:
+        run_id = str(row[0])
+        if not row[2] or row[3] is not None:
+            session.execute(
+                text(
+                    "UPDATE automation_runs SET status = 'failed', finished_at = :f, "
+                    "retry_at = NULL, error = :e WHERE id = :i"
+                ),
+                {"f": stamp(now), "i": run_id,
+                 "e": "This automation was turned off, so the retry was cancelled."},
+            )  # fmt: skip
+        elif datetime.fromisoformat(str(row[1])) <= now:
+            session.execute(
+                text("UPDATE automation_runs SET status = 'queued', retry_at = NULL WHERE id = :i"),
+                {"i": run_id},
+            )
+            ready.append(UUID(run_id))
     return ready
 
 

@@ -81,7 +81,9 @@ class AutomationScheduler:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._unsubscribe: Callable[[], None] | None = None
-        self._watched: dict[UUID, filewatch.Signature] = {}
+        # id -> (watched path, last signature): the baseline a file trigger compares against.
+        self._watched: dict[UUID, tuple[str, filewatch.Signature]] = {}
+        self._submitted: set[UUID] = set()  # attempts handed to the pool by this process
         self._tick_lock = threading.Lock()
 
     # ---- lifecycle -------------------------------------------------------------------------
@@ -92,7 +94,7 @@ class AutomationScheduler:
             store.fail_stale(uow.session, self._kernel.clock())
         self._unsubscribe = self._kernel.bus.subscribe(self._on_event)
         self._kernel.scheduler = self
-        self.tick()  # missed cron runs fire once, right now
+        self.tick()  # missed cron runs fire once and orphaned queued attempts run, right now
         self._thread = threading.Thread(target=self._loop, name="automation-clock", daemon=True)
         self._thread.start()
 
@@ -118,20 +120,37 @@ class AutomationScheduler:
         """Queue everything due at the injected clock's `now` and hand it to the pool."""
         with self._tick_lock:
             now = self._kernel.clock()
+            with self._kernel.uow(write=False) as uow:
+                autos = store.list_automations(uow.session, deleted=False)
+            # Walk the watched folders before taking the write lock: a big folder must not stall
+            # every other writer for the length of the walk.
+            signatures = self._scan(autos)
             queued: list[UUID] = []
             with self._kernel.uow() as uow:
                 session = uow.session
+                # Queued rows no worker holds (a crash between commit and hand-off) run again.
+                orphans = [r for r in store.queued_ids(session) if r not in self._submitted]
+                queued.extend(orphans)
                 queued.extend(store.due_retries(session, now))
-                for auto in store.list_automations(session, deleted=False):
+                for auto in autos:
                     if not auto.enabled:
                         continue
                     if auto.kind == "cron":
                         queued.extend(self._due_cron(session, auto, now))
-                    elif auto.kind == "file":
-                        queued.extend(self._due_file(session, auto, now))
+                    elif auto.kind == "file" and auto.id in signatures:
+                        queued.extend(self._due_file(session, auto, signatures[auto.id], now))
             for run_id in queued:
                 self._submit(run_id)
             return queued
+
+    def _scan(self, autos: list[AutomationRecord]) -> dict[UUID, filewatch.Signature]:
+        """Sign every enabled file trigger; forget the baseline of any that is off or gone."""
+        watching = [a for a in autos if a.enabled and a.kind == "file" and a.watch_path]
+        self._watched = {k: v for k, v in self._watched.items() if k in {a.id for a in watching}}
+        return {
+            a.id: filewatch.signature(self._kernel.home.vault_dir, a.watch_path or "")
+            for a in watching
+        }
 
     def _due_cron(self, session: Session, auto: AutomationRecord, now: datetime) -> list[UUID]:
         if auto.cron is None:
@@ -149,15 +168,15 @@ class AutomationScheduler:
         slot = auto.next_run_at or ""
         return [store.create_run(session, auto.id, f"schedule {auto.cron} (slot {slot})", now)]
 
-    def _due_file(self, session: Session, auto: AutomationRecord, now: datetime) -> list[UUID]:
-        if auto.watch_path is None:
-            return []
-        current = filewatch.signature(self._kernel.home.vault_dir, auto.watch_path)
+    def _due_file(
+        self, session: Session, auto: AutomationRecord, current: filewatch.Signature, now: datetime
+    ) -> list[UUID]:
+        path = auto.watch_path or ""
         before = self._watched.get(auto.id)
-        self._watched[auto.id] = current
-        if before is None:
-            return []  # first look: this is the baseline, not a change
-        names = filewatch.changed(before, current)
+        self._watched[auto.id] = (path, current)
+        if before is None or before[0] != path:
+            return []  # first look at this path: this is the baseline, not a change
+        names = filewatch.changed(before[1], current)
         if not names or store.has_live_run(session, auto.id):
             return []
         shown = ", ".join(names[:5]) + (" and more" if len(names) > 5 else "")
@@ -196,8 +215,9 @@ class AutomationScheduler:
     # ---- executing -------------------------------------------------------------------------
 
     def _submit(self, run_id: UUID) -> None:
-        with contextlib.suppress(RuntimeError):
+        with contextlib.suppress(RuntimeError):  # the pool is closed during shutdown
             self._pool.submit(self._safe_execute, run_id)
+            self._submitted.add(run_id)
 
     def _safe_execute(self, run_id: UUID) -> None:
         try:
@@ -215,21 +235,25 @@ class AutomationScheduler:
 
     def execute(self, run_id: UUID) -> None:
         """Run one queued attempt to the end (blocking). Failures retry, then give up."""
-        clock = self._kernel.clock
-        with self._kernel.uow() as uow:
-            if not store.claim_run(uow.session, run_id, clock()):
+        self._submitted.discard(run_id)
+        with self._kernel.uow() as uow:  # the claim commits alone: a later error cannot undo it
+            if not store.claim_run(uow.session, run_id, self._kernel.clock()):
                 return  # another worker has it
             attempt = store.get_run(uow.session, run_id)
-            auto = store.get_automation(uow.session, attempt.automation_id)
-            agent_on = agent_enabled(uow.session, auto.agent_id)
-        self._announce(auto.id, run_id, "running")
         agent_run: UUID | None = None
         retryable = True
+        counts = True  # whether the outcome is copied onto the automation
         error: str | None = None
         summary = ""
         try:
+            with self._kernel.uow(write=False) as uow:
+                auto = store.get_automation(uow.session, attempt.automation_id)
+                agent_on = agent_enabled(uow.session, auto.agent_id)
+            self._announce(auto.id, run_id, "running")
             if auto.deleted_at is not None:
-                retryable, error = False, "This automation was deleted."
+                retryable, counts, error = False, False, "This automation was deleted."
+            elif not auto.enabled:
+                retryable, counts, error = False, False, "This automation was turned off."
             elif not agent_on:
                 retryable, error = False, f"The agent '{auto.agent_id}' is turned off in Agents."
             else:
@@ -240,7 +264,16 @@ class AutomationScheduler:
         except Exception:  # a bug must not leave the attempt stuck in "running"
             log.exception("automation attempt %s failed unexpectedly", run_id)
             retryable, error = False, "The run failed unexpectedly. The details are in the log."
-        self._settle(auto, run_id, attempt.attempt, agent_run, summary, error, retryable)
+        self._settle(
+            attempt.automation_id,
+            run_id,
+            attempt.attempt,
+            agent_run,
+            summary,
+            error,
+            retryable,
+            counts,
+        )
 
     def _run_agent(
         self, auto: AutomationRecord, trigger_text: str
@@ -278,13 +311,14 @@ class AutomationScheduler:
 
     def _settle(
         self,
-        auto: AutomationRecord,
+        auto_id: UUID,
         run_id: UUID,
         attempt: int,
         agent_run: UUID | None,
         summary: str,
         error: str | None,
         retryable: bool,
+        counts: bool = True,
     ) -> None:
         now = self._kernel.clock()
         with self._kernel.uow() as uow:
@@ -293,21 +327,22 @@ class AutomationScheduler:
                 store.finish_run(
                     session, run_id, "succeeded", now, summary=summary, agent_run_id=agent_run
                 )
-                store.record_outcome(session, auto.id, now, "succeeded", None)
+                store.record_outcome(session, auto_id, now, "succeeded", None)
                 status = "succeeded"
             elif retryable and attempt <= MAX_RETRIES:
                 store.schedule_retry(
                     session, run_id, attempt + 1, now + backoff(attempt), error, agent_run
                 )
-                store.record_outcome(session, auto.id, now, "retrying", error)
+                store.record_outcome(session, auto_id, now, "retrying", error)
                 status = "retrying"
             else:
                 store.finish_run(
                     session, run_id, "failed", now, error=error, agent_run_id=agent_run
                 )
-                store.record_outcome(session, auto.id, now, "failed", error)
+                if counts:
+                    store.record_outcome(session, auto_id, now, "failed", error)
                 status = "failed"
-        self._announce(auto.id, run_id, status)
+        self._announce(auto_id, run_id, status)
 
 
 def _prompt(auto: AutomationRecord, trigger_text: str, outside: bool) -> str:

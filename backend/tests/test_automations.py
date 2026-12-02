@@ -476,7 +476,204 @@ def test_file_signatures_stay_inside_the_vault(kernel: Kernel) -> None:
         filewatch.check_watch_path("C:/Windows")
 
 
-# ---- owner controls --------------------------------------------------------------------------
+# ---- robustness: orphans, stuck attempts, stale baselines, disabled automations ---------------
+
+
+def _queue(kernel: Kernel, automation_id: UUID) -> UUID:
+    from studiolo.modules.automations import store
+
+    with kernel.uow() as uow:
+        return store.create_run(uow.session, automation_id, "orphan", kernel.clock())
+
+
+def test_a_queued_attempt_orphaned_by_a_restart_runs_on_start(
+    kernel: Kernel, clock: FakeClock
+) -> None:
+    kernel.clock = clock
+    kernel.model_resolver = lambda _name: say("Recovered.")
+    saved = make(kernel)
+    _queue(kernel, saved.id)  # the previous process died before it was handed to a worker
+    scheduler = AutomationScheduler(kernel, pool=SyncExecutor(), tick_seconds=3600)
+    scheduler.start()
+    scheduler.stop()
+    row = runs_of(kernel, saved.id)[0]
+    assert row.status == "succeeded" and row.summary == "Recovered."
+
+
+def test_a_queued_attempt_nobody_holds_is_picked_up_by_the_next_tick(
+    kernel: Kernel, sched: AutomationScheduler
+) -> None:
+    kernel.model_resolver = lambda _name: say()
+    saved = make(kernel)
+    run_id = _queue(kernel, saved.id)  # committed but never submitted
+    assert run_id in sched.tick() or runs_of(kernel, saved.id)[0].status == "succeeded"
+    assert runs_of(kernel, saved.id)[0].status == "succeeded"
+
+
+def test_a_crash_after_the_claim_still_ends_the_attempt_as_failed(
+    kernel: Kernel,
+    sched: AutomationScheduler,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    saved = make(kernel)
+
+    def boom(*_args: Any, **_kwargs: Any) -> bool:
+        raise RuntimeError("database is locked")
+
+    monkeypatch.setattr("studiolo.modules.automations.scheduler.agent_enabled", boom)
+    call(kernel, "automations.run_now", {"id": str(saved.id)})
+    row = runs_of(kernel, saved.id)[0]
+    assert row.status == "failed" and row.error and "unexpectedly" in row.error
+    assert "locked" not in row.error  # a plain sentence, not the raw exception
+    call(kernel, "automations.run_now", {"id": str(saved.id)})  # no longer blocked as "running"
+
+
+def _file_automation(kernel: Kernel, folder: str = "inbox") -> Any:
+    return make(
+        kernel, name="Inbox", kind="file", cron=None, watch_path=folder, skill=None,
+        prompt="A file changed.", agent_id="librarian",
+    )  # fmt: skip
+
+
+def test_changing_the_watched_path_does_not_replay_the_new_folder(
+    kernel: Kernel, sched: AutomationScheduler
+) -> None:
+    kernel.model_resolver = lambda _name: say()
+    for folder in ("inbox", "other"):
+        (kernel.home.vault_dir / folder).mkdir()
+        (kernel.home.vault_dir / folder / f"{folder}.txt").write_text("x", encoding="utf-8")
+    saved = _file_automation(kernel, "inbox")
+    assert sched.tick() == []
+    _file_automation_edit = make(
+        kernel, id=str(saved.id), name="Inbox", kind="file", cron=None, watch_path="other",
+        skill=None, prompt="A file changed.", agent_id="librarian",
+    )  # fmt: skip
+    assert _file_automation_edit.watch_path == "other"
+    assert sched.tick() == [] and runs_of(kernel, saved.id) == []
+
+
+def test_turning_a_file_trigger_back_on_does_not_replay_what_changed_while_off(
+    kernel: Kernel, sched: AutomationScheduler
+) -> None:
+    kernel.model_resolver = lambda _name: say()
+    inbox = kernel.home.vault_dir / "inbox"
+    inbox.mkdir()
+    saved = _file_automation(kernel)
+    assert sched.tick() == []
+    call(kernel, "automations.set_enabled", {"id": str(saved.id), "enabled": False})
+    sched.tick()
+    (inbox / "while-off.txt").write_text("x", encoding="utf-8")
+    call(kernel, "automations.set_enabled", {"id": str(saved.id), "enabled": True})
+    assert sched.tick() == [] and runs_of(kernel, saved.id) == []
+    (inbox / "after.txt").write_text("y", encoding="utf-8")
+    assert len(sched.tick()) == 1  # a change made while it is on still fires
+
+
+def test_the_file_walk_happens_outside_the_write_transaction(
+    kernel: Kernel, sched: AutomationScheduler, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (kernel.home.vault_dir / "inbox").mkdir()
+    _file_automation(kernel)
+    open_writers = {"now": 0}
+    seen: list[int] = []
+    real_uow = kernel.uow
+
+    def counting_uow(*, write: bool = True) -> Any:
+        from contextlib import contextmanager
+
+        @contextmanager
+        def wrapped() -> Iterator[Any]:
+            if write:
+                open_writers["now"] += 1
+            try:
+                with real_uow(write=write) as uow:
+                    yield uow
+            finally:
+                if write:
+                    open_writers["now"] -= 1
+
+        return wrapped()
+
+    real_signature = filewatch.signature
+
+    def spy(vault: Any, rel: str) -> Any:
+        seen.append(open_writers["now"])
+        return real_signature(vault, rel)
+
+    monkeypatch.setattr(kernel, "uow", counting_uow)
+    monkeypatch.setattr(filewatch, "signature", spy)
+    sched.tick()
+    assert seen == [0]
+
+
+def test_the_scan_stops_at_the_cap_and_never_enters_hidden_folders(
+    kernel: Kernel, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import os
+
+    root = kernel.home.vault_dir / "big"
+    (root / ".git").mkdir(parents=True)
+    (root / ".git" / "objects.txt").write_text("x", encoding="utf-8")
+    for n in range(20):
+        (root / f"f{n:02}.txt").write_text("x", encoding="utf-8")
+    entered: list[str] = []
+    real_scandir = os.scandir
+
+    def spy(path: Any) -> Any:
+        entered.append(os.fspath(path))
+        return real_scandir(path)
+
+    monkeypatch.setattr(os, "scandir", spy)
+    monkeypatch.setattr(filewatch, "MAX_FILES", 5)
+    found = filewatch.signature(kernel.home.vault_dir, "big")
+    assert len(found) == 5
+    assert not any(".git" in p for p in entered)
+
+
+def test_a_disabled_automation_does_not_run_an_attempt_that_was_already_queued(
+    kernel: Kernel, sched: AutomationScheduler
+) -> None:
+    asked: list[int] = []
+
+    def respond(_m: list[ModelMessage], _i: AgentInfo) -> ModelResponse:
+        asked.append(1)
+        return ModelResponse(parts=[TextPart("Should not run.")])
+
+    kernel.model_resolver = lambda _name: FunctionModel(respond)
+    saved = make(kernel)
+    _queue(kernel, saved.id)
+    call(kernel, "automations.set_enabled", {"id": str(saved.id), "enabled": False})
+    sched.tick()
+    row = runs_of(kernel, saved.id)[0]
+    assert asked == []
+    assert row.status == "failed" and row.error == "This automation was turned off."
+    assert auto(kernel, saved.id).last_status is None  # a skipped attempt is not an outcome
+
+
+def test_a_disabled_automation_does_not_retry(
+    kernel: Kernel, sched: AutomationScheduler, clock: FakeClock
+) -> None:
+    kernel.model_resolver = lambda _name: failing()
+    saved = make(kernel)
+    clock.advance(days=6)
+    sched.tick()
+    assert runs_of(kernel, saved.id)[0].status == "retrying"
+    asked: list[int] = []
+
+    def respond(_m: list[ModelMessage], _i: AgentInfo) -> ModelResponse:
+        asked.append(1)
+        return ModelResponse(parts=[TextPart("no")])
+
+    kernel.model_resolver = lambda _name: FunctionModel(respond)
+    call(kernel, "automations.set_enabled", {"id": str(saved.id), "enabled": False})
+    clock.advance(minutes=10)
+    sched.tick()
+    row = runs_of(kernel, saved.id)[0]
+    assert asked == [] and row.status == "failed"
+    assert row.error == "This automation was turned off, so the retry was cancelled."
+
+
+# ---- owner controls ---
 
 
 def test_run_now_records_a_visible_run(kernel: Kernel, sched: AutomationScheduler) -> None:
