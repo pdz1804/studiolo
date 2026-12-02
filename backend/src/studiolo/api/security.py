@@ -3,18 +3,21 @@
 The Host allow-list (DNS-rebinding defence) is a separate middleware that runs first.
 """
 
-import contextlib
 import os
 import secrets
-import subprocess
 from collections.abc import Sequence
 from http.cookies import CookieError, SimpleCookie
-from pathlib import Path
 
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from studiolo.api.problems import problem_response
 from studiolo.contracts.errors import AppError, ErrorCode
+from studiolo.kernel.transport_security import (
+    allowed_origins,
+    bearer_matches,
+    new_token,
+    write_token_file,
+)
 
 PUBLIC_PATHS = frozenset({"/api/health"})
 # HttpOnly cookie that carries the token when the backend serves the UI itself (no dev proxy).
@@ -22,7 +25,6 @@ COOKIE_NAME = "studiolo_session"
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 # Ports the browser UI may be served from besides the API port: vite dev and vite preview.
 DEV_PORTS = (5173, 4173)
-LOCAL_HOSTS = ("127.0.0.1", "localhost")
 
 
 UI_PORTS_ENV = "STUDIOLO_UI_PORTS"
@@ -40,39 +42,6 @@ def ui_ports_from_env() -> tuple[int, ...]:
     if any(not 0 < port < 65536 for port in ports):
         raise ValueError(f"{UI_PORTS_ENV} has a port outside 1-65535: {raw!r}")
     return ports
-
-
-def allowed_origins(serve_port: int, ui_ports: Sequence[int] = DEV_PORTS) -> frozenset[str]:
-    """Return the only origins a browser may send: the app itself on loopback.
-
-    The API's own port is always allowed; `ui_ports` adds the dev server, a desktop shell, etc.
-    """
-    ports = {serve_port, *ui_ports}
-    return frozenset(f"http://{host}:{port}" for host in LOCAL_HOSTS for port in ports)
-
-
-def new_token() -> str:
-    """Mint the per-launch API token."""
-    return secrets.token_urlsafe(32)
-
-
-def write_token_file(path: Path, token: str) -> None:
-    """Write the token readable by the current user only (0600; icacls on Windows, best effort)."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        handle.write(token)
-    if os.name == "nt":
-        user = os.environ.get("USERNAME", "")
-        if user:
-            # Best effort: the data dir sits in the user profile, whose ACL is already user-only.
-            with contextlib.suppress(OSError, subprocess.SubprocessError):
-                subprocess.run(
-                    ["icacls", str(path), "/inheritance:r", "/grant:r", f"{user}:F"],
-                    check=False,
-                    capture_output=True,
-                    timeout=10,
-                )
 
 
 class SecurityMiddleware:
@@ -140,6 +109,14 @@ class SecurityMiddleware:
         return morsel is not None and secrets.compare_digest(morsel.value.encode(), self._token)
 
     def _token_ok(self, header: bytes | None) -> bool:
-        if header is None or not header.startswith(b"Bearer "):
-            return False
-        return secrets.compare_digest(header[len(b"Bearer ") :], self._token)
+        return bearer_matches(header, self._token)
+
+
+__all__ = [
+    "COOKIE_NAME",
+    "SecurityMiddleware",
+    "allowed_origins",
+    "new_token",
+    "ui_ports_from_env",
+    "write_token_file",
+]

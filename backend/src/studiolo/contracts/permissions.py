@@ -18,3 +18,7 @@ class Surface(StrEnum):
     AGENT = "agent"
     MCP = "mcp"
     CLI = "cli"
+
+
+# Principals outside the owner's own hands: their writes always wait for approval (ADR 0007).
+OUTSIDE_SURFACES = frozenset({Surface.AGENT, Surface.MCP})

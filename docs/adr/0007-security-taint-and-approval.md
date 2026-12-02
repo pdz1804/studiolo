@@ -13,6 +13,7 @@ Captured web pages may contain prompt injections. Detection cannot be made relia
 - Validate Origin and CSRF.
 - Rate-limit.
 - Track taint (provenance) on context and tool calls: any write influenced by untrusted content asks the user.
+- Gate by principal as well as by taint: outside principals (the built-in agents and MCP clients) always need approval for writes, whatever the content. Taint marks untrusted content; it is a second reason to ask, never the only one. What an outside principal writes is stored as untrusted, with the caller as author.
 - Keep an audit log.
 - Serve MCP over stdio by default; HTTP MCP is opt-in.
 

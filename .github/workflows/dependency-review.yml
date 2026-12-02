@@ -7,7 +7,10 @@ permissions:
   contents: read
 
 jobs:
+  # GitHub's dependency review needs Advanced Security on a private repo, so it runs only once
+  # the repo is public. While private, known-vulnerability audits of both lockfiles stand in.
   dependency-review:
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -15,3 +18,21 @@ jobs:
       - uses: actions/dependency-review-action@v4
         with:
           fail-on-severity: high
+
+  audit:
+    if: github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: npm advisories (high and above)
+        run: pnpm audit --audit-level high
+      - uses: astral-sh/setup-uv@v6
+      - name: Python advisories
+        run: |
+          uv export --project backend --frozen --no-hashes --no-emit-project --format requirements-txt > requirements-audit.txt
+          uvx pip-audit -r requirements-audit.txt --disable-pip

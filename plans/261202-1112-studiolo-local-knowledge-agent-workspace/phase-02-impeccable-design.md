@@ -18,16 +18,16 @@ priority: P1
 | Design system | `DESIGN.md` plus `.impeccable/design.json`, refreshed after the fixes |
 
 Links:
-- concept: https://claude.ai/artifact/VuJjHEPzr8DBXnFgdHJaq1
-- gallery: https://claude.ai/artifact/EDLJouitMu17Ld63RBqTMy
+- concept: [original concept](../../concept/v2-living-preprint-superseded.html)
+- gallery: [direction gallery](../../concept/directions/studiolo-directions.html)
 
 ## Round 3: owner comparing 02 vs 07 (2026-12-02 16:20)
 
 - Product spec v2: [product-ux-spec.md](product-ux-spec.md). It adds view, edit and delete on every item, Trash with Undo, Ctrl K, and a rebuilt Library.
 - One shared app (`concept/src/app-core.js`, `base.css`) with two skins, built by `concept/src/build.py`.
-- 02 Vở Ô Li: https://claude.ai/artifact/4St2RupxSHH1EE2kgA6MxM
-- 07 Espresso Atelier: https://claude.ai/artifact/VBbfDRtg2LAc9UwdSCku3T
-- Side-by-side: https://claude.ai/artifact/Vk1b7MxoSe3TAUiuYzjyG2
+- 02 Vở Ô Li: [final app concept](../../concept/studiolo-app.html)
+- 07 Espresso Atelier: [archived concept](../../concept/v3-espresso-atelier-not-chosen.html)
+- Side-by-side: [comparison](../../concept/directions/studiolo-02-vs-07.html)
 - Checks: 34/34 CRUD click-through tests on both, and the detector shows 0 findings on 6 screens x 2 themes x 2 skins.
 - Waiting on: the owner picks 02 or 07. DESIGN.md is then rewritten for the winner.
 
@@ -37,4 +37,4 @@ Links:
 - `concept/studiolo-app.html` is now Vở Ô Li, built from `concept/src/` by `build.py`. Archived: `v1-metro-rejected.html`, `v2-living-preprint-superseded.html`, `v3-espresso-atelier-not-chosen.html`.
 - `DESIGN.md` and `.impeccable/design.json` were rewritten from the shipped concept. The surface brief `.impeccable/surfaces/concept-studiolo-app-html.md` is now v2.
 - Checks: 34/34 CRUD probe, and the app stays light under an OS dark preference (screenshot checked).
-- Artifact (updated in place): https://claude.ai/artifact/4St2RupxSHH1EE2kgA6MxM
+- Final concept: [concept/studiolo-app.html](../../concept/studiolo-app.html) (light only)
