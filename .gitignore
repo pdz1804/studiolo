@@ -49,3 +49,6 @@ desktop/src-tauri/target/
 desktop/src-tauri/gen/
 backend/packaging/out/
 backend/packaging/work/
+
+# Parallel build lanes (git worktrees created by agent tooling)
+.claude/worktrees/

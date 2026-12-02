@@ -45,13 +45,19 @@ def mount_spa(app: FastAPI, dist: Path, token: str, csp: str | None = None) -> N
     given, is sent as the Content-Security-Policy header of the index page.
     """
     root = dist.resolve()
+    root_str = str(root)
+    root_prefix = root_str + os.sep  # a sibling folder like "dist-old" must not match "dist"
 
     @app.get("/{path:path}", include_in_schema=False)
     def spa(path: str, request: Request) -> Response:
         if path == "api" or path.startswith("api/"):
             raise AppError(ErrorCode.NOT_FOUND, "no such API route")
-        target = (root / path).resolve()
-        if path not in ("", "index.html") and target.is_file() and target.is_relative_to(root):
+        # Normalise first and refuse anything outside `root` before touching the filesystem, so a
+        # crafted path (`../`, absolute, drive letter) is never even probed for existence.
+        full = os.path.realpath(os.path.join(root_str, path))
+        inside = path not in ("", "index.html") and full.startswith(root_prefix)
+        target = Path(full) if inside else None
+        if target is not None and target.is_file():
             cache = IMMUTABLE if path.startswith("assets/") else "no-cache"
             return FileResponse(target, headers={"Cache-Control": cache})
         index = root / "index.html"

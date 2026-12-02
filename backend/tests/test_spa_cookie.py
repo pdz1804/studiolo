@@ -53,8 +53,13 @@ def test_index_sets_an_httponly_strict_api_scoped_cookie(spa: tuple[TestClient, 
 
 def test_traversal_and_unknown_api_paths_are_not_served(spa: tuple[TestClient, str]) -> None:
     client, token = spa
-    leaked = client.get("/%2e%2e/secret.txt")
-    assert "outside" not in leaked.text
+    for probe in (
+        "/%2e%2e/secret.txt",
+        "/..%2fsecret.txt",
+        "/..%5csecret.txt",
+        "/assets/..%5c..%5csecret.txt",
+    ):
+        assert "outside" not in client.get(probe).text, probe
     unknown = client.get("/api/nope", headers=_cookie(token))
     assert unknown.status_code == 404 and unknown.json()["code"] == "not_found"
     client.cookies.clear()  # the index responses above stored the cookie in the test jar
