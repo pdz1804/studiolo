@@ -18,6 +18,7 @@ import httpx
 
 from studiolo.contracts.capture import MAX_URL
 from studiolo.contracts.errors import AppError, ErrorCode
+from studiolo.modules.capture.failures import CaptureFailureError
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_REDIRECTS = 5
@@ -53,7 +54,7 @@ def check_url_syntax(url: str) -> tuple[str, int, str]:
     """Validate scheme, host and port; returns (host, port, normalized scheme)."""
 
     def reject(why: str) -> AppError:
-        return AppError(ErrorCode.CAPTURE_REJECTED, why)
+        return CaptureFailureError(ErrorCode.CAPTURE_REJECTED, why, "bad_url")
 
     if len(url) > MAX_URL:
         raise reject("the URL is too long")
@@ -88,14 +89,18 @@ def system_resolver(host: str, port: int) -> list[str]:
     try:
         infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     except socket.gaierror as exc:
-        raise AppError(ErrorCode.FETCH_FAILED, f"cannot resolve {host}") from exc
+        raise CaptureFailureError(
+            ErrorCode.FETCH_FAILED, f"cannot resolve {host}", "dns_failed"
+        ) from exc
     return list(dict.fromkeys(str(info[4][0]) for info in infos))
 
 
 def _check_deadline(deadline: float) -> None:
     """Fail the fetch once its total time budget is spent (slow-drip servers)."""
     if time.monotonic() > deadline:
-        raise AppError(ErrorCode.FETCH_FAILED, "the page took too long to download")
+        raise CaptureFailureError(
+            ErrorCode.FETCH_FAILED, "the page took too long to download", "timeout"
+        )
 
 
 class HttpFetcher:
@@ -118,9 +123,13 @@ class HttpFetcher:
         host, port, scheme = check_url_syntax(url)
         addresses = self._resolver(host, port)
         if not addresses:
-            raise AppError(ErrorCode.FETCH_FAILED, f"cannot resolve {host}")
+            raise CaptureFailureError(
+                ErrorCode.FETCH_FAILED, f"cannot resolve {host}", "dns_failed"
+            )
         if not self._allow_private and any(is_blocked_address(a) for a in addresses):
-            raise AppError(ErrorCode.CAPTURE_REJECTED, "that address is not allowed")
+            raise CaptureFailureError(
+                ErrorCode.CAPTURE_REJECTED, "that address is not allowed", "blocked_address"
+            )
         address = addresses[0]
         shown = f"[{address}]" if ":" in address else address
         parts = urlsplit(url.strip())
@@ -151,40 +160,69 @@ class HttpFetcher:
                         if response.status_code in REDIRECT_STATUSES:
                             target = response.headers.get("location")
                             if not target:
-                                raise AppError(ErrorCode.FETCH_FAILED, "redirect without a target")
+                                raise CaptureFailureError(
+                                    ErrorCode.FETCH_FAILED,
+                                    "redirect without a target",
+                                    "bad_redirect",
+                                )
                             current = urljoin(current, target)
                             continue
                         return self._read(url, current, response, deadline)
-                except httpx.HTTPError as exc:
-                    raise AppError(ErrorCode.FETCH_FAILED, f"download failed: {exc}") from exc
-        raise AppError(ErrorCode.FETCH_FAILED, "too many redirects")
+                except httpx.ConnectError as exc:
+                    raise CaptureFailureError(
+                        ErrorCode.FETCH_FAILED, "the connection was refused", "connection_refused"
+                    ) from exc
+                except httpx.TimeoutException as exc:
+                    raise CaptureFailureError(
+                        ErrorCode.FETCH_FAILED, "the site did not answer in time", "timeout"
+                    ) from exc
+                except httpx.HTTPError as exc:  # raw text can hold the pinned IP
+                    raise CaptureFailureError(
+                        ErrorCode.FETCH_FAILED, "download failed", "download_failed"
+                    ) from exc
+        raise CaptureFailureError(
+            ErrorCode.FETCH_FAILED, "too many redirects", "too_many_redirects"
+        )
 
     @staticmethod
     def _read(url: str, final_url: str, response: httpx.Response, deadline: float) -> FetchedPage:
         if response.status_code != 200:
-            raise AppError(ErrorCode.FETCH_FAILED, f"the server answered {response.status_code}")
+            raise CaptureFailureError(
+                ErrorCode.FETCH_FAILED,
+                f"the server answered {response.status_code}",
+                "http_error",
+                status=response.status_code,
+            )
         content_type = response.headers.get("content-type", "").split(";")[0].strip().lower()
         if content_type not in ALLOWED_TYPES:
-            raise AppError(
-                ErrorCode.CAPTURE_REJECTED, f"unsupported content type: {content_type!r}"
+            raise CaptureFailureError(
+                ErrorCode.CAPTURE_REJECTED,
+                f"unsupported content type: {content_type!r}",
+                "unsupported_type",
             )
         # We ask for identity. A server that compresses anyway could expand a small download
         # into a huge body, so any other encoding is refused instead of being decoded.
         encoding = response.headers.get("content-encoding", "identity").strip().lower()
         if encoding not in ("", "identity"):
-            raise AppError(
-                ErrorCode.CAPTURE_REJECTED, f"unsupported content encoding: {encoding!r}"
+            raise CaptureFailureError(
+                ErrorCode.CAPTURE_REJECTED,
+                f"unsupported content encoding: {encoding!r}",
+                "unsupported_encoding",
             )
         declared = response.headers.get("content-length")
         if declared and declared.isdigit() and int(declared) > MAX_BYTES:
-            raise AppError(ErrorCode.CAPTURE_REJECTED, "the page is too large")
+            raise CaptureFailureError(
+                ErrorCode.CAPTURE_REJECTED, "the page is too large", "too_large"
+            )
         body = bytearray()
         # Count decoded bytes as they arrive: Content-Length can lie and compression can expand.
         for chunk in response.iter_bytes():
             _check_deadline(deadline)
             body.extend(chunk)
             if len(body) > MAX_BYTES:
-                raise AppError(ErrorCode.CAPTURE_REJECTED, "the page is too large")
+                raise CaptureFailureError(
+                    ErrorCode.CAPTURE_REJECTED, "the page is too large", "too_large"
+                )
         return FetchedPage(
             url=url, final_url=final_url, content_type=content_type, body=bytes(body)
         )

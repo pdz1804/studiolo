@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, ServerSentEventsResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { ApprovalsDecideData, ApprovalsDecideErrors, ApprovalsDecideResponses, ApprovalsListData, ApprovalsListErrors, ApprovalsListResponses, CaptureGetData, CaptureGetErrors, CaptureGetResponses, CaptureSubmitData, CaptureSubmitErrors, CaptureSubmitResponses, GetHealthData, GetHealthResponses, LibraryCollectionsCreateData, LibraryCollectionsCreateErrors, LibraryCollectionsCreateResponses, LibraryCollectionsDeleteData, LibraryCollectionsDeleteErrors, LibraryCollectionsDeleteResponses, LibraryCollectionsListData, LibraryCollectionsListErrors, LibraryCollectionsListResponses, LibraryCollectionsRestoreData, LibraryCollectionsRestoreErrors, LibraryCollectionsRestoreResponses, LibraryCollectionsUpdateData, LibraryCollectionsUpdateErrors, LibraryCollectionsUpdateResponses, LibraryNotesCreateData, LibraryNotesCreateErrors, LibraryNotesCreateResponses, LibraryNotesDeleteData, LibraryNotesDeleteErrors, LibraryNotesDeleteResponses, LibraryNotesDuplicateData, LibraryNotesDuplicateErrors, LibraryNotesDuplicateResponses, LibraryNotesGetData, LibraryNotesGetErrors, LibraryNotesGetResponses, LibraryNotesListData, LibraryNotesListErrors, LibraryNotesListResponses, LibraryNotesPurgeData, LibraryNotesPurgeErrors, LibraryNotesPurgeResponses, LibraryNotesRestoreData, LibraryNotesRestoreErrors, LibraryNotesRestoreResponses, LibraryNotesRestoreVersionData, LibraryNotesRestoreVersionErrors, LibraryNotesRestoreVersionResponses, LibraryNotesUpdateData, LibraryNotesUpdateErrors, LibraryNotesUpdateResponses, LibraryReviewAcceptData, LibraryReviewAcceptErrors, LibraryReviewAcceptResponses, LibraryReviewListData, LibraryReviewListErrors, LibraryReviewListResponses, LibraryReviewRejectData, LibraryReviewRejectErrors, LibraryReviewRejectResponses, LibraryTagsListData, LibraryTagsListErrors, LibraryTagsListResponses, LibraryTrashListData, LibraryTrashListErrors, LibraryTrashListResponses, LibraryTrashPurgeData, LibraryTrashPurgeErrors, LibraryTrashPurgeResponses, LibraryTrashRestoreData, LibraryTrashRestoreErrors, LibraryTrashRestoreResponses, RunsGetData, RunsGetErrors, RunsGetResponses, RunsListData, RunsListErrors, RunsListResponses, SearchQueryData, SearchQueryErrors, SearchQueryResponses, StreamEventsData, StreamEventsErrors, StreamEventsResponse, StreamEventsResponses, SystemInfoData, SystemInfoErrors, SystemInfoResponses, VaultReindexData, VaultReindexErrors, VaultReindexResponses } from './types.gen';
+import type { ApprovalsDecideData, ApprovalsDecideErrors, ApprovalsDecideResponses, ApprovalsListData, ApprovalsListErrors, ApprovalsListResponses, CaptureDismissData, CaptureDismissErrors, CaptureDismissResponses, CaptureGetData, CaptureGetErrors, CaptureGetResponses, CaptureListData, CaptureListErrors, CaptureListResponses, CaptureRetryData, CaptureRetryErrors, CaptureRetryResponses, CaptureSubmitData, CaptureSubmitErrors, CaptureSubmitResponses, CaptureUndismissData, CaptureUndismissErrors, CaptureUndismissResponses, GetHealthData, GetHealthResponses, LibraryCollectionsCreateData, LibraryCollectionsCreateErrors, LibraryCollectionsCreateResponses, LibraryCollectionsDeleteData, LibraryCollectionsDeleteErrors, LibraryCollectionsDeleteResponses, LibraryCollectionsListData, LibraryCollectionsListErrors, LibraryCollectionsListResponses, LibraryCollectionsRestoreData, LibraryCollectionsRestoreErrors, LibraryCollectionsRestoreResponses, LibraryCollectionsUpdateData, LibraryCollectionsUpdateErrors, LibraryCollectionsUpdateResponses, LibraryNotesCreateData, LibraryNotesCreateErrors, LibraryNotesCreateResponses, LibraryNotesDeleteData, LibraryNotesDeleteErrors, LibraryNotesDeleteResponses, LibraryNotesDuplicateData, LibraryNotesDuplicateErrors, LibraryNotesDuplicateResponses, LibraryNotesGetData, LibraryNotesGetErrors, LibraryNotesGetResponses, LibraryNotesListData, LibraryNotesListErrors, LibraryNotesListResponses, LibraryNotesPurgeData, LibraryNotesPurgeErrors, LibraryNotesPurgeResponses, LibraryNotesRestoreData, LibraryNotesRestoreErrors, LibraryNotesRestoreResponses, LibraryNotesRestoreVersionData, LibraryNotesRestoreVersionErrors, LibraryNotesRestoreVersionResponses, LibraryNotesUpdateData, LibraryNotesUpdateErrors, LibraryNotesUpdateResponses, LibraryReviewAcceptData, LibraryReviewAcceptErrors, LibraryReviewAcceptResponses, LibraryReviewListData, LibraryReviewListErrors, LibraryReviewListResponses, LibraryReviewRejectData, LibraryReviewRejectErrors, LibraryReviewRejectResponses, LibraryTagsListData, LibraryTagsListErrors, LibraryTagsListResponses, LibraryTrashListData, LibraryTrashListErrors, LibraryTrashListResponses, LibraryTrashPurgeData, LibraryTrashPurgeErrors, LibraryTrashPurgeResponses, LibraryTrashRestoreData, LibraryTrashRestoreErrors, LibraryTrashRestoreResponses, RunsGetData, RunsGetErrors, RunsGetResponses, RunsListData, RunsListErrors, RunsListResponses, SearchQueryData, SearchQueryErrors, SearchQueryResponses, StreamEventsData, StreamEventsErrors, StreamEventsResponse, StreamEventsResponses, SystemInfoData, SystemInfoErrors, SystemInfoResponses, VaultReindexData, VaultReindexErrors, VaultReindexResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -64,6 +64,20 @@ export const approvalsList = <ThrowOnError extends boolean = false>(options: Opt
 });
 
 /**
+ * capture.dismiss
+ *
+ * Hide a failed capture from To review; `capture.undismiss` brings it back.
+ */
+export const captureDismiss = <ThrowOnError extends boolean = false>(options: Options<CaptureDismissData, ThrowOnError>): RequestResult<CaptureDismissResponses, CaptureDismissErrors, ThrowOnError> => (options.client ?? client).post<CaptureDismissResponses, CaptureDismissErrors, ThrowOnError>({
+    url: '/api/actions/capture.dismiss',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * capture.get
  *
  * Where a capture stands: fetch state, the Distill run and its drafts.
@@ -78,12 +92,57 @@ export const captureGet = <ThrowOnError extends boolean = false>(options: Option
 });
 
 /**
+ * capture.list
+ *
+ * List captures that did not work, or the ones the owner dismissed, newest first.
+ */
+export const captureList = <ThrowOnError extends boolean = false>(options: Options<CaptureListData, ThrowOnError>): RequestResult<CaptureListResponses, CaptureListErrors, ThrowOnError> => (options.client ?? client).post<CaptureListResponses, CaptureListErrors, ThrowOnError>({
+    url: '/api/actions/capture.list',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * capture.retry
+ *
+ * Re-queue a failed capture from the step that failed.
+ *
+ * A capture that is not failed
+ * (already retried, or done) is returned unchanged, so a double click does nothing twice.
+ */
+export const captureRetry = <ThrowOnError extends boolean = false>(options: Options<CaptureRetryData, ThrowOnError>): RequestResult<CaptureRetryResponses, CaptureRetryErrors, ThrowOnError> => (options.client ?? client).post<CaptureRetryResponses, CaptureRetryErrors, ThrowOnError>({
+    url: '/api/actions/capture.retry',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * capture.submit
  *
  * Queue a web page for capture; it is fetched, stored as untrusted and distilled.
  */
 export const captureSubmit = <ThrowOnError extends boolean = false>(options: Options<CaptureSubmitData, ThrowOnError>): RequestResult<CaptureSubmitResponses, CaptureSubmitErrors, ThrowOnError> => (options.client ?? client).post<CaptureSubmitResponses, CaptureSubmitErrors, ThrowOnError>({
     url: '/api/actions/capture.submit',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * capture.undismiss
+ *
+ * Bring a dismissed capture back into To review.
+ */
+export const captureUndismiss = <ThrowOnError extends boolean = false>(options: Options<CaptureUndismissData, ThrowOnError>): RequestResult<CaptureUndismissResponses, CaptureUndismissErrors, ThrowOnError> => (options.client ?? client).post<CaptureUndismissResponses, CaptureUndismissErrors, ThrowOnError>({
+    url: '/api/actions/capture.undismiss',
     ...options,
     headers: {
         'Content-Type': 'application/json',

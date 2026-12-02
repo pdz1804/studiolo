@@ -14,6 +14,13 @@ cho những ai đến mua vào lúc trời còn chưa sáng hẳn.</p>
 những câu đùa quen thuộc giữa người mua và người bán.</p></article>
 <footer>Bản quyền thuộc về nhóm Sài Gòn Ký.</footer></body></html>`;
 
+/** Same kind of page, but the scripted model fails the first time it reads it (see e2e_server.py). */
+export const FAIL_ONCE_TITLE = "Cà phê phin buổi sáng";
+const FAIL_ONCE_HTML = FIXTURE_HTML.replaceAll(FIXTURE_TITLE, FAIL_ONCE_TITLE).replace(
+  "</article>",
+  "<p>Ghi chú của người biên tập: FAIL-ONCE-MARKER được đặt ở đây cho bài kiểm tra tự động.</p></article>",
+);
+
 /**
  * Serves the fixture page on loopback for the whole run. Only the test-only e2e backend is allowed to
  * fetch it: the real app refuses loopback addresses, which another test relies on.
@@ -24,6 +31,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     if (request.url === "/article") {
       response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       response.end(FIXTURE_HTML);
+    } else if (request.url === "/fail-once") {
+      response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      response.end(FAIL_ONCE_HTML);
     } else {
       response.writeHead(404).end();
     }

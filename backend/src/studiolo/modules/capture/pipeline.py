@@ -16,11 +16,11 @@ from studiolo.agents import run_store
 from studiolo.agents.distiller import AGENT_ID, DistillSource, run_distill
 from studiolo.agents.profiles import FAST, load_profile, resolve_model
 from studiolo.contracts.capture import CaptureStatus
-from studiolo.contracts.errors import AppError
+from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.runs import RunStatus
 from studiolo.kernel import Event, Kernel
-from studiolo.modules.capture import snapshots
-from studiolo.modules.capture.actions import QUEUED_TOPIC
+from studiolo.modules.capture import failures, snapshots
+from studiolo.modules.capture.actions import QUEUED_TOPIC, RETRIED_TOPIC
 from studiolo.modules.capture.extract import extract_readable
 from studiolo.modules.capture.fetch import Fetcher
 from studiolo.storage.outbox import enqueue
@@ -49,11 +49,19 @@ class CapturePipeline:
         with self._kernel.uow(write=False) as uow:
             return snapshots.get_status(uow.session, snapshot_id)
 
-    def _fail(self, snapshot_id: UUID, message: str) -> None:
+    def _fail(self, snapshot_id: UUID, failure: failures.Failure) -> None:
+        """Store the step, code and plain reason, and tell the UI (callers log the raw detail)."""
         with self._kernel.uow() as uow:
-            snapshots.mark_failed(uow.session, snapshot_id, message)
+            snapshots.mark_failed(uow.session, snapshot_id, failure)
             enqueue(
-                uow.session, "capture.failed", {"snapshot_id": str(snapshot_id), "error": message}
+                uow.session,
+                "capture.failed",
+                {
+                    "snapshot_id": str(snapshot_id),
+                    "step": failure.step,
+                    "code": failure.code,
+                    "reason": failure.reason,
+                },
             )
         self._kernel.bus.relay()
 
@@ -69,13 +77,23 @@ class CapturePipeline:
             )
         try:
             page = self._fetcher.fetch(url)
+        except AppError as exc:
+            log.warning("capture %s failed to fetch: %s [%s]", snapshot_id, exc.message, url)
+            self._fail(snapshot_id, failures.from_fetch_error(exc))
+            return self._status(snapshot_id)
+        except Exception:  # a fetcher bug must not leave the capture stuck in `fetching`
+            log.exception("capture %s crashed while fetching", snapshot_id)
+            self._fail(snapshot_id, failures.internal("fetch"))
+            return self._status(snapshot_id)
+        try:
             page_text = extract_readable(page)
         except AppError as exc:
-            self._fail(snapshot_id, exc.message)
+            log.warning("capture %s had nothing to extract: %s", snapshot_id, exc.message)
+            self._fail(snapshot_id, failures.from_fetch_error(exc, "extract"))
             return self._status(snapshot_id)
-        except Exception as exc:  # a fetcher bug must not leave the capture stuck in `fetching`
-            log.exception("capture %s crashed while fetching", snapshot_id)
-            self._fail(snapshot_id, f"{type(exc).__name__}: {exc}")
+        except Exception:
+            log.exception("capture %s crashed while extracting", snapshot_id)
+            self._fail(snapshot_id, failures.internal("extract"))
             return self._status(snapshot_id)
         with self._kernel.uow() as uow:
             snapshots.mark_fetched(
@@ -119,11 +137,26 @@ class CapturePipeline:
                 self._kernel, run_id, RunStatus.FAILED, error=f"{exc.code}: {exc.message}"
             )
             self._link_run(snapshot_id, run_id)
+            unavailable = exc.code is ErrorCode.MODEL_UNAVAILABLE
+            log.warning("capture %s has no drafting model: %s", snapshot_id, exc.message)
+            self._fail(
+                snapshot_id,
+                failures.failure("model_unavailable" if unavailable else "model_error"),
+            )
             return
-        run_distill(
-            self._kernel, source, model, self._profile,
-            on_start=lambda run_id: self._link_run(snapshot_id, run_id),
-        )  # fmt: skip
+        try:
+            outcome = run_distill(
+                self._kernel, source, model, self._profile,
+                on_start=lambda run_id: self._link_run(snapshot_id, run_id),
+            )  # fmt: skip
+        except Exception:
+            log.exception("capture %s crashed while drafting", snapshot_id)
+            self._fail(snapshot_id, failures.internal("distill"))
+            return
+        # A run that saved a draft is a success for the owner even if it then hit its budget.
+        if outcome.status is RunStatus.FAILED and not outcome.draft_ids:
+            log.warning("capture %s: distill run failed: %s", snapshot_id, outcome.error)
+            self._fail(snapshot_id, failures.from_distill_error(outcome.error))
 
     def _link_run(self, snapshot_id: UUID, run_id: UUID) -> None:
         with self._kernel.uow() as uow:
@@ -164,6 +197,12 @@ class CaptureWorker:
     def _on_event(self, event: Event) -> None:
         if event.topic == QUEUED_TOPIC:
             self._pool.submit(self._run, UUID(str(event.payload["snapshot_id"])))
+        elif event.topic == RETRIED_TOPIC:
+            snapshot_id = UUID(str(event.payload["snapshot_id"]))
+            if event.payload.get("step") in ("fetch", "extract"):
+                self._pool.submit(self._run, snapshot_id)  # back in `queued`: full fetch again
+            else:
+                self._pool.submit(self._resume, snapshot_id, None)  # page is stored: draft again
 
     def _resume(self, snapshot_id: UUID, unfinished: UUID | None) -> None:
         try:

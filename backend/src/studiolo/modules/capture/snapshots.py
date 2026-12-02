@@ -7,9 +7,10 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from studiolo.contracts.capture import CaptureStatus
+from studiolo.contracts.capture import CaptureStatus, CaptureStep
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.ids import new_id, utc_now_iso
+from studiolo.modules.capture.failures import Failure
 from studiolo.storage.sqlutil import execute_dml
 
 STALE_FETCH_MINUTES = 15  # a `fetching` row older than this belonged to a crashed worker
@@ -55,12 +56,66 @@ def mark_fetched(
     )  # fmt: skip
 
 
-def mark_failed(session: Session, snapshot_id: UUID, error: str) -> None:
-    """Record why a capture failed."""
+def mark_failed(session: Session, snapshot_id: UUID, failure: Failure) -> None:
+    """Record which step failed and why. Only the plain reason is stored, never raw detail."""
     session.execute(
-        text("UPDATE source_snapshots SET status = 'failed', error = :e WHERE id = :i"),
-        {"e": error[:1000], "i": str(snapshot_id)},
+        text(
+            "UPDATE source_snapshots SET status = 'failed', error = :e, failed_step = :s, "
+            "failure_code = :c, failed_at = :n, dismissed_at = NULL WHERE id = :i"
+        ),
+        {"e": failure.reason, "s": failure.step, "c": failure.code, "n": utc_now_iso(),
+         "i": str(snapshot_id)},
+    )  # fmt: skip
+
+
+def retry(session: Session, snapshot_id: UUID) -> CaptureStep | None:
+    """Re-queue a failed capture from the step that failed; None when it is not failed.
+
+    Fetch and extract failures go back to `queued` (the page is fetched again, so the address check
+    runs again). Distill and waiting-for-model failures keep the stored page and only lose their
+    run link, so a restart that interrupts the retry still finds them. The conditional update lets
+    exactly one caller win; a second call changes nothing.
+    """
+    row = session.execute(
+        text("SELECT failed_step FROM source_snapshots WHERE id = :i AND status = 'failed'"),
+        {"i": str(snapshot_id)},
+    ).first()
+    if row is None or row[0] is None:
+        return None
+    step: CaptureStep = row[0]
+    again_fetch = step in ("fetch", "extract")
+    won = execute_dml(
+        session,
+        "UPDATE source_snapshots SET status = :s, error = NULL, failed_step = NULL, "
+        "failure_code = NULL, failed_at = NULL, dismissed_at = NULL, attempts = attempts + 1, "
+        "run_id = CASE WHEN :f THEN run_id ELSE NULL END "
+        "WHERE id = :i AND status = 'failed'",
+        {"s": "queued" if again_fetch else "fetched", "f": again_fetch, "i": str(snapshot_id)},
     )
+    return step if won.rowcount == 1 else None
+
+
+def set_dismissed(session: Session, snapshot_id: UUID, dismissed: bool) -> bool:
+    """Hide (or show again) a failed capture; True when the state changed."""
+    won = execute_dml(
+        session,
+        "UPDATE source_snapshots SET dismissed_at = :d WHERE id = :i AND status = 'failed' "
+        "AND (dismissed_at IS NULL) = :was",
+        {"d": utc_now_iso() if dismissed else None, "i": str(snapshot_id), "was": dismissed},
+    )
+    return won.rowcount == 1
+
+
+def list_failed(session: Session, dismissed: bool) -> list[CaptureStatus]:
+    """Failed captures (or the dismissed ones), newest failure first."""
+    rows = session.execute(
+        text(
+            "SELECT id FROM source_snapshots WHERE status = 'failed' "
+            "AND (dismissed_at IS NOT NULL) = :d ORDER BY failed_at DESC, id LIMIT 200"
+        ),
+        {"d": dismissed},
+    ).all()
+    return [get_status(session, UUID(str(r[0]))) for r in rows]
 
 
 def set_run(session: Session, snapshot_id: UUID, run_id: UUID) -> None:
@@ -122,7 +177,8 @@ def get_status(session: Session, snapshot_id: UUID) -> CaptureStatus:
     """Status of one capture, including the drafts its run produced."""
     row = session.execute(
         text(
-            "SELECT url, final_url, title, status, error, untrusted, run_id, created, fetched_at "
+            "SELECT url, final_url, title, status, error, untrusted, run_id, created, fetched_at, "
+            "failed_step, failure_code, attempts, failed_at, dismissed_at "
             "FROM source_snapshots WHERE id = :i"
         ),
         {"i": str(snapshot_id)},
@@ -136,6 +192,8 @@ def get_status(session: Session, snapshot_id: UUID) -> CaptureStatus:
     return CaptureStatus(
         snapshot_id=snapshot_id, url=str(row[0]), final_url=row[1], title=row[2],
         status=row[3], error=row[4], untrusted=bool(row[5]),
+        failed_step=row[9], failure_code=row[10], attempts=int(row[11]), failed_at=row[12],
+        dismissed=row[13] is not None,
         run_id=None if row[6] is None else UUID(str(row[6])), created=str(row[7]),
         fetched_at=row[8], draft_ids=[UUID(str(r[0])) for r in drafts],
     )  # fmt: skip

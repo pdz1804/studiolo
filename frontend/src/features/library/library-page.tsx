@@ -1,16 +1,16 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback } from "react";
+import { useToReviewCount } from "../review/failed-captures-data";
 import { ReviewInbox } from "../review/review-inbox";
 import { CollectionsRail } from "./collections-rail";
 import type { LibrarySearch } from "./library-search";
 import { NoteList } from "./note-list";
 import { NoteReader } from "./note-reader";
-import { useReviewItems } from "./queries";
 
 export function LibraryPage() {
   const search = useSearch({ from: "/library" });
   const navigate = useNavigate({ from: "/library" });
-  const review = useReviewItems();
+  const reviewCount = useToReviewCount();
 
   const change = useCallback(
     (patch: Partial<LibrarySearch>) => {
@@ -24,11 +24,7 @@ export function LibraryPage() {
   const inReview = search.c === "review";
   return (
     <div className="lib">
-      <CollectionsRail
-        search={search}
-        reviewCount={review.data?.items.length ?? 0}
-        onChange={change}
-      />
+      <CollectionsRail search={search} reviewCount={reviewCount} onChange={change} />
       {inReview ? (
         <ReviewInbox
           selected={search.note}
