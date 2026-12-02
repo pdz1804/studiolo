@@ -43,3 +43,6 @@ blob-report/
 
 # local dev data dir (pnpm dev)
 .studiolo-dev/
+
+# Parallel build lanes (git worktrees created by agent tooling)
+.claude/worktrees/
