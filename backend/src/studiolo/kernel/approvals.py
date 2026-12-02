@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from studiolo.contracts.approvals import ApprovalRecord, ApprovalRequired, ApprovalStatus
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.ids import new_id, utc_now_iso
-from studiolo.contracts.permissions import Permission, Surface
+from studiolo.contracts.permissions import Permission
 from studiolo.kernel.context import CallerContext
 from studiolo.kernel.registry import ActionSpec
 from studiolo.storage.outbox import enqueue
@@ -27,7 +27,7 @@ def needs_approval(spec: ActionSpec, caller: CallerContext) -> bool:
     """Decide whether writes wait for the owner (agent caller or untrusted content involved)."""
     if not spec.gated or spec.permission is Permission.READ:
         return False
-    return caller.surface is Surface.AGENT or caller.tainted
+    return caller.outside_principal or caller.tainted
 
 
 def create_pending(

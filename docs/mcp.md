@@ -20,7 +20,7 @@ app. Board tools appear automatically once the Board actions are exposed on `mcp
 
 ## Approval behaviour
 
-An MCP client is an outside agent, so every call is treated as tainted (ADR 0007). A write call
+An MCP client is an outside principal, so every write waits for you, whatever it contains (ADR 0007). A write call
 returns a result like:
 
 > Waiting for your approval in Studiolo: library.notes.create was not executed yet. Approval id
@@ -36,6 +36,13 @@ studiolo approvals reject <approval-id> --reason "not now"
 
 Approving runs the held call exactly once; rejecting runs nothing. Agents cannot approve their own
 requests: `approvals.*` is not exposed on MCP.
+
+An approved note keeps `author: mcp` and is stored as untrusted, so later agents treat it as data,
+not instructions. Tool results and note resources that carry untrusted content start with an
+"Untrusted content" notice. Agents and MCP clients cannot open trashed notes.
+
+**Local-first limit:** any local process running as you can run `studiolo approvals approve`, so
+the approval is a guard against a misbehaving agent, not against malware on your own account.
 
 ## Claude Code
 
@@ -72,8 +79,8 @@ studiolo mcp --http --port 8765
 ```
 
 - Binds to `127.0.0.1` only.
-- Needs the per-launch token, printed on startup and written (user-only) to `mcp.token` in the data
-  directory: send `Authorization: Bearer <token>`. The file is removed on exit.
+- Needs the per-launch token, printed on startup and written (user-only) to `mcp-<port>.token` in the data
+  directory once the port is bound: send `Authorization: Bearer <token>`. The file is removed on exit, only if it is still this launch's token.
 - Rejects any `Origin` or `Host` that is not this loopback address (DNS-rebinding defence).
 
 Endpoint: `http://127.0.0.1:8765/mcp`.

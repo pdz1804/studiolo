@@ -72,6 +72,7 @@ pythonVersion = "3.12"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = ["needs_board: enable once the Board actions are merged and exposed on mcp"]
 addopts = "--cov=studiolo --cov-report=term-missing --cov-fail-under=80"
 
 [tool.coverage.run]

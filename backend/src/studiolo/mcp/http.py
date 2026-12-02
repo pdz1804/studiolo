@@ -1,6 +1,7 @@
 """Opt-in Streamable HTTP transport: loopback only, per-launch bearer token, Origin allow-list."""
 
-import secrets
+import socket
+from collections.abc import Callable
 from typing import Any
 
 import uvicorn
@@ -9,14 +10,10 @@ from mcp.server.transport_security import TransportSecuritySettings
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from studiolo.kernel.transport_security import allowed_hosts, allowed_origins, bearer_matches
+
 LOOPBACK_HOST = "127.0.0.1"
-LOCAL_NAMES = ("127.0.0.1", "localhost")
 MCP_PATH = "/mcp"
-
-
-def allowed_origins(port: int) -> list[str]:
-    """Return the only origins a browser may claim: this server's own loopback address."""
-    return [f"http://{name}:{port}" for name in LOCAL_NAMES]
 
 
 class TokenMiddleware:
@@ -33,11 +30,7 @@ class TokenMiddleware:
             await self.app(scope, receive, send)
             return
         headers = {k.lower(): v for k, v in scope["headers"]}
-        supplied = headers.get(b"authorization", b"")
-        ok = supplied.startswith(b"Bearer ") and secrets.compare_digest(
-            supplied[len(b"Bearer ") :], self._token
-        )
-        if ok:
+        if bearer_matches(headers.get(b"authorization"), self._token):
             await self.app(scope, receive, send)
             return
         if scope["type"] == "websocket":
@@ -59,8 +52,8 @@ def build_http_app(server: Server[Any], token: str, port: int) -> ASGIApp:
     """
     security = TransportSecuritySettings(
         enable_dns_rebinding_protection=True,
-        allowed_hosts=[f"{name}:{port}" for name in LOCAL_NAMES],
-        allowed_origins=allowed_origins(port),
+        allowed_hosts=allowed_hosts(port),
+        allowed_origins=sorted(allowed_origins(port)),
     )
     inner = server.streamable_http_app(
         streamable_http_path=MCP_PATH, transport_security=security, host=LOOPBACK_HOST
@@ -68,7 +61,33 @@ def build_http_app(server: Server[Any], token: str, port: int) -> ASGIApp:
     return TokenMiddleware(inner, token)
 
 
-def run_http(server: Server[Any], token: str, port: int) -> None:
-    """Serve MCP over HTTP on 127.0.0.1:`port` until interrupted."""
-    app = build_http_app(server, token, port)
-    uvicorn.run(app, host=LOOPBACK_HOST, port=port, log_level="warning")
+def bind_loopback(port: int) -> socket.socket:
+    """Bind a listening socket on 127.0.0.1:`port`; raises OSError when it is taken."""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        sock.bind((LOOPBACK_HOST, port))
+        sock.listen()
+    except OSError:
+        sock.close()
+        raise
+    return sock
+
+
+def run_http(
+    server: Server[Any], token: str, port: int, on_bound: Callable[[], None] | None = None
+) -> None:
+    """Serve MCP over HTTP on 127.0.0.1:`port` until interrupted.
+
+    The port is bound first and `on_bound` runs only then, so a token file is never published for
+    a server that failed to start.
+    """
+    sock = bind_loopback(port)
+    try:
+        if on_bound is not None:
+            on_bound()
+        config = uvicorn.Config(
+            build_http_app(server, token, port), host=LOOPBACK_HOST, port=port, log_level="warning"
+        )
+        uvicorn.Server(config).run(sockets=[sock])
+    finally:
+        sock.close()

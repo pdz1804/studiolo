@@ -4,6 +4,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 
+from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.library import (
     IdInput,
     NoteCreateInput,
@@ -113,7 +114,11 @@ def register(registry: ActionRegistry) -> None:
     )  # fmt: skip
     def notes_get(ctx: ActionContext, data: IdInput) -> NoteDetail:
         """Open one note with all its fields, source, linked tasks and history."""
-        return note_detail(ctx, data.id)
+        detail = note_detail(ctx, data.id)
+        if detail.deleted_at is not None and ctx.caller.outside_principal:
+            # Agents and MCP clients only ever see live notes; the owner may open the trash.
+            raise AppError(ErrorCode.NOT_FOUND, "note not found")
+        return detail
 
     @registry.action(
         name="library.notes.create", input=NoteCreateInput, output=NoteDetail,
@@ -121,9 +126,13 @@ def register(registry: ActionRegistry) -> None:
     )  # fmt: skip
     def notes_create(ctx: ActionContext, data: NoteCreateInput) -> NoteDetail:
         """Write a new accepted note into the vault."""
+        # Who wrote it is the caller, never a literal: an approved MCP note keeps author "mcp" and
+        # stays untrusted for later agents even after the owner approved the write.
+        author = ctx.caller.actor if ctx.caller.outside_principal else "user"
         rec = store.write_note(
-            ctx, title=data.title.strip(), body=data.body, tags=data.tags,
-            author="user", collection_id=data.collection_id, extra={"author": "user"},
+            ctx, title=data.title.strip(), body=data.body, tags=data.tags, author=author,
+            collection_id=data.collection_id, extra={"author": author},
+            tainted=ctx.caller.outside_principal or ctx.caller.tainted,
         )  # fmt: skip
         return note_detail(ctx, rec.id, (rec, data.body))
 

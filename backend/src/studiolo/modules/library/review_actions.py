@@ -104,7 +104,7 @@ def register(registry: ActionRegistry) -> None:
                 "s": None if snapshot_id is None else str(snapshot_id),
                 "r": None if run_id is None else str(run_id), "a": author,
                 # The invoke path says whether untrusted content influenced this call.
-                "x": int(ctx.caller.tainted), "c": utc_now_iso(),
+                "x": int(ctx.caller.tainted or ctx.caller.outside_principal), "c": utc_now_iso(),
             },
         )  # fmt: skip
         ctx.emit("review.drafted", {"id": str(review_id), "title": data.title.strip()})

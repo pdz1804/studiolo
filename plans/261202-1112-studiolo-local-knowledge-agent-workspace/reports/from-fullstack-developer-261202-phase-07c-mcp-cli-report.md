@@ -28,3 +28,15 @@ ruff format/check, pyright (0 errors), lint-imports kept. pytest: see final stat
 - `note add --title "  "` (whitespace) succeeds today: library validation quirk, not changed.
 - stdio subprocess test costs ~16 s (cold imports).
 - HTTP e2e over a real socket is not tested; guards are tested through ASGI with the session manager running.
+
+## Review fixes
+Merged `main` first (clean, no conflicts).
+
+- **H1** Gate by surface: `OUTSIDE_SURFACES = {AGENT, MCP}` in `contracts/permissions.py`, `CallerContext.outside_principal`, and `needs_approval` uses `outside_principal or tainted`. MCP caller is now `tainted=False`. `library.notes.create` records `author = caller actor` for outside principals (humans stay `"user"`) and stores `tainted = outside_principal or tainted`. ADR 0007 gets one paragraph. One extra one-expression change outside the surface tuples: `library.draft` stores `tainted = tainted or outside_principal` so MCP drafts stay untrusted.
+- **M1** `library.notes.get` raises NOT_FOUND for trashed notes when the caller is an outside principal (the `studiolo://note/` resource goes through it); human surfaces unchanged.
+- **M2** `capture.get` already had `untrusted`. To avoid an OpenAPI/frontend-client drift (backend-only lane) the flag is surfaced at the MCP layer: any result with `tainted`/`untrusted` true gets an "Untrusted content" text block first, and tainted note resources get a leading notice. No contract field added.
+- **M3** New `kernel/transport_security.py` (`new_token`, `write_token_file`, `allowed_origins`, `allowed_hosts`, case-insensitive `bearer_matches`). `api/security.py`, `mcp/http.py` and `cli/commands.py` use it (api.security re-exports for existing imports). Layer contracts kept.
+- **M4** Token file is `mcp-<port>.token`, written by an `on_bound` callback after the socket is bound, removed on exit only if its content is still our token.
+- **M5** `library.draft` already derives `run_id`/`snapshot_id` from context and refuses a mismatching client claim, now for MCP too (it was in the shared surface set); test added.
+- **L1** `build_server` raises if an exposed action name is not a valid MCP tool name (test). **L4** private-IP `capture.submit` over MCP is held, then fails with "that address is not allowed" after approval (test). **L5** documented in `docs/mcp.md`. **L6** phantom board test replaced by `@pytest.mark.needs_board` + `@pytest.mark.skip(reason=...)`; marker registered in `pyproject.toml` (controller removes the skip after Board merge).
+- Tests added: untainted MCP write held, approved note keeps author=mcp + tainted, trashed-note refusal (tool, resource, agent), untrusted notice, draft forged snapshot, bearer edge cases (no token, no scheme, lowercase scheme), port-taken publishes no token, per-port token file removal.

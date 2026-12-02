@@ -99,3 +99,20 @@ def test_mcp_over_stdio_serves_tools_from_a_real_process(isolated_home: Path) ->
     names, structured = anyio.run(main)
     assert "search.query" in names
     assert structured["status"] == "approval_required"
+
+
+def test_mcp_token_files_are_per_port_and_removed_only_when_ours(isolated_home: Path) -> None:
+    from studiolo.cli.commands import _remove_if_ours, mcp_token_path
+
+    home = StudioloHome(isolated_home)
+    assert mcp_token_path(home, 8765) != mcp_token_path(home, 8766)
+    assert mcp_token_path(home, 8765).name == "mcp-8765.token"
+    path = mcp_token_path(home, 8765)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("someone-elses", encoding="utf-8")
+    _remove_if_ours(path, "mine")
+    assert path.exists()  # another launch replaced it: leave it alone
+    path.write_text("mine", encoding="utf-8")
+    _remove_if_ours(path, "mine")
+    assert not path.exists()
+    _remove_if_ours(path, "mine")  # already gone: no error

@@ -7,6 +7,7 @@ kernel's invoke path, so notes reach the vault only via the write service.
 import contextlib
 import json
 from collections.abc import Generator
+from pathlib import Path
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -15,7 +16,6 @@ import typer
 from pydantic import BaseModel
 
 from studiolo.api.app import default_registry
-from studiolo.api.security import new_token, write_token_file
 from studiolo.contracts.approvals import ApprovalDecideOutput, ApprovalsListOutput
 from studiolo.contracts.errors import AppError
 from studiolo.contracts.library import (
@@ -26,11 +26,11 @@ from studiolo.contracts.library import (
 )
 from studiolo.contracts.permissions import Surface
 from studiolo.kernel import CallerContext, Kernel, invoke
+from studiolo.kernel.transport_security import new_token, write_token_file
 from studiolo.mcp import build_server, run_http, run_stdio
 from studiolo.storage.paths import StudioloHome
 
 JsonOption = Annotated[bool, typer.Option("--json", help="Print machine-readable JSON.")]
-MCP_TOKEN_FILE = "mcp.token"
 DEFAULT_MCP_PORT = 8765
 
 note_app = typer.Typer(help="Add, list and search notes.", no_args_is_help=True)
@@ -195,15 +195,33 @@ def mcp_command(
             anyio.run(run_stdio, server)
             return
         token = new_token()
-        token_path = home.root / MCP_TOKEN_FILE
-        write_token_file(token_path, token)
-        typer.echo(
-            f"MCP on http://127.0.0.1:{port}/mcp  (send 'Authorization: Bearer <token>'; "
-            f"token in {token_path})",
-            err=True,
-        )
+        token_path = mcp_token_path(home, port)
+
+        def publish() -> None:
+            # Runs once the port is bound, so a failed start never leaves a token behind.
+            write_token_file(token_path, token)
+            typer.echo(
+                f"MCP on http://127.0.0.1:{port}/mcp  (send 'Authorization: Bearer <token>'; "
+                f"token in {token_path})",
+                err=True,
+            )
+
         try:
-            run_http(server, token, port)
+            run_http(server, token, port, publish)
+        except OSError as exc:
+            typer.echo(f"cannot listen on 127.0.0.1:{port}: {exc}", err=True)
+            raise typer.Exit(1) from exc
         finally:
-            with contextlib.suppress(OSError):
-                token_path.unlink()
+            _remove_if_ours(token_path, token)
+
+
+def mcp_token_path(home: StudioloHome, port: int) -> Path:
+    """Token file for one MCP HTTP port, so two servers never overwrite each other's token."""
+    return home.root / f"mcp-{port}.token"
+
+
+def _remove_if_ours(path: Path, token: str) -> None:
+    """Delete the token file only when it still holds this launch's token."""
+    with contextlib.suppress(OSError):
+        if path.read_text(encoding="utf-8") == token:
+            path.unlink()

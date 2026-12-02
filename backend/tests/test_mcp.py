@@ -1,7 +1,9 @@
 """The MCP server: tools from the registry, gated writes, resources and the HTTP guards."""
 
+import socket
 from collections.abc import Awaitable, Callable
 from typing import Any
+from uuid import UUID
 
 import anyio
 import httpx
@@ -10,9 +12,14 @@ from mcp import Client
 from mcp.server.lowlevel import Server
 from tests.lib_helpers import call, dump
 
-from studiolo.contracts.permissions import Surface
-from studiolo.kernel import CallerContext, Kernel, invoke
-from studiolo.mcp import build_http_app, build_server
+from studiolo.contracts.errors import AppError, ErrorCode
+from studiolo.contracts.library import Empty
+from studiolo.contracts.permissions import Permission, Surface
+from studiolo.kernel import ActionContext, CallerContext, Kernel, invoke
+from studiolo.kernel.transport_security import bearer_matches
+from studiolo.mcp import build_http_app, build_server, run_http
+from studiolo.modules.capture.fetch import HttpFetcher
+from studiolo.modules.capture.pipeline import CapturePipeline
 
 NOTE_ARGS = {"title": "Phở bò", "body": "Nước dùng ninh xương trong tám tiếng."}
 
@@ -73,7 +80,7 @@ def test_search_returns_data_and_a_write_waits_for_approval(kernel: Kernel) -> N
     approval_id = held.structured_content["approval_id"]
     pending = dump(call(kernel, "approvals.list", {"status": "pending"}))["approvals"]
     assert [(a["id"], a["actor"], a["surface"], a["tainted"]) for a in pending] == [
-        (approval_id, "mcp", "mcp", True)
+        (approval_id, "mcp", "mcp", False)
     ]
     decided = decide(kernel, approval_id, "approve")
     assert decided["status"] == "approved"
@@ -90,15 +97,6 @@ def test_a_rejected_write_never_reaches_the_vault(kernel: Kernel) -> None:
     assert decide(kernel, held.structured_content["approval_id"], "deny")["status"] == "denied"
     assert call(kernel, "library.notes.list").total == 0
     assert list(kernel.home.vault_dir.rglob("*.md")) == []
-
-
-def test_tainted_writes_wait_even_when_the_surface_is_trusted(kernel: Kernel) -> None:
-    """The gate is the kernel's: a tainted caller never executes, whatever transport it used."""
-    caller = CallerContext(surface=Surface.MCP, actor="mcp", tainted=True)
-    result = invoke(kernel, "library.notes.create", NOTE_ARGS, caller)
-    assert result.approval is not None
-    assert result.output is None
-    assert call(kernel, "library.notes.list").total == 0
 
 
 def test_errors_come_back_as_tool_errors(kernel: Kernel) -> None:
@@ -131,35 +129,153 @@ def test_notes_are_readable_resources(kernel: Kernel) -> None:
     assert "Than hoa." in read.contents[0].text
 
 
-def test_board_cards_are_gated_and_movable_once_board_actions_exist(kernel: Kernel) -> None:
+def test_an_untainted_mcp_write_is_still_held(kernel: Kernel) -> None:
+    """The gate keys on the surface: an outside principal waits even without a taint stamp."""
+    caller = CallerContext(surface=Surface.MCP, actor="mcp", tainted=False)
+    result = invoke(kernel, "library.notes.create", NOTE_ARGS, caller)
+    assert result.approval is not None
+    assert result.output is None
+    assert call(kernel, "library.notes.list").total == 0
+
+
+def test_an_approved_mcp_note_keeps_its_author_and_is_untrusted(kernel: Kernel) -> None:
+    held = run_with_client(kernel, lambda c: c.call_tool("library.notes.create", NOTE_ARGS))
+    result = decide(kernel, held.structured_content["approval_id"], "approve")["result"]
+    note = call(kernel, "library.notes.get", {"id": result["id"]})
+    assert note.author == "mcp"
+    assert note.tainted is True
+    text = next(kernel.home.vault_dir.rglob("*.md")).read_text(encoding="utf-8")
+    assert "author: mcp" in text
+    assert "tainted: true" in text
+    # A human-written note stays trusted and is still credited to the user.
+    mine = call(kernel, "library.notes.create", {"title": "Của tôi"})
+    assert (mine.author, mine.tainted) == ("user", False)
+
+
+def test_outside_principals_cannot_open_trashed_notes(kernel: Kernel) -> None:
+    note = call(kernel, "library.notes.create", {"title": "Bỏ đi", "body": "x"})
+    call(kernel, "library.notes.delete", {"id": str(note.id)})
+    assert call(kernel, "library.notes.get", {"id": str(note.id)}).deleted_at is not None
+
+    async def scenario(client: Client) -> tuple[Any, Any]:
+        tool = await client.call_tool("library.notes.get", {"id": str(note.id)})
+        try:
+            await client.read_resource(f"studiolo://note/{note.id}")
+        except Exception as exc:  # the SDK surfaces handler errors as MCP errors
+            return tool, exc
+        return tool, None
+
+    tool, resource_error = run_with_client(kernel, scenario)
+    assert tool.is_error and "not_found" in tool.content[0].text
+    assert resource_error is not None
+    agent = CallerContext(surface=Surface.AGENT, actor="agent:x")
+    with pytest.raises(AppError) as err:
+        invoke(kernel, "library.notes.get", {"id": str(note.id)}, agent)
+    assert err.value.code is ErrorCode.NOT_FOUND
+
+
+def test_untrusted_content_is_flagged_for_the_client(kernel: Kernel) -> None:
+    held = run_with_client(kernel, lambda c: c.call_tool("library.notes.create", NOTE_ARGS))
+    result = decide(kernel, held.structured_content["approval_id"], "approve")["result"]
+
+    async def scenario(client: Client) -> tuple[Any, Any]:
+        tool = await client.call_tool("library.notes.get", {"id": result["id"]})
+        read = await client.read_resource(f"studiolo://note/{result['id']}")
+        return tool, read
+
+    tool, read = run_with_client(kernel, scenario)
+    assert "Untrusted content" in tool.content[0].text
+    assert tool.structured_content["tainted"] is True
+    assert "Untrusted content" in read.contents[0].text
+
+
+def test_mcp_draft_ignores_a_foreign_snapshot_and_is_marked_untrusted(kernel: Kernel) -> None:
+    async def scenario(client: Client) -> tuple[Any, Any]:
+        forged = await client.call_tool(
+            "library.draft",
+            {"title": "t", "body": "b", "snapshot_id": "00000000-0000-0000-0000-000000000001"},
+        )
+        ok = await client.call_tool("library.draft", {"title": "Bản nháp", "body": "b"})
+        return forged, ok
+
+    forged, ok = run_with_client(kernel, scenario)
+    assert forged.is_error and "snapshot_id does not match" in forged.content[0].text
+    assert ok.is_error is False
+    items = dump(call(kernel, "library.review.list"))["items"]
+    assert [(i["title"], i["tainted"], i["author"]) for i in items] == [("Bản nháp", True, "mcp")]
+
+
+def test_a_private_ip_capture_over_mcp_is_held_then_refused_by_the_fetcher(
+    kernel: Kernel,
+) -> None:
+    url = "http://10.0.0.5/admin"
+    held = run_with_client(kernel, lambda c: c.call_tool("capture.submit", {"url": url}))
+    assert held.structured_content["status"] == "approval_required"
+    assert dump(call(kernel, "approvals.list", {"status": "pending"}))["approvals"]
+    queued = decide(kernel, held.structured_content["approval_id"], "approve")["result"]
+    status = CapturePipeline(kernel, HttpFetcher()).process(UUID(queued["snapshot_id"]))
+    assert status.status == "failed"
+    assert status.error is not None and "address is not allowed" in status.error
+
+
+def test_tool_names_must_be_valid_mcp_names(kernel: Kernel) -> None:
+    @kernel.registry.action(
+        name="bad name!",
+        input=Empty,
+        output=Empty,
+        permission=Permission.READ,
+        surfaces=frozenset({Surface.MCP}),
+    )
+    def bad(ctx: ActionContext, data: Empty) -> Empty:
+        """Never exposed."""
+        return data
+
+    with pytest.raises(ValueError, match="not a valid MCP tool name"):
+        build_server(kernel)
+
+
+@pytest.mark.needs_board
+@pytest.mark.skip(reason="enable after the Board merge: expose board create/move on mcp")
+def test_board_cards_are_gated_and_movable_over_mcp(kernel: Kernel) -> None:
     names = {s.name for s in kernel.registry.for_surface(Surface.MCP)}
-    create = next((n for n in sorted(names) if "board" in n and "create" in n), None)
-    move = next((n for n in sorted(names) if "board" in n and "move" in n), None)
-    if create is None or move is None:
-        pytest.skip("board actions are not registered on the mcp surface yet")
-
-    async def scenario(client: Client) -> Any:
-        return await client.call_tool(create, {"title": "Ôn thi"})
-
-    held = run_with_client(kernel, scenario)
+    create = next(n for n in sorted(names) if "board" in n and "create" in n)
+    move = next(n for n in sorted(names) if "board" in n and "move" in n)
+    held = run_with_client(kernel, lambda c: c.call_tool(create, {"title": "Ôn thi"}))
     assert held.structured_content["status"] == "approval_required"
     result = decide(kernel, held.structured_content["approval_id"], "approve")["result"]
-    assert result is not None
     schema = kernel.registry.get(move).input_model.model_json_schema()
     payload: dict[str, Any] = {"id": result["id"]}
     for field in schema.get("required", []):
         if field != "id":
-            spec = schema["properties"][field]
-            payload[field] = (spec.get("enum") or ["todo"])[0]
-
-    async def move_card(client: Client) -> Any:
-        return await client.call_tool(move, payload)
-
-    moved = run_with_client(kernel, move_card)
+            payload[field] = (schema["properties"][field].get("enum") or ["todo"])[0]
+    moved = run_with_client(kernel, lambda c: c.call_tool(move, payload))
     assert moved.structured_content["status"] == "approval_required"
     assert (
         decide(kernel, moved.structured_content["approval_id"], "approve")["status"] == "approved"
     )
+
+
+def test_bearer_matching_is_strict_about_scheme_and_token() -> None:
+    token = b"abc"
+    assert bearer_matches(b"Bearer abc", token)
+    assert bearer_matches(b"bearer abc", token)  # the scheme is case-insensitive
+    assert not bearer_matches(b"Bearer", token)  # no token
+    assert not bearer_matches(b"Bearer ", token)
+    assert not bearer_matches(b"abc", token)  # no scheme
+    assert not bearer_matches(b"Basic abc", token)
+    assert not bearer_matches(b"Bearer abd", token)
+    assert not bearer_matches(None, token)
+
+
+def test_run_http_does_not_publish_a_token_when_the_port_is_taken() -> None:
+    published: list[bool] = []
+    with socket.socket() as taken:
+        taken.bind(("127.0.0.1", 0))
+        taken.listen()
+        port = taken.getsockname()[1]
+        with pytest.raises(OSError):  # noqa: PT011
+            run_http(Server("x"), TOKEN, port, lambda: published.append(True))
+    assert published == []
 
 
 # --- Streamable HTTP guards ------------------------------------------------------------------
@@ -208,3 +324,10 @@ def test_http_rejects_a_foreign_origin_or_host_even_with_the_token(kernel: Kerne
 def test_http_accepts_the_token_from_a_local_origin(kernel: Kernel) -> None:
     headers = {"Authorization": f"Bearer {TOKEN}", "Origin": f"http://localhost:{PORT}"}
     assert post(kernel, headers) == 200
+
+
+def test_http_accepts_a_lowercase_bearer_scheme(kernel: Kernel) -> None:
+    headers = {"Authorization": f"bearer {TOKEN}", "Origin": f"http://localhost:{PORT}"}
+    assert post(kernel, headers) == 200
+    assert post(kernel, {"Authorization": "Bearer"}) == 401
+    assert post(kernel, {"Authorization": TOKEN}) == 401
