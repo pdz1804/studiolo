@@ -149,9 +149,17 @@ try {
     [void](Wait-Until { $script:sidecar = (Get-Sidecars $shell.Id | Select-Object -First 1); $null -ne $script:sidecar } 30)
     $port = Get-Port $sidecar
     [void](Wait-Until { try { (Invoke-Api $port "/api/health").StatusCode -eq 200 } catch { $false } } 60)
+    # Kill only once the window has loaded the SPA: that is after the shell finished starting and
+    # began watching the server. A server that dies during startup is a startup error instead
+    # (the shell stays up and shows it), which the stale-sidecar cases below cover.
+    [void](Wait-Until {
+            $log = Join-Path $dataDir "logs\desktop-sidecar.log"
+            (Test-Path $log) -and ((Get-Content $log -Raw) -match 'GET /assets/\S+\.js HTTP/1\.1" 200')
+        } 30)
     Stop-Process -Id $sidecar.ProcessId -Force
     $shellGone = Wait-Until { -not (Test-Alive $shell.Id) } 15
     Assert $shellGone "when the backend crashes the shell exits"
+    if (-not $shellGone) { Stop-Process -Id $shell.Id -Force -ErrorAction SilentlyContinue; [void]$shell.WaitForExit(10000) }
     Assert ((Read-ShellLog) -match "exited unexpectedly") "the crash was logged"
 
     # --- 6. stale sidecar --------------------------------------------------------------------

@@ -137,6 +137,30 @@ fn open_external(url: &Url) {
     }
 }
 
+/// WebView2 can refuse to start for a moment while the previous instance's browser processes are
+/// still shutting down (a relaunch right after a crash or kill), so creation is retried before the
+/// shell gives up. Every failure is logged.
+fn create_window_with_retry(app: &tauri::App) -> tauri::Result<()> {
+    const ATTEMPTS: u32 = 8;
+    let mut attempt = 1;
+    loop {
+        match create_window(app) {
+            Ok(()) => return Ok(()),
+            Err(error) if attempt < ATTEMPTS => {
+                log_shell_error(&format!(
+                    "window creation failed (attempt {attempt}): {error}"
+                ));
+                attempt += 1;
+                std::thread::sleep(Duration::from_secs(1));
+            }
+            Err(error) => {
+                log_shell_error(&format!("window creation failed, giving up: {error}"));
+                return Err(error);
+            }
+        }
+    }
+}
+
 fn create_window(app: &tauri::App) -> tauri::Result<()> {
     WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("Studiolo")
@@ -223,7 +247,7 @@ fn main() {
         .setup(|app| {
             // Join the kill-on-close job before any child exists.
             job::init().map_err(|e| format!("job object: {e}"))?;
-            create_window(app)?;
+            create_window_with_retry(app)?;
             let handle = app.handle().clone();
             std::thread::spawn(move || start(handle));
             #[cfg(feature = "updater")]
