@@ -189,6 +189,17 @@ def _column_rows(session: Session, column: Column, exclude: UUID | None) -> list
     return [(str(r[0]), str(r[1])) for r in rows]
 
 
+def already_placed(session: Session, task_id: UUID, column: Column, before_id: UUID | None) -> bool:
+    """Say whether the card is in `column` right before `before_id` (or last, with none)."""
+    ids = [r[0] for r in _column_rows(session, column, None)]
+    if str(task_id) not in ids:
+        return False
+    index = ids.index(str(task_id))
+    if before_id is None:
+        return index == len(ids) - 1
+    return index + 1 < len(ids) and ids[index + 1] == str(before_id)
+
+
 def rebalance(session: Session, column: Column) -> None:
     """Re-key every live card of a column to evenly spaced short keys, keeping their order."""
     rows = _column_rows(session, column, None)

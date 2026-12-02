@@ -80,13 +80,24 @@ def load(session: Session, approval_id: UUID) -> tuple[ApprovalRecord, str | Non
 
 
 def list_records(
-    session: Session, status: ApprovalStatus | None, limit: int
+    session: Session,
+    status: ApprovalStatus | None,
+    limit: int,
+    action_prefix: str | None = None,
 ) -> list[ApprovalRecord]:
-    """Approvals, newest first, optionally filtered by status."""
-    where = "WHERE status = :s" if status else ""
+    """Approvals, newest first, optionally filtered by status and by action-name prefix."""
+    clauses: list[str] = []
+    params: dict[str, Any] = {"n": limit}
+    if status:
+        clauses.append("status = :s")
+        params["s"] = status.value
+    if action_prefix:
+        clauses.append("substr(action, 1, length(:p)) = :p")
+        params["p"] = action_prefix
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = session.execute(
         text(f"SELECT {_COLUMNS} FROM approvals {where} ORDER BY created_at DESC, id LIMIT :n"),
-        {"s": status.value if status else None, "n": limit},
+        params,
     ).all()
     return [_record(r) for r in rows]
 

@@ -165,9 +165,11 @@ def _move(ctx: ActionContext, data: TaskMoveInput) -> TaskDetail:
     current = store.detail(ctx.session, data.id)
     if data.before_id == data.id:
         return current  # dropped onto itself
+    if data.column is current.column and store.already_placed(
+        ctx.session, data.id, data.column, data.before_id
+    ):
+        return current  # nothing to do: no key rewrite, no version bump, no event
     key = store.place(ctx.session, data.column, before_id=data.before_id, exclude=data.id)
-    if key == current.order_key and data.column is current.column:
-        return current
     ctx.session.execute(
         text("UPDATE tasks SET col = :c, order_key = :k, updated = :u WHERE id = :i"),
         {"c": data.column.value, "k": key, "u": utc_now_iso(), "i": str(data.id)},
@@ -296,11 +298,23 @@ def register(registry: ActionRegistry) -> None:
         permission=Permission.WRITE, surfaces=HUMAN,
     )  # fmt: skip
     def tasks_restore(ctx: ActionContext, data: TaskIdInput) -> TaskDetail:
-        """Bring a trashed task back at the end of its column."""
+        """Bring a trashed task back to its old place, or the column end if that is taken."""
         task = store.summary(ctx.session, data.id, allow_trashed=True)
         if task.deleted_at is None:
             raise AppError(ErrorCode.CONFLICT, "this task is not in the trash")
-        key = store.place(ctx.session, task.column, exclude=task.id)
+        # Delete leaves the old key on the row; keep the old slot unless a live card took the key.
+        taken = ctx.session.execute(
+            text(
+                "SELECT 1 FROM tasks WHERE col = :c AND order_key = :k AND deleted_at IS NULL "
+                "AND id != :i"
+            ),
+            {"c": task.column.value, "k": task.order_key, "i": str(task.id)},
+        ).first()
+        key = (
+            store.place(ctx.session, task.column, exclude=task.id)
+            if taken is not None
+            else task.order_key
+        )
         ctx.session.execute(
             text("UPDATE tasks SET deleted_at = NULL, order_key = :k, updated = :u WHERE id = :i"),
             {"k": key, "u": utc_now_iso(), "i": str(data.id)},

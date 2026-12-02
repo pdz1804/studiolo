@@ -2,11 +2,15 @@
 
 from datetime import date
 from enum import StrEnum
+from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
-Title = Field(min_length=1, max_length=300)
+# Trimmed first, so a title of spaces is empty and rejected rather than stored blank.
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+Body = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=5000)]
 # Same order of magnitude the Library allows for a note body: one request cannot fill the database.
 MAX_TEXT = 100_000
 
@@ -139,7 +143,7 @@ class TaskForNoteInput(BaseModel):
 class TaskCreateInput(BaseModel):
     """Add a task at the end of a column."""
 
-    title: str = Title
+    title: Name
     description: str = Field(default="", max_length=MAX_TEXT)
     column: Column = Column.INBOX
     priority: Priority = Priority.SHOULD
@@ -154,7 +158,7 @@ class TaskUpdateInput(BaseModel):
 
     id: UUID
     expected_version: int = Field(ge=1)
-    title: str | None = Field(default=None, min_length=1, max_length=300)
+    title: Name | None = None
     description: str | None = Field(default=None, max_length=MAX_TEXT)
     column: Column | None = None
     priority: Priority | None = None
@@ -177,7 +181,7 @@ class ChecklistAddInput(BaseModel):
     """Add a line to the end of the checklist."""
 
     id: UUID
-    text: str = Field(min_length=1, max_length=500)
+    text: Line
 
 
 class ChecklistToggleInput(BaseModel):
@@ -193,7 +197,7 @@ class ChecklistEditInput(BaseModel):
 
     id: UUID
     item_id: UUID
-    text: str = Field(min_length=1, max_length=500)
+    text: Line
 
 
 class ChecklistRemoveInput(BaseModel):
@@ -207,7 +211,7 @@ class CommentAddInput(BaseModel):
     """Comment on a task; the author comes from who is calling, never from the payload."""
 
     id: UUID
-    body: str = Field(min_length=1, max_length=5000)
+    body: Body
 
 
 class NoteLinkInput(BaseModel):

@@ -24,6 +24,9 @@ HUMAN = frozenset({Surface.UI, Surface.CLI})
 def _run_registered(ctx: ActionContext, name: str, task_id: UUID) -> dict[str, object]:
     """Run another module's action by name via the registry (modules never import each other)."""
     spec = ctx.kernel.registry.get(name)
+    # approved=True skips the gate, so only a surface the inner action itself serves may use it.
+    if ctx.caller.surface not in spec.surfaces:
+        raise AppError(ErrorCode.SURFACE_NOT_EXPOSED, f"{name} is not available here")
     result = run_in_uow(
         ctx.kernel,
         ctx.uow,

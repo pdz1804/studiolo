@@ -1671,7 +1671,7 @@
           "board"
         ],
         "summary": "board.tasks.restore",
-        "description": "Bring a trashed task back at the end of its column.",
+        "description": "Bring a trashed task back to its old place, or the column end if that is taken.",
         "operationId": "boardTasksRestore",
         "requestBody": {
           "content": {

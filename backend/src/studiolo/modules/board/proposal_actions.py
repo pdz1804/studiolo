@@ -67,11 +67,7 @@ def register(registry: ActionRegistry) -> None:
     )  # fmt: skip
     def proposals_list(ctx: ActionContext, _: Empty) -> ProposalsOutput:
         """List what agents asked to change on the board and the owner has not decided yet."""
-        pending = approvals.list_records(ctx.session, ApprovalStatus.PENDING, MAX_PENDING)
-        return ProposalsOutput(
-            proposals=[
-                _describe(ctx, record)
-                for record in pending
-                if record.action.startswith(BOARD_PREFIX)
-            ]
+        pending = approvals.list_records(
+            ctx.session, ApprovalStatus.PENDING, MAX_PENDING, action_prefix=BOARD_PREFIX
         )
+        return ProposalsOutput(proposals=[_describe(ctx, record) for record in pending])

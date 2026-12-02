@@ -22,7 +22,7 @@ from studiolo.modules.board.task_actions import link_note
 
 HUMAN = frozenset({Surface.UI, Surface.CLI})
 # An agent can comment on a card (its words wait for approval like every agent write).
-COMMENTERS = frozenset({Surface.UI, Surface.CLI, Surface.AGENT})
+COMMENTERS = frozenset({Surface.UI, Surface.CLI, Surface.AGENT, Surface.MCP})
 
 
 def _item_exists(ctx: ActionContext, task_id: UUID, item_id: UUID) -> None:

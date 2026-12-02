@@ -212,12 +212,63 @@ def test_delete_restore_purge_flow_and_cascade(kernel: Kernel) -> None:
         assert uow.session.execute(text("SELECT COUNT(*) FROM notes")).scalar() == 1
 
 
-def test_restored_task_goes_to_the_end_of_its_column(kernel: Kernel) -> None:
+def test_restored_task_returns_to_its_old_place(kernel: Kernel) -> None:
+    _a, b, c = (make(kernel, t, column="todo") for t in "abc")
+    call(kernel, "board.tasks.delete", {"id": b.id})
+    call(kernel, "board.tasks.restore", {"id": b.id})
+    assert [t.title for t in board(kernel, column="todo")] == ["a", "b", "c"]
+    assert call(kernel, "board.tasks.get", {"id": b.id}).order_key == b.order_key
+    assert c.title == "c"
+
+
+def test_restore_goes_to_the_end_when_its_old_key_was_taken(kernel: Kernel) -> None:
     a = make(kernel, "a", column="todo")
     make(kernel, "b", column="todo")
     call(kernel, "board.tasks.delete", {"id": a.id})
+    taker = make(kernel, "d", column="todo")
+    with kernel.uow() as uow:
+        uow.session.execute(
+            text("UPDATE tasks SET order_key = :k WHERE id = :i"),
+            {"k": a.order_key, "i": str(taker.id)},
+        )
     call(kernel, "board.tasks.restore", {"id": a.id})
-    assert [t.title for t in board(kernel, column="todo")] == ["b", "a"]
+    assert [t.title for t in board(kernel, column="todo")][-1] == "a"
+
+
+def test_blank_titles_and_bodies_are_rejected(kernel: Kernel) -> None:
+    task = make(kernel, "Real")
+    for name, payload in (
+        ("board.tasks.create", {"title": "   "}),
+        ("board.tasks.update", {"id": task.id, "expected_version": 1, "title": "  \t "}),
+        ("board.checklist.add", {"id": task.id, "text": "   "}),
+        ("board.comments.add", {"id": task.id, "body": " \n "}),
+    ):
+        assert error_code(kernel, name, payload) is ErrorCode.INVALID_INPUT
+
+
+def test_a_move_that_changes_nothing_writes_nothing(kernel: Kernel) -> None:
+    a, b, c = (make(kernel, t, column="todo") for t in "abc")
+    before = len(kernel.bus.fetch_after(0))
+    same = call(kernel, "board.tasks.move", {"id": a.id, "column": "todo", "before_id": b.id})
+    last = call(kernel, "board.tasks.move", {"id": c.id, "column": "todo"})
+    assert (same.order_key, last.order_key) == (a.order_key, c.order_key)
+    assert (same.version, len(same.history)) == (1, 1)  # only the "created" entry
+    assert len(kernel.bus.fetch_after(0)) == before  # no task.moved event
+
+
+def test_an_mcp_client_proposes_board_changes_and_the_owner_decides(kernel: Kernel) -> None:
+    mcp = CallerContext(surface=Surface.MCP, actor="mcp")
+    task = make(kernel, "Wait for me", column="todo")
+    for name, payload in (
+        ("board.tasks.create", {"title": "From MCP"}),
+        ("board.tasks.move", {"id": str(task.id), "column": "doing"}),
+        ("board.comments.add", {"id": str(task.id), "body": "hello"}),
+    ):
+        held = invoke(kernel, name, payload, mcp)
+        assert held.approval is not None and held.output is None, name
+    assert [t.title for t in board(kernel)] == ["Wait for me"]
+    assert call(kernel, "board.tasks.get", {"id": task.id}).column == "todo"
+    assert len(call(kernel, "board.proposals.list").proposals) == 3
 
 
 def test_trash_lists_tasks_beside_notes_and_restores_or_purges_them(kernel: Kernel) -> None:
@@ -361,9 +412,9 @@ def test_agent_cannot_reach_human_only_actions(kernel: Kernel) -> None:
         assert err.value.code is ErrorCode.SURFACE_NOT_EXPOSED, name
     mcp = CallerContext(surface=Surface.MCP, actor="mcp:client")
     assert invoke(kernel, "board.tasks.list", {}, mcp).output is not None
-    for name in ("board.tasks.update", "board.comments.add"):
-        with pytest.raises(AppError):
-            invoke(kernel, name, {"id": str(task.id), "body": "x", "expected_version": 1}, mcp)
+    with pytest.raises(AppError) as hidden:
+        invoke(kernel, "board.tasks.update", {"id": str(task.id), "expected_version": 1}, mcp)
+    assert hidden.value.code is ErrorCode.SURFACE_NOT_EXPOSED
 
 
 def test_tainted_caller_always_asks_even_for_a_move(kernel: Kernel) -> None:
