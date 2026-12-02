@@ -74,6 +74,13 @@ Adding a feature means adding a module that registers actions. The UI, agents, M
 - **Distiller.** A pydantic-ai agent bound to the `fast` Model Profile (provider and model from `STUDIOLO_FAST_*`, key from the OS keychain with an env fallback). Its only tool calls `library.draft` through the kernel on the `agent` surface with the taint flag set, under a request and tool-call budget. Runs and steps are saved as they happen (`runs`, `run_steps`); the run is driven with `Agent.iter`, so a step is on disk before the next model call.
 - **Search.** `search.query` fuses FTS5 keyword ranking (diacritics folded) with vector ranking when an embedder is configured (`STUDIOLO_EMBEDDING_MODEL`, optional `embeddings` extra). Chunks store `embedding_model_id`, `dim` and `normalization`; only vectors of the current model are compared. Vectors are filled by the `EmbeddingWorker` after commit (event-driven plus a start-up sweep), never inside a write transaction, so a slow model load cannot block writers. `system.info` reports `search_mode`.
 
+## Board
+
+- **Tables** (migration `0004_board`): `tasks` (ref `T-nnnn` from `board_counter`, `col`, `order_key`, priority, due, owner, `version`, `deleted_at`), `task_checklist`, `task_comments`, `task_notes` (task to note links), and `task_history` (append-only, a trigger refuses updates). Tasks live only in SQLite; there is no vault file.
+- **Events.** Board actions publish `task.created`, `task.updated`, `task.moved`, `task.trashed`, `task.restored` and `task.purged` (payload `id`, `ref`) through the outbox. A move that changes nothing writes nothing and emits nothing.
+- **Order keys.** Each column is ordered by `(order_key, id)`. Keys are fractional strings: a move between two neighbours takes a key strictly between theirs, so only the moved card is written. A key that grows past 16 characters, or neighbours with equal keys, trigger a rebalance of that column to evenly spaced short keys. The id breaks any remaining tie, so the order is always total. Restoring a trashed task reuses its old key when no live card in the column holds it, otherwise it goes to the end.
+- **Approvals.** MCP and agent writes pend for approval like every other gated action; `board.proposals.list` reads them back from the approvals table by the `board.` action prefix.
+- **Known debt.** The Library reads Board tables directly in SQL: `note_actions` joins `task_notes` and `tasks` for a note's linked tasks, and `trash_actions` unions `tasks` into the Trash list. Both should move behind board actions so the modules stay independent.
 ## Streaming path
 
 Chat and run endpoints stream the agent run through Server-Sent Events, frame by frame.

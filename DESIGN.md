@@ -180,7 +180,7 @@ components:
 
 Studiolo is a Vietnamese school notebook you work in. The sky-blue cover is the sidebar, with a white name label ruled like the front of a vở. The pages are white ô-li grid paper (a 24px square grid with a faint 6px sub-grid) and a red margin rule down the left edge of every view. Titles are handwritten (Patrick Hand), as if copied onto the cover and the page head; everything you read or press is a clean sans (Be Vietnam Pro) that carries Vietnamese diacritics well.
 
-Two pens carry all the meaning. Mực tím, the purple ink of a pupil's fountain pen, is your hand: the primary action, the selected item, the active tab, the caret. The teacher's red pen is reserved for what needs you: the review count, approval propositions, overdue, and waiting cards. Because red is scarce it stays loud. The board's column headers borrow the timetable (thời khoá biểu): a pale cover-blue strip with a heavy 2px bottom rule.
+Two pens carry all the meaning. Mực tím, the purple ink of a pupil's fountain pen, is your hand: the primary action, the selected item, the active tab, the caret. The teacher's red pen is reserved for what needs you: the review count, approval propositions, overdue, blocked tasks, and waiting cards. Because red is scarce it stays loud. The board's column headers borrow the timetable (thời khoá biểu): a pale cover-blue strip with a heavy 2px bottom rule.
 
 The system is light only. The owner decided on 2026-12-02 that the app always reads as white paper; the stylesheet declares `color-scheme: light` and has no dark tokens.
 
@@ -220,7 +220,7 @@ A paper-and-ink palette: blue cover, purple ink, red pen, with ok-green and high
 - **Selection** (#ddd3ff): text selection.
 
 ### Named Rules
-**The Red Pen Rule.** Red appears only where the user must act or has been warned: review count, proposition, overdue, waiting card, delete, error. A decorative red is a defect.
+**The Red Pen Rule.** Red appears only where the user must act or has been warned: review count, proposition, overdue, blocked task, waiting card, delete, error. A decorative red is a defect.
 
 **The Own Hand Rule.** Purple ink is what you do or have chosen. Never use it for system status, and never use red for a plain action.
 
@@ -253,7 +253,7 @@ A paper-and-ink palette: blue cover, purple ink, red pen, with ok-green and high
 
 ## Layout
 
-Two columns: a sticky 232px cover sidebar and a main column with a sticky topbar (search button 340px, capture field, "To review" with count), the page, and a credit footer. The Library is three panes (230px rail, list, reader at 72ch) and narrows the rail to 200px at 1180px. The Board is five columns (min 200px, 16px gap). Chat is a 260px thread list plus conversation. The detail panel is fixed at the right, 480px at most.
+Two columns: a sticky 232px cover sidebar and a main column with a sticky topbar (search button 340px, capture field, "To review" with count), the page, and a credit footer. The Library is three panes (230px rail, list, reader at 72ch) and narrows the rail to 200px at 1180px. The Board is six columns (min 200px, 16px gap). Chat is a 260px thread list plus conversation. The detail panel is fixed at the right, 480px at most.
 
 Below 900px the sidebar becomes a horizontal strip, the topbar wraps (search and capture take full rows), the library and chat stack to one column, and board columns become a horizontal scroll of 82vw cards with proximity snap.
 
@@ -288,7 +288,7 @@ White strip with a bottom hairline: a search button (opens the palette, shows `C
 The rail is a transparent column of two-line rows; the pressed row takes the purple wash and deep-purple text, with a red-pen badge for counts that need you. The list holds note rows (leaf, hairline, 8px radius, mono ID and date, 15.5px/650 title, muted snippet); the current row gets a purple 1px ring. The reader is white with a left hairline, handwritten title, meta line, an action bar (Edit, Duplicate, Delete), then tabs: transparent buttons with a 2px purple underline when selected.
 
 ### Board: columns and cards
-Five columns, each with a timetable header (cover-blue wash, 20px handwriting, 2px cover-blue-deep bottom rule, mono count). Cards are leaf, hairline, 8px, 12px padding: mono ID, 650 title, tags, muted meta. Selected: purple ring. Waiting: red-pen border and ring plus a red flag. Dragging is 45% opacity; the drop column gets a 2px dashed purple outline.
+Six columns, each with a timetable header (cover-blue wash, 20px handwriting, 2px cover-blue-deep bottom rule, mono count). Cards are leaf, hairline, 8px, 12px padding: mono ID, 650 title, tags, muted meta. Selected: purple ring. Waiting: red-pen border and ring plus a red flag. Dragging is 45% opacity; the drop column gets a 2px dashed purple outline.
 
 ### Detail panel
 Fixed right sheet, leaf, rule-strong left border, soft shadow, 22px 24px padding, close icon at top right. Handwritten deep-purple title, muted kicker line, a definition grid of fields, steps, comments, history, and the Edit / Duplicate / Delete action bar. Delete asks inline in a red-wash confirm bar.
@@ -315,7 +315,7 @@ Mono 12px tags: must (ink fill), should (tint), could (dashed), draft (highlight
 
 ### Do:
 - **Do** use ink purple for the user's own actions and selections, one primary button per view or panel.
-- **Do** keep the teacher's red pen scarce: review count, propositions, overdue, waiting cards, destructive confirms, errors.
+- **Do** keep the teacher's red pen scarce: review count, propositions, overdue, blocked tasks, waiting cards, destructive confirms, errors.
 - **Do** keep the app light only; tokens are the single source and `color-scheme` stays `light`.
 - **Do** set titles in Patrick Hand, everything else in Be Vietnam Pro, IDs in JetBrains Mono.
 - **Do** test Vietnamese strings with full diacritics on every new surface.

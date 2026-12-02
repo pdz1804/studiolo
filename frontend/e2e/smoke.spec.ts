@@ -18,7 +18,7 @@ test("shell renders and the API reports ok", async ({ page }) => {
 
 test("navigation switches the page", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Board" }).click();
-  await expect(page.getByRole("heading", { name: "Board" })).toBeVisible();
+  await page.getByRole("link", { name: "Chat" }).click();
+  await expect(page.getByRole("heading", { name: "Chat" })).toBeVisible();
   await expect(page.getByText("arrives in a later phase")).toBeVisible();
 });

@@ -1,4 +1,6 @@
 import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
+import { BoardPage } from "../features/board/board-page";
+import { validateBoardSearch } from "../features/board/board-search";
 import { LibraryPage } from "../features/library/library-page";
 import { validateLibrarySearch } from "../features/library/library-search";
 import { SettingsPage } from "../features/settings/settings-page";
@@ -38,6 +40,12 @@ const libraryRoute = createRoute({
   validateSearch: validateLibrarySearch,
   component: LibraryPage,
 });
+const boardRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/board",
+  validateSearch: validateBoardSearch,
+  component: BoardPage,
+});
 const trashRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/trash",
@@ -60,6 +68,7 @@ const laterRoutes = NAV_ITEMS.filter((item) => !item.ready).map((item) =>
 const routeTree = rootRoute.addChildren([
   indexRoute,
   libraryRoute,
+  boardRoute,
   trashRoute,
   settingsRoute,
   ...laterRoutes,

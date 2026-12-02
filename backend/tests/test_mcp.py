@@ -235,12 +235,10 @@ def test_tool_names_must_be_valid_mcp_names(kernel: Kernel) -> None:
         build_server(kernel)
 
 
-@pytest.mark.needs_board
-@pytest.mark.skip(reason="enable after the Board merge: expose board create/move on mcp")
 def test_board_cards_are_gated_and_movable_over_mcp(kernel: Kernel) -> None:
     names = {s.name for s in kernel.registry.for_surface(Surface.MCP)}
-    create = next(n for n in sorted(names) if "board" in n and "create" in n)
-    move = next(n for n in sorted(names) if "board" in n and "move" in n)
+    create, move = "board.tasks.create", "board.tasks.move"
+    assert {create, move} <= names
     held = run_with_client(kernel, lambda c: c.call_tool(create, {"title": "Ôn thi"}))
     assert held.structured_content["status"] == "approval_required"
     result = decide(kernel, held.structured_content["approval_id"], "approve")["result"]

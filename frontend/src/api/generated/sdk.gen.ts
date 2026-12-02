@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, ServerSentEventsResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { ApprovalsDecideData, ApprovalsDecideErrors, ApprovalsDecideResponses, ApprovalsListData, ApprovalsListErrors, ApprovalsListResponses, CaptureDismissData, CaptureDismissErrors, CaptureDismissResponses, CaptureGetData, CaptureGetErrors, CaptureGetResponses, CaptureListData, CaptureListErrors, CaptureListResponses, CaptureRetryData, CaptureRetryErrors, CaptureRetryResponses, CaptureSubmitData, CaptureSubmitErrors, CaptureSubmitResponses, CaptureUndismissData, CaptureUndismissErrors, CaptureUndismissResponses, GetHealthData, GetHealthResponses, LibraryCollectionsCreateData, LibraryCollectionsCreateErrors, LibraryCollectionsCreateResponses, LibraryCollectionsDeleteData, LibraryCollectionsDeleteErrors, LibraryCollectionsDeleteResponses, LibraryCollectionsListData, LibraryCollectionsListErrors, LibraryCollectionsListResponses, LibraryCollectionsRestoreData, LibraryCollectionsRestoreErrors, LibraryCollectionsRestoreResponses, LibraryCollectionsUpdateData, LibraryCollectionsUpdateErrors, LibraryCollectionsUpdateResponses, LibraryNotesCreateData, LibraryNotesCreateErrors, LibraryNotesCreateResponses, LibraryNotesDeleteData, LibraryNotesDeleteErrors, LibraryNotesDeleteResponses, LibraryNotesDuplicateData, LibraryNotesDuplicateErrors, LibraryNotesDuplicateResponses, LibraryNotesGetData, LibraryNotesGetErrors, LibraryNotesGetResponses, LibraryNotesListData, LibraryNotesListErrors, LibraryNotesListResponses, LibraryNotesPurgeData, LibraryNotesPurgeErrors, LibraryNotesPurgeResponses, LibraryNotesRestoreData, LibraryNotesRestoreErrors, LibraryNotesRestoreResponses, LibraryNotesRestoreVersionData, LibraryNotesRestoreVersionErrors, LibraryNotesRestoreVersionResponses, LibraryNotesUpdateData, LibraryNotesUpdateErrors, LibraryNotesUpdateResponses, LibraryReviewAcceptData, LibraryReviewAcceptErrors, LibraryReviewAcceptResponses, LibraryReviewListData, LibraryReviewListErrors, LibraryReviewListResponses, LibraryReviewRejectData, LibraryReviewRejectErrors, LibraryReviewRejectResponses, LibraryTagsListData, LibraryTagsListErrors, LibraryTagsListResponses, LibraryTrashListData, LibraryTrashListErrors, LibraryTrashListResponses, LibraryTrashPurgeData, LibraryTrashPurgeErrors, LibraryTrashPurgeResponses, LibraryTrashRestoreData, LibraryTrashRestoreErrors, LibraryTrashRestoreResponses, RunsGetData, RunsGetErrors, RunsGetResponses, RunsListData, RunsListErrors, RunsListResponses, SearchQueryData, SearchQueryErrors, SearchQueryResponses, StreamEventsData, StreamEventsErrors, StreamEventsResponse, StreamEventsResponses, SystemInfoData, SystemInfoErrors, SystemInfoResponses, VaultReindexData, VaultReindexErrors, VaultReindexResponses } from './types.gen';
+import type { ApprovalsDecideData, ApprovalsDecideErrors, ApprovalsDecideResponses, ApprovalsListData, ApprovalsListErrors, ApprovalsListResponses, BoardChecklistAddData, BoardChecklistAddErrors, BoardChecklistAddResponses, BoardChecklistEditData, BoardChecklistEditErrors, BoardChecklistEditResponses, BoardChecklistRemoveData, BoardChecklistRemoveErrors, BoardChecklistRemoveResponses, BoardChecklistToggleData, BoardChecklistToggleErrors, BoardChecklistToggleResponses, BoardCommentsAddData, BoardCommentsAddErrors, BoardCommentsAddResponses, BoardNotesLinkData, BoardNotesLinkErrors, BoardNotesLinkResponses, BoardNotesUnlinkData, BoardNotesUnlinkErrors, BoardNotesUnlinkResponses, BoardProposalsListData, BoardProposalsListErrors, BoardProposalsListResponses, BoardTasksCreateData, BoardTasksCreateErrors, BoardTasksCreateResponses, BoardTasksDeleteData, BoardTasksDeleteErrors, BoardTasksDeleteResponses, BoardTasksDuplicateData, BoardTasksDuplicateErrors, BoardTasksDuplicateResponses, BoardTasksForNoteData, BoardTasksForNoteErrors, BoardTasksForNoteResponses, BoardTasksGetData, BoardTasksGetErrors, BoardTasksGetResponses, BoardTasksListData, BoardTasksListErrors, BoardTasksListResponses, BoardTasksMoveData, BoardTasksMoveErrors, BoardTasksMoveResponses, BoardTasksPurgeData, BoardTasksPurgeErrors, BoardTasksPurgeResponses, BoardTasksRestoreData, BoardTasksRestoreErrors, BoardTasksRestoreResponses, BoardTasksUpdateData, BoardTasksUpdateErrors, BoardTasksUpdateResponses, CaptureDismissData, CaptureDismissErrors, CaptureDismissResponses, CaptureGetData, CaptureGetErrors, CaptureGetResponses, CaptureListData, CaptureListErrors, CaptureListResponses, CaptureRetryData, CaptureRetryErrors, CaptureRetryResponses, CaptureSubmitData, CaptureSubmitErrors, CaptureSubmitResponses, CaptureUndismissData, CaptureUndismissErrors, CaptureUndismissResponses, GetHealthData, GetHealthResponses, LibraryCollectionsCreateData, LibraryCollectionsCreateErrors, LibraryCollectionsCreateResponses, LibraryCollectionsDeleteData, LibraryCollectionsDeleteErrors, LibraryCollectionsDeleteResponses, LibraryCollectionsListData, LibraryCollectionsListErrors, LibraryCollectionsListResponses, LibraryCollectionsRestoreData, LibraryCollectionsRestoreErrors, LibraryCollectionsRestoreResponses, LibraryCollectionsUpdateData, LibraryCollectionsUpdateErrors, LibraryCollectionsUpdateResponses, LibraryNotesCreateData, LibraryNotesCreateErrors, LibraryNotesCreateResponses, LibraryNotesDeleteData, LibraryNotesDeleteErrors, LibraryNotesDeleteResponses, LibraryNotesDuplicateData, LibraryNotesDuplicateErrors, LibraryNotesDuplicateResponses, LibraryNotesGetData, LibraryNotesGetErrors, LibraryNotesGetResponses, LibraryNotesListData, LibraryNotesListErrors, LibraryNotesListResponses, LibraryNotesPurgeData, LibraryNotesPurgeErrors, LibraryNotesPurgeResponses, LibraryNotesRestoreData, LibraryNotesRestoreErrors, LibraryNotesRestoreResponses, LibraryNotesRestoreVersionData, LibraryNotesRestoreVersionErrors, LibraryNotesRestoreVersionResponses, LibraryNotesUpdateData, LibraryNotesUpdateErrors, LibraryNotesUpdateResponses, LibraryReviewAcceptData, LibraryReviewAcceptErrors, LibraryReviewAcceptResponses, LibraryReviewListData, LibraryReviewListErrors, LibraryReviewListResponses, LibraryReviewRejectData, LibraryReviewRejectErrors, LibraryReviewRejectResponses, LibraryTagsListData, LibraryTagsListErrors, LibraryTagsListResponses, LibraryTrashListData, LibraryTrashListErrors, LibraryTrashListResponses, LibraryTrashPurgeData, LibraryTrashPurgeErrors, LibraryTrashPurgeResponses, LibraryTrashRestoreData, LibraryTrashRestoreErrors, LibraryTrashRestoreResponses, RunsGetData, RunsGetErrors, RunsGetResponses, RunsListData, RunsListErrors, RunsListResponses, SearchQueryData, SearchQueryErrors, SearchQueryResponses, StreamEventsData, StreamEventsErrors, StreamEventsResponse, StreamEventsResponses, SystemInfoData, SystemInfoErrors, SystemInfoResponses, VaultReindexData, VaultReindexErrors, VaultReindexResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -56,6 +56,258 @@ export const approvalsDecide = <ThrowOnError extends boolean = false>(options: O
  */
 export const approvalsList = <ThrowOnError extends boolean = false>(options: Options<ApprovalsListData, ThrowOnError>): RequestResult<ApprovalsListResponses, ApprovalsListErrors, ThrowOnError> => (options.client ?? client).post<ApprovalsListResponses, ApprovalsListErrors, ThrowOnError>({
     url: '/api/actions/approvals.list',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * board.checklist.add
+ *
+ * Add a line to the end of a task's checklist.
+ */
+export const boardChecklistAdd = <ThrowOnError extends boolean = false>(options: Options<BoardChecklistAddData, ThrowOnError>): RequestResult<BoardChecklistAddResponses, BoardChecklistAddErrors, ThrowOnError> => (options.client ?? client).post<BoardChecklistAddResponses, BoardChecklistAddErrors, ThrowOnError>({
+    url: '/api/actions/board.checklist.add',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * board.checklist.edit
+ *
+ * Reword a checklist line.
+ */
+export const boardChecklistEdit = <ThrowOnError extends boolean = false>(options: Options<BoardChecklistEditData, ThrowOnError>): RequestResult<BoardChecklistEditResponses, BoardChecklistEditErrors, ThrowOnError> => (options.client ?? client).post<BoardChecklistEditResponses, BoardChecklistEditErrors, ThrowOnError>({
+    url: '/api/actions/board.checklist.edit',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * board.checklist.remove
+ *
+ * Delete a checklist line.
+ */
+export const boardChecklistRemove = <ThrowOnError extends boolean = false>(options: Options<BoardChecklistRemoveData, ThrowOnError>): RequestResult<BoardChecklistRemoveResponses, BoardChecklistRemoveErrors, ThrowOnError> => (options.client ?? client).post<BoardChecklistRemoveResponses, BoardChecklistRemoveErrors, ThrowOnError>({
+    url: '/api/actions/board.checklist.remove',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * board.checklist.toggle
+ *
+ * Tick or untick a checklist line.
+ */
+export const boardChecklistToggle = <ThrowOnError extends boolean = false>(options: Options<BoardChecklistToggleData, ThrowOnError>): RequestResult<BoardChecklistToggleResponses, BoardChecklistToggleErrors, ThrowOnError> => (options.client ?? client).post<BoardChecklistToggleResponses, BoardChecklistToggleErrors, ThrowOnError>({
+    url: '/api/actions/board.checklist.toggle',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * board.comments.add
+ *
+ * Comment on a task; the author is whoever is calling (`user` or `agent:<name>`).
+ */
+export const boardCommentsAdd = <ThrowOnError extends boolean = false>(options: Options<BoardCommentsAddData, ThrowOnError>): RequestResult<BoardCommentsAddResponses, BoardCommentsAddErrors, ThrowOnError> => (options.client ?? client).post<BoardCommentsAddResponses, BoardCommentsAddErrors, ThrowOnError>({
+    url: '/api/actions/board.comments.add',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * board.notes.link
+ *
+ * Link a task to a note, so the task keeps the reason it exists.
+ */
+export const boardNotesLink = <ThrowOnError extends boolean = false>(options: Options<BoardNotesLinkData, ThrowOnError>): RequestResult<BoardNotesLinkResponses, BoardNotesLinkErrors, ThrowOnError> => (options.client ?? client).post<BoardNotesLinkResponses, BoardNotesLinkErrors, ThrowOnError>({
+    url: '/api/actions/board.notes.link',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * board.notes.unlink
+ *
+ * Remove the link between a task and a note.
+ */
+export const boardNotesUnlink = <ThrowOnError extends boolean = false>(options: Options<BoardNotesUnlinkData, ThrowOnError>): RequestResult<BoardNotesUnlinkResponses, BoardNotesUnlinkErrors, ThrowOnError> => (options.client ?? client).post<BoardNotesUnlinkResponses, BoardNotesUnlinkErrors, ThrowOnError>({
+    url: '/api/actions/board.notes.unlink',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * board.proposals.list
+ *
+ * List what agents asked to change on the board and the owner has not decided yet.
+ */
+export const boardProposalsList = <ThrowOnError extends boolean = false>(options: Options<BoardProposalsListData, ThrowOnError>): RequestResult<BoardProposalsListResponses, BoardProposalsListErrors, ThrowOnError> => (options.client ?? client).post<BoardProposalsListResponses, BoardProposalsListErrors, ThrowOnError>({
+    url: '/api/actions/board.proposals.list',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * board.tasks.create
+ *
+ * Add a task at the end of a column (an agent's request waits for approval).
+ */
+export const boardTasksCreate = <ThrowOnError extends boolean = false>(options: Options<BoardTasksCreateData, ThrowOnError>): RequestResult<BoardTasksCreateResponses, BoardTasksCreateErrors, ThrowOnError> => (options.client ?? client).post<BoardTasksCreateResponses, BoardTasksCreateErrors, ThrowOnError>({
+    url: '/api/actions/board.tasks.create',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * board.tasks.delete
+ *
+ * Move a task to Trash; restore brings it back.
+ */
+export const boardTasksDelete = <ThrowOnError extends boolean = false>(options: Options<BoardTasksDeleteData, ThrowOnError>): RequestResult<BoardTasksDeleteResponses, BoardTasksDeleteErrors, ThrowOnError> => (options.client ?? client).post<BoardTasksDeleteResponses, BoardTasksDeleteErrors, ThrowOnError>({
+    url: '/api/actions/board.tasks.delete',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * board.tasks.duplicate
+ *
+ * Copy a task (checklist unticked, same notes) right after the original.
+ */
+export const boardTasksDuplicate = <ThrowOnError extends boolean = false>(options: Options<BoardTasksDuplicateData, ThrowOnError>): RequestResult<BoardTasksDuplicateResponses, BoardTasksDuplicateErrors, ThrowOnError> => (options.client ?? client).post<BoardTasksDuplicateResponses, BoardTasksDuplicateErrors, ThrowOnError>({
+    url: '/api/actions/board.tasks.duplicate',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * board.tasks.for_note
+ *
+ * List the live tasks that use a note.
+ */
+export const boardTasksForNote = <ThrowOnError extends boolean = false>(options: Options<BoardTasksForNoteData, ThrowOnError>): RequestResult<BoardTasksForNoteResponses, BoardTasksForNoteErrors, ThrowOnError> => (options.client ?? client).post<BoardTasksForNoteResponses, BoardTasksForNoteErrors, ThrowOnError>({
+    url: '/api/actions/board.tasks.for_note',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * board.tasks.get
+ *
+ * Open one task with its checklist, linked notes, comments and history.
+ */
+export const boardTasksGet = <ThrowOnError extends boolean = false>(options: Options<BoardTasksGetData, ThrowOnError>): RequestResult<BoardTasksGetResponses, BoardTasksGetErrors, ThrowOnError> => (options.client ?? client).post<BoardTasksGetResponses, BoardTasksGetErrors, ThrowOnError>({
+    url: '/api/actions/board.tasks.get',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * board.tasks.list
+ *
+ * List live tasks in board order, filtered by column, priority, owner and text.
+ */
+export const boardTasksList = <ThrowOnError extends boolean = false>(options: Options<BoardTasksListData, ThrowOnError>): RequestResult<BoardTasksListResponses, BoardTasksListErrors, ThrowOnError> => (options.client ?? client).post<BoardTasksListResponses, BoardTasksListErrors, ThrowOnError>({
+    url: '/api/actions/board.tasks.list',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * board.tasks.move
+ *
+ * Move a task to a column, before another card or at the end (an agent's waits).
+ */
+export const boardTasksMove = <ThrowOnError extends boolean = false>(options: Options<BoardTasksMoveData, ThrowOnError>): RequestResult<BoardTasksMoveResponses, BoardTasksMoveErrors, ThrowOnError> => (options.client ?? client).post<BoardTasksMoveResponses, BoardTasksMoveErrors, ThrowOnError>({
+    url: '/api/actions/board.tasks.move',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * board.tasks.purge
+ *
+ * Delete a trashed task forever (checklist, comments, links and history go with it).
+ */
+export const boardTasksPurge = <ThrowOnError extends boolean = false>(options: Options<BoardTasksPurgeData, ThrowOnError>): RequestResult<BoardTasksPurgeResponses, BoardTasksPurgeErrors, ThrowOnError> => (options.client ?? client).post<BoardTasksPurgeResponses, BoardTasksPurgeErrors, ThrowOnError>({
+    url: '/api/actions/board.tasks.purge',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * board.tasks.restore
+ *
+ * Bring a trashed task back to its old place, or the column end if that is taken.
+ */
+export const boardTasksRestore = <ThrowOnError extends boolean = false>(options: Options<BoardTasksRestoreData, ThrowOnError>): RequestResult<BoardTasksRestoreResponses, BoardTasksRestoreErrors, ThrowOnError> => (options.client ?? client).post<BoardTasksRestoreResponses, BoardTasksRestoreErrors, ThrowOnError>({
+    url: '/api/actions/board.tasks.restore',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * board.tasks.update
+ *
+ * Edit a task; refused with CONFLICT when `expected_version` is stale.
+ */
+export const boardTasksUpdate = <ThrowOnError extends boolean = false>(options: Options<BoardTasksUpdateData, ThrowOnError>): RequestResult<BoardTasksUpdateResponses, BoardTasksUpdateErrors, ThrowOnError> => (options.client ?? client).post<BoardTasksUpdateResponses, BoardTasksUpdateErrors, ThrowOnError>({
+    url: '/api/actions/board.tasks.update',
     ...options,
     headers: {
         'Content-Type': 'application/json',
@@ -405,7 +657,7 @@ export const libraryTagsList = <ThrowOnError extends boolean = false>(options: O
 /**
  * library.trash.list
  *
- * List trashed notes and collections, newest first.
+ * List trashed notes, collections and tasks, newest first.
  */
 export const libraryTrashList = <ThrowOnError extends boolean = false>(options: Options<LibraryTrashListData, ThrowOnError>): RequestResult<LibraryTrashListResponses, LibraryTrashListErrors, ThrowOnError> => (options.client ?? client).post<LibraryTrashListResponses, LibraryTrashListErrors, ThrowOnError>({
     url: '/api/actions/library.trash.list',
@@ -419,7 +671,7 @@ export const libraryTrashList = <ThrowOnError extends boolean = false>(options: 
 /**
  * library.trash.purge
  *
- * Delete a trashed item forever (the note file, its history and its index rows).
+ * Delete a trashed item forever (a note's file, history and index rows, or a task).
  */
 export const libraryTrashPurge = <ThrowOnError extends boolean = false>(options: Options<LibraryTrashPurgeData, ThrowOnError>): RequestResult<LibraryTrashPurgeResponses, LibraryTrashPurgeErrors, ThrowOnError> => (options.client ?? client).post<LibraryTrashPurgeResponses, LibraryTrashPurgeErrors, ThrowOnError>({
     url: '/api/actions/library.trash.purge',

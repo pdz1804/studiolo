@@ -4,7 +4,10 @@ import { api, type TrashItem } from "../../api/actions";
 import { toApiError } from "../../api/client";
 import { formatDateTime, shortId } from "../../ui/format";
 import { useToast } from "../../ui/toast";
+import { refreshBoard } from "../board/queries";
 import { refreshLibrary, useTrash } from "../library/queries";
+
+const KIND_LABEL = { note: "Note", collection: "Collection", task: "Task" } as const;
 
 function TrashRow({ item }: { item: TrashItem }) {
   const client = useQueryClient();
@@ -15,7 +18,7 @@ function TrashRow({ item }: { item: TrashItem }) {
   const restore = useMutation({
     mutationFn: () => api.restoreFromTrash(target),
     onSuccess: async () => {
-      await refreshLibrary(client);
+      await Promise.all([refreshLibrary(client), refreshBoard(client)]);
       toast(`Restored "${item.title}"`);
     },
     onError: (e) => toast(toApiError(e).message),
@@ -24,7 +27,7 @@ function TrashRow({ item }: { item: TrashItem }) {
   const purge = useMutation({
     mutationFn: () => api.purgeFromTrash(target),
     onSuccess: async () => {
-      await refreshLibrary(client);
+      await Promise.all([refreshLibrary(client), refreshBoard(client)]);
       toast(`"${item.title}" deleted for good`);
     },
     onError: (e) => {
@@ -38,7 +41,7 @@ function TrashRow({ item }: { item: TrashItem }) {
       <td>
         <b>{item.title}</b> <span className="idf">{shortId(item.id)}</span>
       </td>
-      <td>{item.kind === "note" ? "Note" : "Collection"}</td>
+      <td>{KIND_LABEL[item.kind]}</td>
       <td>{formatDateTime(item.deleted_at)}</td>
       <td>
         {confirming ? (
@@ -102,8 +105,8 @@ export function TrashPage() {
         <div className="empty">
           <b>Trash is empty.</b>
           <p>
-            When you delete a note or a collection it lands here first, so nothing is lost by
-            accident.
+            When you delete a note, a task or a collection it lands here first, so nothing is lost
+            by accident.
           </p>
         </div>
       ) : (

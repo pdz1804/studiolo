@@ -44,6 +44,12 @@ export function Palette({ open, onClose }: Props) {
     enabled: open && debounced.length > 0,
   });
 
+  const taskHits = useQuery({
+    queryKey: ["board", "palette-tasks", debounced],
+    queryFn: () => api.tasks({ q: debounced, limit: 6 }),
+    enabled: open && debounced.length > 0,
+  });
+
   const go = (fn: () => void) => () => {
     onClose();
     fn();
@@ -55,6 +61,18 @@ export function Palette({ open, onClose }: Props) {
       label: "New note",
       sub: "Action",
       run: go(() => void navigate({ to: "/library", search: { note: "new", edit: true } })),
+    },
+    {
+      key: "a-new-task",
+      label: "New task",
+      sub: "Action",
+      run: go(() => void navigate({ to: "/board", search: { add: true } })),
+    },
+    {
+      key: "a-board",
+      label: "Open Board",
+      sub: "Action",
+      run: go(() => void navigate({ to: "/board" })),
     },
     {
       key: "a-review",
@@ -92,7 +110,14 @@ export function Palette({ open, onClose }: Props) {
     run: go(() => void navigate({ to: "/library", search: { note: h.note_id } })),
   }));
 
-  const entries = [...notes, ...colls, ...actions].slice(0, 12);
+  const tasks: Entry[] = (debounced ? (taskHits.data?.tasks ?? []) : []).map((t) => ({
+    key: `t-${t.id}`,
+    label: t.title,
+    sub: `Task ${t.ref}`,
+    run: go(() => void navigate({ to: "/board", search: { task: t.id } })),
+  }));
+
+  const entries = [...notes, ...tasks, ...colls, ...actions].slice(0, 12);
 
   const activeKey = entries[active]?.key;
   useEffect(() => {
@@ -136,7 +161,7 @@ export function Palette({ open, onClose }: Props) {
         aria-autocomplete="list"
         aria-controls="pal-list"
         aria-activedescendant={entries[active] ? `pal-${entries[active].key}` : undefined}
-        placeholder="Search notes and collections, or type an action"
+        placeholder="Search notes, tasks and collections, or type an action"
         autoComplete="off"
         value={text}
         onChange={(e) => {

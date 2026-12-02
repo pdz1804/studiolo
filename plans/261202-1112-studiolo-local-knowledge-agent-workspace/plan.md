@@ -25,7 +25,7 @@ Design: 02 Vở Ô Li Notebook, light only (`DESIGN.md`, `concept/studiolo-app.h
 | 3 | [Repo foundation](./phase-03-repo-foundation.md) | Completed |
 | 4 | [Core kernel](./phase-04-core-kernel.md) | Completed |
 | 5 | [Library + Capture](./phase-05-library-and-capture.md) | Completed |
-| 6 | [Board](./phase-06-board.md) | In Progress |
+| 6 | [Board](./phase-06-board.md) | Completed |
 | 7 | [Agent runtime + Chat + MCP](./phase-07-agent-runtime-chat-mcp.md) | In Progress |
 | 8 | [Skills + Automations](./phase-08-skills-automations.md) | Pending |
 | 9 | [Desktop shell](./phase-09-desktop-shell.md) | In Progress |
@@ -58,7 +58,7 @@ Dependencies: 03 → 04 → {05, 06} → 07 → 08 → 09. Phase 9's shell and p
 
 | Lane | Scope | Isolation | Status |
 |---|---|---|---|
-| 6 | Board (backend + UI) | branch lane/board 99db632 | In Review |
+| 6 | Board (backend + UI) (merged, review fixed) | branch lane/board | Completed |
 | 7A | Model profiles in Settings, agent runtime, chat streaming, agents | worktree | In Review |
 | 7B | Failed captures in To review (detailed) (merged 0858457) | worktree | Completed |
 | 7C | MCP server + CLI over the same registry (merged a4af101, reviewed: surface-gated approvals) | worktree | Completed |

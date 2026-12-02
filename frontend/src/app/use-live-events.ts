@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { refreshBoard } from "../features/board/queries";
 import { refreshLibrary } from "../features/library/queries";
 
 // The backend sends named SSE frames (`event: <topic>`), so `onmessage` never fires: each topic
@@ -19,6 +20,14 @@ export const EVENT_TOPICS = [
   "collection.trashed",
   "collection.restored",
   "collection.purged",
+  "task.created",
+  "task.updated",
+  "task.moved",
+  "task.trashed",
+  "task.restored",
+  "task.purged",
+  "approval.requested",
+  "approval.decided",
 ] as const;
 
 export type LiveStatus = "live" | "reconnecting" | "stopped";
@@ -46,6 +55,7 @@ export function useLiveEvents(onEvent?: (topic: string) => void): LiveStatus {
     const source = new EventSource("/api/events");
     const refresh = (topic: string) => {
       void refreshLibrary(client);
+      void refreshBoard(client);
       handler.current?.(topic);
     };
     source.onopen = () => {
@@ -64,6 +74,7 @@ export function useLiveEvents(onEvent?: (topic: string) => void): LiveStatus {
     if (status === "live") return;
     const timer = setInterval(() => {
       void refreshLibrary(client);
+      void refreshBoard(client);
       handler.current?.("poll");
     }, FALLBACK_POLL_MS);
     return () => clearInterval(timer);
