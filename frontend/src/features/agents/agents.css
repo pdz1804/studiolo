@@ -200,3 +200,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.fields dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
