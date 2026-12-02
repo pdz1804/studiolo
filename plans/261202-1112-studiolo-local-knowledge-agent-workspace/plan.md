@@ -59,8 +59,8 @@ Dependencies: 03 → 04 → {05, 06} → 07 → 08 → 09. Phase 9's shell and p
 | Lane | Scope | Isolation | Status |
 |---|---|---|---|
 | 6 | Board (backend + UI) | branch lane/board 99db632 | In Review |
-| 7A | Model profiles in Settings, agent runtime, chat streaming, agents | worktree | In Progress |
-| 7B | Failed captures in To review (detailed) | worktree | In Review |
+| 7A | Model profiles in Settings, agent runtime, chat streaming, agents | worktree | In Review |
+| 7B | Failed captures in To review (detailed) (merged 0858457) | worktree | Completed |
 | 7C | MCP server + CLI over the same registry (merged a4af101, reviewed: surface-gated approvals) | worktree | Completed |
 | 9A | Desktop shell: Tauri 2 + pinned PyInstaller sidecar (Codex gpt-6.1-sol, ADR 0010) + installer | worktree | In Review |
 | R | History privacy sweep (clean), licenses + private links fixed; repo PUBLIC 2026-12-02 22:40 with secret scanning + push protection + Dependabot alerts | main | Completed |
