@@ -1,6 +1,7 @@
 // One typed function per backend action the UI uses. Types are re-exported from the generated client.
 import { act, actOk } from "./client";
 import type {
+  AgentSaveInput,
   ApprovalDecideInput,
   CaptureSubmitInput,
   CollectionCreateInput,
@@ -8,6 +9,7 @@ import type {
   NoteCreateInput,
   NotesListInput,
   NoteUpdateInput,
+  ProfileSaveInput,
   ReviewAcceptInput,
   TaskCreateInput,
   TaskMoveInput,
@@ -16,7 +18,14 @@ import type {
   TrashTargetInput,
 } from "./generated";
 import {
+  agentsDelete,
+  agentsDuplicate,
+  agentsList,
+  agentsRestore,
+  agentsSave,
+  agentsSetEnabled,
   approvalsDecide,
+  approvalsList,
   boardChecklistAdd,
   boardChecklistEdit,
   boardChecklistRemove,
@@ -37,6 +46,12 @@ import {
   boardTasksUpdate,
   captureGet,
   captureSubmit,
+  chatThreadsCreate,
+  chatThreadsDelete,
+  chatThreadsGet,
+  chatThreadsList,
+  chatThreadsRename,
+  chatThreadsRestore,
   libraryCollectionsCreate,
   libraryCollectionsDelete,
   libraryCollectionsList,
@@ -57,23 +72,37 @@ import {
   libraryTrashList,
   libraryTrashPurge,
   libraryTrashRestore,
+  profilesDelete,
+  profilesKeyClear,
+  profilesKeySet,
+  profilesList,
+  profilesSave,
+  profilesTest,
   runsGet,
   searchQuery,
   systemInfo,
 } from "./generated";
 
 export type {
+  AgentRecord,
+  AgentsListOutput,
+  ApprovalRecord,
   CaptureStatus,
+  ChatMessage,
+  ChatSource,
   ChecklistItem,
   CollectionRecord,
   CollectionsListOutput,
   Column,
+  GrantableAction,
   LinkedNote,
   LinkedTask,
   NoteDetail,
   NoteSummary,
   NotesListInput,
   Priority,
+  ProfileTestOutput,
+  ProfileView,
   ReviewItem,
   RunDetail,
   SearchHit,
@@ -85,6 +114,9 @@ export type {
   TaskProposal,
   TaskSummary,
   TasksListOutput,
+  ThreadDetail,
+  ThreadRecord,
+  ThreadsListOutput,
   TrashItem,
 } from "./generated";
 
@@ -158,4 +190,33 @@ export const api = {
   captureSubmit: (body: CaptureSubmitInput) => actOk(() => captureSubmit({ ...opts, body })),
   captureGet: (snapshotId: string) =>
     actOk(() => captureGet({ ...opts, body: { snapshot_id: snapshotId } })),
+
+  profiles: () => actOk(() => profilesList({ ...opts, body: {} })),
+  saveProfile: (body: ProfileSaveInput) => actOk(() => profilesSave({ ...opts, body })),
+  deleteProfile: (name: string) => actOk(() => profilesDelete({ ...opts, body: { name } })),
+  setKey: (provider: ProfileSaveInput["provider"], key: string) =>
+    actOk(() => profilesKeySet({ ...opts, body: { provider, key } })),
+  clearKey: (provider: ProfileSaveInput["provider"]) =>
+    actOk(() => profilesKeyClear({ ...opts, body: { provider } })),
+  testProfile: (name: string) => actOk(() => profilesTest({ ...opts, body: { name } })),
+
+  agents: () => actOk(() => agentsList({ ...opts, body: {} })),
+  saveAgent: (body: AgentSaveInput) => actOk(() => agentsSave({ ...opts, body })),
+  duplicateAgent: (id: string) => actOk(() => agentsDuplicate({ ...opts, body: { id } })),
+  deleteAgent: (id: string) => actOk(() => agentsDelete({ ...opts, body: { id } })),
+  restoreAgent: (id: string) => actOk(() => agentsRestore({ ...opts, body: { id } })),
+  setAgentEnabled: (id: string, enabled: boolean) =>
+    actOk(() => agentsSetEnabled({ ...opts, body: { id, enabled } })),
+
+  threads: () => actOk(() => chatThreadsList({ ...opts, body: {} })),
+  thread: (id: string) => actOk(() => chatThreadsGet({ ...opts, body: { id } })),
+  createThread: (agent_id: string, title?: string) =>
+    actOk(() => chatThreadsCreate({ ...opts, body: { agent_id, ...(title ? { title } : {}) } })),
+  renameThread: (id: string, title: string) =>
+    actOk(() => chatThreadsRename({ ...opts, body: { id, title } })),
+  deleteThread: (id: string) => actOk(() => chatThreadsDelete({ ...opts, body: { id } })),
+  restoreThread: (id: string) => actOk(() => chatThreadsRestore({ ...opts, body: { id } })),
+
+  approvals: (status?: "pending" | "approved" | "denied") =>
+    actOk(() => approvalsList({ ...opts, body: { ...(status ? { status } : {}), limit: 100 } })),
 };

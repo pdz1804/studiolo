@@ -3,18 +3,26 @@
 import socket
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
 import uvicorn
 from fastapi.testclient import TestClient
+from pydantic_ai.models import Model
 from tests.helpers import register_test_actions
+from tests.memory_keyring import MemoryKeyring, install_memory_keyring
 
 from studiolo.api import create_app
 from studiolo.api.app import default_registry
 from studiolo.kernel import ActionRegistry, Kernel
 from studiolo.storage.paths import HOME_ENV, StudioloHome
+
+
+@pytest.fixture(autouse=True)
+def memory_keyring() -> MemoryKeyring:
+    """Every test gets an empty in-memory keychain; the real one is never touched."""
+    return install_memory_keyring()
 
 
 @pytest.fixture(autouse=True)
@@ -53,12 +61,22 @@ def client(registry: ActionRegistry) -> Iterator[TestClient]:
 class LiveServer:
     """A real uvicorn server on a free loopback port (TestClient cannot stream forever)."""
 
-    def __init__(self, registry: ActionRegistry, static_dir: Path | None = None) -> None:
+    def __init__(
+        self,
+        registry: ActionRegistry,
+        static_dir: Path | None = None,
+        model_resolver: Callable[[str], Model] | None = None,
+    ) -> None:
         """Pick a free port and build the app that expects it as its origin."""
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             self.port: int = sock.getsockname()[1]
-        self.app = create_app(serve_port=self.port, registry=registry, static_dir=static_dir)
+        self.app = create_app(
+            serve_port=self.port,
+            registry=registry,
+            static_dir=static_dir,
+            model_resolver=model_resolver,
+        )
         self.base = f"http://127.0.0.1:{self.port}"
         self.headers = {"Authorization": f"Bearer {self.app.state.token}"}
         config = uvicorn.Config(self.app, host="127.0.0.1", port=self.port, log_level="warning")

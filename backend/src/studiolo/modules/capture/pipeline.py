@@ -14,7 +14,9 @@ from sqlalchemy import text
 
 from studiolo.agents import run_store
 from studiolo.agents.distiller import AGENT_ID, DistillSource, run_distill
-from studiolo.agents.profiles import FAST, load_profile, resolve_model
+from studiolo.agents.profile_store import build_model
+from studiolo.agents.profiles import FAST
+from studiolo.agents.spec_actions import agent_enabled
 from studiolo.contracts.capture import CaptureStatus
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.runs import RunStatus
@@ -39,11 +41,11 @@ class CapturePipeline:
         model_factory: ModelFactory | None = None,
         profile: str = FAST,
     ) -> None:
-        """Bind the collaborators; `model_factory` defaults to the keychain-backed profile."""
+        """Bind the collaborators; `model_factory` defaults to the profile saved in Settings."""
         self._kernel = kernel
         self._fetcher = fetcher
         self._profile = profile
-        self._model_factory = model_factory or (lambda: resolve_model(load_profile(profile)))
+        self._model_factory = model_factory or (lambda: build_model(kernel, profile))
 
     def _status(self, snapshot_id: UUID) -> CaptureStatus:
         with self._kernel.uow(write=False) as uow:
@@ -140,6 +142,12 @@ class CapturePipeline:
             snapshots.release_distill(uow.session, snapshot_id)
 
     def _distill(self, snapshot_id: UUID, source: DistillSource) -> None:
+        with self._kernel.uow(write=False) as uow:
+            distiller_on = agent_enabled(uow.session, AGENT_ID)
+        if not distiller_on:  # the owner switched it off in Agents: no run, the page stays stored
+            log.info("capture %s: the Distiller is turned off, nothing drafted", snapshot_id)
+            self._fail(snapshot_id, failures.failure("distiller_off"))
+            return
         try:
             model = self._model_factory()
         except AppError as exc:  # no key / profile: the run log shows why nothing was drafted

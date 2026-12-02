@@ -70,6 +70,11 @@ export function CaptureStrip() {
               Open To review
             </Link>
           )}
+          {c.status === "fetched" && c.draftCount === 0 && c.stalled && (
+            <Link to="/settings" className="lnk strong">
+              Open Settings
+            </Link>
+          )}
           <button
             type="button"
             className="icon-btn"

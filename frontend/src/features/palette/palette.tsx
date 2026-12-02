@@ -1,8 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { api } from "../../api/actions";
+import { toApiError } from "../../api/client";
 import { shortId } from "../../ui/format";
+import { useToast } from "../../ui/toast";
+import { refreshThreads } from "../chat/queries";
 import { useCollections } from "../library/queries";
 
 type Entry = { key: string; label: string; sub: string; run: () => void };
@@ -12,6 +15,8 @@ type Props = { open: boolean; onClose: () => void };
 /** Ctrl K: jump to a note or collection, or run an action. */
 export function Palette({ open, onClose }: Props) {
   const navigate = useNavigate();
+  const client = useQueryClient();
+  const toast = useToast();
   const dialog = useRef<HTMLDialogElement>(null);
   const [text, setText] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -73,6 +78,32 @@ export function Palette({ open, onClose }: Props) {
       label: "Open Board",
       sub: "Action",
       run: go(() => void navigate({ to: "/board" })),
+    },
+    {
+      key: "a-new-chat",
+      label: "New chat",
+      sub: "Action",
+      run: go(() => {
+        api.createThread("librarian").then(
+          async (thread) => {
+            await refreshThreads(client);
+            await navigate({ to: "/chat", search: { thread: thread.id } });
+          },
+          (e: unknown) => toast(toApiError(e).message),
+        );
+      }),
+    },
+    {
+      key: "a-chat",
+      label: "Open Chat",
+      sub: "Action",
+      run: go(() => void navigate({ to: "/chat", search: {} })),
+    },
+    {
+      key: "a-agents",
+      label: "Open Agents",
+      sub: "Action",
+      run: go(() => void navigate({ to: "/agents", search: {} })),
     },
     {
       key: "a-review",

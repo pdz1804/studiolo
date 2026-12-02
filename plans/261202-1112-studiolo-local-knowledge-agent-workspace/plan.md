@@ -26,8 +26,8 @@ Design: 02 Vở Ô Li Notebook, light only (`DESIGN.md`, `concept/studiolo-app.h
 | 4 | [Core kernel](./phase-04-core-kernel.md) | Completed |
 | 5 | [Library + Capture](./phase-05-library-and-capture.md) | Completed |
 | 6 | [Board](./phase-06-board.md) | Completed |
-| 7 | [Agent runtime + Chat + MCP](./phase-07-agent-runtime-chat-mcp.md) | In Progress |
-| 8 | [Skills + Automations](./phase-08-skills-automations.md) | Pending |
+| 7 | [Agent runtime + Chat + MCP](./phase-07-agent-runtime-chat-mcp.md) | Completed |
+| 8 | [Skills + Automations](./phase-08-skills-automations.md) | In Progress |
 | 9 | [Desktop shell](./phase-09-desktop-shell.md) | In Progress |
 
 ## Exit criteria
@@ -59,9 +59,9 @@ Dependencies: 03 → 04 → {05, 06} → 07 → 08 → 09. Phase 9's shell and p
 | Lane | Scope | Isolation | Status |
 |---|---|---|---|
 | 6 | Board (backend + UI) (merged, review fixed) | branch lane/board | Completed |
-| 7A | Model profiles in Settings, agent runtime, chat streaming, agents | worktree | In Review |
+| 7A | Model profiles in Settings, agent runtime, chat streaming, agents (merged, review fixed) | worktree | Completed |
 | 7B | Failed captures in To review (detailed) (merged 0858457) | worktree | Completed |
 | 7C | MCP server + CLI over the same registry (merged a4af101, reviewed: surface-gated approvals) | worktree | Completed |
 | 9A | Desktop shell: Tauri 2 + pinned PyInstaller sidecar (Codex gpt-6.1-sol, ADR 0010) + installer | worktree | In Review |
 | R | History privacy sweep (clean), licenses + private links fixed; repo PUBLIC 2026-12-02 22:40 with secret scanning + push protection + Dependabot alerts | main | Completed |
-| 8 | Skills + automations | after 7A merges | Pending |
+| 8 | Skills + automations | worktree | In Progress |

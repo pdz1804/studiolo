@@ -1,28 +1,13 @@
 import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
+import { AgentsPage, validateAgentsSearch } from "../features/agents/agents-page";
 import { BoardPage } from "../features/board/board-page";
 import { validateBoardSearch } from "../features/board/board-search";
+import { ChatPage, validateChatSearch } from "../features/chat/chat-page";
 import { LibraryPage } from "../features/library/library-page";
 import { validateLibrarySearch } from "../features/library/library-search";
 import { SettingsPage } from "../features/settings/settings-page";
 import { TrashPage } from "../features/trash/trash-page";
-import { NAV_ITEMS, type NavItem } from "./nav-items";
 import { Shell } from "./shell";
-
-/** Honest empty state for screens that arrive in a later phase. No fake data. */
-function LaterPhase({ item }: { item: NavItem }) {
-  return (
-    <section className="plain-v" aria-label={item.label}>
-      <div className="view-h">
-        <h1 className="view-title">{item.label}</h1>
-        <span className="muted">{item.blurb}</span>
-      </div>
-      <div className="empty">
-        <b>{item.label} arrives in a later phase.</b>
-        <p>Nothing is stored here yet. The Library, Trash and capture already work.</p>
-      </div>
-    </section>
-  );
-}
 
 const rootRoute = createRootRoute({ component: Shell });
 
@@ -57,13 +42,18 @@ const settingsRoute = createRoute({
   component: SettingsPage,
 });
 
-const laterRoutes = NAV_ITEMS.filter((item) => !item.ready).map((item) =>
-  createRoute({
-    getParentRoute: () => rootRoute,
-    path: item.to,
-    component: () => <LaterPhase item={item} />,
-  }),
-);
+const chatRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/chat",
+  validateSearch: validateChatSearch,
+  component: ChatPage,
+});
+const agentsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/agents",
+  validateSearch: validateAgentsSearch,
+  component: AgentsPage,
+});
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
@@ -71,7 +61,8 @@ const routeTree = rootRoute.addChildren([
   boardRoute,
   trashRoute,
   settingsRoute,
-  ...laterRoutes,
+  chatRoute,
+  agentsRoute,
 ]);
 
 export const router = createRouter({ routeTree });

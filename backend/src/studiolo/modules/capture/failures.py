@@ -40,6 +40,10 @@ _CATALOG: dict[str, tuple[CaptureStep, str]] = {
         "waiting_for_model",
         "No drafting model is set up. Add one in Settings, then retry.",
     ),
+    "distiller_off": (
+        "distill",
+        "The Distiller is turned off in Agents, so no note was drafted. Turn it on, then retry.",
+    ),
     "model_error": ("distill", "The drafting model returned an error."),
     "model_misbehaved": ("distill", "The drafting model gave an answer Studiolo could not use."),
     "budget_exceeded": ("distill", "The model stopped after its step budget."),

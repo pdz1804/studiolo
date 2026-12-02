@@ -3,6 +3,7 @@
 import json
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -122,3 +123,59 @@ def test_reindex_restores_tags_and_source_props_from_frontmatter(kernel: Kernel)
     assert tags == {"alpha": 1, "beta": 1}
     listed = call(kernel, "library.notes.list", {"tag": "alpha"}).notes
     assert listed[0].title == "Ext" and listed[0].source_url == "http://x.test/p"
+
+
+def _poster(client: TestClient):
+    def post(name: str, body: dict[str, object]) -> dict[str, Any]:
+        return client.post(f"/api/actions/{name}", json=body).json()
+
+    return post
+
+
+def test_capture_without_a_profile_says_to_set_one_up_in_settings(
+    registry: ActionRegistry, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for var in ("STUDIOLO_FAST_PROVIDER", "STUDIOLO_FAST_MODEL"):
+        monkeypatch.delenv(var, raising=False)
+    app = create_app(registry=registry, fetcher=FixtureFetcher())  # the real default factory
+    with TestClient(app, base_url="http://localhost") as client:
+        client.headers["Authorization"] = f"Bearer {app.state.token}"
+        post = _poster(client)
+        first = post("capture.submit", {"url": "http://site.test/a"})
+        status = _wait(
+            lambda: (
+                (s := post("capture.get", {"snapshot_id": first["snapshot_id"]}))["run_id"] and s
+            )
+        )
+        run = _wait(
+            lambda: (r := post("runs.get", {"id": status["run_id"]}))["status"] != "running" and r
+        )
+        assert run["status"] == "failed" and "Settings" in str(run["error"])
+        assert status["draft_ids"] == []
+
+
+def test_the_distiller_asks_for_the_fast_profile(
+    registry: ActionRegistry, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for var in ("STUDIOLO_FAST_PROVIDER", "STUDIOLO_FAST_MODEL"):
+        monkeypatch.delenv(var, raising=False)
+    asked: list[str] = []
+
+    def resolver(name: str):
+        asked.append(name)
+        return draft_then_done()
+
+    app = create_app(registry=registry, fetcher=FixtureFetcher(), model_resolver=resolver)
+    with TestClient(app, base_url="http://localhost") as client:
+        client.headers["Authorization"] = f"Bearer {app.state.token}"
+        post = _poster(client)
+        saved = post("profiles.save", {"name": "fast", "provider": "ollama", "model": "m"})
+        assert saved.get("name") == "fast"
+        queued = post("capture.submit", {"url": "http://site.test/b"})
+        done = _wait(
+            lambda: (
+                (s := post("capture.get", {"snapshot_id": queued["snapshot_id"]}))["draft_ids"]
+                and s
+            )
+        )
+        assert len(done["draft_ids"]) == 1 and asked == ["fast"]

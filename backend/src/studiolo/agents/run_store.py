@@ -4,9 +4,11 @@ A run must never hold a write transaction open while the model thinks, so every 
 writes and commits immediately (and then relays the outbox so the UI sees the step at once).
 """
 
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.ids import new_id, utc_now_iso
@@ -15,6 +17,8 @@ from studiolo.kernel import Kernel
 from studiolo.storage.outbox import enqueue
 
 MAX_DETAIL = 2000
+# A run still "running" after this long is a crash leftover, not a turn in progress.
+STALE_AFTER = timedelta(minutes=10)
 _COLUMNS = (
     "id, trigger, status, agent_id, subject, model_profile, steps, input_tokens, "
     "output_tokens, started_at, finished_at, error"
@@ -28,11 +32,23 @@ def _clip(value: str | None, limit: int = MAX_DETAIL) -> str | None:
 
 
 def start_run(
-    kernel: Kernel, *, trigger: str, agent_id: str, subject: str, model_profile: str
+    kernel: Kernel,
+    *,
+    trigger: str,
+    agent_id: str,
+    subject: str,
+    model_profile: str,
+    exclusive: bool = False,
 ) -> UUID:
-    """Create a `running` run row and announce it."""
+    """Create a `running` run row and announce it.
+
+    With `exclusive`, a live run of the same trigger and subject is a CONFLICT (checked in the
+    same write transaction, so two requests cannot both pass).
+    """
     run_id = new_id()
     with kernel.uow() as uow:
+        if exclusive and _has_live_run(uow.session, trigger, subject):
+            raise AppError(ErrorCode.CONFLICT, "this chat is already answering: wait for it")
         uow.session.execute(
             text(
                 "INSERT INTO runs (id, trigger, status, agent_id, subject, model_profile, "
@@ -44,6 +60,17 @@ def start_run(
         enqueue(uow.session, "run.started", {"run_id": str(run_id), "agent": agent_id})
     kernel.bus.relay()
     return run_id
+
+
+def _has_live_run(session: Session, trigger: str, subject: str) -> bool:
+    rows = session.execute(
+        text(
+            "SELECT started_at FROM runs WHERE trigger = :t AND subject = :s AND status = 'running'"
+        ),
+        {"t": trigger, "s": subject},
+    ).all()
+    cutoff = datetime.now(UTC) - STALE_AFTER
+    return any(datetime.fromisoformat(str(r[0])) > cutoff for r in rows)
 
 
 def record_step(

@@ -16,9 +16,18 @@ test("shell renders and the API reports ok", async ({ page }) => {
   await expect(page.getByTestId("api-health")).toContainText("API: ok");
 });
 
-test("navigation switches the page", async ({ page }) => {
+test("navigation switches the page, and every screen is a real one", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Chat" }).click();
-  await expect(page.getByRole("heading", { name: "Chat" })).toBeVisible();
-  await expect(page.getByText("arrives in a later phase")).toBeVisible();
+  const main = page.getByRole("navigation", { name: "Main" });
+  for (const [label, path] of [
+    ["Board", "/board"],
+    ["Chat", "/chat"],
+    ["Agents & skills", "/agents"],
+    ["Library", "/library"],
+  ] as const) {
+    await main.getByRole("link", { name: label }).click();
+    await expect(page).toHaveURL(new RegExp(`${path}(\\?|$)`));
+    await expect(page.getByRole("main")).not.toBeEmpty();
+  }
+  await expect(page.getByText("arrives in a later phase")).toHaveCount(0);
 });

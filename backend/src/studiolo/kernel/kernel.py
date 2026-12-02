@@ -1,6 +1,9 @@
 """The Kernel: wires the database, vault, event bus and registry for one data directory."""
 
+from collections.abc import Callable
 from contextlib import AbstractContextManager
+
+from pydantic_ai.models import Model
 
 from studiolo.kernel.events import EventBus
 from studiolo.kernel.registry import ActionRegistry
@@ -34,6 +37,8 @@ class Kernel:
         # Flush anything a previous run committed but never relayed, then trim old history.
         self.bus.relay()
         self.bus.prune()
+        # Set by the app: turns a Model Profile name into a model. None means "use the real one".
+        self.model_resolver: Callable[[str], Model] | None = None
 
     def uow(self, *, write: bool = True) -> AbstractContextManager[UnitOfWork]:
         """Open a unit of work (DB transaction plus staged file operations).

@@ -1,30 +1,46 @@
 """Model Profiles: agents bind to a profile name (`fast`), never to a raw model id (ADR 0003).
 
-A profile names a provider and a model. Both come from the environment
-(`STUDIOLO_<PROFILE>_PROVIDER`, `STUDIOLO_<PROFILE>_MODEL`, optional `STUDIOLO_<PROFILE>_BASE_URL`
-for any OpenAI-compatible server). The API key never lives in the repo or the vault: it is read
-from the OS keychain through `keyring`, with the environment as the fallback.
+A profile names a provider, a model and optional sampling limits. The owner edits profiles in
+Settings; they live in the app database (`profile_store`). The environment
+(`STUDIOLO_<PROFILE>_PROVIDER`, `_MODEL`, optional `_BASE_URL`) stays as an override for CI and
+tests. Resolution order is database, then environment, then nothing.
+
+The API key never lives in the repo, the database or the vault: it is read from the OS keychain
+through `keyring`, with the environment as the fallback.
 """
 
 import logging
 import os
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
 import keyring
-from keyring.errors import KeyringError
+from keyring.errors import KeyringError, PasswordDeleteError
 from pydantic_ai.models import Model
+from pydantic_ai.settings import ModelSettings
 
 from studiolo.contracts.errors import AppError, ErrorCode
 
 log = logging.getLogger(__name__)
 KEYRING_SERVICE = "studiolo"
 FAST = "fast"
-PROVIDERS = ("openai", "anthropic")
+PROVIDERS = ("anthropic", "openai", "google", "ollama", "openai_compatible")
+# Providers that run without a key (a local server); the SDKs still want a string.
+KEYLESS = frozenset({"ollama"})
 # Conventional variable names, tried after the studiolo-specific one.
-_KEY_ENV_FALLBACK = {"openai": "OPENAI_API_KEY", "anthropic": "ANTHROPIC_API_KEY"}
-# A local OpenAI-compatible server (Ollama, llama.cpp) needs no key; the SDK still wants a string.
+_KEY_ENV_FALLBACK = {
+    "openai": "OPENAI_API_KEY",
+    "anthropic": "ANTHROPIC_API_KEY",
+    "google": "GOOGLE_API_KEY",
+}
 _LOCAL_PLACEHOLDER_KEY = "not-needed"
+OLLAMA_DEFAULT_URL = "http://localhost:11434/v1"
+_warned_no_keychain = False
+
+
+def _env_hint(provider: str) -> str:
+    return f"set STUDIOLO_{provider.upper()}_API_KEY in the environment instead"
 
 
 @dataclass(frozen=True)
@@ -35,18 +51,35 @@ class ModelProfile:
     provider: str
     model: str
     base_url: str | None = None
+    temperature: float | None = None
+    max_tokens: int | None = None
 
 
 def load_profile(name: str = FAST, env: Mapping[str, str] | None = None) -> ModelProfile:
     """Read a profile from the environment; MODEL_UNAVAILABLE says exactly what is missing."""
+    found = env_profile(name, env)
+    if found is None:
+        prefix = f"STUDIOLO_{name.upper()}_"
+        raise AppError(
+            ErrorCode.MODEL_UNAVAILABLE,
+            f"model profile '{name}' is not configured: set it in Settings, or set "
+            f"{prefix}PROVIDER ({'|'.join(PROVIDERS)}) and {prefix}MODEL",
+        )
+    return found
+
+
+def env_profile(name: str, env: Mapping[str, str] | None = None) -> ModelProfile | None:
+    """Return the environment's definition of `name`, or None when it sets nothing for it."""
     source = os.environ if env is None else env
-    prefix = f"STUDIOLO_{name.upper()}_"
+    prefix = f"STUDIOLO_{re.sub(r'[^A-Za-z0-9]', '_', name).upper()}_"
     provider = source.get(prefix + "PROVIDER", "").strip().lower()
     model = source.get(prefix + "MODEL", "").strip()
+    if not provider and not model:
+        return None
     if not provider or not model:
         raise AppError(
             ErrorCode.MODEL_UNAVAILABLE,
-            f"model profile '{name}' is not configured: set {prefix}PROVIDER "
+            f"model profile '{name}' is half configured: set both {prefix}PROVIDER "
             f"({'|'.join(PROVIDERS)}) and {prefix}MODEL",
         )
     if provider not in PROVIDERS:
@@ -70,7 +103,21 @@ def store_api_key(provider: str, key: str) -> None:
         keyring.set_password(KEYRING_SERVICE, keyring_user(provider), key)
     except KeyringError as exc:
         raise AppError(
-            ErrorCode.MODEL_UNAVAILABLE, f"the OS keychain refused the key: {exc}"
+            ErrorCode.MODEL_UNAVAILABLE,
+            f"the OS keychain refused the key; {_env_hint(provider)}",
+        ) from exc
+
+
+def clear_api_key(provider: str) -> None:
+    """Remove a provider key from the OS keychain (missing is fine)."""
+    try:
+        keyring.delete_password(KEYRING_SERVICE, keyring_user(provider))
+    except PasswordDeleteError:
+        return
+    except KeyringError as exc:
+        raise AppError(
+            ErrorCode.MODEL_UNAVAILABLE,
+            f"the OS keychain refused the change; {_env_hint(provider)}",
         ) from exc
 
 
@@ -80,26 +127,47 @@ def find_api_key(provider: str, env: Mapping[str, str] | None = None) -> str | N
     try:
         stored = keyring.get_password(KEYRING_SERVICE, keyring_user(provider))
     except KeyringError:  # no usable keychain backend (headless Linux): fall back to the env
-        log.warning("no OS keychain available; looking for the key in the environment")
+        global _warned_no_keychain
+        if not _warned_no_keychain:
+            _warned_no_keychain = True
+            log.warning("no OS keychain available; looking for keys in the environment")
         stored = None
     if stored:
         return stored
-    for var in (f"STUDIOLO_{provider.upper()}_API_KEY", _KEY_ENV_FALLBACK[provider]):
+    variables = [f"STUDIOLO_{provider.upper()}_API_KEY"]
+    if provider in _KEY_ENV_FALLBACK:
+        variables.append(_KEY_ENV_FALLBACK[provider])
+    for var in variables:
         if source.get(var):
             return source[var]
     return None
 
 
+def key_available(provider: str, env: Mapping[str, str] | None = None) -> bool:
+    """Whether a call to this provider could authenticate (keyless local providers always can)."""
+    return provider in KEYLESS or find_api_key(provider, env) is not None
+
+
+def model_settings(profile: ModelProfile) -> ModelSettings | None:
+    """Return the sampling limits a profile asks for, or None when it sets none."""
+    settings = ModelSettings()
+    if profile.temperature is not None:
+        settings["temperature"] = profile.temperature
+    if profile.max_tokens is not None:
+        settings["max_tokens"] = profile.max_tokens
+    return settings or None
+
+
 def resolve_model(profile: ModelProfile, env: Mapping[str, str] | None = None) -> Model:
     """Build the pydantic-ai model for a profile, or raise MODEL_UNAVAILABLE without a key."""
     key = find_api_key(profile.provider, env)
-    if key is None and profile.base_url is not None:
+    if key is None and (profile.base_url is not None or profile.provider in KEYLESS):
         key = _LOCAL_PLACEHOLDER_KEY
     if key is None:
         raise AppError(
             ErrorCode.MODEL_UNAVAILABLE,
-            f"no API key for provider '{profile.provider}': run `studiolo set-key "
-            f"{profile.provider}` (OS keychain) or set STUDIOLO_{profile.provider.upper()}_API_KEY",
+            f"no API key for provider '{profile.provider}': add it in Settings, or run "
+            f"`studiolo set-key {profile.provider}` (OS keychain)",
         )
     if profile.provider == "anthropic":
         from pydantic_ai.models.anthropic import AnthropicModel
@@ -108,9 +176,15 @@ def resolve_model(profile: ModelProfile, env: Mapping[str, str] | None = None) -
         return AnthropicModel(
             profile.model, provider=AnthropicProvider(api_key=key, base_url=profile.base_url)
         )
+    if profile.provider == "google":
+        from pydantic_ai.models.google import GoogleModel
+        from pydantic_ai.providers.google import GoogleProvider
+
+        return GoogleModel(profile.model, provider=GoogleProvider(api_key=key))
     from pydantic_ai.models.openai import OpenAIChatModel
     from pydantic_ai.providers.openai import OpenAIProvider
 
-    return OpenAIChatModel(
-        profile.model, provider=OpenAIProvider(api_key=key, base_url=profile.base_url)
-    )
+    base_url = profile.base_url
+    if profile.provider == "ollama" and base_url is None:
+        base_url = OLLAMA_DEFAULT_URL
+    return OpenAIChatModel(profile.model, provider=OpenAIProvider(api_key=key, base_url=base_url))

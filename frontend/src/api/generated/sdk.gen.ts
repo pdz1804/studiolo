@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, ServerSentEventsResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { ApprovalsDecideData, ApprovalsDecideErrors, ApprovalsDecideResponses, ApprovalsListData, ApprovalsListErrors, ApprovalsListResponses, BoardChecklistAddData, BoardChecklistAddErrors, BoardChecklistAddResponses, BoardChecklistEditData, BoardChecklistEditErrors, BoardChecklistEditResponses, BoardChecklistRemoveData, BoardChecklistRemoveErrors, BoardChecklistRemoveResponses, BoardChecklistToggleData, BoardChecklistToggleErrors, BoardChecklistToggleResponses, BoardCommentsAddData, BoardCommentsAddErrors, BoardCommentsAddResponses, BoardNotesLinkData, BoardNotesLinkErrors, BoardNotesLinkResponses, BoardNotesUnlinkData, BoardNotesUnlinkErrors, BoardNotesUnlinkResponses, BoardProposalsListData, BoardProposalsListErrors, BoardProposalsListResponses, BoardTasksCreateData, BoardTasksCreateErrors, BoardTasksCreateResponses, BoardTasksDeleteData, BoardTasksDeleteErrors, BoardTasksDeleteResponses, BoardTasksDuplicateData, BoardTasksDuplicateErrors, BoardTasksDuplicateResponses, BoardTasksForNoteData, BoardTasksForNoteErrors, BoardTasksForNoteResponses, BoardTasksGetData, BoardTasksGetErrors, BoardTasksGetResponses, BoardTasksListData, BoardTasksListErrors, BoardTasksListResponses, BoardTasksMoveData, BoardTasksMoveErrors, BoardTasksMoveResponses, BoardTasksPurgeData, BoardTasksPurgeErrors, BoardTasksPurgeResponses, BoardTasksRestoreData, BoardTasksRestoreErrors, BoardTasksRestoreResponses, BoardTasksUpdateData, BoardTasksUpdateErrors, BoardTasksUpdateResponses, CaptureDismissData, CaptureDismissErrors, CaptureDismissResponses, CaptureGetData, CaptureGetErrors, CaptureGetResponses, CaptureListData, CaptureListErrors, CaptureListResponses, CaptureRetryData, CaptureRetryErrors, CaptureRetryResponses, CaptureSubmitData, CaptureSubmitErrors, CaptureSubmitResponses, CaptureUndismissData, CaptureUndismissErrors, CaptureUndismissResponses, GetHealthData, GetHealthResponses, LibraryCollectionsCreateData, LibraryCollectionsCreateErrors, LibraryCollectionsCreateResponses, LibraryCollectionsDeleteData, LibraryCollectionsDeleteErrors, LibraryCollectionsDeleteResponses, LibraryCollectionsListData, LibraryCollectionsListErrors, LibraryCollectionsListResponses, LibraryCollectionsRestoreData, LibraryCollectionsRestoreErrors, LibraryCollectionsRestoreResponses, LibraryCollectionsUpdateData, LibraryCollectionsUpdateErrors, LibraryCollectionsUpdateResponses, LibraryNotesCreateData, LibraryNotesCreateErrors, LibraryNotesCreateResponses, LibraryNotesDeleteData, LibraryNotesDeleteErrors, LibraryNotesDeleteResponses, LibraryNotesDuplicateData, LibraryNotesDuplicateErrors, LibraryNotesDuplicateResponses, LibraryNotesGetData, LibraryNotesGetErrors, LibraryNotesGetResponses, LibraryNotesListData, LibraryNotesListErrors, LibraryNotesListResponses, LibraryNotesPurgeData, LibraryNotesPurgeErrors, LibraryNotesPurgeResponses, LibraryNotesRestoreData, LibraryNotesRestoreErrors, LibraryNotesRestoreResponses, LibraryNotesRestoreVersionData, LibraryNotesRestoreVersionErrors, LibraryNotesRestoreVersionResponses, LibraryNotesUpdateData, LibraryNotesUpdateErrors, LibraryNotesUpdateResponses, LibraryReviewAcceptData, LibraryReviewAcceptErrors, LibraryReviewAcceptResponses, LibraryReviewListData, LibraryReviewListErrors, LibraryReviewListResponses, LibraryReviewRejectData, LibraryReviewRejectErrors, LibraryReviewRejectResponses, LibraryTagsListData, LibraryTagsListErrors, LibraryTagsListResponses, LibraryTrashListData, LibraryTrashListErrors, LibraryTrashListResponses, LibraryTrashPurgeData, LibraryTrashPurgeErrors, LibraryTrashPurgeResponses, LibraryTrashRestoreData, LibraryTrashRestoreErrors, LibraryTrashRestoreResponses, RunsGetData, RunsGetErrors, RunsGetResponses, RunsListData, RunsListErrors, RunsListResponses, SearchQueryData, SearchQueryErrors, SearchQueryResponses, StreamEventsData, StreamEventsErrors, StreamEventsResponse, StreamEventsResponses, SystemInfoData, SystemInfoErrors, SystemInfoResponses, VaultReindexData, VaultReindexErrors, VaultReindexResponses } from './types.gen';
+import type { AgentsDeleteData, AgentsDeleteErrors, AgentsDeleteResponses, AgentsDuplicateData, AgentsDuplicateErrors, AgentsDuplicateResponses, AgentsListData, AgentsListErrors, AgentsListResponses, AgentsRestoreData, AgentsRestoreErrors, AgentsRestoreResponses, AgentsSaveData, AgentsSaveErrors, AgentsSaveResponses, AgentsSetEnabledData, AgentsSetEnabledErrors, AgentsSetEnabledResponses, ApprovalsDecideData, ApprovalsDecideErrors, ApprovalsDecideResponses, ApprovalsListData, ApprovalsListErrors, ApprovalsListResponses, BoardChecklistAddData, BoardChecklistAddErrors, BoardChecklistAddResponses, BoardChecklistEditData, BoardChecklistEditErrors, BoardChecklistEditResponses, BoardChecklistRemoveData, BoardChecklistRemoveErrors, BoardChecklistRemoveResponses, BoardChecklistToggleData, BoardChecklistToggleErrors, BoardChecklistToggleResponses, BoardCommentsAddData, BoardCommentsAddErrors, BoardCommentsAddResponses, BoardNotesLinkData, BoardNotesLinkErrors, BoardNotesLinkResponses, BoardNotesUnlinkData, BoardNotesUnlinkErrors, BoardNotesUnlinkResponses, BoardProposalsListData, BoardProposalsListErrors, BoardProposalsListResponses, BoardTasksCreateData, BoardTasksCreateErrors, BoardTasksCreateResponses, BoardTasksDeleteData, BoardTasksDeleteErrors, BoardTasksDeleteResponses, BoardTasksDuplicateData, BoardTasksDuplicateErrors, BoardTasksDuplicateResponses, BoardTasksForNoteData, BoardTasksForNoteErrors, BoardTasksForNoteResponses, BoardTasksGetData, BoardTasksGetErrors, BoardTasksGetResponses, BoardTasksListData, BoardTasksListErrors, BoardTasksListResponses, BoardTasksMoveData, BoardTasksMoveErrors, BoardTasksMoveResponses, BoardTasksPurgeData, BoardTasksPurgeErrors, BoardTasksPurgeResponses, BoardTasksRestoreData, BoardTasksRestoreErrors, BoardTasksRestoreResponses, BoardTasksUpdateData, BoardTasksUpdateErrors, BoardTasksUpdateResponses, CaptureDismissData, CaptureDismissErrors, CaptureDismissResponses, CaptureGetData, CaptureGetErrors, CaptureGetResponses, CaptureListData, CaptureListErrors, CaptureListResponses, CaptureRetryData, CaptureRetryErrors, CaptureRetryResponses, CaptureSubmitData, CaptureSubmitErrors, CaptureSubmitResponses, CaptureUndismissData, CaptureUndismissErrors, CaptureUndismissResponses, ChatThreadsCreateData, ChatThreadsCreateErrors, ChatThreadsCreateResponses, ChatThreadsDeleteData, ChatThreadsDeleteErrors, ChatThreadsDeleteResponses, ChatThreadsGetData, ChatThreadsGetErrors, ChatThreadsGetResponses, ChatThreadsListData, ChatThreadsListErrors, ChatThreadsListResponses, ChatThreadsRenameData, ChatThreadsRenameErrors, ChatThreadsRenameResponses, ChatThreadsRestoreData, ChatThreadsRestoreErrors, ChatThreadsRestoreResponses, GetHealthData, GetHealthResponses, LibraryCollectionsCreateData, LibraryCollectionsCreateErrors, LibraryCollectionsCreateResponses, LibraryCollectionsDeleteData, LibraryCollectionsDeleteErrors, LibraryCollectionsDeleteResponses, LibraryCollectionsListData, LibraryCollectionsListErrors, LibraryCollectionsListResponses, LibraryCollectionsRestoreData, LibraryCollectionsRestoreErrors, LibraryCollectionsRestoreResponses, LibraryCollectionsUpdateData, LibraryCollectionsUpdateErrors, LibraryCollectionsUpdateResponses, LibraryNotesCreateData, LibraryNotesCreateErrors, LibraryNotesCreateResponses, LibraryNotesDeleteData, LibraryNotesDeleteErrors, LibraryNotesDeleteResponses, LibraryNotesDuplicateData, LibraryNotesDuplicateErrors, LibraryNotesDuplicateResponses, LibraryNotesGetData, LibraryNotesGetErrors, LibraryNotesGetResponses, LibraryNotesListData, LibraryNotesListErrors, LibraryNotesListResponses, LibraryNotesPurgeData, LibraryNotesPurgeErrors, LibraryNotesPurgeResponses, LibraryNotesRestoreData, LibraryNotesRestoreErrors, LibraryNotesRestoreResponses, LibraryNotesRestoreVersionData, LibraryNotesRestoreVersionErrors, LibraryNotesRestoreVersionResponses, LibraryNotesUpdateData, LibraryNotesUpdateErrors, LibraryNotesUpdateResponses, LibraryReviewAcceptData, LibraryReviewAcceptErrors, LibraryReviewAcceptResponses, LibraryReviewListData, LibraryReviewListErrors, LibraryReviewListResponses, LibraryReviewRejectData, LibraryReviewRejectErrors, LibraryReviewRejectResponses, LibraryTagsListData, LibraryTagsListErrors, LibraryTagsListResponses, LibraryTrashListData, LibraryTrashListErrors, LibraryTrashListResponses, LibraryTrashPurgeData, LibraryTrashPurgeErrors, LibraryTrashPurgeResponses, LibraryTrashRestoreData, LibraryTrashRestoreErrors, LibraryTrashRestoreResponses, ProfilesDeleteData, ProfilesDeleteErrors, ProfilesDeleteResponses, ProfilesKeyClearData, ProfilesKeyClearErrors, ProfilesKeyClearResponses, ProfilesKeySetData, ProfilesKeySetErrors, ProfilesKeySetResponses, ProfilesListData, ProfilesListErrors, ProfilesListResponses, ProfilesSaveData, ProfilesSaveErrors, ProfilesSaveResponses, ProfilesTestData, ProfilesTestErrors, ProfilesTestResponses, RunsGetData, RunsGetErrors, RunsGetResponses, RunsListData, RunsListErrors, RunsListResponses, SearchQueryData, SearchQueryErrors, SearchQueryResponses, StreamEventsData, StreamEventsErrors, StreamEventsResponse, StreamEventsResponses, SystemInfoData, SystemInfoErrors, SystemInfoResponses, VaultReindexData, VaultReindexErrors, VaultReindexResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -34,6 +34,90 @@ export const getHealth = <ThrowOnError extends boolean = false>(options?: Option
  * the newest event, so a fresh page never replays history.
  */
 export const streamEvents = <ThrowOnError extends boolean = false>(options?: Options<StreamEventsData, ThrowOnError, StreamEventsResponse>): Promise<ServerSentEventsResult<StreamEventsResponses>> => (options?.client ?? client).sse.get<StreamEventsResponses, StreamEventsErrors, ThrowOnError>({ url: '/api/events', ...options });
+
+/**
+ * agents.delete
+ *
+ * Move one of Yours to the trash. System agents cannot be deleted.
+ */
+export const agentsDelete = <ThrowOnError extends boolean = false>(options: Options<AgentsDeleteData, ThrowOnError>): RequestResult<AgentsDeleteResponses, AgentsDeleteErrors, ThrowOnError> => (options.client ?? client).post<AgentsDeleteResponses, AgentsDeleteErrors, ThrowOnError>({
+    url: '/api/actions/agents.delete',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * agents.duplicate
+ *
+ * Copy any agent into Yours so it can be edited.
+ */
+export const agentsDuplicate = <ThrowOnError extends boolean = false>(options: Options<AgentsDuplicateData, ThrowOnError>): RequestResult<AgentsDuplicateResponses, AgentsDuplicateErrors, ThrowOnError> => (options.client ?? client).post<AgentsDuplicateResponses, AgentsDuplicateErrors, ThrowOnError>({
+    url: '/api/actions/agents.duplicate',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * agents.list
+ *
+ * List agents (Yours first, then System), deleted ones and the grantable actions.
+ */
+export const agentsList = <ThrowOnError extends boolean = false>(options: Options<AgentsListData, ThrowOnError>): RequestResult<AgentsListResponses, AgentsListErrors, ThrowOnError> => (options.client ?? client).post<AgentsListResponses, AgentsListErrors, ThrowOnError>({
+    url: '/api/actions/agents.list',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * agents.restore
+ *
+ * Bring a deleted agent of Yours back.
+ */
+export const agentsRestore = <ThrowOnError extends boolean = false>(options: Options<AgentsRestoreData, ThrowOnError>): RequestResult<AgentsRestoreResponses, AgentsRestoreErrors, ThrowOnError> => (options.client ?? client).post<AgentsRestoreResponses, AgentsRestoreErrors, ThrowOnError>({
+    url: '/api/actions/agents.restore',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * agents.save
+ *
+ * Create a new agent of Yours, or update one (System agents cannot be edited).
+ */
+export const agentsSave = <ThrowOnError extends boolean = false>(options: Options<AgentsSaveData, ThrowOnError>): RequestResult<AgentsSaveResponses, AgentsSaveErrors, ThrowOnError> => (options.client ?? client).post<AgentsSaveResponses, AgentsSaveErrors, ThrowOnError>({
+    url: '/api/actions/agents.save',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * agents.set_enabled
+ *
+ * Turn an agent on or off. A switched-off agent cannot be chosen in Chat.
+ */
+export const agentsSetEnabled = <ThrowOnError extends boolean = false>(options: Options<AgentsSetEnabledData, ThrowOnError>): RequestResult<AgentsSetEnabledResponses, AgentsSetEnabledErrors, ThrowOnError> => (options.client ?? client).post<AgentsSetEnabledResponses, AgentsSetEnabledErrors, ThrowOnError>({
+    url: '/api/actions/agents.set_enabled',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * approvals.decide
@@ -403,6 +487,90 @@ export const captureUndismiss = <ThrowOnError extends boolean = false>(options: 
 });
 
 /**
+ * chat.threads.create
+ *
+ * Start a chat thread with an agent.
+ */
+export const chatThreadsCreate = <ThrowOnError extends boolean = false>(options: Options<ChatThreadsCreateData, ThrowOnError>): RequestResult<ChatThreadsCreateResponses, ChatThreadsCreateErrors, ThrowOnError> => (options.client ?? client).post<ChatThreadsCreateResponses, ChatThreadsCreateErrors, ThrowOnError>({
+    url: '/api/actions/chat.threads.create',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * chat.threads.delete
+ *
+ * Move a thread to the trash (restore brings it back).
+ */
+export const chatThreadsDelete = <ThrowOnError extends boolean = false>(options: Options<ChatThreadsDeleteData, ThrowOnError>): RequestResult<ChatThreadsDeleteResponses, ChatThreadsDeleteErrors, ThrowOnError> => (options.client ?? client).post<ChatThreadsDeleteResponses, ChatThreadsDeleteErrors, ThrowOnError>({
+    url: '/api/actions/chat.threads.delete',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * chat.threads.get
+ *
+ * Open a thread with all its messages.
+ */
+export const chatThreadsGet = <ThrowOnError extends boolean = false>(options: Options<ChatThreadsGetData, ThrowOnError>): RequestResult<ChatThreadsGetResponses, ChatThreadsGetErrors, ThrowOnError> => (options.client ?? client).post<ChatThreadsGetResponses, ChatThreadsGetErrors, ThrowOnError>({
+    url: '/api/actions/chat.threads.get',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * chat.threads.list
+ *
+ * List chat threads, newest first, plus deleted ones that can come back.
+ */
+export const chatThreadsList = <ThrowOnError extends boolean = false>(options: Options<ChatThreadsListData, ThrowOnError>): RequestResult<ChatThreadsListResponses, ChatThreadsListErrors, ThrowOnError> => (options.client ?? client).post<ChatThreadsListResponses, ChatThreadsListErrors, ThrowOnError>({
+    url: '/api/actions/chat.threads.list',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * chat.threads.rename
+ *
+ * Rename a thread.
+ */
+export const chatThreadsRename = <ThrowOnError extends boolean = false>(options: Options<ChatThreadsRenameData, ThrowOnError>): RequestResult<ChatThreadsRenameResponses, ChatThreadsRenameErrors, ThrowOnError> => (options.client ?? client).post<ChatThreadsRenameResponses, ChatThreadsRenameErrors, ThrowOnError>({
+    url: '/api/actions/chat.threads.rename',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * chat.threads.restore
+ *
+ * Bring a deleted thread back.
+ */
+export const chatThreadsRestore = <ThrowOnError extends boolean = false>(options: Options<ChatThreadsRestoreData, ThrowOnError>): RequestResult<ChatThreadsRestoreResponses, ChatThreadsRestoreErrors, ThrowOnError> => (options.client ?? client).post<ChatThreadsRestoreResponses, ChatThreadsRestoreErrors, ThrowOnError>({
+    url: '/api/actions/chat.threads.restore',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * library.collections.create
  *
  * Create a collection.
@@ -689,6 +857,90 @@ export const libraryTrashPurge = <ThrowOnError extends boolean = false>(options:
  */
 export const libraryTrashRestore = <ThrowOnError extends boolean = false>(options: Options<LibraryTrashRestoreData, ThrowOnError>): RequestResult<LibraryTrashRestoreResponses, LibraryTrashRestoreErrors, ThrowOnError> => (options.client ?? client).post<LibraryTrashRestoreResponses, LibraryTrashRestoreErrors, ThrowOnError>({
     url: '/api/actions/library.trash.restore',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * profiles.delete
+ *
+ * Remove a saved profile. The three default names stay listed, unconfigured.
+ */
+export const profilesDelete = <ThrowOnError extends boolean = false>(options: Options<ProfilesDeleteData, ThrowOnError>): RequestResult<ProfilesDeleteResponses, ProfilesDeleteErrors, ThrowOnError> => (options.client ?? client).post<ProfilesDeleteResponses, ProfilesDeleteErrors, ThrowOnError>({
+    url: '/api/actions/profiles.delete',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * profiles.key.clear
+ *
+ * Remove a provider key from the OS keychain.
+ */
+export const profilesKeyClear = <ThrowOnError extends boolean = false>(options: Options<ProfilesKeyClearData, ThrowOnError>): RequestResult<ProfilesKeyClearResponses, ProfilesKeyClearErrors, ThrowOnError> => (options.client ?? client).post<ProfilesKeyClearResponses, ProfilesKeyClearErrors, ThrowOnError>({
+    url: '/api/actions/profiles.key.clear',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * profiles.key.set
+ *
+ * Store a provider key in the OS keychain. It is never written to the database.
+ */
+export const profilesKeySet = <ThrowOnError extends boolean = false>(options: Options<ProfilesKeySetData, ThrowOnError>): RequestResult<ProfilesKeySetResponses, ProfilesKeySetErrors, ThrowOnError> => (options.client ?? client).post<ProfilesKeySetResponses, ProfilesKeySetErrors, ThrowOnError>({
+    url: '/api/actions/profiles.key.set',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * profiles.list
+ *
+ * List model profiles with whether each has a usable key (the key is never returned).
+ */
+export const profilesList = <ThrowOnError extends boolean = false>(options: Options<ProfilesListData, ThrowOnError>): RequestResult<ProfilesListResponses, ProfilesListErrors, ThrowOnError> => (options.client ?? client).post<ProfilesListResponses, ProfilesListErrors, ThrowOnError>({
+    url: '/api/actions/profiles.list',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * profiles.save
+ *
+ * Create or replace a model profile.
+ */
+export const profilesSave = <ThrowOnError extends boolean = false>(options: Options<ProfilesSaveData, ThrowOnError>): RequestResult<ProfilesSaveResponses, ProfilesSaveErrors, ThrowOnError> => (options.client ?? client).post<ProfilesSaveResponses, ProfilesSaveErrors, ThrowOnError>({
+    url: '/api/actions/profiles.save',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * profiles.test
+ *
+ * Make one cheap call to the profile's model and say in plain words how it went.
+ */
+export const profilesTest = <ThrowOnError extends boolean = false>(options: Options<ProfilesTestData, ThrowOnError>): RequestResult<ProfilesTestResponses, ProfilesTestErrors, ThrowOnError> => (options.client ?? client).post<ProfilesTestResponses, ProfilesTestErrors, ThrowOnError>({
+    url: '/api/actions/profiles.test',
     ...options,
     headers: {
         'Content-Type': 'application/json',

@@ -1,0 +1,85 @@
+"""Chat thread actions: list, create, rename, open, delete to trash, restore (ui + cli)."""
+
+from studiolo.agents import specs
+from studiolo.contracts.chat import (
+    ThreadCreateInput,
+    ThreadDetail,
+    ThreadIdInput,
+    ThreadRecord,
+    ThreadRenameInput,
+    ThreadsListInput,
+    ThreadsListOutput,
+)
+from studiolo.contracts.errors import AppError, ErrorCode
+from studiolo.contracts.permissions import Permission, Surface
+from studiolo.kernel import ActionContext, ActionRegistry
+from studiolo.modules.chat import store
+
+HUMAN = frozenset({Surface.UI, Surface.CLI})
+
+
+def register_chat_actions(registry: ActionRegistry) -> None:
+    """Register the thread actions."""
+
+    @registry.action(
+        name="chat.threads.list", input=ThreadsListInput, output=ThreadsListOutput,
+        permission=Permission.READ, surfaces=HUMAN,
+    )  # fmt: skip
+    def threads_list(ctx: ActionContext, _: ThreadsListInput) -> ThreadsListOutput:
+        """List chat threads, newest first, plus deleted ones that can come back."""
+        return ThreadsListOutput(
+            threads=store.list_threads(ctx.session, deleted=False),
+            trashed=store.list_threads(ctx.session, deleted=True),
+        )
+
+    @registry.action(
+        name="chat.threads.create", input=ThreadCreateInput, output=ThreadRecord,
+        permission=Permission.WRITE, surfaces=HUMAN,
+    )  # fmt: skip
+    def threads_create(ctx: ActionContext, data: ThreadCreateInput) -> ThreadRecord:
+        """Start a chat thread with an agent."""
+        record = specs.find(ctx.kernel.home, data.agent_id)
+        if record.spec is None or not record.spec.chat:
+            raise AppError(ErrorCode.INVALID_INPUT, f"'{data.agent_id}' is not a chat agent")
+        thread = store.create_thread(ctx.session, data.agent_id, data.title.strip())
+        ctx.emit("chat.thread_changed", {"thread_id": str(thread.id)})
+        return thread
+
+    @registry.action(
+        name="chat.threads.get", input=ThreadIdInput, output=ThreadDetail,
+        permission=Permission.READ, surfaces=HUMAN,
+    )  # fmt: skip
+    def threads_get(ctx: ActionContext, data: ThreadIdInput) -> ThreadDetail:
+        """Open a thread with all its messages."""
+        thread = store.get_thread(ctx.session, data.id)
+        return ThreadDetail(thread=thread, messages=store.messages(ctx.session, data.id))
+
+    @registry.action(
+        name="chat.threads.rename", input=ThreadRenameInput, output=ThreadRecord,
+        permission=Permission.WRITE, surfaces=HUMAN,
+    )  # fmt: skip
+    def threads_rename(ctx: ActionContext, data: ThreadRenameInput) -> ThreadRecord:
+        """Rename a thread."""
+        thread = store.rename_thread(ctx.session, data.id, data.title)
+        ctx.emit("chat.thread_changed", {"thread_id": str(thread.id)})
+        return thread
+
+    @registry.action(
+        name="chat.threads.delete", input=ThreadIdInput, output=ThreadRecord,
+        permission=Permission.WRITE, surfaces=HUMAN,
+    )  # fmt: skip
+    def threads_delete(ctx: ActionContext, data: ThreadIdInput) -> ThreadRecord:
+        """Move a thread to the trash (restore brings it back)."""
+        thread = store.set_deleted(ctx.session, data.id, deleted=True)
+        ctx.emit("chat.thread_changed", {"thread_id": str(thread.id)})
+        return thread
+
+    @registry.action(
+        name="chat.threads.restore", input=ThreadIdInput, output=ThreadRecord,
+        permission=Permission.WRITE, surfaces=HUMAN,
+    )  # fmt: skip
+    def threads_restore(ctx: ActionContext, data: ThreadIdInput) -> ThreadRecord:
+        """Bring a deleted thread back."""
+        thread = store.set_deleted(ctx.session, data.id, deleted=False)
+        ctx.emit("chat.thread_changed", {"thread_id": str(thread.id)})
+        return thread

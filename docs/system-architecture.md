@@ -81,6 +81,13 @@ Adding a feature means adding a module that registers actions. The UI, agents, M
 - **Order keys.** Each column is ordered by `(order_key, id)`. Keys are fractional strings: a move between two neighbours takes a key strictly between theirs, so only the moved card is written. A key that grows past 16 characters, or neighbours with equal keys, trigger a rebalance of that column to evenly spaced short keys. The id breaks any remaining tie, so the order is always total. Restoring a trashed task reuses its old key when no live card in the column holds it, otherwise it goes to the end.
 - **Approvals.** MCP and agent writes pend for approval like every other gated action; `board.proposals.list` reads them back from the approvals table by the `board.` action prefix.
 - **Known debt.** The Library reads Board tables directly in SQL: `note_actions` joins `task_notes` and `tasks` for a note's linked tasks, and `trash_actions` unions `tasks` into the Trash list. Both should move behind board actions so the modules stay independent.
+
+## Model Profiles, agents and the tool adapter
+
+- **Profiles** (`agents/profile_store.py`, table `model_profiles`): `fast`, `deep`, `offline` and the owner's own. Resolution is database, then `STUDIOLO_<NAME>_*` environment, then nothing. Keys live only in the OS keychain (one entry per provider) and are never in the database, events, logs or API output.
+- **Agents** (`agents/specs.py`): System specs ship in `system/agents/*.yaml` (read-only); Yours are YAML files in `vault/.studiolo/agents`, deleted ones move to `agents-trash`. Specs name a profile, never a model id.
+- **Tool adapter** (`agents/tools.py`): registry actions on the `agent` surface the spec grants become tools that call `invoke`. A write comes back as a pending approval and the tool says it has NOT happened; the adapter never passes `approved=True`. Once any tool result carries untrusted content (`tainted`), the run, and then the thread, is tainted: later calls carry the flag and dangerous actions are hidden and refused.
+
 ## Streaming path
 
 Chat and run endpoints stream the agent run through Server-Sent Events, frame by frame.
@@ -99,7 +106,7 @@ sequenceDiagram
   A-->>B: SSE frames, unbuffered
 ```
 
-Never call `run()` or `run_sync()` and then chunk the result, and nothing on the path may buffer. A test proves the first frame arrives before the model finishes. This path arrives with the agent runtime phase; the foundation only has `GET /api/health`.
+Never call `run()` or `run_sync()` and then chunk the result, and nothing on the path may buffer. A test proves the first frame arrives before the model finishes. `POST /api/chat/{thread}/stream` is that path. It runs `adapter.run_stream_native()` through a recorder that writes tool steps to the run log, then `transform_stream()` into SSE for the AI SDK `useChat`. The client sends only its newest message; the model history lives in the thread row. The first-frame test is `test_first_frame_reaches_the_client_before_the_model_finishes`.
 
 ## Contract between backend and frontend
 

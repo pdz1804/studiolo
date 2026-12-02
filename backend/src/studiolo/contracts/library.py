@@ -335,6 +335,8 @@ class SearchHit(BaseModel):
     snippet: str
     score: float
     origin: Literal["keyword", "vector", "both"]
+    # True when the note came from the web and was never reviewed: agents treat it as untrusted.
+    tainted: bool = False
 
 
 class SearchQueryOutput(BaseModel):

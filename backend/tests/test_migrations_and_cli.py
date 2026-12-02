@@ -25,6 +25,7 @@ def upgrade() -> None:
     """Create the marker table."""
     op.execute("CREATE TABLE added_later (x INTEGER)")
 '''
+SECOND_MIGRATION = SECOND_MIGRATION.replace("__HEAD__", head_revision())
 
 
 def test_fresh_database_migrates_without_a_backup(tmp_path: Path) -> None:

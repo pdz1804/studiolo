@@ -7,6 +7,9 @@ import { defineConfig, type ProxyOptions } from "vite";
 // `pnpm dev` uses 8000; the e2e config points this at its own port so it never meets a dev server.
 const API_TARGET = `http://127.0.0.1:${process.env.STUDIOLO_API_PORT ?? "8000"}`;
 
+// Parallel checkouts each pick their own preview port; the default stays 4173.
+const PREVIEW_PORT = Number(process.env.STUDIOLO_PREVIEW_PORT ?? 4173);
+
 // The backend mints a token per launch and writes it to <STUDIOLO_HOME>/session.token. The proxy
 // is the only place the browser's requests get it: the token never reaches page JavaScript.
 // STUDIOLO_HOME is set by `pnpm dev` and by the Playwright config, so backend and proxy agree.
@@ -40,7 +43,7 @@ const apiProxy: ProxyOptions = {
 export default defineConfig({
   plugins: [react()],
   server: { host: "127.0.0.1", port: 5173, strictPort: true, proxy: { "/api": apiProxy } },
-  preview: { host: "127.0.0.1", port: 4173, strictPort: true, proxy: { "/api": apiProxy } },
+  preview: { host: "127.0.0.1", port: PREVIEW_PORT, strictPort: true, proxy: { "/api": apiProxy } },
   test: {
     environment: "jsdom",
     setupFiles: ["src/test/setup.ts"],

@@ -1,6 +1,6 @@
 ---
 title: "Agent runtime + Chat + MCP"
-status: in-progress
+status: completed
 priority: P1
 ---
 
@@ -22,3 +22,16 @@ Context: ADR 0003/0005/0006/0007, prd.md §6.3 and §6.3b.
 - A streaming test proves the first frame reaches the client before the scripted model finishes.
 - An MCP client test adds a note and moves a card through the approval gate.
 - An injection fixture page cannot trigger a write without the user.
+
+## Result (2026-12-02)
+
+Shipped on main in three merges: 7C MCP + CLI (a4af101), 7B failed captures (0858457), 7A runtime + chat + agents (this merge).
+
+- Model profiles on the Settings page, stored in the app DB; API keys only in the OS keychain (owner decision 1a).
+- Failed captures in To review with step, plain reason, time, attempts, Retry and Dismiss (owner decision 2a).
+- Real SSE chat on pydantic-ai with continuous [n] citations and a run trace; Distiller, Librarian and Planner ship as system agents, plus a builder for your own.
+- Agent and MCP writes always wait for approval; untrusted content taints the run and the thread.
+- Claude Code / Codex reach the same registry over MCP (stdio + token-guarded HTTP); studiolo CLI covers the same actions.
+- Migrations in order: 0003 capture failures, 0004 board, 0005 settings, 0006 chat.
+- Gates at merge: 362 pytest, 126 vitest, 31 e2e, design-check clean.
+- Reviews: reports/from-code-reviewer-261202-phase-07c-mcp-cli-review-report.md, -07b-failed-captures-review-report.md, -07a-runtime-chat-review-report.md; all High and Medium items fixed.

@@ -380,6 +380,7 @@ def upgrade() -> None:
     op.execute("CREATE TABLE half_done (x INTEGER)")
     op.execute("NOT VALID SQL")
 '''
+BAD_MIGRATION = BAD_MIGRATION.replace("__HEAD__", head_revision())
 
 
 def _scripts_with(tmp_path: Path, source: str) -> Path:

@@ -1,8 +1,11 @@
-"""Test-only server for the browser capture end-to-end test (never packaged, never in `serve`).
+"""Test-only server for the browser end-to-end tests (never packaged, never in `serve`).
 
-It is the real app with two collaborators swapped in code: a fetcher that may reach loopback (so
-the test can serve a fixture page) and a scripted model that drafts one note. The production
-`create_app()` default stays `HttpFetcher(allow_private=False)` (asserted in test_hardening).
+It is the real app with collaborators swapped in code: a fetcher that may reach loopback (so a
+test can serve a fixture page), a scripted drafting model for the Distiller, a scripted chat model
+that stands in for a provider once the owner has set a profile in Settings, an in-memory keychain
+(so no test touches the real one) and the test-only actions (so an agent has something to write).
+The production `create_app()` default stays `HttpFetcher(allow_private=False)` (asserted in
+test_hardening).
 
 Run: `uv run python -m tests.e2e_server --port 8767 --static-dir <built frontend>`.
 The data dir must be a throwaway under the OS temp dir; anything else is refused.
@@ -16,15 +19,36 @@ import threading
 from pathlib import Path
 
 import uvicorn
-from pydantic_ai.messages import ModelMessage, ModelResponse
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelRequest,
+    ModelResponse,
+    TextPart,
+    ToolCallPart,
+    ToolReturnPart,
+)
+from pydantic_ai.models import Model
 from pydantic_ai.models.function import AgentInfo, FunctionModel
-from tests.lib_helpers import draft_then_done
+from tests.helpers import register_test_actions
+from tests.lib_helpers import draft_then_done, streaming_model
+from tests.memory_keyring import install_memory_keyring
 
+from studiolo.agents.profile_store import resolve_profile
 from studiolo.api import create_app
+from studiolo.api.app import default_registry
+from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.modules.capture.fetch import HttpFetcher
 from studiolo.storage.paths import HOME_ENV
 
 LOOPBACK_HOST = "127.0.0.1"
+# Slow enough that a browser can be seen mid-answer; the words still arrive one by one.
+WORD_DELAY_SECONDS = 0.25
+ANSWER = "Ownership means each value has exactly one owner [1]. Borrowing lends it out safely [1]."
+WRITE_ARGS = {
+    "path": "notes/agent-wrote.md",
+    "title": "Agent note",
+    "body": "Proposed by an agent.",
+}
 # A fixture page containing this text makes the scripted model fail once, so the browser test can
 # press Retry and watch the second attempt draft.
 FAIL_ONCE_MARKER = "FAIL-ONCE-MARKER"
@@ -58,6 +82,32 @@ def require_temp_home() -> Path:
     return home
 
 
+def _has_tool_result(messages: list[ModelMessage]) -> bool:
+    """True once the current turn has already called a tool and got its result."""
+    last = messages[-1] if messages else None
+    return isinstance(last, ModelRequest) and any(isinstance(p, ToolReturnPart) for p in last.parts)
+
+
+def scripted_chat_model() -> Model:
+    """A stand-in provider: searches notes, or proposes a write, then answers in words."""
+
+    def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        tools = {t.name for t in info.function_tools}
+        if not tools:
+            return ModelResponse(parts=[TextPart("ok")])  # the Settings "Test connection" call
+        if _has_tool_result(messages):
+            if "test_write_note" in tools:
+                return ModelResponse(
+                    parts=[TextPart("I proposed a note. It is waiting for your approval.")]
+                )
+            return ModelResponse(parts=[TextPart(ANSWER)])
+        if "test_write_note" in tools:
+            return ModelResponse(parts=[ToolCallPart("test_write_note", WRITE_ARGS)])
+        return ModelResponse(parts=[ToolCallPart("search_query", {"q": "ownership"})])
+
+    return streaming_model(respond, delay=WORD_DELAY_SECONDS)
+
+
 def main(argv: list[str] | None = None) -> None:
     """Parse arguments and serve on loopback."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -65,12 +115,30 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--static-dir", type=Path, required=True)
     args = parser.parse_args(argv)
     home = require_temp_home()
+    install_memory_keyring()
+    registry = default_registry()
+    register_test_actions(registry)
+    chat_model = scripted_chat_model()
+
+    def resolve(name: str) -> Model:
+        # Like the real resolver, a profile the owner has not set up in Settings is not usable.
+        with app.state.kernel.uow(write=False) as uow:
+            found = resolve_profile(uow.session, name)
+        if found is None:
+            raise AppError(
+                ErrorCode.MODEL_UNAVAILABLE,
+                f"the '{name}' model profile is not set up yet: choose a model in Settings",
+            )
+        return chat_model
+
     app = create_app(
         home,
         serve_port=args.port,
         static_dir=args.static_dir,
+        registry=registry,
         fetcher=HttpFetcher(allow_private=True),
         model_factory=model_that_fails_once_for_the_marked_page,
+        model_resolver=resolve,
     )
     uvicorn.run(app, host=LOOPBACK_HOST, port=args.port, log_level="warning")
 

@@ -1,33 +1,36 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { api, type TrashItem } from "../../api/actions";
+import { api } from "../../api/actions";
 import { toApiError } from "../../api/client";
 import { formatDateTime, shortId } from "../../ui/format";
 import { useToast } from "../../ui/toast";
-import { refreshBoard } from "../board/queries";
-import { refreshLibrary, useTrash } from "../library/queries";
+import {
+  KIND_LABEL,
+  libraryTarget,
+  refreshTrashSources,
+  restoreRow,
+  type TrashRow,
+  useTrashRows,
+} from "./trash-rows";
 
-const KIND_LABEL = { note: "Note", collection: "Collection", task: "Task" } as const;
-
-function TrashRow({ item }: { item: TrashItem }) {
+function TrashLine({ item }: { item: TrashRow }) {
   const client = useQueryClient();
   const toast = useToast();
   const [confirming, setConfirming] = useState(false);
-  const target = { kind: item.kind, id: item.id };
+  const target = libraryTarget(item);
 
   const restore = useMutation({
-    mutationFn: () => api.restoreFromTrash(target),
-    onSuccess: async () => {
-      await Promise.all([refreshLibrary(client), refreshBoard(client)]);
-      toast(`Restored "${item.title}"`);
-    },
+    mutationFn: () => restoreRow(item, client),
+    onSuccess: () => toast(`Restored "${item.title}"`),
     onError: (e) => toast(toApiError(e).message),
   });
 
   const purge = useMutation({
-    mutationFn: () => api.purgeFromTrash(target),
+    mutationFn: async () => {
+      if (target) await api.purgeFromTrash(target);
+    },
     onSuccess: async () => {
-      await Promise.all([refreshLibrary(client), refreshBoard(client)]);
+      await refreshTrashSources(client);
       toast(`"${item.title}" deleted for good`);
     },
     onError: (e) => {
@@ -42,7 +45,7 @@ function TrashRow({ item }: { item: TrashItem }) {
         <b>{item.title}</b> <span className="idf">{shortId(item.id)}</span>
       </td>
       <td>{KIND_LABEL[item.kind]}</td>
-      <td>{formatDateTime(item.deleted_at)}</td>
+      <td>{item.deletedAt ? formatDateTime(item.deletedAt) : "Earlier"}</td>
       <td>
         {confirming ? (
           <span className="row-acts" role="alert">
@@ -70,14 +73,16 @@ function TrashRow({ item }: { item: TrashItem }) {
             >
               Restore
             </button>
-            <button
-              className="btn ghost sm danger-txt"
-              type="button"
-              aria-label={`Delete ${item.title} forever`}
-              onClick={() => setConfirming(true)}
-            >
-              Delete forever
-            </button>
+            {item.canPurge && (
+              <button
+                className="btn ghost sm danger-txt"
+                type="button"
+                aria-label={`Delete ${item.title} forever`}
+                onClick={() => setConfirming(true)}
+              >
+                Delete forever
+              </button>
+            )}
           </span>
         )}
       </td>
@@ -86,15 +91,15 @@ function TrashRow({ item }: { item: TrashItem }) {
 }
 
 export function TrashPage() {
-  const trash = useTrash();
-  const items = trash.data?.items ?? [];
+  const trash = useTrashRows();
+  const items = trash.rows;
   return (
     <section className="plain-v" aria-label="Trash">
       <div className="view-h">
         <h1 className="view-title">Trash</h1>
         <span className="muted">Deleted items stay here until you delete them for good.</span>
       </div>
-      {trash.isError && (
+      {trash.error != null && (
         <p className="err" role="alert">
           {toApiError(trash.error).message}
         </p>
@@ -105,8 +110,8 @@ export function TrashPage() {
         <div className="empty">
           <b>Trash is empty.</b>
           <p>
-            When you delete a note, a task or a collection it lands here first, so nothing is lost
-            by accident.
+            When you delete a note, a task, a collection, a chat or an agent it lands here first, so
+            nothing is lost by accident.
           </p>
         </div>
       ) : (
@@ -124,7 +129,7 @@ export function TrashPage() {
             </thead>
             <tbody>
               {items.map((item) => (
-                <TrashRow key={`${item.kind}-${item.id}`} item={item} />
+                <TrashLine key={item.key} item={item} />
               ))}
             </tbody>
           </table>

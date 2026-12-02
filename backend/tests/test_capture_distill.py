@@ -171,7 +171,7 @@ def test_missing_model_key_is_a_clear_failed_run(
     assert status.run_id is not None
     run = run_store.get_run(kernel, status.run_id)
     assert run.status is RunStatus.FAILED and "model_unavailable" in (run.error or "")
-    assert "STUDIOLO_FAST_MODEL" in (run.error or "")
+    assert "Settings" in (run.error or "")  # the profile store is the default, as in the app
 
 
 def test_failed_fetch_marks_the_capture_failed(kernel: Kernel) -> None:

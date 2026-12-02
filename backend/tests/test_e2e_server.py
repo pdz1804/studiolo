@@ -35,3 +35,19 @@ def test_e2e_server_requires_an_explicit_home(monkeypatch: pytest.MonkeyPatch) -
 
 def test_e2e_server_accepts_a_temp_home(isolated_home: Path) -> None:
     assert require_temp_home() == isolated_home.resolve()
+
+
+def test_the_e2e_chat_model_searches_then_answers_with_a_citation() -> None:
+    from pydantic_ai import Agent
+    from tests.e2e_server import ANSWER, scripted_chat_model
+
+    agent: Agent[None, str] = Agent(scripted_chat_model())
+
+    @agent.tool_plain
+    def search_query(q: str) -> str:
+        return f"hits for {q}"
+
+    result = agent.run_sync("What is ownership?")
+    assert result.output == ANSWER and "[1]" in result.output
+    bare: Agent[None, str] = Agent(scripted_chat_model())
+    assert bare.run_sync("Reply with the single word: ok").output == "ok"

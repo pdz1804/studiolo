@@ -1,0 +1,195 @@
+import { useNavigate } from "@tanstack/react-router";
+import { type ChangeEvent, type KeyboardEvent, useId, useRef, useState } from "react";
+import type { AgentRecord } from "../../api/actions";
+import { findTrigger, pickableAgents } from "./chat-logic";
+
+const NEW_AGENT = "new-agent";
+
+type Option = { id: string; name: string; hint: string; detail: string };
+
+type Props = {
+  agents: AgentRecord[];
+  /** The agent that will answer the next message. */
+  agentId: string;
+  onAgentChange: (id: string) => void;
+  onSend: (text: string) => void;
+  onStop: () => void;
+  /** True while an answer is being written. */
+  busy: boolean;
+};
+
+/**
+ * The message box. `@` picks who answers and `/` picks a skill; the text itself is never read for
+ * intent (the model decides that). The picker is an ARIA combobox: arrows move, Enter or Tab
+ * chooses, Escape closes.
+ */
+export function Composer({ agents, agentId, onAgentChange, onSend, onStop, busy }: Props) {
+  const navigate = useNavigate();
+  const id = useId();
+  const listId = `${id}-list`;
+  const input = useRef<HTMLTextAreaElement>(null);
+  const [value, setValue] = useState("");
+  const [caret, setCaret] = useState(0);
+  const [active, setActive] = useState(0);
+  const [dismissed, setDismissed] = useState(false);
+
+  const trigger = dismissed ? null : findTrigger(value, caret);
+  const options: Option[] =
+    trigger?.char === "@"
+      ? [
+          ...pickableAgents(agents, trigger.query).map((a) => ({
+            id: a.id,
+            name: `@${a.spec?.name ?? a.id}`,
+            hint: a.tier === "yours" ? "Yours" : "System",
+            detail: a.spec?.description ?? "",
+          })),
+          ...(NEW_AGENT.includes(trigger.query.toLowerCase())
+            ? [{ id: NEW_AGENT, name: "@new-agent", hint: "Action", detail: "Make a new agent" }]
+            : []),
+        ]
+      : [];
+  const selected = agents.find((a) => a.id === agentId);
+  const index = Math.min(active, Math.max(options.length - 1, 0));
+
+  function sync(target: HTMLTextAreaElement) {
+    setValue(target.value);
+    setCaret(target.selectionStart);
+    setDismissed(false);
+    setActive(0);
+  }
+
+  function choose(option: Option) {
+    if (!trigger) return;
+    const next = value.slice(0, trigger.start) + value.slice(trigger.end).replace(/^\s/, "");
+    setValue(next);
+    setCaret(trigger.start);
+    if (option.id === NEW_AGENT) {
+      void navigate({ to: "/agents", search: { edit: "new" } });
+      return;
+    }
+    onAgentChange(option.id);
+    requestAnimationFrame(() => {
+      input.current?.focus();
+      input.current?.setSelectionRange(trigger.start, trigger.start);
+    });
+  }
+
+  function submit() {
+    const text = value.trim();
+    if (!text || busy) return;
+    onSend(text);
+    setValue("");
+    setCaret(0);
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    // Vietnamese input methods use Enter to commit a word; that must not send the message.
+    if (event.nativeEvent.isComposing) return;
+    if (trigger) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setDismissed(true);
+        return;
+      }
+      if (options.length > 0) {
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          const step = event.key === "ArrowDown" ? 1 : -1;
+          setActive((index + step + options.length) % options.length);
+          return;
+        }
+        const option = options[index];
+        if ((event.key === "Enter" || event.key === "Tab") && option) {
+          event.preventDefault();
+          choose(option);
+          return;
+        }
+      }
+    }
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      submit();
+    }
+  }
+
+  const open = Boolean(trigger);
+  return (
+    <form
+      className="composer"
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
+      {open && trigger && (
+        <div className="picker">
+          <div className="picker-h">
+            {trigger.char === "@" ? "Choose an agent" : "Choose a skill"}
+          </div>
+          {trigger.char === "@" ? (
+            options.length > 0 ? (
+              <div id={listId} role="listbox" aria-label="Agents">
+                {options.map((option, i) => (
+                  <div
+                    key={option.id}
+                    id={`${id}-opt-${i}`}
+                    role="option"
+                    aria-selected={i === index}
+                    tabIndex={-1}
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      choose(option);
+                    }}
+                  >
+                    <span className="pk-n">{option.name}</span>
+                    <span className="pk-k">{option.hint}</span>
+                    {option.detail && <small>{option.detail}</small>}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="pk-none">No agent matches. Turn one on in Agents.</p>
+            )
+          ) : (
+            <p className="pk-none">
+              No skills yet. Skills arrive in a later phase; you will pick them here with /.
+            </p>
+          )}
+        </div>
+      )}
+      <textarea
+        ref={input}
+        className="cinput"
+        name="message"
+        rows={2}
+        placeholder="Ask your library. Type @ for an agent, / for a skill"
+        aria-label="Message"
+        role="combobox"
+        aria-expanded={open && options.length > 0}
+        aria-controls={open && options.length > 0 ? listId : undefined}
+        aria-activedescendant={open && options.length > 0 ? `${id}-opt-${index}` : undefined}
+        aria-autocomplete="list"
+        value={value}
+        onChange={(event: ChangeEvent<HTMLTextAreaElement>) => sync(event.target)}
+        onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
+        onKeyDown={onKeyDown}
+      />
+      <div className="crow">
+        <span>
+          Answers from <span className="tok">@{selected?.spec?.name ?? agentId}</span>
+        </span>
+        <span className="grow" />
+        <span className="kbd">Enter</span> sends
+        {busy ? (
+          <button type="button" className="btn sm" onClick={onStop}>
+            Stop
+          </button>
+        ) : (
+          <button type="submit" className="btn primary sm" disabled={!value.trim()}>
+            Send
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}
