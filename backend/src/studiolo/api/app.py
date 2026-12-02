@@ -2,15 +2,18 @@
 
 import contextlib
 import logging
-from collections.abc import AsyncGenerator, Sequence
+from collections.abc import AsyncGenerator, Callable, Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
+from pydantic_ai.models import Model
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from studiolo import __version__
 from studiolo.agents import register_agent_actions
+from studiolo.agents.profile_store import build_model
+from studiolo.agents.profiles import FAST
 from studiolo.api.actions import mount_actions
 from studiolo.api.events import router as events_router
 from studiolo.api.health import router as health_router
@@ -56,6 +59,7 @@ def create_app(
     fetcher: Fetcher | None = None,
     model_factory: ModelFactory | None = None,
     embedder: Embedder | None = None,
+    model_resolver: Callable[[str], Model] | None = None,
 ) -> FastAPI:
     """Build the application. Routes come from the registry; the database opens on startup.
 
@@ -63,7 +67,8 @@ def create_app(
 
     `static_dir` (the built frontend) turns on single-origin serving with cookie auth. `fetcher`,
     `model_factory` and `embedder` default to the real network fetcher, the keychain-backed `fast`
-    profile and the env-configured embedder; tests inject scripted ones.
+    profile and the env-configured embedder; tests inject scripted ones. `model_resolver` maps a
+    Model Profile name to a model (the e2e server scripts it); the default reads Settings.
     """
     registry = registry or default_registry()
     origin_ports = ui_ports_from_env() if ui_ports is None else tuple(ui_ports)
@@ -75,7 +80,10 @@ def create_app(
         kernel = Kernel(data_home, registry, embedder)
         write_token_file(data_home.token_path, token)
         app.state.kernel = kernel
-        pipeline = CapturePipeline(kernel, fetcher or HttpFetcher(), model_factory)
+        kernel.model_resolver = model_resolver
+        pipeline = CapturePipeline(
+            kernel, fetcher or HttpFetcher(), model_factory or (lambda: build_model(kernel, FAST))
+        )
         worker = CaptureWorker(kernel, pipeline)
         app.state.capture_pipeline = pipeline
         worker.start()

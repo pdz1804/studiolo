@@ -1,0 +1,119 @@
+"""Model Profiles in the app database, and the one place that turns a profile name into a model.
+
+Resolution is database, then environment, then nothing (ADR 0003). Keys are never stored here.
+"""
+
+from pydantic_ai.models import Model
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from studiolo.agents.profiles import (
+    KEYLESS,
+    ModelProfile,
+    env_profile,
+    find_api_key,
+    resolve_model,
+)
+from studiolo.contracts.errors import AppError, ErrorCode
+from studiolo.contracts.ids import utc_now_iso
+from studiolo.contracts.profiles import DEFAULT_PROFILES, ProfileSaveInput, ProfileView
+from studiolo.kernel import Kernel
+from studiolo.storage.sqlutil import execute_dml
+
+_COLUMNS = "name, provider, model, base_url, temperature, max_tokens"
+
+
+def _row_profile(row: tuple[object, ...]) -> ModelProfile:
+    return ModelProfile(
+        name=str(row[0]),
+        provider=str(row[1]),
+        model=str(row[2]),
+        base_url=None if row[3] is None else str(row[3]),
+        temperature=None if row[4] is None else float(str(row[4])),
+        max_tokens=None if row[5] is None else int(str(row[5])),
+    )
+
+
+def db_profiles(session: Session) -> dict[str, ModelProfile]:
+    """Every profile the owner saved, by name."""
+    rows = session.execute(text(f"SELECT {_COLUMNS} FROM model_profiles ORDER BY name")).all()
+    return {str(r[0]): _row_profile(tuple(r)) for r in rows}
+
+
+def save_profile(session: Session, data: ProfileSaveInput) -> None:
+    """Create or replace one profile."""
+    session.execute(
+        text(
+            f"INSERT INTO model_profiles ({_COLUMNS}, updated) VALUES "
+            "(:n, :p, :m, :u, :t, :x, :c) ON CONFLICT(name) DO UPDATE SET provider = :p, "
+            "model = :m, base_url = :u, temperature = :t, max_tokens = :x, updated = :c"
+        ),
+        {"n": data.name, "p": data.provider, "m": data.model, "u": data.base_url,
+         "t": data.temperature, "x": data.max_tokens, "c": utc_now_iso()},
+    )  # fmt: skip
+
+
+def delete_profile(session: Session, name: str) -> None:
+    """Remove a saved profile; a missing one is a NOT_FOUND."""
+    gone = execute_dml(session, "DELETE FROM model_profiles WHERE name = :n", {"n": name})
+    if gone.rowcount != 1:
+        raise AppError(ErrorCode.NOT_FOUND, f"no saved model profile named '{name}'")
+
+
+def resolve_profile(session: Session, name: str) -> tuple[ModelProfile, str] | None:
+    """Return the active definition of `name` and where it came from, or None."""
+    saved = db_profiles(session).get(name)
+    if saved is not None:
+        return saved, "database"
+    from_env = env_profile(name)
+    return (from_env, "environment") if from_env is not None else None
+
+
+def view_of(name: str, profile: ModelProfile | None, source: str) -> ProfileView:
+    """Return the UI shape of a profile: whether a key exists, never the key."""
+    if profile is None:
+        return ProfileView(name=name)
+    keyless = profile.provider in KEYLESS
+    has_key = find_api_key(profile.provider) is not None
+    return ProfileView.model_validate(
+        {
+            "name": name,
+            "provider": profile.provider,
+            "model": profile.model,
+            "base_url": profile.base_url,
+            "temperature": profile.temperature,
+            "max_tokens": profile.max_tokens,
+            "source": source,
+            "key_set": has_key,
+            "needs_key": not keyless and profile.base_url is None,
+            "usable": keyless or has_key or profile.base_url is not None,
+        }
+    )
+
+
+def list_views(session: Session) -> list[ProfileView]:
+    """List the three default profiles first (set up or not), then the owner's own."""
+    saved = db_profiles(session)
+    names = [*DEFAULT_PROFILES, *(n for n in saved if n not in DEFAULT_PROFILES)]
+    views: list[ProfileView] = []
+    for name in names:
+        found = resolve_profile(session, name)
+        views.append(view_of(name, *(found if found else (None, "none"))))
+    return views
+
+
+def build_model(kernel: Kernel, name: str) -> Model:
+    """Build the model a profile names, or raise MODEL_UNAVAILABLE in plain words.
+
+    An injected `kernel.model_resolver` (tests, the e2e server) takes precedence over the real one.
+    """
+    if kernel.model_resolver is not None:
+        return kernel.model_resolver(name)
+    with kernel.uow(write=False) as uow:
+        found = resolve_profile(uow.session, name)
+    if found is None:
+        raise AppError(
+            ErrorCode.MODEL_UNAVAILABLE,
+            f"the '{name}' model profile is not set up yet: choose a model in Settings",
+        )
+    return resolve_model(found[0])

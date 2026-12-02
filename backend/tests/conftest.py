@@ -10,11 +10,18 @@ import pytest
 import uvicorn
 from fastapi.testclient import TestClient
 from tests.helpers import register_test_actions
+from tests.memory_keyring import MemoryKeyring, install_memory_keyring
 
 from studiolo.api import create_app
 from studiolo.api.app import default_registry
 from studiolo.kernel import ActionRegistry, Kernel
 from studiolo.storage.paths import HOME_ENV, StudioloHome
+
+
+@pytest.fixture(autouse=True)
+def memory_keyring() -> MemoryKeyring:
+    """Every test gets an empty in-memory keychain; the real one is never touched."""
+    return install_memory_keyring()
 
 
 @pytest.fixture(autouse=True)
