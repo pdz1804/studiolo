@@ -450,9 +450,9 @@
   }
 
   /* ---------------- routing / render ---------------- */
-  const VIEWS = {library:renderLibrary, board:renderBoard, chat:renderChat, agents:renderAgents, trash:renderTrash, settings:renderSettings};
-  function go(v){ if (!VIEWS[v]) v = "library"; UI.view = v; if (location.hash.slice(1) !== v) history.replaceState(null, "", "#" + v); render(); }
-  function render(){ renderNav(); VIEWS[UI.view](); renderPanel(); }
+  const VIEWS = new Map([["library",renderLibrary],["board",renderBoard],["chat",renderChat],["agents",renderAgents],["trash",renderTrash],["settings",renderSettings]]);
+  function go(v){ if (!VIEWS.has(v)) v = "library"; UI.view = v; if (location.hash.slice(1) !== v) history.replaceState(null, "", "#" + v); render(); }
+  function render(){ renderNav(); (VIEWS.get(UI.view) ?? renderLibrary)(); renderPanel(); }
 
   /* ---------------- events ---------------- */
   document.addEventListener("click", e => {
