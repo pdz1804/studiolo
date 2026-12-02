@@ -215,7 +215,8 @@ def test_a_private_ip_capture_over_mcp_is_held_then_refused_by_the_fetcher(
     queued = decide(kernel, held.structured_content["approval_id"], "approve")["result"]
     status = CapturePipeline(kernel, HttpFetcher()).process(UUID(queued["snapshot_id"]))
     assert status.status == "failed"
-    assert status.error is not None and "address is not allowed" in status.error
+    assert status.failed_step == "fetch" and status.failure_code == "blocked_address"
+    assert status.error is not None and "own network" in status.error  # plain reason, no host
 
 
 def test_tool_names_must_be_valid_mcp_names(kernel: Kernel) -> None:

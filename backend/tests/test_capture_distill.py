@@ -165,7 +165,9 @@ def test_missing_model_key_is_a_clear_failed_run(
         pipeline = CapturePipeline(kernel, HttpFetcher(allow_private=True))  # real profile lookup
         queued = call(kernel, "capture.submit", {"url": f"{base}/article"})
         status = pipeline.process(queued.snapshot_id)
-    assert status.status == "fetched" and status.draft_ids == []  # the snapshot is kept
+    assert status.status == "failed" and status.failed_step == "waiting_for_model"
+    assert status.draft_ids == []
+    assert call(kernel, "capture.get", {"snapshot_id": str(status.snapshot_id)}).title  # kept
     assert status.run_id is not None
     run = run_store.get_run(kernel, status.run_id)
     assert run.status is RunStatus.FAILED and "model_unavailable" in (run.error or "")

@@ -2,8 +2,8 @@ import { Link, Outlet } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { CaptureProvider, useCaptures } from "../features/capture/capture-context";
 import { CaptureForm, CaptureStrip } from "../features/capture/capture-form";
-import { useReviewItems } from "../features/library/queries";
 import { Palette } from "../features/palette/palette";
+import { useToReviewCount } from "../features/review/failed-captures-data";
 import { ToastProvider } from "../ui/toast";
 import { NAV_ITEMS } from "./nav-items";
 import { useLiveEvents } from "./use-live-events";
@@ -26,8 +26,7 @@ function NavLinks({ group, label }: { group: "main" | "foot"; label: string }) {
 }
 
 function Topbar({ onSearch }: { onSearch: () => void }) {
-  const review = useReviewItems();
-  const count = review.data?.items.length ?? 0;
+  const count = useToReviewCount();
   return (
     <header className="topbar">
       <button
@@ -41,7 +40,7 @@ function Topbar({ onSearch }: { onSearch: () => void }) {
       </button>
       <CaptureForm />
       <Link to="/library" search={{ c: "review" }} className="btn review-btn">
-        To review <span className="count">{count}</span>
+        To review <span className="count">{count ?? "?"}</span>
       </Link>
     </header>
   );

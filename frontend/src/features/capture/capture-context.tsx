@@ -31,6 +31,8 @@ type CaptureApi = {
   /** Re-read unfinished captures. `fromEvent` also re-checks stalled ones. */
   refresh: (fromEvent?: boolean) => void;
   dismiss: (snapshotId: string) => void;
+  /** Follow a capture that already exists (a retry): its result is announced like a new one. */
+  track: (capture: CaptureStatus) => void;
 };
 
 const CaptureContext = createContext<CaptureApi | null>(null);
@@ -145,9 +147,27 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const track = useCallback((s: CaptureStatus) => {
+    announced.current.delete(`${s.snapshot_id}:false`);
+    announced.current.delete(`${s.snapshot_id}:true`);
+    setCaptures((all) => [
+      {
+        snapshotId: s.snapshot_id,
+        url: s.url,
+        status: s.status,
+        error: s.error,
+        draftCount: s.draft_ids.length,
+        title: s.title,
+        startedAt: Date.now(),
+        stalled: false,
+      },
+      ...all.filter((c) => c.snapshotId !== s.snapshot_id),
+    ]);
+  }, []);
+
   const value = useMemo(
-    () => ({ captures, submit, refresh, dismiss }),
-    [captures, submit, refresh, dismiss],
+    () => ({ captures, submit, refresh, dismiss, track }),
+    [captures, submit, refresh, dismiss, track],
   );
   return <CaptureContext.Provider value={value}>{children}</CaptureContext.Provider>;
 }

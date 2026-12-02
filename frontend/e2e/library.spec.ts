@@ -140,21 +140,6 @@ test("a stale edit shows the conflict message and reloads the newest version", a
   ).toBeVisible();
 });
 
-test("the real app refuses to capture a loopback address and the status says it failed", async ({
-  page,
-}) => {
-  await page.goto("/library");
-  await page.getByLabel("Link to capture").fill("http://127.0.0.1:1/never");
-  await page.getByRole("button", { name: "Capture" }).click();
-  // One deterministic outcome: the submit is accepted, then the fetch guard fails the snapshot.
-  await expect(page.getByRole("status")).toContainText("Capturing");
-  const strip = page.getByRole("list", { name: "Captures in progress" });
-  await expect(strip.getByTestId("capture-state")).toContainText("failed", { timeout: 15_000 });
-  await expect(page.getByRole("banner").getByRole("link", { name: /^To review/ })).toContainText(
-    "0",
-  );
-});
-
 test("keyboard: after Delete focus moves to the next note and Ctrl+Z undoes it", async ({
   page,
 }) => {

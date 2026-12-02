@@ -1,15 +1,18 @@
 """SQL for `source_snapshots`: a captured page moves queued -> fetching -> fetched | failed."""
 
 import hashlib
+import json
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from studiolo.contracts.capture import CaptureStatus
+from studiolo.contracts.capture import CaptureStatus, CaptureStep
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.ids import new_id, utc_now_iso
+from studiolo.modules.capture.failures import Failure
 from studiolo.storage.sqlutil import execute_dml
 
 STALE_FETCH_MINUTES = 15  # a `fetching` row older than this belonged to a crashed worker
@@ -46,8 +49,8 @@ def mark_fetched(
     session.execute(
         text(
             "UPDATE source_snapshots SET status = 'fetched', final_url = :f, title = :t, "
-            "attribution = :a, content = :c, sha256 = :h, fetched_at = :n, error = NULL "
-            "WHERE id = :i"
+            "attribution = :a, content = :c, sha256 = :h, fetched_at = :n, error = NULL, "
+            "distilling = 1 WHERE id = :i"
         ),
         {"f": final_url, "t": title, "a": attribution, "c": content,
          "h": hashlib.sha256(content.encode()).hexdigest(), "n": utc_now_iso(),
@@ -55,12 +58,92 @@ def mark_fetched(
     )  # fmt: skip
 
 
-def mark_failed(session: Session, snapshot_id: UUID, error: str) -> None:
-    """Record why a capture failed."""
+def mark_failed(session: Session, snapshot_id: UUID, failure: Failure) -> None:
+    """Record which step failed and why. Only the plain reason is stored, never raw detail."""
     session.execute(
-        text("UPDATE source_snapshots SET status = 'failed', error = :e WHERE id = :i"),
-        {"e": error[:1000], "i": str(snapshot_id)},
+        text(
+            "UPDATE source_snapshots SET status = 'failed', error = :e, failed_step = :s, "
+            "failure_code = :c, failed_at = :n, dismissed_at = NULL, distilling = 0 "
+            "WHERE id = :i"
+        ),
+        {"e": failure.reason, "s": failure.step, "c": failure.code, "n": utc_now_iso(),
+         "i": str(snapshot_id)},
+    )  # fmt: skip
+
+
+def claim_distill(session: Session, snapshot_id: UUID) -> bool:
+    """Take the Distill step of a fetched page; exactly one caller wins until it releases."""
+    won = execute_dml(
+        session,
+        "UPDATE source_snapshots SET distilling = 1 WHERE id = :i AND status = 'fetched' "
+        "AND distilling = 0 "
+        "AND NOT EXISTS (SELECT 1 FROM review_items r WHERE r.snapshot_id = :i)",
+        {"i": str(snapshot_id)},
     )
+    return won.rowcount == 1
+
+
+def release_distill(session: Session, snapshot_id: UUID) -> None:
+    """Give the Distill step back (it finished or failed)."""
+    session.execute(
+        text("UPDATE source_snapshots SET distilling = 0 WHERE id = :i"),
+        {"i": str(snapshot_id)},
+    )
+
+
+def release_all_distill_claims(session: Session) -> None:
+    """At start-up no worker is alive, so every claim is a leftover from a crash."""
+    session.execute(text("UPDATE source_snapshots SET distilling = 0 WHERE distilling = 1"))
+
+
+def retry(session: Session, snapshot_id: UUID) -> CaptureStep | None:
+    """Re-queue a failed capture from the step that failed; None when it is not failed.
+
+    Fetch and extract failures go back to `queued` (the page is fetched again, so the address check
+    runs again). Distill and waiting-for-model failures keep the stored page and only lose their
+    run link, so a restart that interrupts the retry still finds them. The conditional update lets
+    exactly one caller win; a second call changes nothing.
+    """
+    row = session.execute(
+        text("SELECT failed_step FROM source_snapshots WHERE id = :i AND status = 'failed'"),
+        {"i": str(snapshot_id)},
+    ).first()
+    if row is None or row[0] is None:
+        return None
+    step: CaptureStep = row[0]
+    again_fetch = step in ("fetch", "extract")
+    won = execute_dml(
+        session,
+        "UPDATE source_snapshots SET status = :s, error = NULL, failed_step = NULL, "
+        "failure_code = NULL, failed_at = NULL, dismissed_at = NULL, attempts = attempts + 1, "
+        "run_id = CASE WHEN :f THEN run_id ELSE NULL END "
+        "WHERE id = :i AND status = 'failed'",
+        {"s": "queued" if again_fetch else "fetched", "f": again_fetch, "i": str(snapshot_id)},
+    )
+    return step if won.rowcount == 1 else None
+
+
+def set_dismissed(session: Session, snapshot_id: UUID, dismissed: bool) -> bool:
+    """Hide (or show again) a failed capture; True when the state changed."""
+    won = execute_dml(
+        session,
+        "UPDATE source_snapshots SET dismissed_at = :d WHERE id = :i AND status = 'failed' "
+        "AND (dismissed_at IS NULL) = :was",
+        {"d": utc_now_iso() if dismissed else None, "i": str(snapshot_id), "was": dismissed},
+    )
+    return won.rowcount == 1
+
+
+def list_failed(session: Session, dismissed: bool) -> list[CaptureStatus]:
+    """Failed captures (or the dismissed ones), newest failure first, in one query."""
+    rows = session.execute(
+        text(
+            f"{_STATUS_SELECT} WHERE s.status = 'failed' AND (s.dismissed_at IS NOT NULL) = :d "
+            "ORDER BY s.failed_at DESC, s.id"
+        ),
+        {"d": dismissed},
+    ).all()
+    return [_to_status(r) for r in rows]
 
 
 def set_run(session: Session, snapshot_id: UUID, run_id: UUID) -> None:
@@ -118,24 +201,32 @@ def load_content(session: Session, snapshot_id: UUID) -> tuple[str, str, str | N
     return str(row[0]), str(row[1] or row[0]), row[2], str(row[3])
 
 
+# Draft ids come from a correlated subquery, so a list of captures is still one query.
+_STATUS_SELECT = (
+    "SELECT s.id, s.url, s.final_url, s.title, s.status, s.error, s.untrusted, s.run_id, "
+    "s.created, s.fetched_at, s.failed_step, s.failure_code, s.attempts, s.failed_at, "
+    "s.dismissed_at, (SELECT json_group_array(id) FROM "
+    "(SELECT id FROM review_items WHERE snapshot_id = s.id ORDER BY created)) "
+    "FROM source_snapshots s"
+)
+
+
+def _to_status(row: Any) -> CaptureStatus:
+    return CaptureStatus(
+        snapshot_id=UUID(str(row[0])), url=str(row[1]), final_url=row[2], title=row[3],
+        status=row[4], error=row[5], untrusted=bool(row[6]),
+        run_id=None if row[7] is None else UUID(str(row[7])), created=str(row[8]),
+        fetched_at=row[9], failed_step=row[10], failure_code=row[11], attempts=int(row[12]),
+        failed_at=row[13], dismissed=row[14] is not None,
+        draft_ids=[UUID(str(i)) for i in json.loads(row[15] or "[]")],
+    )  # fmt: skip
+
+
 def get_status(session: Session, snapshot_id: UUID) -> CaptureStatus:
     """Status of one capture, including the drafts its run produced."""
     row = session.execute(
-        text(
-            "SELECT url, final_url, title, status, error, untrusted, run_id, created, fetched_at "
-            "FROM source_snapshots WHERE id = :i"
-        ),
-        {"i": str(snapshot_id)},
+        text(f"{_STATUS_SELECT} WHERE s.id = :i"), {"i": str(snapshot_id)}
     ).first()
     if row is None:
         raise AppError(ErrorCode.NOT_FOUND, "capture not found")
-    drafts = session.execute(
-        text("SELECT id FROM review_items WHERE snapshot_id = :i ORDER BY created"),
-        {"i": str(snapshot_id)},
-    ).all()
-    return CaptureStatus(
-        snapshot_id=snapshot_id, url=str(row[0]), final_url=row[1], title=row[2],
-        status=row[3], error=row[4], untrusted=bool(row[5]),
-        run_id=None if row[6] is None else UUID(str(row[6])), created=str(row[7]),
-        fetched_at=row[8], draft_ids=[UUID(str(r[0])) for r in drafts],
-    )  # fmt: skip
+    return _to_status(row)

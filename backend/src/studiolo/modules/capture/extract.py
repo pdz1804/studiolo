@@ -5,7 +5,8 @@ from dataclasses import dataclass
 import trafilatura
 from trafilatura.utils import decode_file
 
-from studiolo.contracts.errors import AppError, ErrorCode
+from studiolo.contracts.errors import ErrorCode
+from studiolo.modules.capture.failures import CaptureFailureError
 from studiolo.modules.capture.fetch import FetchedPage
 
 MIN_CHARS = 40  # below this a page is a stub (login wall, empty shell), not an article
@@ -42,5 +43,9 @@ def extract_readable(page: FetchedPage) -> Extracted:
         parts = [p for p in (meta.author, meta.sitename) if p]
         attribution = ", ".join(parts) or None
     if len(text) < MIN_CHARS:
-        raise AppError(ErrorCode.CAPTURE_REJECTED, "no readable content was found on that page")
+        raise CaptureFailureError(
+            ErrorCode.CAPTURE_REJECTED,
+            "no readable content was found on that page",
+            "no_readable_text",
+        )
     return Extracted(title=title, attribution=attribution, text=text)

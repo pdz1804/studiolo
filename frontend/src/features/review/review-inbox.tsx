@@ -7,6 +7,8 @@ import { Markdown } from "../../ui/markdown";
 import { Tag } from "../../ui/tag";
 import { useToast } from "../../ui/toast";
 import { refreshLibrary, useCollections, useReviewItems } from "../library/queries";
+import { CaptureGroup } from "./failed-captures";
+import { useFailedCaptures } from "./failed-captures-data";
 
 type Props = {
   selected?: string;
@@ -156,19 +158,30 @@ function ReviewDetail({
   );
 }
 
-/** Pending drafts: a list, and the selected draft beside it. */
+/** To review: drafts to check, then captures that did not work, and the selected draft beside. */
 export function ReviewInbox({ selected, onSelect, onOpenNote }: Props) {
   const review = useReviewItems();
+  const failed = useFailedCaptures("failed");
+  const [showDismissed, setShowDismissed] = useState(false);
+  const dismissed = useFailedCaptures("dismissed", showDismissed);
   const items = review.data?.items ?? [];
+  const failures = failed.data?.captures ?? [];
+  // Set once the owner has acted on a failure, so its group (and heading) stays to receive focus.
+  const [keepFailedGroup, setKeepFailedGroup] = useState(false);
   const current = items.find((i) => i.id === selected);
+  const loading = review.isPending || failed.isPending;
+  // An error is never "nothing": a failed read must not look like an empty inbox.
+  const nothing =
+    !loading && !review.isError && !failed.isError && items.length === 0 && failures.length === 0;
 
   return (
     <>
-      <section className="list-pane" aria-label="Drafts to review">
+      <section className="list-pane" aria-label="To review">
         <div className="list-h">
           <h1 className="view-title">To review</h1>
           <p className="muted sm">
-            Drafts waiting for you. Capture a link and the draft lands here.
+            Drafts waiting for you, and captures that did not work. Capture a link and the draft
+            lands here.
           </p>
         </div>
         {review.isError && (
@@ -176,9 +189,13 @@ export function ReviewInbox({ selected, onSelect, onOpenNote }: Props) {
             {toApiError(review.error).message}
           </p>
         )}
-        {review.isPending ? (
-          <p className="muted">Loading drafts</p>
-        ) : items.length === 0 ? (
+        {failed.isError && (
+          <p className="err" role="alert">
+            {toApiError(failed.error).message}
+          </p>
+        )}
+        {loading && <p className="muted">Loading</p>}
+        {nothing && (
           <div className="empty">
             <b>Nothing to review.</b>
             <p>
@@ -186,31 +203,70 @@ export function ReviewInbox({ selected, onSelect, onOpenNote }: Props) {
               it, and the draft waits here until you accept it.
             </p>
           </div>
-        ) : (
-          <ul className="note-list">
-            {items.map((item) => (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  className="note-row"
-                  aria-current={item.id === selected}
-                  onClick={() => onSelect(item.id)}
-                >
-                  <span className="nr-top">
-                    <span className="idf">{shortId(item.id)}</span>
-                    <Tag kind="draft">Draft</Tag>
-                    {item.tainted && <Tag kind="web">From the web</Tag>}
-                    <span className="muted sm nr-date">{formatDateTime(item.created)}</span>
-                  </span>
-                  <span className="nr-title">{item.title}</span>
-                  <span className="nr-meta">
-                    {item.run_id ? `Run ${shortId(item.run_id)}` : "No run"}
-                    {item.source_url ? ` · ${item.source_url}` : ""}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+        )}
+        {!loading && !nothing && (
+          <section className="review-group" aria-labelledby="drafts-h">
+            <h2 className="review-group-h" id="drafts-h">
+              Drafts to check <span className="count">{items.length}</span>
+            </h2>
+            {items.length === 0 ? (
+              <p className="muted sm">No drafts are waiting.</p>
+            ) : (
+              <ul className="note-list">
+                {items.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      className="note-row"
+                      aria-current={item.id === selected}
+                      onClick={() => onSelect(item.id)}
+                    >
+                      <span className="nr-top">
+                        <span className="idf">{shortId(item.id)}</span>
+                        <Tag kind="draft">Draft</Tag>
+                        {item.tainted && <Tag kind="web">From the web</Tag>}
+                        <span className="muted sm nr-date">{formatDateTime(item.created)}</span>
+                      </span>
+                      <span className="nr-title">{item.title}</span>
+                      <span className="nr-meta">
+                        {item.run_id ? `Run ${shortId(item.run_id)}` : "No run"}
+                        {item.source_url ? ` · ${item.source_url}` : ""}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+        {(failures.length > 0 || keepFailedGroup) && (
+          <div onClickCapture={() => setKeepFailedGroup(true)}>
+            <CaptureGroup
+              id="failed"
+              title="Captures that didn't work"
+              captures={failures}
+              empty="No failed captures."
+            />
+          </div>
+        )}
+        {!loading && (
+          <button
+            type="button"
+            className="btn ghost sm fail-more"
+            aria-pressed={showDismissed}
+            onClick={() => setShowDismissed((on) => !on)}
+          >
+            {showDismissed ? "Hide dismissed" : "Show dismissed"}
+          </button>
+        )}
+        {showDismissed && (
+          <CaptureGroup
+            id="dismissed"
+            title="Dismissed captures"
+            captures={dismissed.data?.captures ?? []}
+            empty="Nothing dismissed."
+            showCount={false}
+          />
         )}
       </section>
       <section className="reader" aria-label="Draft">

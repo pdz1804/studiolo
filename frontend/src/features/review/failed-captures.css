@@ -1,0 +1,43 @@
+.review-group {
+  display: grid;
+  gap: 10px;
+}
+.review-group-h {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font: var(--title-font);
+  font-size: 17px;
+  color: var(--accent-ink);
+}
+.review-group-h .count {
+  color: var(--danger);
+}
+.fail-row {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--danger);
+  border-radius: var(--r);
+  background: var(--surface);
+}
+.fail-row.dismissed {
+  border-color: var(--line);
+}
+.fail-url {
+  font: 500 13px var(--f-mono);
+  overflow-wrap: anywhere;
+}
+.fail-reason {
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+.fail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.fail-more {
+  justify-self: start;
+}
