@@ -15,7 +15,8 @@ function MakeTask({ note }: { note: NoteDetail }) {
   const navigate = useNavigate();
   const toast = useToast();
   const make = useMutation({
-    mutationFn: () => api.createTask({ title: `Act on: ${note.title}`, note_ids: [note.id] }),
+    mutationFn: () =>
+      api.createTask({ title: `Act on: ${note.title}`.slice(0, 300), note_ids: [note.id] }),
     onSuccess: async (created) => {
       await refreshBoard(client);
       toast(`${created.ref} created from this note`);
@@ -94,9 +95,9 @@ export function NoteDetails({ note, collectionName }: Props) {
       </dd>
       <dt>Linked tasks</dt>
       <dd>
-        {(note.linked_tasks ?? []).length ? (
+        {note.linked_tasks?.length ? (
           <ul className="linked-notes">
-            {(note.linked_tasks ?? []).map((task) => (
+            {note.linked_tasks?.map((task) => (
               <li key={task.id}>
                 <Link to="/board" search={{ task: task.id }} className="lnk">
                   <span className="idf">{task.ref}</span>&nbsp;{task.title}

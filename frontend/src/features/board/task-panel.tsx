@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useRouter } from "@tanstack/react-router";
+import { useCallback, useEffect, useRef } from "react";
 import type { Column, TaskDetail, TaskProposal } from "../../api/actions";
 import { toApiError } from "../../api/client";
 import { formatDateTime } from "../../ui/format";
@@ -147,6 +148,15 @@ export function TaskPanel({ id, edit, proposals, onChange, onClosed }: Props) {
   const client = useQueryClient();
   const query = useTask(id);
   const ref = useRef<HTMLElement>(null);
+  const router = useRouter();
+
+  // Closing may be held by the unsaved-changes prompt; only a panel that really closed hands
+  // focus back to its card.
+  const close = useCallback(async () => {
+    await onChange({ task: undefined, edit: undefined });
+    const still = (router.state.location.search as { task?: string }).task === id;
+    if (!still) onClosed(id);
+  }, [id, onChange, onClosed, router]);
 
   // Esc closes the panel (an editor with unsaved edits asks first). Ignore it while a dialog or a
   // text field that uses Esc itself has focus.
@@ -154,11 +164,11 @@ export function TaskPanel({ id, edit, proposals, onChange, onClosed }: Props) {
     function onKey(event: KeyboardEvent) {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       if (document.querySelector("dialog[open]")) return;
-      void Promise.resolve(onChange({ task: undefined, edit: undefined })).then(() => onClosed(id));
+      void close();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [id, onChange, onClosed]);
+  }, [close]);
 
   // Bring keyboard focus into the panel when a task opens.
   useEffect(() => {
@@ -172,11 +182,7 @@ export function TaskPanel({ id, edit, proposals, onChange, onClosed }: Props) {
         type="button"
         className="icon-btn panel-x"
         aria-label="Close panel"
-        onClick={() => {
-          void Promise.resolve(onChange({ task: undefined, edit: undefined })).then(() =>
-            onClosed(id),
-          );
-        }}
+        onClick={() => void close()}
       >
         <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
           <path d="M3.5 3.5l9 9m0-9l-9 9" stroke="currentColor" strokeWidth="1.6" fill="none" />

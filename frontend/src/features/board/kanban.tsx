@@ -257,10 +257,10 @@ export function Kanban({
     const column = over.slice(DROP_PREFIX.length) as Column;
     const id = String(event.active.id);
     const task = (frozen ?? tasks).find((t) => t.id === id);
-    const origin = event.activatorEvent as MouseEvent | TouchEvent;
-    const start = "touches" in origin ? origin.touches[0] : origin;
-    if (!task || !start) return;
-    const y = start.clientY + event.delta.y;
+    // The dragged card's own box already includes any autoscroll, unlike the pointer delta.
+    const box = event.active.rect.current.translated;
+    if (!task || !box) return;
+    const y = box.top + box.height / 2;
     const cards = [
       ...document.querySelectorAll<HTMLElement>(`[data-col="${column}"] [data-task-id]`),
     ]

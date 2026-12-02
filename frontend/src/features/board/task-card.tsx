@@ -69,7 +69,10 @@ export function TaskCard({ task, selected, proposal, now, onOpen, onKeyDown }: P
       data-column={task.column}
       {...listeners}
     >
-      <CardBody task={task} proposal={proposal} now={now} />
+      {/* The button's label already says all of this; hide the visual copy from screen readers. */}
+      <div className="card-body" aria-hidden="true">
+        <CardBody task={task} proposal={proposal} now={now} />
+      </div>
       <button
         type="button"
         className="card-open"

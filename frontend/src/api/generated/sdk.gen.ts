@@ -290,7 +290,7 @@ export const boardTasksPurge = <ThrowOnError extends boolean = false>(options: O
 /**
  * board.tasks.restore
  *
- * Bring a trashed task back at the end of its column.
+ * Bring a trashed task back to its old place, or the column end if that is taken.
  */
 export const boardTasksRestore = <ThrowOnError extends boolean = false>(options: Options<BoardTasksRestoreData, ThrowOnError>): RequestResult<BoardTasksRestoreResponses, BoardTasksRestoreErrors, ThrowOnError> => (options.client ?? client).post<BoardTasksRestoreResponses, BoardTasksRestoreErrors, ThrowOnError>({
     url: '/api/actions/board.tasks.restore',

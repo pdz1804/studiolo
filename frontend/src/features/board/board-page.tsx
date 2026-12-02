@@ -28,6 +28,11 @@ export function BoardPage() {
   const proposalsQuery = useProposals();
   const [adding, setAdding] = useState<Column | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  const announce = useCallback((message: string) => {
+    // Clear first so a repeated identical message is announced again.
+    setAnnouncement("");
+    requestAnimationFrame(() => setAnnouncement(message));
+  }, []);
 
   const change = useCallback(
     (patch: Partial<BoardSearch>) =>
@@ -78,7 +83,7 @@ export function BoardPage() {
         <h1 className="view-title" tabIndex={-1} data-board-heading>
           Board
         </h1>
-        <span className="muted" role="status">
+        <span className="muted">
           {tasks.data ? `${list.length} tasks · ` : ""}
           {overdue > 0 && <span className="late">{overdue} overdue · </span>}
           {proposals.length > 0 ? (
@@ -156,7 +161,7 @@ export function BoardPage() {
             adding={adding}
             onAdding={setAdding}
             onOpen={open}
-            announce={setAnnouncement}
+            announce={announce}
           />
         ))}
       {search.task && (

@@ -5,7 +5,6 @@ export const boardKeys = {
   tasks: ["board", "tasks"] as const,
   task: (id: string) => ["board", "task", id] as const,
   proposals: ["board", "proposals"] as const,
-  forNote: (noteId: string) => ["board", "for-note", noteId] as const,
 };
 
 /** Board reads, plus the note reader and Trash, which change whenever a task does. */
@@ -25,12 +24,5 @@ export function useTask(id: string | undefined) {
     queryKey: boardKeys.task(id ?? ""),
     queryFn: () => api.task(id ?? ""),
     enabled: Boolean(id),
-  });
-}
-
-export function useTasksForNote(noteId: string) {
-  return useQuery({
-    queryKey: boardKeys.forNote(noteId),
-    queryFn: () => api.tasksForNote(noteId),
   });
 }

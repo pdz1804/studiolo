@@ -191,6 +191,10 @@
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+.card-body {
+  display: contents;
+}
+
 .card-top {
   display: flex;
   justify-content: space-between;
