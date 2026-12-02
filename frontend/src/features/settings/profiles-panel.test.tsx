@@ -107,4 +107,24 @@ describe("ProfilesPanel", () => {
     expect(screen.getByText(/No key needed/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/^API key/)).toBeNull();
   });
+  it("offers to remove the key of the provider chosen now, not the one saved", async () => {
+    stubApi({ "profiles.list": () => profiles });
+    renderWithProviders(<ProfilesPanel />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    expect(screen.getByRole("button", { name: "Remove the OpenAI key" })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Provider"), { target: { value: "anthropic" } });
+    expect(screen.queryByRole("button", { name: /^Remove the .* key$/ })).toBeNull();
+    expect(screen.getByPlaceholderText("Paste your key")).toBeInTheDocument();
+  });
+
+  it("warns that the key goes to the base URL typed", async () => {
+    stubApi({ "profiles.list": () => profiles });
+    renderWithProviders(<ProfilesPanel />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add profile" }));
+    expect(screen.queryByText(/sent to this address/)).toBeNull();
+    fireEvent.change(screen.getByLabelText(/^Base URL/), {
+      target: { value: "https://proxy.example/v1" },
+    });
+    expect(screen.getByText(/Your key is sent to this address/)).toBeInTheDocument();
+  });
 });

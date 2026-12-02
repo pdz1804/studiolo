@@ -5,7 +5,7 @@ import { DefaultChatTransport } from "ai";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AgentRecord, ThreadDetail } from "../../api/actions";
 import { refreshAgents } from "../agents/queries";
-import { describeChatError, toUiMessages } from "./chat-logic";
+import { describeChatError, pairAnswers, toUiMessages } from "./chat-logic";
 import { Composer } from "./composer";
 import { MessageView } from "./message-view";
 import { refreshThreads } from "./queries";
@@ -48,19 +48,37 @@ export function Conversation({ detail, agents, starter, onStarterUsed }: Props) 
     [threadId],
   );
 
+  // Answers the owner stopped: partial text that the server never saved.
+  const [stopped, setStopped] = useState<ReadonlySet<string>>(new Set());
+  const [announce, setAnnounce] = useState("");
+  const storedIds = useRef(new Set<string>());
+  storedIds.current = new Set(detail.messages.map((m) => m.id));
+  const dropPartial = useRef<() => void>(() => {});
+
   const chat = useChat({
     id: threadId,
     messages: toUiMessages(detail.messages),
     transport,
-    onFinish: () => {
+    onFinish: ({ message, isAbort, isError }) => {
+      if (isAbort) setStopped((prev) => new Set(prev).add(message.id));
+      if (!isAbort && !isError) setAnnounce("Answer finished.");
       void refreshThreads(client);
       void refreshAgents(client);
       void client.invalidateQueries({ queryKey: ["notes"] });
     },
     onError: () => {
+      dropPartial.current(); // a failed turn leaves no half answer behind; the alert says why
       void refreshThreads(client);
     },
   });
+  const { setMessages } = chat;
+  dropPartial.current = () =>
+    setMessages((all) => {
+      const last = all[all.length - 1];
+      return last && last.role === "assistant" && !storedIds.current.has(last.id)
+        ? all.slice(0, -1)
+        : all;
+    });
   const busy = chat.status === "submitted" || chat.status === "streaming";
 
   // A test run asks its first question by itself, exactly once.
@@ -80,8 +98,7 @@ export function Conversation({ detail, agents, starter, onStarterUsed }: Props) 
     if (el && stick.current) el.scrollTop = el.scrollHeight;
   }, [chat.messages, chat.status]);
 
-  const savedAnswers = detail.messages.filter((m) => m.role === "assistant");
-  let answerIndex = 0;
+  const savedByMessage = pairAnswers(chat.messages, detail.messages, stopped);
   const error = chat.error ? describeChatError(chat.error) : null;
 
   return (
@@ -93,6 +110,9 @@ export function Conversation({ detail, agents, starter, onStarterUsed }: Props) 
         tabIndex={0}
         role="log"
         aria-label="Messages"
+        // Streamed words are not read out one by one; the status line below says when it is done.
+        aria-live="off"
+        aria-busy={busy}
         onScroll={(event) => {
           const el = event.currentTarget;
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
@@ -108,14 +128,13 @@ export function Conversation({ detail, agents, starter, onStarterUsed }: Props) 
           </div>
         )}
         {chat.messages.map((message, index) => {
-          // The n-th answer on screen is the n-th stored answer (same order, same thread).
-          const saved = message.role === "assistant" ? savedAnswers[answerIndex++] : undefined;
           const last = index === chat.messages.length - 1;
           return (
             <MessageView
               key={message.id}
               message={message}
-              saved={saved}
+              saved={savedByMessage.get(message.id)}
+              stopped={stopped.has(message.id)}
               fallbackAgent={agentId}
               streaming={busy && last && message.role === "assistant"}
             />
@@ -139,7 +158,7 @@ export function Conversation({ detail, agents, starter, onStarterUsed }: Props) 
         )}
       </div>
       <p className="sr" role="status">
-        {chat.status === "ready" && chat.messages.length > 0 ? "Answer finished." : ""}
+        {announce}
       </p>
       <Composer
         agents={agents}
@@ -147,6 +166,7 @@ export function Conversation({ detail, agents, starter, onStarterUsed }: Props) 
         onAgentChange={setAgentId}
         onSend={(text) => {
           stick.current = true;
+          setAnnounce("");
           void chat.sendMessage({ text });
         }}
         onStop={() => void chat.stop()}

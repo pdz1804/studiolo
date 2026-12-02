@@ -54,17 +54,19 @@ type Props = {
   /** Who is answering until the stored message exists. */
   fallbackAgent: string;
   streaming: boolean;
+  /** The owner stopped this answer: what shows is partial and was not saved. */
+  stopped?: boolean;
 };
 
 /** One message: the owner's words, or an agent's answer with its sources and run trace. */
-export function MessageView({ message, saved, fallbackAgent, streaming }: Props) {
+export function MessageView({ message, saved, fallbackAgent, streaming, stopped }: Props) {
   const text = textOf(message);
   if (message.role === "user") {
     return <div className="msg you">{text}</div>;
   }
   const tools = liveTools(message);
   return (
-    <div className="msg agent" aria-busy={streaming}>
+    <div className="msg agent">
       <div className="who">
         <b>@{saved?.agent_id ?? fallbackAgent}</b>
         {streaming ? " · writing" : ""}
@@ -95,6 +97,9 @@ export function MessageView({ message, saved, fallbackAgent, streaming }: Props)
             </li>
           ))}
         </ul>
+      )}
+      {stopped && (
+        <p className="muted sm">Stopped before the end. This partial answer was not saved.</p>
       )}
       {saved?.run_id && !streaming && <RunTrace runId={saved.run_id} />}
     </div>

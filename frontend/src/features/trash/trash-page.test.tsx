@@ -5,6 +5,10 @@ import { TrashPage } from "./trash-page";
 
 afterEach(() => vi.unstubAllGlobals());
 
+const none = {
+  "chat.threads.list": () => ({ threads: [], trashed: [] }),
+  "agents.list": () => ({ agents: [], trashed: [], grantable: [] }),
+};
 const items = [
   { kind: "note", id: "n-1", title: "Old note", deleted_at: "2026-12-02T08:00:00Z" },
   { kind: "collection", id: "c-1", title: "Old shelf", deleted_at: "2026-12-02T08:05:00Z" },
@@ -12,7 +16,7 @@ const items = [
 
 describe("TrashPage", () => {
   it("lists every trashed item with its type", async () => {
-    stubApi({ "library.trash.list": () => ({ items }) });
+    stubApi({ ...none, "library.trash.list": () => ({ items }) });
     renderWithProviders(<TrashPage />);
     expect(await screen.findByText("Old note")).toBeInTheDocument();
     expect(screen.getByText("Old shelf")).toBeInTheDocument();
@@ -20,13 +24,14 @@ describe("TrashPage", () => {
   });
 
   it("teaches what goes here when Trash is empty", async () => {
-    stubApi({ "library.trash.list": () => ({ items: [] }) });
+    stubApi({ ...none, "library.trash.list": () => ({ items: [] }) });
     renderWithProviders(<TrashPage />);
     expect(await screen.findByText("Trash is empty.")).toBeInTheDocument();
   });
 
   it("restores an item", async () => {
     const calls = stubApi({
+      ...none,
       "library.trash.list": () => ({ items }),
       "library.trash.restore": () => ({ kind: "note", id: "n-1", title: "Old note" }),
     });
@@ -43,6 +48,7 @@ describe("TrashPage", () => {
 
   it("asks before deleting forever, and Keep it backs out", async () => {
     const calls = stubApi({
+      ...none,
       "library.trash.list": () => ({ items }),
       "library.trash.purge": () => ({ kind: "note", id: "n-1" }),
     });
@@ -58,6 +64,49 @@ describe("TrashPage", () => {
       expect(calls.find((c) => c.action === "library.trash.purge")?.body).toEqual({
         kind: "note",
         id: "n-1",
+      }),
+    );
+  });
+
+  it("lists trashed chats and agents and restores them through their own actions", async () => {
+    const calls = stubApi({
+      "library.trash.list": () => ({ items: [] }),
+      "chat.threads.list": () => ({
+        threads: [],
+        trashed: [
+          {
+            id: "t-1",
+            title: "Old chat",
+            agent_id: "librarian",
+            tainted: false,
+            created: "2026-12-02T08:00:00Z",
+            updated: "2026-12-02T08:00:00Z",
+            deleted_at: "2026-12-02T09:00:00Z",
+          },
+        ],
+      }),
+      "agents.list": () => ({
+        agents: [],
+        trashed: [{ id: "study-buddy", tier: "yours", spec: { name: "Study buddy" } }],
+        grantable: [],
+      }),
+      "chat.threads.restore": () => ({ id: "t-1" }),
+      "agents.restore": () => ({ id: "study-buddy" }),
+    });
+    renderWithProviders(<TrashPage />);
+    expect(await screen.findByText("Old chat")).toBeInTheDocument();
+    expect(screen.getByText("Study buddy")).toBeInTheDocument();
+    expect(screen.getByText("Chat")).toBeInTheDocument();
+    expect(screen.getByText("Agent")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /forever/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Restore Old chat" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.action === "chat.threads.restore")?.body).toEqual({ id: "t-1" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Restore Study buddy" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.action === "agents.restore")?.body).toEqual({
+        id: "study-buddy",
       }),
     );
   });

@@ -70,6 +70,10 @@ function ProfileForm({ profile, onClose }: FormProps) {
   const guard = useDirtyGuard(dirty);
   const meta = PROVIDERS.find((p) => p.id === provider);
   const keyless = provider === "ollama";
+  // A key belongs to a provider, so ask the list about the provider chosen right now, not the one
+  // this profile was saved with.
+  const all = useProfiles();
+  const keySet = (all.data?.profiles ?? []).some((p) => p.provider === provider && p.key_set);
 
   const save = useMutation({
     mutationFn: async () => {
@@ -180,8 +184,14 @@ function ProfileForm({ profile, onClose }: FormProps) {
             type="url"
             value={baseUrl}
             placeholder={provider === "ollama" ? "http://localhost:11434/v1" : "https://"}
+            aria-describedby={baseUrl.trim() && !keyless ? `${formId}-url-hint` : undefined}
             onChange={(event) => setBaseUrl(event.target.value)}
           />
+          {baseUrl.trim() && !keyless && (
+            <span className="muted sm" id={`${formId}-url-hint`}>
+              Your key is sent to this address with every request. Use only an address you trust.
+            </span>
+          )}
         </div>
       )}
       <div className="field two">
@@ -216,7 +226,7 @@ function ProfileForm({ profile, onClose }: FormProps) {
       ) : (
         <div className="field">
           <label htmlFor={`${formId}-key`}>
-            API key{profile?.key_set ? " (set: paste a new one to replace it)" : ""}
+            API key{keySet ? " (set: paste a new one to replace it)" : ""}
           </label>
           <input
             id={`${formId}-key`}
@@ -225,7 +235,7 @@ function ProfileForm({ profile, onClose }: FormProps) {
             autoComplete="off"
             spellCheck={false}
             value={key}
-            placeholder={profile?.key_set ? "Key set ✓" : "Paste your key"}
+            placeholder={keySet ? "Key set ✓" : "Paste your key"}
             aria-describedby={`${formId}-key-hint`}
             onChange={(event) => setKey(event.target.value)}
           />
@@ -233,7 +243,7 @@ function ProfileForm({ profile, onClose }: FormProps) {
             Stored in your operating system's keychain, shared by every profile of this provider. It
             is never saved in Studiolo's files and never shown again.
           </span>
-          {profile?.key_set && (
+          {keySet && (
             <span>
               <button
                 className="btn ghost sm danger-txt"

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { AgentRecord } from "../../api/actions";
-import { describeChatError, findTrigger, pickableAgents, splitCitations } from "./chat-logic";
+import type { AgentRecord, ChatMessage } from "../../api/actions";
+import {
+  describeChatError,
+  findTrigger,
+  pairAnswers,
+  pickableAgents,
+  splitCitations,
+} from "./chat-logic";
 
 const sources = [
   { n: 1, note_id: "note-1", title: "Rust ownership" },
@@ -98,5 +104,60 @@ describe("describeChatError", () => {
     expect(describeChatError(new TypeError("Failed to fetch")).code).toBe("network");
     expect(describeChatError(new Error("")).message).toMatch(/could not be finished/);
     expect(describeChatError(new Error("boom")).message).toBe("boom");
+  });
+});
+
+const stored = (id: string, role: "user" | "assistant"): ChatMessage =>
+  ({
+    id,
+    role,
+    text: id,
+    sources: [],
+    agent_id: null,
+    run_id: null,
+    seq: 1,
+    created: "",
+  }) as ChatMessage;
+
+describe("pairAnswers", () => {
+  it("pairs loaded answers by their stored id", () => {
+    const paired = pairAnswers(
+      [
+        { id: "u1", role: "user" },
+        { id: "a1", role: "assistant" },
+      ],
+      [stored("u1", "user"), stored("a1", "assistant")],
+    );
+    expect(paired.get("a1")?.id).toBe("a1");
+  });
+
+  it("gives streamed answers the stored ones nobody matched, in order", () => {
+    const paired = pairAnswers(
+      [
+        { id: "a1", role: "assistant" },
+        { id: "live-1", role: "assistant" },
+        { id: "live-2", role: "assistant" },
+      ],
+      [stored("a1", "assistant"), stored("a2", "assistant"), stored("a3", "assistant")],
+    );
+    expect([paired.get("live-1")?.id, paired.get("live-2")?.id]).toEqual(["a2", "a3"]);
+  });
+
+  it("leaves a streamed answer unpaired until its stored copy arrives", () => {
+    const paired = pairAnswers([{ id: "live-1", role: "assistant" }], [stored("u1", "user")]);
+    expect(paired.size).toBe(0);
+  });
+
+  it("skips a stopped partial answer so later answers keep their own sources", () => {
+    const paired = pairAnswers(
+      [
+        { id: "live-stopped", role: "assistant" },
+        { id: "live-2", role: "assistant" },
+      ],
+      [stored("a2", "assistant")],
+      new Set(["live-stopped"]),
+    );
+    expect(paired.has("live-stopped")).toBe(false);
+    expect(paired.get("live-2")?.id).toBe("a2");
   });
 });

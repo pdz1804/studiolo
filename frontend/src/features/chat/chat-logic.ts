@@ -66,6 +66,37 @@ export function toUiMessages(messages: ChatMessage[]) {
   }));
 }
 
+/**
+ * Pair each on-screen assistant message with its stored version.
+ *
+ * Messages loaded from the thread carry the stored id, so they match by id. An answer streamed in
+ * this session has an id the browser made up; those take the stored answers nobody matched yet,
+ * in order. A partial answer that was never stored (stopped) is passed in `unsaved` and skipped,
+ * so it cannot push every later answer onto the wrong sources.
+ */
+export function pairAnswers(
+  messages: ReadonlyArray<{ id: string; role: string }>,
+  stored: ChatMessage[],
+  unsaved: ReadonlySet<string> = new Set(),
+): Map<string, ChatMessage> {
+  const byId = new Map(stored.filter((m) => m.role === "assistant").map((m) => [m.id, m]));
+  const paired = new Map<string, ChatMessage>();
+  const live: string[] = [];
+  for (const message of messages) {
+    if (message.role !== "assistant" || unsaved.has(message.id)) continue;
+    const found = byId.get(message.id);
+    if (found) paired.set(message.id, found);
+    else live.push(message.id);
+  }
+  const free = [...byId.values()].filter((m) => !paired.has(m.id));
+  // The stored copy of the newest answer may not have been reloaded yet, so match from the start.
+  live.forEach((id, index) => {
+    const match = free[index];
+    if (match) paired.set(id, match);
+  });
+  return paired;
+}
+
 /** Read the problem the server answered with out of an error thrown by the chat transport. */
 export function describeChatError(error: Error): { message: string; code?: string } {
   try {
