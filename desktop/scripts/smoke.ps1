@@ -1,0 +1,193 @@
+<#
+Smoke test of the built desktop app against real processes. It silently installs the NSIS
+installer into a throwaway folder (with a space and a non-ASCII letter in the path), points the
+app at a throwaway data directory, and checks:
+
+  1. launch: the sidecar is the shell's child, /api/health answers through it, the session token
+     works, the index page carries the CSP header and the SPA loads in WebView2
+  2. double launch: a second launch starts no second backend
+  3. shell close: the sidecar exits and cleaned up after itself (token file removed)
+  4. forced kill of the shell: the sidecar dies with it (Job Object)
+  5. backend crash: killing the sidecar makes the shell exit
+  6. stale sidecar: a tampered file, and a wrong revision, are refused and nothing is started
+  7. uninstall
+
+Usage: pwsh desktop/scripts/smoke.ps1 [-Installer path\to\Studiolo_x_setup.exe]
+Exit code 0 only if every assertion passed.
+#>
+[CmdletBinding()]
+param([string]$Installer)
+
+$ErrorActionPreference = "Stop"
+$Root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+if (-not $Installer) {
+    $Installer = (Get-ChildItem "$Root\desktop\src-tauri\target\release\bundle\nsis\*-setup.exe" |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
+}
+if (-not $Installer -or -not (Test-Path $Installer)) { throw "no installer found; run pnpm desktop:build" }
+
+$work = Join-Path ([IO.Path]::GetTempPath()) "studiolo smoke Ünï $(Get-Random)"
+$installDir = Join-Path $work "app"
+$dataDir = Join-Path $work "data"
+New-Item -ItemType Directory -Force $work, $dataDir | Out-Null
+$env:STUDIOLO_HOME = $dataDir
+Remove-Item Env:STUDIOLO_SIDECAR_EXE -ErrorAction SilentlyContinue
+
+$script:failures = 0
+function Assert([bool]$Condition, [string]$Message) {
+    if ($Condition) { Write-Host "PASS  $Message" } else { Write-Host "FAIL  $Message"; $script:failures++ }
+}
+function Wait-Until([scriptblock]$Test, [int]$Seconds, [int]$PollMs = 200) {
+    $deadline = [DateTime]::UtcNow.AddSeconds($Seconds)
+    while ([DateTime]::UtcNow -lt $deadline) {
+        if (& $Test) { return $true }
+        Start-Sleep -Milliseconds $PollMs
+    }
+    return $false
+}
+function Get-Sidecars([int]$ShellPid) {
+    @(Get-CimInstance Win32_Process -Filter "Name='studiolo.exe' AND ParentProcessId=$ShellPid")
+}
+function Get-AllSidecars {
+    # Sidecars are told apart by their flag, not by path: the temp path has a short 8.3 form.
+    @(Get-CimInstance Win32_Process -Filter "Name='studiolo.exe'" | Where-Object { $_.CommandLine -match '--desktop' })
+}
+function Test-Alive([int]$ProcessId) { [bool](Get-Process -Id $ProcessId -ErrorAction SilentlyContinue) }
+function Start-Shell([string]$Exe) { Start-Process -FilePath $Exe -PassThru }
+function Get-Port($Sidecar) { [int]([regex]::Match($Sidecar.CommandLine, '--port (\d+)').Groups[1].Value) }
+function Invoke-Api([int]$Port, [string]$Path, [hashtable]$Headers = @{}, [string]$Method = "GET", [string]$Body = $null) {
+    $args = @{ Uri = "http://127.0.0.1:$Port$Path"; Headers = $Headers; Method = $Method; UseBasicParsing = $true; TimeoutSec = 5 }
+    if ($Body) { $args.Body = $Body; $args.ContentType = "application/json" }
+    Invoke-WebRequest @args
+}
+function Stop-Leftovers {
+    Get-AllSidecars | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Get-Process studiolo-desktop -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+}
+function Read-ShellLog { $p = Join-Path $dataDir "logs\desktop-shell.log"; if (Test-Path $p) { Get-Content $p -Raw } else { "" } }
+
+try {
+    # --- install -----------------------------------------------------------------------------
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    $install = Start-Process -FilePath $Installer -ArgumentList "/S", "/D=$installDir" -PassThru -Wait
+    Assert ($install.ExitCode -eq 0) ("silent install into a spaced, non-ASCII path ({0:n1}s)" -f $watch.Elapsed.TotalSeconds)
+    $shellExe = Get-ChildItem $installDir -Filter *.exe | Where-Object { $_.Name -notmatch 'uninstall' } | Select-Object -First 1
+    Assert ($null -ne $shellExe) "installed shell exe present: $($shellExe.Name)"
+    $sidecarExe = Get-ChildItem $installDir -Recurse -Filter studiolo.exe | Select-Object -First 1
+    Assert ($null -ne $sidecarExe) "bundled sidecar present"
+    $sizeMb = [math]::Round((Get-ChildItem $installDir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB, 1)
+    Write-Host "INFO  installed size $sizeMb MB; installer $([math]::Round((Get-Item $Installer).Length / 1MB, 1)) MB"
+
+    # --- 1. launch ---------------------------------------------------------------------------
+    $watch.Restart()
+    $shell = Start-Shell $shellExe.FullName
+    $sidecar = $null
+    $found = Wait-Until { $script:sidecar = (Get-Sidecars $shell.Id | Select-Object -First 1); $null -ne $script:sidecar } 30
+    Assert $found "sidecar started as a child of the shell"
+    $port = Get-Port $sidecar
+    $ready = Wait-Until { try { (Invoke-Api $port "/api/health").StatusCode -eq 200 } catch { $false } } 60
+    Assert $ready ("/api/health answers through the sidecar on port $port ({0:n1}s after launch)" -f $watch.Elapsed.TotalSeconds)
+    $health = (Invoke-Api $port "/api/health").Content | ConvertFrom-Json
+    Assert ($health.status -eq "ok" -and $health.version -match '^\d+\.\d+\.\d+') "health reports version $($health.version)"
+    $tokenFile = Join-Path $dataDir "session.token"
+    $tokenReady = Wait-Until { Test-Path $tokenFile } 10
+    $token = if ($tokenReady) { (Get-Content $tokenFile -Raw).Trim() } else { "" }
+    $authed = $false
+    if ($token) {
+        try {
+            $authed = (Invoke-Api $port "/api/actions/library.tags.list" @{ Authorization = "Bearer $token" } "POST" "{}").StatusCode -eq 200
+        } catch { $authed = $false }
+    }
+    Assert $authed "session token authenticates an API call"
+    $unauth = try { (Invoke-Api $port "/api/actions/library.tags.list" @{} "POST" "{}").StatusCode } catch { [int]$_.Exception.Response.StatusCode }
+    Assert ($unauth -eq 401) "the API refuses a call without the token (401)"
+    $index = Invoke-Api $port "/"
+    Assert (($index.Headers["Content-Security-Policy"] -join " ") -match "script-src 'self'") "index page carries the restrictive CSP header"
+    $spaLoaded = Wait-Until {
+        $log = Join-Path $dataDir "logs\desktop-sidecar.log"
+        (Test-Path $log) -and ((Get-Content $log -Raw) -match 'GET /assets/\S+\.js HTTP/1\.1" 200')
+    } 30
+    Assert $spaLoaded "WebView2 loaded the SPA bundle from the sidecar origin (asset request logged)"
+    $webview = @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -match 'dev.studiolo.app' })
+    Assert ($webview.Count -gt 0) "WebView2 host processes belong to the app"
+
+    # --- 2. double launch --------------------------------------------------------------------
+    $second = Start-Shell $shellExe.FullName
+    $secondGone = Wait-Until { -not (Test-Alive $second.Id) } 20
+    Assert $secondGone "second launch exits instead of opening another window"
+    Assert ((Get-AllSidecars).Count -eq 1) "still exactly one backend after the double launch"
+    Assert (Test-Alive $shell.Id) "the first shell is untouched"
+
+    # --- 3. shell close ----------------------------------------------------------------------
+    $sidecarPid = $sidecar.ProcessId
+    $shell.Refresh()
+    [void]$shell.CloseMainWindow()
+    $shellGone = Wait-Until { -not (Test-Alive $shell.Id) } 20
+    Assert $shellGone "closing the window exits the shell"
+    $sidecarGone = Wait-Until { -not (Test-Alive $sidecarPid) } 10
+    Assert $sidecarGone "sidecar PID $sidecarPid is gone after the shell closed"
+    Assert (-not (Test-Path $tokenFile)) "sidecar shut down gracefully (session token removed)"
+
+    # --- 4. forced kill of the shell ---------------------------------------------------------
+    $shell = Start-Shell $shellExe.FullName
+    [void](Wait-Until { $script:sidecar = (Get-Sidecars $shell.Id | Select-Object -First 1); $null -ne $script:sidecar } 30)
+    $sidecarPid = $sidecar.ProcessId
+    $port = Get-Port $sidecar
+    [void](Wait-Until { try { (Invoke-Api $port "/api/health").StatusCode -eq 200 } catch { $false } } 60)
+    Stop-Process -Id $shell.Id -Force
+    [void]$shell.WaitForExit(10000)  # the next launch must not race the dying process's mutex
+    $sidecarGone = Wait-Until { -not (Test-Alive $sidecarPid) } 10
+    Assert $sidecarGone "after a forced kill of the shell, sidecar PID $sidecarPid dies too (Job Object)"
+
+    # --- 5. backend crash --------------------------------------------------------------------
+    $shell = Start-Shell $shellExe.FullName
+    [void](Wait-Until { $script:sidecar = (Get-Sidecars $shell.Id | Select-Object -First 1); $null -ne $script:sidecar } 30)
+    $port = Get-Port $sidecar
+    [void](Wait-Until { try { (Invoke-Api $port "/api/health").StatusCode -eq 200 } catch { $false } } 60)
+    Stop-Process -Id $sidecar.ProcessId -Force
+    $shellGone = Wait-Until { -not (Test-Alive $shell.Id) } 15
+    Assert $shellGone "when the backend crashes the shell exits"
+    Assert ((Read-ShellLog) -match "exited unexpectedly") "the crash was logged"
+
+    # --- 6. stale sidecar --------------------------------------------------------------------
+    foreach ($case in @(
+            @{ Name = "tampered file"; Expect = "was changed"; Mutate = {
+                    param($tree) Add-Content (Join-Path $tree "_internal\frontend_dist\index.html") "<!-- stale -->" } },
+            @{ Name = "wrong revision"; Expect = "revision"; Mutate = {
+                    param($tree)
+                    $p = Join-Path $tree "sidecar-manifest.json"
+                    (Get-Content $p -Raw) -replace '"revision":\s*"[^"]+"', '"revision": "000000000000"' | Set-Content $p -Encoding utf8NoBOM } })) {
+        $copy = Join-Path $work ("stale " + ($case.Name -replace ' ', '-'))
+        Copy-Item (Split-Path $sidecarExe.FullName) $copy -Recurse
+        & $case.Mutate $copy
+        Remove-Item (Join-Path $dataDir "logs\desktop-shell.log") -ErrorAction SilentlyContinue
+        $env:STUDIOLO_SIDECAR_EXE = Join-Path $copy "studiolo.exe"
+        $shell = Start-Shell $shellExe.FullName
+        $logged = Wait-Until { (Read-ShellLog) -match $case.Expect } 30
+        Start-Sleep -Seconds 2
+        Assert $logged "stale sidecar ($($case.Name)) refused with a clear message"
+        Assert ((Get-AllSidecars).Count -eq 0) "stale sidecar ($($case.Name)): no backend process was started"
+        Assert (Test-Alive $shell.Id) "stale sidecar ($($case.Name)): the shell stays up showing the error"
+        Stop-Process -Id $shell.Id -Force -ErrorAction SilentlyContinue
+        [void]$shell.WaitForExit(10000)
+        Remove-Item Env:STUDIOLO_SIDECAR_EXE
+    }
+
+    # --- 7. uninstall ------------------------------------------------------------------------
+    $uninstaller = Get-ChildItem $installDir -Filter "uninstall*.exe" | Select-Object -First 1
+    if ($uninstaller) {
+        Start-Process -FilePath $uninstaller.FullName -ArgumentList "/S" -Wait | Out-Null
+        $removed = Wait-Until { -not (Test-Path $shellExe.FullName) } 30
+        Assert $removed "uninstall removes the app"
+    } else {
+        Assert $false "uninstaller present"
+    }
+}
+finally {
+    Stop-Leftovers
+    Remove-Item Env:STUDIOLO_HOME, Env:STUDIOLO_SIDECAR_EXE -ErrorAction SilentlyContinue
+    Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+if ($script:failures -gt 0) { Write-Host "SMOKE FAILED: $($script:failures) assertion(s)"; exit 1 }
+Write-Host "SMOKE PASSED"

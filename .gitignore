@@ -43,3 +43,9 @@ blob-report/
 
 # local dev data dir (pnpm dev)
 .studiolo-dev/
+
+# desktop shell outputs
+desktop/src-tauri/target/
+desktop/src-tauri/gen/
+backend/packaging/out/
+backend/packaging/work/

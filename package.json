@@ -13,6 +13,8 @@
     "e2e": "pnpm --dir frontend e2e",
     "lint": "biome check .",
     "design-check": "impeccable detect frontend/src concept/studiolo-app.html",
+    "desktop:dev": "pwsh -NoProfile -File desktop/scripts/dev.ps1",
+    "desktop:build": "pwsh -NoProfile -File desktop/scripts/build.ps1",
     "export-openapi": "node scripts/export-openapi.mjs",
     "check:openapi-drift": "node scripts/check-openapi-drift.mjs",
     "prepare": "lefthook install"

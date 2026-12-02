@@ -1,0 +1,55 @@
+name: Desktop
+
+# Build-only: proves the installer still builds. Not a required check.
+on:
+  pull_request:
+    paths:
+      - "desktop/**"
+      - "backend/packaging/**"
+      - "backend/src/**"
+      - "frontend/**"
+      - ".github/workflows/desktop.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installer:
+    name: windows installer
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: uv sync --project backend --frozen
+      - run: pnpm install --frozen-lockfile
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.92.0"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+      - name: Rust and manifest tests
+        run: |
+          cargo test --manifest-path desktop/src-tauri/Cargo.toml
+          pnpm --dir desktop install --frozen-lockfile --ignore-workspace
+          pnpm --dir desktop test
+      - name: Build the installer
+        run: pwsh -NoProfile -File desktop/scripts/build.ps1
+      - name: Smoke test
+        run: pwsh -NoProfile -File desktop/scripts/smoke.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studiolo-windows-installer
+          path: desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+          retention-days: 7
