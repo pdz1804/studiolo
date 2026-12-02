@@ -18,6 +18,16 @@ STATIC_DIR_ENV = "STUDIOLO_STATIC_DIR"
 # api/static.py -> api -> studiolo -> src -> backend -> repo root
 _REPO_ROOT = Path(__file__).resolve().parents[4]
 IMMUTABLE = "public, max-age=31536000, immutable"
+# Sent with the index page by the desktop shell: only this origin's scripts, styles, API and
+# SSE may load or be contacted; no plugins, no framing, no foreign form targets or base URLs.
+# style-src keeps 'unsafe-inline' because React sets `style` attributes on elements; scripts stay
+# strictly self-hosted, which is what blocks injection.
+DESKTOP_CSP = (
+    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; "
+    "object-src 'none'; worker-src 'self'; frame-src 'none'; frame-ancestors 'none'; "
+    "base-uri 'none'; form-action 'self'"
+)
 
 
 def default_static_dir() -> Path:
@@ -29,11 +39,12 @@ def default_static_dir() -> Path:
     return Path(override) if override else _REPO_ROOT / "frontend" / "dist"
 
 
-def mount_spa(app: FastAPI, dist: Path, token: str) -> None:
+def mount_spa(app: FastAPI, dist: Path, token: str, csp: str | None = None) -> None:
     """Add a catch-all GET route that serves files from `dist` with an index.html fallback.
 
     Call after every API router, so real routes win. Unknown `/api/*` paths stay JSON problems.
-    The directory is read per request, so a rebuild is picked up without a restart.
+    The directory is read per request, so a rebuild is picked up without a restart. `csp`, when
+    given, is sent as the Content-Security-Policy header of the index page.
     """
     root = dist.resolve()
     root_str = str(root)
@@ -53,6 +64,8 @@ def mount_spa(app: FastAPI, dist: Path, token: str) -> None:
         if not index.is_file():
             raise AppError(ErrorCode.NOT_FOUND, "the frontend has not been built (pnpm build)")
         response = FileResponse(index, headers={"Cache-Control": "no-store"})
+        if csp is not None:
+            response.headers["Content-Security-Policy"] = csp
         # Browsers always say how the page was reached. A page opened from another site (an
         # iframe or a cross-site link) is still served but gets no session. Clients that send no
         # header (curl, test tools) are not browsers and are let through.

@@ -1,0 +1,10 @@
+{
+  "bundle": { "createUpdaterArtifacts": true },
+  "plugins": {
+    "updater": {
+      "pubkey": "OWNER_MUST_REPLACE_WITH_MINISIGN_PUBLIC_KEY",
+      "endpoints": ["https://github.com/OWNER/studiolo/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
+  }
+}

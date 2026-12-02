@@ -62,6 +62,6 @@ Dependencies: 03 → 04 → {05, 06} → 07 → 08 → 09. Phase 9's shell and p
 | 7A | Model profiles in Settings, agent runtime, chat streaming, agents (merged, review fixed) | worktree | Completed |
 | 7B | Failed captures in To review (detailed) (merged 0858457) | worktree | Completed |
 | 7C | MCP server + CLI over the same registry (merged a4af101, reviewed: surface-gated approvals) | worktree | Completed |
-| 9A | Desktop shell: Tauri 2 + pinned PyInstaller sidecar (Codex gpt-6.1-sol, ADR 0010) + installer | worktree | In Review |
+| 9A | Desktop shell: Tauri 2 + pinned PyInstaller sidecar (Codex gpt-6.1-sol, ADR 0010) + installer (merged, review fixed; final installer rebuild after phase 8) | worktree | Completed |
 | R | History privacy sweep (clean), licenses + private links fixed; repo PUBLIC 2026-12-02 22:40 with secret scanning + push protection + Dependabot alerts | main | Completed |
 | 8 | Skills + automations | worktree | In Progress |
