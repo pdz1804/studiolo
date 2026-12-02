@@ -56,6 +56,7 @@ def create_app(
     fetcher: Fetcher | None = None,
     model_factory: ModelFactory | None = None,
     embedder: Embedder | None = None,
+    content_security_policy: str | None = None,
 ) -> FastAPI:
     """Build the application. Routes come from the registry; the database opens on startup.
 
@@ -63,7 +64,8 @@ def create_app(
 
     `static_dir` (the built frontend) turns on single-origin serving with cookie auth. `fetcher`,
     `model_factory` and `embedder` default to the real network fetcher, the keychain-backed `fast`
-    profile and the env-configured embedder; tests inject scripted ones.
+    profile and the env-configured embedder; tests inject scripted ones. `content_security_policy`
+    is added to the served index page (the desktop shell sets it; plain `serve` does not).
     """
     registry = registry or default_registry()
     origin_ports = ui_ports_from_env() if ui_ports is None else tuple(ui_ports)
@@ -103,5 +105,7 @@ def create_app(
     app.include_router(events_router, prefix="/api")
     mount_actions(app, registry)
     if static_dir is not None:
-        mount_spa(app, static_dir, token)  # last: real routes win over the SPA fallback
+        mount_spa(
+            app, static_dir, token, content_security_policy
+        )  # last: real routes win over the SPA fallback
     return app

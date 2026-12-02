@@ -1,8 +1,10 @@
 """`studiolo` console script."""
 
 import json
+import sys
+import threading
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, BinaryIO
 
 import typer
 import uvicorn
@@ -10,7 +12,7 @@ import uvicorn
 from studiolo.agents.profiles import PROVIDERS, store_api_key
 from studiolo.api import create_app
 from studiolo.api.app import default_registry
-from studiolo.api.static import default_static_dir
+from studiolo.api.static import DESKTOP_CSP, default_static_dir
 from studiolo.contracts.capture import CaptureSubmitOutput
 from studiolo.contracts.errors import AppError
 from studiolo.contracts.notes import ReindexReport
@@ -28,13 +30,41 @@ app = typer.Typer(help="Studiolo: local-first private study.", no_args_is_help=T
 LOOPBACK_HOST = "127.0.0.1"
 
 
+def exit_when_stdin_closes(server: uvicorn.Server, stream: BinaryIO) -> None:
+    """Block until `stream` reaches EOF, then ask `server` to shut down gracefully.
+
+    The desktop shell keeps the sidecar's stdin pipe open; when the shell exits or crashes the pipe
+    closes, so the server leaves through its normal lifespan cleanup instead of being killed.
+    """
+    while stream.read(4096):
+        pass
+    server.should_exit = True
+
+
 @app.command()
-def serve(port: Annotated[int, typer.Option(help="TCP port on 127.0.0.1.")] = 8000) -> None:
+def serve(
+    port: Annotated[int, typer.Option(help="TCP port on 127.0.0.1.")] = 8000,
+    desktop: Annotated[
+        bool, typer.Option(help="Desktop sidecar: shut down when stdin closes (parent gone).")
+    ] = False,
+) -> None:
     """Run the API server on 127.0.0.1 only."""
     static_dir = default_static_dir()
     if not (static_dir / "index.html").is_file():
         typer.echo(f"no built frontend at {static_dir} yet (run `pnpm build`)", err=True)
-    uvicorn.run(create_app(serve_port=port, static_dir=static_dir), host=LOOPBACK_HOST, port=port)
+    application = create_app(
+        serve_port=port,
+        static_dir=static_dir,
+        content_security_policy=DESKTOP_CSP if desktop else None,
+    )
+    if not desktop:
+        uvicorn.run(application, host=LOOPBACK_HOST, port=port)
+        return
+    server = uvicorn.Server(uvicorn.Config(application, host=LOOPBACK_HOST, port=port))
+    threading.Thread(
+        target=exit_when_stdin_closes, args=(server, sys.stdin.buffer), daemon=True
+    ).start()
+    server.run()
 
 
 @app.command("export-openapi")

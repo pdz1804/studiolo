@@ -134,3 +134,17 @@ def test_missing_build_is_a_clear_404(registry: ActionRegistry, tmp_path: Path) 
     with TestClient(app, base_url="http://localhost") as client:
         res = client.get("/")
     assert res.status_code == 404 and "pnpm build" in res.json()["detail"]
+
+
+def test_csp_header_only_when_configured(registry: ActionRegistry, dist: Path) -> None:
+    from studiolo.api.static import DESKTOP_CSP
+
+    plain = create_app(registry=registry, static_dir=dist)
+    guarded = create_app(registry=registry, static_dir=dist, content_security_policy=DESKTOP_CSP)
+    with TestClient(plain, base_url="http://localhost") as client:
+        assert "content-security-policy" not in client.get("/").headers
+    with TestClient(guarded, base_url="http://localhost") as client:
+        policy = client.get("/").headers["content-security-policy"]
+        assert "script-src 'self'" in policy and "connect-src 'self'" in policy
+        assert "object-src 'none'" in policy and "frame-ancestors 'none'" in policy
+        assert "content-security-policy" not in client.get("/assets/app.js").headers
