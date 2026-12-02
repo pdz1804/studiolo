@@ -1,0 +1,118 @@
+name: Release
+
+# Builds the signed Windows installer and the updater manifest (latest.json).
+# - Manual run: builds, smoke-tests and keeps the files as a workflow artifact. Nothing is published.
+# - Tag push (v1.2.3): the same, then a DRAFT GitHub release with the installer, its signature and
+#   latest.json. The owner publishes the draft; only then do installed apps see the update.
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    name: windows installer (signed update)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: uv sync --project backend --frozen
+      - run: pnpm install --frozen-lockfile
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.92.0"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+      - name: Read the version (and match it to the tag)
+        id: version
+        shell: pwsh
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          $version = (Get-Content desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ($env:REF_TYPE -eq "tag" -and $env:REF_NAME -ne "v$version") {
+            throw "tag $env:REF_NAME does not match the app version $version"
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - name: Build the signed installer
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: pwsh -NoProfile -File desktop/scripts/build.ps1 -Release
+      - name: Smoke test on this clean machine
+        run: pwsh -NoProfile -File desktop/scripts/smoke.ps1
+      - name: Write the update manifest fragment
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          REPO: ${{ github.repository }}
+        run: |
+          $nsis = "desktop/src-tauri/target/release/bundle/nsis"
+          $exe = Get-Item "$nsis/Studiolo_${env:VERSION}_x64-setup.exe"
+          New-Item -ItemType Directory -Force release-out/fragments | Out-Null
+          Copy-Item $exe.FullName, "$($exe.FullName).sig" release-out/
+          $url = "https://github.com/$env:REPO/releases/download/v$env:VERSION/$($exe.Name)"
+          node desktop/scripts/update-manifest.mjs fragment --platform windows-x86_64 `
+            --version $env:VERSION --url $url --signature-file "$($exe.FullName).sig" `
+            --out release-out/fragments/windows-x86_64.json
+          if ($LASTEXITCODE -ne 0) { throw "fragment failed" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studiolo-release-windows
+          path: release-out/
+          retention-days: 14
+
+  manifest:
+    name: update manifest + draft release
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: studiolo-release-windows
+          path: release-out
+      - name: Merge fragments into latest.json
+        env:
+          VERSION: ${{ needs.windows.outputs.version }}
+        run: |
+          node desktop/scripts/update-manifest.mjs finalize --version "$VERSION" \
+            --platforms windows-x86_64 --dir release-out/fragments --out release-out/latest.json
+          cat release-out/latest.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studiolo-latest-json
+          path: release-out/latest.json
+          retention-days: 14
+      - name: Create the draft release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" --draft --verify-tag --title "Studiolo $TAG" \
+            --notes "Windows installer. Publish this draft to offer it to installed apps." \
+            release-out/*-setup.exe release-out/*-setup.exe.sig release-out/latest.json

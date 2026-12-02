@@ -46,29 +46,39 @@ manifest.
 Links in the app: an http(s) link to another site opens in the system browser; the window
 itself never leaves the app.
 
-## Releasing and updating (owner steps)
+## Releasing and updating
 
-Nothing here can run without credentials that are not in the repo.
+The updater key and its public half are set up; Authenticode signing is not.
 
-1. **Updater key.** `pnpm --dir desktop exec tauri signer generate -w <path>`. Keep the private key
-   and its password in CI secrets (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`).
-   Put the public key in `desktop/src-tauri/tauri.release.conf.json` (`plugins.updater.pubkey`).
-2. **Endpoint.** Replace `OWNER` in the same file with the real GitHub owner, so the updater reads
-   `.../releases/latest/download/latest.json`.
-3. **Windows code signing.** Buy or provision an Authenticode certificate and configure
-   `bundle.windows.certificateThumbprint` (or a signing command). Without it Windows SmartScreen
-   warns on every install; it is separate from the updater signature.
-4. **Release build.** `pwsh desktop/scripts/build.ps1 -Release` builds with the updater feature and
-   signs the update artifact. It refuses to run while `tauri.release.conf.json` still contains the
-   `OWNER` placeholders.
-5. **Manifest.** Each platform job writes a fragment with `update-manifest.mjs fragment`; one
-   final job runs `update-manifest.mjs finalize --platforms ...` and uploads the merged
-   `latest.json` with the assets. Finalize fails on a missing, duplicate, unexpected, mismatched
-   or unsigned platform. Only Windows is built today, so the platform list is `windows-x86_64`.
-6. **Fresh-machine check.** Install on a clean Windows profile as someone other than the author
-   (WebView2 missing, no dev tools) and confirm launch, close and uninstall.
+1. **Updater key.** Generated with `tauri signer generate`. The private key and its password are in
+   the CI secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` and in the
+   owner's password manager; never in the repo. The public key is in
+   `desktop/src-tauri/tauri.release.conf.json` (`plugins.updater.pubkey`). Losing the private key
+   means installed copies can never update again: a new key needs a manual reinstall.
+2. **Endpoint.** The updater reads
+   `https://github.com/pdz1804/studiolo/releases/latest/download/latest.json`, which is the
+   `latest.json` of the newest published (not draft) release.
+3. **Release build.** `.github/workflows/release.yml`.
+   - A manual run builds `build.ps1 -Release` (updater feature, signed update artifact), runs the
+     smoke test on the clean runner and keeps installer, `.sig` and `latest.json` as workflow
+     artifacts. Nothing is published.
+   - Pushing a tag `vX.Y.Z` (it must match the app version) does the same and creates a **draft**
+     release. Publishing the draft is what offers the update to installed apps.
+   - Locally: `pwsh desktop/scripts/build.ps1 -Release` with the two variables above set. It
+     refuses to run while the overlay still has `OWNER` placeholders.
+4. **Manifest.** The platform job writes a fragment with `update-manifest.mjs fragment`; the final
+   job runs `update-manifest.mjs finalize --platforms ...` into the one `latest.json`. Finalize fails
+   on a missing, duplicate, unexpected, mismatched or unsigned platform. Only Windows is built
+   today, so the platform list is `windows-x86_64`.
+5. **Windows code signing (owner, not done).** Needs an Authenticode certificate issued to the owner
+   (identity check, paid or via an open-source signing programme), then
+   `bundle.windows.certificateThumbprint` or `bundle.windows.signCommand`. Without it Windows
+   SmartScreen warns on every install; it is separate from the updater signature.
+6. **Fresh-machine check.** The release workflow's smoke test runs on a fresh GitHub Windows runner
+   (but one with dev tools and WebView2). Still to do once: install on a clean Windows profile as
+   someone other than the author and confirm launch, close and uninstall.
 
 ## Not covered yet
 
 macOS and Linux shells (no Job Object equivalent; the sidecar exits when its stdin closes),
-Authenticode signing, and a signed end-to-end update, all of which need the owner's credentials.
+Authenticode signing, and an end-to-end update from one published release to the next.
