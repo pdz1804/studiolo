@@ -20,7 +20,7 @@ def register_capture_actions(registry: ActionRegistry) -> None:
 
     @registry.action(
         name="capture.submit", input=CaptureSubmitInput, output=CaptureSubmitOutput,
-        permission=Permission.WRITE, surfaces=HUMAN,
+        permission=Permission.WRITE, surfaces=HUMAN | {Surface.MCP},
     )  # fmt: skip
     def submit(ctx: ActionContext, data: CaptureSubmitInput) -> CaptureSubmitOutput:
         """Queue a web page for capture; it is fetched, stored as untrusted and distilled."""
@@ -33,7 +33,7 @@ def register_capture_actions(registry: ActionRegistry) -> None:
 
     @registry.action(
         name="capture.get", input=CaptureGetInput, output=CaptureStatus,
-        permission=Permission.READ, surfaces=HUMAN,
+        permission=Permission.READ, surfaces=HUMAN | {Surface.MCP},
     )  # fmt: skip
     def get(ctx: ActionContext, data: CaptureGetInput) -> CaptureStatus:
         """Where a capture stands: fetch state, the Distill run and its drafts."""

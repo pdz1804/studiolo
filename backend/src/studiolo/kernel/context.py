@@ -6,7 +6,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from studiolo.contracts.permissions import Surface
+from studiolo.contracts.permissions import OUTSIDE_SURFACES, Surface
 from studiolo.storage.outbox import enqueue
 from studiolo.storage.uow import UnitOfWork
 
@@ -26,6 +26,11 @@ class CallerContext:
     # Set by an agent run so actions can trust where a call comes from instead of its payload.
     run_id: UUID | None = None
     snapshot_id: UUID | None = None
+
+    @property
+    def outside_principal(self) -> bool:
+        """True for an agent or MCP client: its writes need approval and its output is untrusted."""
+        return self.surface in OUTSIDE_SURFACES
 
 
 @dataclass

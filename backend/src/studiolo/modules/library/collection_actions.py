@@ -26,7 +26,7 @@ from studiolo.contracts.permissions import Permission, Surface
 from studiolo.kernel import ActionContext, ActionRegistry
 
 HUMAN = frozenset({Surface.UI, Surface.CLI})
-READERS = frozenset({Surface.UI, Surface.CLI, Surface.AGENT})
+READERS = frozenset({Surface.UI, Surface.CLI, Surface.AGENT, Surface.MCP})
 _COLUMNS = (
     "c.id, c.name, c.description, c.created, c.updated, c.deleted_at, "
     "(SELECT COUNT(*) FROM note_props p JOIN notes n ON n.id = p.note_id "

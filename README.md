@@ -34,6 +34,14 @@ pnpm dev                     # API on 127.0.0.1:8000, UI on 127.0.0.1:5173
 
 First e2e run needs the browser: `pnpm --dir frontend exec playwright install chromium`.
 
+## Use Studiolo from Claude Code / Codex
+
+```bash
+claude mcp add studiolo -- studiolo mcp
+```
+
+Codex: add `[mcp_servers.studiolo]` with `command = "studiolo"` and `args = ["mcp"]` to `~/.codex/config.toml`. Agents can search and read notes; any write waits for your approval in Studiolo (or `studiolo approvals approve <id>`). Details in [docs/mcp.md](docs/mcp.md).
+
 ## Layout
 
 ```
