@@ -1,0 +1,100 @@
+# AGENTS.md — how to work in the Studiolo repo
+
+This is the contract for every contributor, human or coding agent (Claude Code, Codex, Cursor and others). `CLAUDE.md` points here. If this file conflicts with your habits, this file wins. If it conflicts with an Accepted ADR, the ADR wins, and you must fix this file in the same PR.
+
+## What Studiolo is
+
+Studiolo is a local-first private study. It joins three things that are usually scattered:
+- a **Library** of what you learned;
+- a **Board** of what you must do;
+- **agents** (Chat, Agents, Skills, Automations) that help with both.
+
+Every capability is a typed **action** in one **Action Registry**. The web UI, the built-in agents, the MCP server and the CLI all call that same registry. Product truth lives in `PRODUCT.md`, the visual system in `DESIGN.md`, and every decision in `docs/adr/`.
+
+## Status
+
+These are pre-code docs. The repo holds PRODUCT.md, the design concept (`concept/`), ADRs and the plans. The code arrives phase by phase; see `plans/` and run `/plans-kanban` to see the board.
+
+## Decisions (read before changing anything structural)
+
+| ADR | Decision | Status |
+|---|---|---|
+| [0001](docs/adr/0001-local-web-first.md) | Local web app first, desktop shell later | Accepted |
+| [0002](docs/adr/0002-python-core-react-ui.md) | Python core (FastAPI) and a React/TypeScript UI, with an OpenAPI contract | Accepted (owner confirmed 2026-12-02) |
+| [0003](docs/adr/0003-pydantic-ai-runtime-real-streaming.md) | pydantic-ai and its harness; **real SSE streaming only** | Accepted (owner confirmed 2026-12-02) |
+| [0004](docs/adr/0004-vault-plus-sqlite-one-write-service.md) | A Markdown vault for notes, SQLite for everything else, one write service | Accepted |
+| [0005](docs/adr/0005-one-action-registry.md) | One Action Registry, with explicit exposure per surface | Accepted |
+| [0006](docs/adr/0006-agents-and-skills-system-and-yours.md) | Agents as YAML Agent Specs and skills as SKILL.md, in two tiers (System and Yours), invoked with `@` and `/` | Accepted |
+| [0007](docs/adr/0007-security-taint-and-approval.md) | Loopback only, scoped tokens, taint tracking, an approval gate | Accepted |
+| [0008](docs/adr/0008-embedding-versioning.md) | Every vector records its model, dimension and normalization | Accepted |
+| [0009](docs/adr/0009-mit-license.md) | MIT from the first public commit, plus a third-party notices file | Accepted |
+
+To add a decision, copy `docs/adr/0000-template.md` to the next number. Never edit an Accepted ADR to reverse it; write a new one that supersedes it.
+
+## Planned layout
+
+```
+backend/    Python (uv): src/studiolo/{kernel,storage,agents,api,mcp,cli,modules/*}
+frontend/   React + TS (pnpm): src/{app,features/<module>,ui,api}
+system/     agents/*.yaml, skills/<name>/SKILL.md   (ship with the app)
+docs/       adr/, system-architecture.md, code-standards.md
+plans/      versioned plans; every phase file carries status frontmatter
+concept/    design concepts (not shipped)
+```
+
+## Rules that are never negotiable
+
+1. **Dependency direction:** `api|mcp|cli → modules → kernel|storage|agents → contracts`.
+   - A module never imports another module.
+   - Cross-module workflows live in application services.
+2. **Every capability is an action**, with input and output schemas, a permission (`read|write|dangerous`), and its surfaces. Nothing is exposed to MCP or agents by default.
+3. **Real streaming only.** Chat and run endpoints stream `run_stream_events()` through SSE.
+   - Never call `run()` or `run_sync()` and then chunk the result.
+   - Nothing on the path may buffer.
+   - A test proves the first frame arrives before the model finishes.
+4. **The model decides intent.** No regex or keyword routing of user intent. `@agent` and `/skill` only pick who or what starts.
+5. **Writes go through the approval gate.** Writes influenced by untrusted web content always ask the user.
+6. **Notes go to the vault only through the write service:**
+   - a UUID in the frontmatter;
+   - temp file, then atomic rename;
+   - a transaction plus outbox.
+7. **Agents bind to Model Profiles**, never to raw model ids.
+8. **No secrets in the repo.** Keys live in the OS keychain.
+
+## Code standards (summary; full text in `docs/code-standards.md` from phase 3)
+
+| Area | Python (backend) | TypeScript (frontend) |
+|---|---|---|
+| Format and lint | ruff | biome |
+| Types | pyright strict | `tsc --strict` |
+| Tests | pytest (unit per action, contract per surface) | vitest; Playwright for flows |
+| Files | snake_case modules | kebab-case files |
+| Errors | typed `AppError` with a code | typed result from the generated client |
+
+- **Commits:** conventional commits. No AI attribution trailers.
+- **Hooks:**
+  - pre-commit runs format and lint on staged files;
+  - commit-msg checks the commit message format;
+  - pre-push runs types and unit tests.
+- **CI:**
+  - lint and types;
+  - tests with coverage;
+  - build and e2e;
+  - OpenAPI drift check;
+  - CodeQL and secret scan;
+  - dependency review;
+  - `npx impeccable detect` on the UI.
+- **Branch protection on `main`:** required checks, squash merge.
+
+## Design
+
+UI work follows `PRODUCT.md`, `DESIGN.md` (written once the visual direction is chosen) and the impeccable skill in `.claude/skills/impeccable`. The impeccable design hook runs after UI edits; act on its findings. Run `npx impeccable detect <path>` before calling UI work done.
+
+## Plans and status
+
+- Plans live in `plans/<yymmdd-hhmm-slug>/`:
+  - `plan.md` (frontmatter: `status`, `priority`, …);
+  - `phase-NN-*.md`, each with frontmatter `status: pending | in-progress | completed`.
+- Update a phase's `status` in the same commit that finishes it.
+- `/plans-kanban` renders these files as a board, so stale frontmatter means a wrong board.
+- One `/cook` runs one phase. Report after each phase, then stop.

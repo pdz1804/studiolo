@@ -1,0 +1,748 @@
+<title>Studiolo PRD</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a single reading column (≈ 72ch) that widens for figures and tables; a sticky section index on wide screens. */
+:root{
+  --bg:#f3f5f2; --panel:#e7ece7; --fg:#18211d; --muted:#56635b; --line:#c3cdc6;
+  --accent:#1f6b5b; --accent-soft:#d5e6df; --wood:#8a5a34; --warn:#9a3b2a; --ok:#2d6a3e;
+  --display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body:"IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#101513; --panel:#1a221e; --fg:#e1e8e4; --muted:#9aa8a0; --line:#34413a;
+  --accent:#5cbca6; --accent-soft:#1d3530; --wood:#d39d6f; --warn:#e48a74; --ok:#7cc08d; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#101513; --panel:#1a221e; --fg:#e1e8e4; --muted:#9aa8a0; --line:#34413a;
+  --accent:#5cbca6; --accent-soft:#1d3530; --wood:#d39d6f; --warn:#e48a74; --ok:#7cc08d; color-scheme:dark }
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.6 var(--body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0}
+.wrap{max-width:1220px;margin:0 auto;display:grid;grid-template-columns:200px minmax(0,1fr);gap:48px}
+nav.toc{position:sticky;top:env(safe-area-inset-top,0px);align-self:start;padding-block:40px;font-size:13px}
+nav.toc ol{list-style:none;margin:0;padding:0;display:grid;gap:6px;counter-reset:s}
+nav.toc a{color:var(--muted);text-decoration:none}
+nav.toc a:hover,nav.toc a:focus-visible{color:var(--accent)}
+main{min-width:0;padding-block:40px 24px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;line-height:1.15;margin:0}
+h1{font-size:clamp(44px,8vw,84px);font-weight:700;letter-spacing:-.02em}
+h2{font-size:30px;font-weight:700;margin-bottom:12px}
+h3{font-size:19px;font-weight:500;margin:28px 0 8px}
+p{max-width:58ch;margin:0 0 12px;text-wrap:pretty}
+.eyebrow{font:500 13px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.lede{font-size:20px;line-height:1.5;max-width:56ch;color:var(--fg)}
+.muted{color:var(--muted)}
+section{padding-top:44px;padding-bottom:44px;border-top:1px solid var(--line)}
+section:first-of-type{border-top:0;padding-top:0}
+code,.mono{font-family:var(--mono);font-size:.9em}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* hero */
+.hero{display:grid;gap:18px;padding-bottom:36px}
+.hero .meta{display:flex;flex-wrap:wrap;gap:8px 20px;font:13px var(--mono);color:var(--muted)}
+.inlay{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;margin-top:8px;max-width:560px}
+.inlay div{padding:12px 12px 10px;background:var(--panel);font-size:13px;line-height:1.35}
+.inlay b{display:block;font:600 14px var(--display);margin-bottom:2px}
+.inlay div:first-child{background:var(--accent);color:var(--bg)}
+
+/* tables */
+.tbl{overflow-x:auto;margin:12px 0 4px}
+table{border-collapse:collapse;width:100%;font-size:14px;min-width:560px}
+th,td{max-width:44ch;text-align:left;vertical-align:top;padding:8px 12px 8px 0;border-bottom:1px solid var(--line)}
+th{font:500 13px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+td:first-child{white-space:nowrap}
+tr.pick td{background:var(--accent-soft)}
+tr.pick td{padding-left:8px}
+.num{font-variant-numeric:tabular-nums}
+.chip{display:inline-block;font:500 13px/1 var(--mono);padding:4px 7px;border:1px solid var(--line);border-radius:3px;white-space:nowrap}
+.chip.v1{border-color:var(--accent);color:var(--accent)}
+.chip.later{color:var(--muted)}
+.chip.done{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.chip.bad{color:var(--warn);border-color:var(--warn)}
+.strike{text-decoration:line-through;color:var(--muted)}
+
+/* figures */
+figure{margin:20px 0 8px}
+.fig{overflow-x:auto;background:var(--panel);padding:10px;border-radius:4px}
+.fig svg{display:block;width:100%;height:auto;min-width:900px}
+figcaption{font-size:14px;line-height:1.55;color:var(--muted);margin-top:10px;max-width:62ch;text-wrap:pretty}
+.dg{color:var(--fg)}
+.dg text{fill:var(--fg);font:12px var(--body)}
+.dg .t{font:600 13px var(--body)}
+.dg .s{fill:var(--muted);font-size:12px}
+.dg .el{fill:var(--muted);font:italic 12px var(--body)}
+.dg .lane{fill:var(--muted);font:500 12px var(--mono);letter-spacing:.02em}
+.dg .node{fill:var(--bg);stroke:var(--line);stroke-width:1.2}
+.dg .node.hub{stroke:var(--accent);stroke-width:2}
+.dg .node.inner{fill:var(--panel)}
+.dg .node.actor{fill:none;stroke-dasharray:4 3}
+.dg .node.bad{stroke:var(--warn)}
+.dg .node.good{stroke:var(--accent);stroke-width:1.6}
+.dg .lane-box{fill:none;stroke:var(--line);stroke-dasharray:5 4}
+.dg .lane-box.bad{stroke:var(--warn)}
+.dg .lane-box.zone{fill:var(--accent-soft);stroke:var(--accent)}
+.dg .edge{fill:none;stroke:var(--muted);stroke-width:1.4}
+.dg .edge.acc{stroke:var(--accent);stroke-width:1.8}
+.dg .edge.dash{stroke-dasharray:4 3}
+.dg .ah{fill:var(--muted)}
+.dg .ah.acc{fill:var(--accent)}
+.dg .acc-t{fill:var(--accent)}
+.dg .bad-t{fill:var(--warn)}
+
+/* stack score table */
+table.score td{vertical-align:top}
+.bar{display:block;height:6px;width:calc(var(--v) * 20%);background:var(--muted);border-radius:3px;margin:4px 0 6px}
+.bar.hi{background:var(--accent)} .bar.lo{background:var(--warn)}
+tr.total td{border-top:2px solid var(--fg)}
+/* roadmap */
+.road{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;margin-top:16px;overflow-x:auto}
+.road .ph{background:var(--panel);padding:10px 8px;min-width:96px;display:grid;gap:6px;align-content:start;font-size:13px;line-height:1.3}
+.road .ph.on{background:var(--accent-soft);box-shadow:inset 0 3px 0 var(--accent)}
+.road .n{font:500 13px var(--mono);color:var(--muted)}
+.road b{font-family:var(--display);font-size:14px}
+.road-wrap{overflow-x:auto}
+.road-wrap .road{min-width:900px}
+
+/* two-up */
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.duo > div{min-width:0}
+ul.tight{margin:0;padding-left:18px}
+ul.tight li{margin:4px 0}
+
+footer{border-top:1px solid var(--line);padding-block:24px 40px;font-size:13px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+
+@media (max-width:860px){
+  .wrap{grid-template-columns:minmax(0,1fr);gap:0}
+  nav.toc{display:none}
+  .duo{grid-template-columns:minmax(0,1fr)}
+  .inlay{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (prefers-reduced-motion:no-preference){ nav.toc a{transition:color .15s} }
+</style>
+
+<div class="wrap">
+<nav class="toc" aria-label="Sections">
+  <ol>
+    <li><a href="#name">Name</a></li>
+    <li><a href="#problem">Problem</a></li>
+    <li><a href="#stories">User stories</a></li>
+    <li><a href="#core">The core: one registry</a></li>
+    <li><a href="#capture">Capture flow</a></li>
+    <li><a href="#board">Board</a></li>
+    <li><a href="#runs">Agent runs</a></li>
+    <li><a href="#data">Data model</a></li>
+    <li><a href="#stack">Stack choice</a></li>
+    <li><a href="#extend">Your agents, @ and /</a></li>
+    <li><a href="#adr">Decisions</a></li>
+    <li><a href="#standards">Code standards</a></li>
+    <li><a href="#nfr">Quality targets</a></li>
+    <li><a href="#roadmap">Roadmap</a></li>
+    <li><a href="#risks">Risks</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="hero">
+  <span class="eyebrow">Product requirements · v1 draft · 2 Dec 2026</span>
+  <h1>Studiolo</h1>
+  <p class="lede">A private study for one learner. It keeps what you learn, what you have to do, and the agents that help you in one local app. Coding agents can use it too.</p>
+  <div class="inlay" aria-label="The four rooms of the study">
+    <div><b>Library</b>notes distilled from what you read</div>
+    <div><b>Board</b>must, should, could, done</div>
+    <div><b>Agents</b>chat, skills, automations</div>
+    <div><b>Registry</b>one set of actions for UI, agents, MCP and CLI</div>
+  </div>
+  <div class="meta"><span>Local-first</span><span>TypeScript</span><span>No Docker</span><span>MIT intended</span></div>
+</header>
+
+<section id="name">
+  <h2>Why "Studiolo"</h2>
+  <p>A <em>studiolo</em> was a scholar's private study in Renaissance Italy. Books, instruments and work in progress all lived in that one room, which is exactly what this app is for. Every candidate was checked on 2 Dec 2026 against GitHub repository names, npm and PyPI.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Candidate</th><th>Meaning</th><th>GitHub (in:name)</th><th>npm</th><th>PyPI</th><th>Verdict</th></tr></thead>
+    <tbody>
+      <tr class="pick"><td><b>Studiolo</b></td><td>Renaissance private study</td><td class="num">126 hits, top 9★</td><td>free</td><td>free</td><td><span class="chip done">Recommended</span></td></tr>
+      <tr><td>Sotay</td><td>Vietnamese <i>sổ tay</i>, handbook</td><td class="num">341 hits, top 3★</td><td>free</td><td>free</td><td><span class="chip">Strong in VN only</span></td></tr>
+      <tr><td>Khobau</td><td>Vietnamese <i>kho báu</i>, treasure vault</td><td class="num">23 hits, top 1★</td><td>free</td><td>free</td><td><span class="chip">Hard to say abroad</span></td></tr>
+      <tr><td>Cairnly</td><td>Trail-marker stones, milestones</td><td class="num">9 hits, top 2★</td><td>free</td><td>free</td><td><span class="chip">Reads like SaaS</span></td></tr>
+      <tr><td class="strike">Cairn · Trellis · Tessera</td><td>—</td><td class="num">6.3k★ / 15k★ / 77k★ owners</td><td>taken</td><td>taken</td><td><span class="chip bad">Rejected</span></td></tr>
+      <tr><td class="strike">Lodestar · Marginalia · Inkwell</td><td>—</td><td class="num">1.4k★ / 2.3k★ / 3.1k★ owners</td><td>taken</td><td>taken</td><td><span class="chip bad">Rejected</span></td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">Naming rule: <b>Studiolo</b> is the only brand word. Every part of the app is named for what it does (Library, Board, Agent Runtime). Libraries and vendors appear only in the stack table. A trademark search is still needed before a public release.</p>
+</section>
+
+<section id="problem">
+  <h2>What goes wrong today</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Today</th><th>What it costs</th></tr></thead>
+    <tbody>
+      <tr><td>Links pile up in tabs, chats and messages to yourself</td><td>What you learn is scattered and never looked at again</td></tr>
+      <tr><td>To-dos live in a separate tool</td><td>Learning never turns into action, and tasks lose their reason</td></tr>
+      <tr><td>Claude Code and Codex do the reading</td><td>Their summaries vanish when the terminal session ends</td></tr>
+      <tr><td>Two earlier attempts needed MongoDB, Neo4j and Redis in Docker</td><td>The containers would not start on Windows, and both projects stopped there</td></tr>
+    </tbody>
+  </table></div>
+  <figure>
+    <div class="fig" id="figBefore"><svg class="dg" viewBox="0 0 900 236" role="img" aria-label="Before: an app depending on three databases in Docker. After: one Studiolo process writing a Markdown vault and a single SQLite file.">
+      <defs><marker id="ahB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>
+      <rect class="lane-box" x="10" y="10" width="420" height="216" rx="4"/>
+      <text class="lane" x="26" y="32">BEFORE · EARLIER ATTEMPTS</text>
+      <rect class="node bad" x="30" y="125" width="120" height="36" rx="4"/>
+      <text class="t" x="90" y="148" text-anchor="middle">App server</text>
+      <rect class="lane-box bad" x="200" y="46" width="214" height="172" rx="4"/>
+      <text class="lane bad-t" x="214" y="64">DOCKER · WOULD NOT START</text>
+      <rect class="node bad" x="222" y="78" width="170" height="34" rx="4"/>
+      <text x="307" y="99" text-anchor="middle">MongoDB</text>
+      <rect class="node bad" x="222" y="126" width="170" height="34" rx="4"/>
+      <text x="307" y="147" text-anchor="middle">Neo4j</text>
+      <rect class="node bad" x="222" y="174" width="170" height="34" rx="4"/>
+      <text x="307" y="195" text-anchor="middle">Redis</text>
+      <path class="edge" d="M150 143 H222" marker-end="url(#ahB)"/>
+      <path class="edge" d="M150 143 H180 V95 H222" marker-end="url(#ahB)"/>
+      <path class="edge" d="M150 143 H180 V191 H222" marker-end="url(#ahB)"/>
+
+      <rect class="lane-box" x="470" y="10" width="420" height="216" rx="4"/>
+      <text class="lane acc-t" x="486" y="32">AFTER · STUDIOLO</text>
+      <rect class="node good" x="490" y="125" width="150" height="36" rx="4"/>
+      <text class="t" x="565" y="148" text-anchor="middle">Studiolo process</text>
+      <rect class="node good" x="720" y="85" width="160" height="36" rx="4"/>
+      <text x="800" y="108" text-anchor="middle">Vault · Markdown</text>
+      <rect class="node good" x="720" y="165" width="160" height="36" rx="4"/>
+      <text x="800" y="188" text-anchor="middle">SQLite · one file</text>
+      <path class="edge acc" d="M640 143 H680 V103 H720" marker-end="url(#ahB)"/>
+      <path class="edge acc" d="M640 143 H680 V183 H720" marker-end="url(#ahB)"/>
+      <path class="edge dash" d="M800 121 V165" marker-end="url(#ahB)"/>
+      <text class="el" x="674" y="108" text-anchor="end">notes</text>
+      <text class="el" x="674" y="178" text-anchor="end">tasks · runs · index</text>
+      <text class="el" x="808" y="147">rebuild index</text>
+    </svg></div>
+    <figcaption>The change that matters: no database servers. Notes are plain files that any agent can read. Everything else goes into one SQLite file, and the search index can be rebuilt from the vault at any time.</figcaption>
+  </figure>
+</section>
+
+<section id="stories">
+  <h2>Who uses it, and for what</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Who</th><th>Needs</th><th>Where they work</th></tr></thead>
+    <tbody>
+      <tr><td><b>Learner-engineer</b></td><td>Save a link, let an agent distill it, come back to it, turn it into tasks</td><td>Capture, Library, Board, Chat</td></tr>
+      <tr><td><b>Coding agent</b></td><td>Read and write notes and tasks without scraping a screen</td><td>MCP server, CLI</td></tr>
+      <tr><td><b>Contributor</b> (after MIT release)</td><td>Add a module, skill or automation without touching the core</td><td>Registry, Skills</td></tr>
+    </tbody>
+  </table></div>
+  <div class="tbl"><table>
+    <thead><tr><th>#</th><th>I want to…</th><th>So that…</th><th>Scope</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">L1</td><td>paste a URL and get a distilled note: summary, key ideas, milestones, source quotes</td><td>I keep what was useful, not only the link</td><td><span class="chip v1">v1</span></td></tr>
+      <tr><td class="mono">L2</td><td>file notes into collections and tags, and browse them as cards or a list</td><td>I can find what I learned</td><td><span class="chip v1">v1</span></td></tr>
+      <tr><td class="mono">L3</td><td>search everything by keyword and by meaning</td><td>I can find things again without rereading</td><td><span class="chip v1">v1</span></td></tr>
+      <tr><td class="mono">A1</td><td>let Claude Code call <code>library.add_note</code> or <code>board.create_task</code> over MCP</td><td>agent work lands in my study</td><td><span class="chip v1">v1</span></td></tr>
+      <tr><td class="mono">B1</td><td>drag task cards across a kanban board, or move them with the keyboard</td><td>I can plan visually</td><td><span class="chip v1">v1</span></td></tr>
+      <tr><td class="mono">B2</td><td>switch to a list and filter by due date and must / should / could</td><td>I can triage fast</td><td><span class="chip v1">v1</span></td></tr>
+      <tr><td class="mono">B3</td><td>link a task to the notes that led to it, and see the link from both sides</td><td>tasks keep their reason</td><td><span class="chip v1">v1</span></td></tr>
+      <tr><td class="mono">C1</td><td>chat with an agent that answers from my notes and board, with citations</td><td>I ask instead of digging</td><td><span class="chip v1">v1</span></td></tr>
+      <tr><td class="mono">C2</td><td>see each agent run step by step, with tools called and approvals</td><td>I can trust what it did</td><td><span class="chip v1">v1</span></td></tr>
+      <tr><td class="mono">S1</td><td>drop a <code>SKILL.md</code> folder in and have agents use it</td><td>the app gains skills without new code</td><td><span class="chip v1">v1</span></td></tr>
+      <tr><td class="mono">S2</td><td>schedule an automation, such as a weekly digest every Sunday at 20:00</td><td>routine work runs itself</td><td><span class="chip v1">v1</span></td></tr>
+      <tr><td class="mono">L4</td><td>review notes that are due (spaced repetition)</td><td>what I learn stays learned</td><td><span class="chip later">later</span></td></tr>
+      <tr><td class="mono">L5</td><td>follow a learning path made of milestones</td><td>big topics feel finite</td><td><span class="chip later">later</span></td></tr>
+      <tr><td class="mono">X1</td><td>clip a page straight from the browser</td><td>I don't have to switch apps to save something</td><td><span class="chip later">later</span></td></tr>
+      <tr><td class="mono">X2</td><td>see a graph of how notes and tasks connect</td><td>I can spot clusters and gaps</td><td><span class="chip later">later</span></td></tr>
+    </tbody>
+  </table></div>
+  <h3>Added after review</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Feature</th><th>Why</th><th>Scope</th></tr></thead>
+    <tbody>
+      <tr><td><b>Review inbox</b></td><td>Draft notes, failed captures and pending approvals all wait in one place</td><td><span class="chip v1">v1</span></td></tr>
+      <tr><td><b>Note history</b></td><td>See the diff and restore an older version, especially after an agent edits a note</td><td><span class="chip v1">v1</span></td></tr>
+      <tr><td><b>Backup and health check</b></td><td><code>studiolo backup</code>, <code>restore</code> and <code>doctor</code></td><td><span class="chip v1">v1</span></td></tr>
+      <tr><td><b>Recurring tasks</b></td><td>Repeat a task and keep a history of each completion</td><td><span class="chip later">later</span></td></tr>
+      <tr><td><b>Importers</b></td><td>Bring in an existing Obsidian vault or browser bookmarks</td><td><span class="chip later">later</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="core">
+  <h2>The core: one Action Registry</h2>
+  <p>Every feature registers <b>actions</b>. Each action has an id, an input schema, an output schema, a permission (read, write or dangerous) and a handler. The web UI, the built-in agents, the MCP server and the CLI all call this same registry. A new feature registers its actions once, and people, agents and scripts can all use it straight away.</p>
+  <figure>
+    <div class="fig" id="figRegistry"><svg class="dg" viewBox="0 0 920 392" role="img" aria-label="Four surfaces — web UI, built-in agents, MCP server, CLI — call one Action Registry, which dispatches to eight modules that store data in a Markdown vault, a SQLite file and the OS keychain.">
+      <defs><marker id="ahR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker>
+      <marker id="ahRa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah acc" d="M0 0L10 5L0 10z"/></marker></defs>
+      <text class="lane" x="20" y="34">WHO</text>
+      <text class="lane" x="180" y="34">SURFACE</text>
+      <rect class="node actor" x="20" y="60" width="120" height="40" rx="4"/><text x="80" y="84" text-anchor="middle">You</text>
+      <rect class="node actor" x="20" y="120" width="120" height="40" rx="4"/><text x="80" y="144" text-anchor="middle">Chat · automations</text>
+      <rect class="node actor" x="20" y="180" width="120" height="40" rx="4"/><text x="80" y="204" text-anchor="middle">Claude Code · Codex</text>
+      <rect class="node actor" x="20" y="240" width="120" height="40" rx="4"/><text x="80" y="264" text-anchor="middle">Terminal, scripts</text>
+      <rect class="node" x="180" y="60" width="140" height="40" rx="4"/><text class="t" x="250" y="85" text-anchor="middle">Web UI</text>
+      <rect class="node" x="180" y="120" width="140" height="40" rx="4"/><text class="t" x="250" y="145" text-anchor="middle">Built-in agents</text>
+      <rect class="node" x="180" y="180" width="140" height="40" rx="4"/><text class="t" x="250" y="205" text-anchor="middle">MCP server</text>
+      <rect class="node" x="180" y="240" width="140" height="40" rx="4"/><text class="t" x="250" y="265" text-anchor="middle">CLI</text>
+      <path class="edge" d="M140 80 H180" marker-end="url(#ahR)"/>
+      <path class="edge" d="M140 140 H180" marker-end="url(#ahR)"/>
+      <path class="edge" d="M140 200 H180" marker-end="url(#ahR)"/>
+      <path class="edge" d="M140 260 H180" marker-end="url(#ahR)"/>
+      <path class="edge acc" d="M320 80 H390" marker-end="url(#ahRa)"/>
+      <path class="edge acc" d="M320 140 H390" marker-end="url(#ahRa)"/>
+      <path class="edge acc" d="M320 200 H390" marker-end="url(#ahRa)"/>
+      <path class="edge acc" d="M320 260 H390" marker-end="url(#ahRa)"/>
+      <text class="el" x="355" y="73" text-anchor="middle">HTTP</text>
+      <text class="el" x="355" y="133" text-anchor="middle">in-process</text>
+      <text class="el" x="355" y="193" text-anchor="middle">MCP</text>
+      <text class="el" x="355" y="253" text-anchor="middle">HTTP</text>
+
+      <rect class="node hub" x="390" y="40" width="210" height="250" rx="6"/>
+      <text class="t acc-t" x="495" y="66" text-anchor="middle">Action Registry</text>
+      <text class="s" x="495" y="88" text-anchor="middle">every feature = typed actions</text>
+      <text class="s" x="495" y="106" text-anchor="middle">schema · permission · handler</text>
+      <rect class="node inner" x="410" y="124" width="170" height="34" rx="4"/><text x="495" y="145" text-anchor="middle">Event Bus</text>
+      <rect class="node inner" x="410" y="170" width="170" height="34" rx="4"/><text x="495" y="191" text-anchor="middle">Approval Gate</text>
+      <rect class="node inner" x="410" y="216" width="170" height="34" rx="4"/><text x="495" y="237" text-anchor="middle">Scheduler</text>
+      <text class="s" x="495" y="274" text-anchor="middle">exposed per surface</text>
+
+      <path class="edge acc" d="M600 110 H680" marker-end="url(#ahRa)"/>
+      <path class="edge" d="M680 220 H600" marker-end="url(#ahR)"/>
+      <text class="el" x="640" y="103" text-anchor="middle">dispatch</text>
+      <text class="el" x="640" y="213" text-anchor="middle">register</text>
+
+      <rect class="lane-box" x="680" y="40" width="226" height="250" rx="4"/>
+      <text class="lane" x="694" y="60">MODULES</text>
+      <rect class="node" x="694" y="74" width="96" height="34" rx="4"/><text x="742" y="95" text-anchor="middle">Library</text>
+      <rect class="node" x="798" y="74" width="96" height="34" rx="4"/><text x="846" y="95" text-anchor="middle">Capture</text>
+      <rect class="node" x="694" y="122" width="96" height="34" rx="4"/><text x="742" y="143" text-anchor="middle">Board</text>
+      <rect class="node" x="798" y="122" width="96" height="34" rx="4"/><text x="846" y="143" text-anchor="middle">Chat</text>
+      <rect class="node" x="694" y="170" width="96" height="34" rx="4"/><text x="742" y="191" text-anchor="middle">Agents</text>
+      <rect class="node" x="798" y="170" width="96" height="34" rx="4"/><text x="846" y="191" text-anchor="middle">Skills</text>
+      <rect class="node" x="694" y="218" width="96" height="34" rx="4"/><text x="742" y="239" text-anchor="middle">Automations</text>
+      <rect class="node" x="798" y="218" width="96" height="34" rx="4"/><text x="846" y="239" text-anchor="middle">Search</text>
+
+      <rect class="node good" x="390" y="336" width="200" height="40" rx="4"/><text x="490" y="361" text-anchor="middle">Vault · Markdown files</text>
+      <rect class="node good" x="620" y="336" width="150" height="40" rx="4"/><text x="695" y="361" text-anchor="middle">SQLite · one file</text>
+      <rect class="node good" x="790" y="336" width="116" height="40" rx="4"/><text x="848" y="361" text-anchor="middle">OS keychain</text>
+      <path class="edge" d="M700 290 V314 H490 V336" marker-end="url(#ahR)"/>
+      <path class="edge" d="M740 290 V336" marker-end="url(#ahR)"/>
+      <path class="edge" d="M848 290 V336" marker-end="url(#ahR)"/>
+      <text class="el" x="560" y="308" text-anchor="middle">notes</text>
+      <text class="el" x="748" y="324">rows</text>
+      <text class="el" x="856" y="324">secrets</text>
+    </svg></div>
+    <figcaption>Four ways in, one registry, eight modules, three stores. Claude Code reaches your notes through the same <code>library.add_note</code> action that the web UI's Save button calls. Each action says which surfaces may call it. Nothing is exposed to MCP or agents by default.</figcaption>
+  </figure>
+  <div class="duo">
+    <div>
+      <h3>Layer rule (checked by lint)</h3>
+      <p class="mono" style="font-size:14px">apps → modules → kernel · storage · agent-runtime → contracts</p>
+      <p>A module never imports another module. Modules depend on versioned contracts and emit events. Workflows that span modules, such as "accepted note → suggest tasks", live in application services, never in UI code or action handlers.</p>
+    </div>
+    <div>
+      <h3>An action, concretely</h3>
+<pre class="mono" style="font-size:13px;line-height:1.5;margin:0;overflow-x:auto;background:var(--panel);padding:12px;border-radius:4px">defineAction({
+  id: "board.move_task",
+  input: z.object({ taskId, column, before }),
+  output: TaskSchema,
+  permission: "write",
+  surfaces: ["ui", "agent", "mcp", "cli"],
+  idempotencyKey: (i) =&gt; i.taskId + i.column,
+  emits: ["task.moved"],     // via outbox, same transaction
+  version: 1,
+  handler: (input, ctx) =&gt; …
+})</pre>
+    </div>
+  </div>
+</section>
+
+<section id="capture">
+  <h2>Capture, distill, keep</h2>
+  <figure>
+    <div class="fig" id="figCapture"><svg class="dg" viewBox="0 0 920 262" role="img" aria-label="A URL is fetched into an untrusted snapshot, a read-only Distill agent writes a draft, you accept it, and it is written to the vault and indexed, which emits a note.created event.">
+      <defs><marker id="ahC" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker>
+      <marker id="ahCa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah acc" d="M0 0L10 5L0 10z"/></marker></defs>
+      <rect class="lane-box zone" x="172" y="46" width="476" height="126" rx="4"/>
+      <text class="lane acc-t" x="186" y="66">TAINTED CONTEXT · DRAFTS ONLY, WRITES ASK YOU</text>
+      <rect class="node" x="20" y="90" width="130" height="58" rx="4"/>
+      <text class="t" x="85" y="114" text-anchor="middle">Paste a URL</text>
+      <text class="s" x="85" y="132" text-anchor="middle">or capture.submit</text>
+      <rect class="node" x="186" y="90" width="140" height="58" rx="4"/>
+      <text class="t" x="256" y="114" text-anchor="middle">Fetch snapshot</text>
+      <text class="s" x="256" y="132" text-anchor="middle">readable text only</text>
+      <rect class="node" x="362" y="90" width="130" height="58" rx="4"/>
+      <text class="t" x="427" y="114" text-anchor="middle">Distill agent</text>
+      <text class="s" x="427" y="132" text-anchor="middle">skill: distill</text>
+      <rect class="node" x="528" y="90" width="108" height="58" rx="4"/>
+      <text class="t" x="582" y="114" text-anchor="middle">Draft note</text>
+      <text class="s" x="582" y="132" text-anchor="middle">ideas · quotes</text>
+      <rect class="node hub" x="672" y="90" width="100" height="58" rx="4"/>
+      <text class="t" x="722" y="114" text-anchor="middle">You accept</text>
+      <text class="s" x="722" y="132" text-anchor="middle">edit or reject</text>
+      <rect class="node good" x="806" y="90" width="100" height="58" rx="4"/>
+      <text class="t" x="856" y="114" text-anchor="middle">Vault .md</text>
+      <text class="s" x="856" y="132" text-anchor="middle">+ index</text>
+      <path class="edge" d="M150 119 H186" marker-end="url(#ahC)"/>
+      <path class="edge" d="M326 119 H362" marker-end="url(#ahC)"/>
+      <path class="edge" d="M492 119 H528" marker-end="url(#ahC)"/>
+      <path class="edge" d="M636 119 H672" marker-end="url(#ahC)"/>
+      <path class="edge acc" d="M772 119 H806" marker-end="url(#ahCa)"/>
+      <rect class="node inner" x="736" y="206" width="170" height="36" rx="4"/>
+      <text x="821" y="229" text-anchor="middle" class="mono">event: note.created</text>
+      <path class="edge" d="M856 148 V206" marker-end="url(#ahC)"/>
+      <text class="el" x="728" y="228" text-anchor="end">heard by automations, search, links</text>
+    </svg></div>
+    <figcaption>The snapshot is stored as a <b>Source snapshot</b> (local file, hash, fetch time). Text from the web marks the run as tainted. A tainted run can write drafts, and any other write it attempts needs your explicit confirmation. Nothing reaches your library until you accept the draft. Accepted notes go through one write service: the file is written to a temporary path and renamed into place, the SQLite row and an outbox event commit in the same transaction, and every note carries a stable UUID in its frontmatter.</figcaption>
+  </figure>
+</section>
+
+<section id="board">
+  <h2>Task lifecycle</h2>
+  <figure>
+    <div class="fig" id="figTask"><svg class="dg" viewBox="0 0 880 236" role="img" aria-label="Tasks move inbox, todo, doing, review, done; doing can go to blocked and back; review can send work back to doing.">
+      <defs><marker id="ahT" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>
+      <rect class="node" x="20" y="70" width="110" height="44" rx="4"/><text class="t" x="75" y="97" text-anchor="middle">Inbox</text>
+      <rect class="node" x="200" y="70" width="110" height="44" rx="4"/><text class="t" x="255" y="97" text-anchor="middle">To do</text>
+      <rect class="node" x="380" y="70" width="110" height="44" rx="4"/><text class="t" x="435" y="97" text-anchor="middle">Doing</text>
+      <rect class="node" x="560" y="70" width="110" height="44" rx="4"/><text class="t" x="615" y="97" text-anchor="middle">Review</text>
+      <rect class="node good" x="740" y="70" width="110" height="44" rx="4"/><text class="t" x="795" y="97" text-anchor="middle">Done</text>
+      <rect class="node bad" x="380" y="176" width="110" height="40" rx="4"/><text class="t bad-t" x="435" y="201" text-anchor="middle">Blocked</text>
+      <path class="edge" d="M130 92 H200" marker-end="url(#ahT)"/>
+      <path class="edge" d="M310 92 H380" marker-end="url(#ahT)"/>
+      <path class="edge" d="M490 92 H560" marker-end="url(#ahT)"/>
+      <path class="edge" d="M670 92 H740" marker-end="url(#ahT)"/>
+      <text class="el" x="165" y="85" text-anchor="middle">triage</text>
+      <text class="el" x="345" y="85" text-anchor="middle">start</text>
+      <text class="el" x="525" y="85" text-anchor="middle">submit</text>
+      <text class="el" x="705" y="85" text-anchor="middle">accept</text>
+      <path class="edge" d="M415 114 V176" marker-end="url(#ahT)"/>
+      <path class="edge" d="M455 176 V114" marker-end="url(#ahT)"/>
+      <text class="el" x="408" y="150" text-anchor="end">waits on…</text>
+      <text class="el" x="462" y="150">unblocked</text>
+      <path class="edge dash" d="M615 70 C615 30 450 30 450 70" marker-end="url(#ahT)"/>
+      <text class="el" x="532" y="26" text-anchor="middle">changes requested</text>
+    </svg></div>
+    <figcaption>Columns are fixed so that agents and people mean the same thing by "doing". Each card also carries <b>must / should / could</b>, a due date, links to notes, and an optional agent assignee.</figcaption>
+  </figure>
+</section>
+
+<section id="runs">
+  <h2>How an agent run works</h2>
+  <figure>
+    <div class="fig" id="figRun"><svg class="dg" viewBox="0 0 920 262" role="img" aria-label="A trigger starts the Agent Runtime, which prompts a model with tools; tool calls go to the Action Registry; write actions stop at the Approval Gate, which asks you; every step is written to the run log.">
+      <defs><marker id="ahU" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker>
+      <marker id="ahUa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah acc" d="M0 0L10 5L0 10z"/></marker></defs>
+      <rect class="node actor" x="20" y="40" width="120" height="52" rx="4"/>
+      <text class="t" x="80" y="62" text-anchor="middle">Trigger</text>
+      <text class="s" x="80" y="80" text-anchor="middle">chat · cron · MCP</text>
+      <rect class="node hub" x="210" y="40" width="150" height="52" rx="4"/>
+      <text class="t" x="285" y="62" text-anchor="middle">Agent Runtime</text>
+      <text class="s" x="285" y="80" text-anchor="middle">profile + skill</text>
+      <rect class="node" x="430" y="40" width="120" height="52" rx="4"/>
+      <text class="t" x="490" y="62" text-anchor="middle">Model</text>
+      <text class="s" x="490" y="80" text-anchor="middle">cloud or Ollama</text>
+      <rect class="node" x="620" y="40" width="150" height="52" rx="4"/>
+      <text class="t" x="695" y="62" text-anchor="middle">Action Registry</text>
+      <text class="s" x="695" y="80" text-anchor="middle">read runs at once</text>
+      <rect class="node bad" x="620" y="180" width="150" height="48" rx="4"/>
+      <text class="t" x="695" y="202" text-anchor="middle">Approval Gate</text>
+      <text class="s" x="695" y="219" text-anchor="middle">write · dangerous</text>
+      <rect class="node actor" x="820" y="180" width="80" height="48" rx="4"/>
+      <text class="t" x="860" y="209" text-anchor="middle">You</text>
+      <rect class="node inner" x="210" y="180" width="150" height="48" rx="4"/>
+      <text class="t" x="285" y="202" text-anchor="middle">Run log</text>
+      <text class="s" x="285" y="219" text-anchor="middle">every step, replayable</text>
+      <path class="edge" d="M140 66 H210" marker-end="url(#ahU)"/>
+      <path class="edge acc" d="M360 66 H430" marker-end="url(#ahUa)"/>
+      <path class="edge acc" d="M550 66 H620" marker-end="url(#ahUa)"/>
+      <text class="el" x="175" y="59" text-anchor="middle">start</text>
+      <text class="el" x="395" y="59" text-anchor="middle">tools</text>
+      <text class="el" x="585" y="59" text-anchor="middle">call</text>
+      <path class="edge dash" d="M650 92 C650 140 320 140 320 92" marker-end="url(#ahU)"/>
+      <text class="el" x="485" y="148" text-anchor="middle">result back into the loop</text>
+      <path class="edge" d="M730 92 V180" marker-end="url(#ahU)"/>
+      <text class="el" x="738" y="140">write?</text>
+      <path class="edge" d="M770 204 H820" marker-end="url(#ahU)"/>
+      <text class="el" x="795" y="196" text-anchor="middle">ask</text>
+      <path class="edge" d="M240 92 V180" marker-end="url(#ahU)"/>
+    </svg></div>
+    <figcaption>The model decides which tools to use; Studiolo never routes intent with keyword rules. Read actions run straight away. A write stops at the gate until you approve it, or until a rule you saved approves it for you. A write influenced by untrusted content always asks you. Studiolo uses the AI SDK agent loop and wraps it with a step budget, saved run state and approvals. Agents bind to a <b>Model Profile</b> such as "fast" or "deep", never to a model id, so changing provider means editing one setting.</figcaption>
+  </figure>
+  <div class="tbl"><table>
+    <thead><tr><th>Extension point</th><th>What you add</th><th>What appears</th></tr></thead>
+    <tbody>
+      <tr><td><b>Skill</b></td><td>A folder containing <code>SKILL.md</code> (Agent Skills format) and optional scripts</td><td>Agents can use it, and it is listed in the Skills tab</td></tr>
+      <tr><td><b>Agent</b></td><td>A profile: model profile, skills, allowed actions</td><td>Available in Chat and in automations</td></tr>
+      <tr><td><b>Automation</b></td><td>A trigger (cron, app event, file change) plus an agent and an input template</td><td>Runs on its own, and every run is logged</td></tr>
+      <tr><td><b>Module</b></td><td>A package that registers actions and events</td><td>The UI, agents, MCP and CLI can all use it</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="data">
+  <h2>Data model, v1</h2>
+  <figure>
+    <div class="fig" id="figData"><svg class="dg" viewBox="0 0 900 252" role="img" aria-label="Collections contain notes; source snapshots back notes; notes split into chunks with vectors; links join notes and tasks; tasks can be assigned to agent profiles; threads use agent profiles; agent profiles execute runs; automations start runs.">
+      <defs><marker id="ahD" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker></defs>
+      <rect class="node" x="20" y="40" width="130" height="48" rx="4"/><text class="t" x="85" y="61" text-anchor="middle">Collection</text><text class="s" x="85" y="78" text-anchor="middle">name · parent</text>
+      <rect class="node good" x="200" y="40" width="130" height="48" rx="4"/><text class="t" x="265" y="61" text-anchor="middle">Note</text><text class="s" x="265" y="78" text-anchor="middle">path · tags · source</text>
+      <rect class="node" x="380" y="40" width="130" height="48" rx="4"/><text class="t" x="445" y="61" text-anchor="middle">Link</text><text class="s" x="445" y="78" text-anchor="middle">motivates · refs</text>
+      <rect class="node" x="560" y="40" width="130" height="48" rx="4"/><text class="t" x="625" y="61" text-anchor="middle">Task</text><text class="s" x="625" y="78" text-anchor="middle">column · must/should</text>
+      <rect class="node" x="740" y="40" width="130" height="48" rx="4"/><text class="t" x="805" y="61" text-anchor="middle">Automation</text><text class="s" x="805" y="78" text-anchor="middle">cron · event · file</text>
+      <rect class="node" x="20" y="184" width="130" height="48" rx="4"/><text class="t" x="85" y="205" text-anchor="middle">Source snapshot</text><text class="s" x="85" y="222" text-anchor="middle">file · hash · time</text>
+      <rect class="node" x="200" y="184" width="130" height="48" rx="4"/><text class="t" x="265" y="205" text-anchor="middle">Chunk</text><text class="s" x="265" y="222" text-anchor="middle">vector + model id</text>
+      <rect class="node" x="380" y="184" width="130" height="48" rx="4"/><text class="t" x="445" y="205" text-anchor="middle">Thread</text><text class="s" x="445" y="222" text-anchor="middle">messages · citations</text>
+      <rect class="node" x="560" y="184" width="130" height="48" rx="4"/><text class="t" x="625" y="205" text-anchor="middle">Agent profile</text><text class="s" x="625" y="222" text-anchor="middle">profile · skills</text>
+      <rect class="node" x="740" y="184" width="130" height="48" rx="4"/><text class="t" x="805" y="205" text-anchor="middle">Run</text><text class="s" x="805" y="222" text-anchor="middle">steps · approvals</text>
+      <path class="edge" d="M150 64 H200" marker-end="url(#ahD)"/>
+      <path class="edge" d="M330 64 H380" marker-end="url(#ahD)"/>
+      <path class="edge" d="M510 64 H560" marker-end="url(#ahD)"/>
+      <path class="edge" d="M265 88 V184" marker-end="url(#ahD)"/>
+      <path class="edge" d="M150 196 H176 V80 H200" marker-end="url(#ahD)"/>
+      <text class="el" x="184" y="150">source</text>
+      <path class="edge" d="M625 88 V184" marker-end="url(#ahD)"/>
+      <path class="edge" d="M805 88 V184" marker-end="url(#ahD)"/>
+      <path class="edge" d="M510 208 H560" marker-end="url(#ahD)"/>
+      <path class="edge" d="M690 208 H740" marker-end="url(#ahD)"/>
+      <text class="el" x="175" y="57" text-anchor="middle">has</text>
+      <text class="el" x="355" y="57" text-anchor="middle">from</text>
+      <text class="el" x="535" y="57" text-anchor="middle">to</text>
+      <text class="el" x="272" y="140">split into</text>
+      <text class="el" x="632" y="140">assignee</text>
+      <text class="el" x="812" y="140">starts</text>
+      <text class="el" x="535" y="201" text-anchor="middle">uses</text>
+      <text class="el" x="715" y="201" text-anchor="middle">runs</text>
+    </svg></div>
+    <figcaption>Notes are Markdown files in the vault, each with a stable UUID in its frontmatter. Everything else is rows in SQLite, including source snapshots, which are kept as local files with a hash and can be deleted or exported. Every chunk records its embedding model, dimension and normalisation from the first migration. Vectors from two different models cannot be compared, and mixing them gives no error, only worse search results.</figcaption>
+  </figure>
+</section>
+
+<section id="stack">
+  <h2>Choosing the stack</h2>
+  <p>Three real options were compared on what Studiolo actually needs. The agent harness and knowledge ingestion carry the most weight, because they are the product. Scores run from 1 to 5. The facts behind them were checked against each project's current docs on 2 Dec 2026 (pydantic-ai v2.77, AI SDK v6).</p>
+  <div class="tbl"><table class="score">
+    <thead><tr><th>Criterion</th><th class="num">Weight</th><th>A · TypeScript only<br><span class="muted">Hono + Vercel AI SDK</span></th><th>B · Python core + React/TS<br><span class="muted">FastAPI + pydantic-ai</span></th><th>C · Python + LangGraph<br><span class="muted">FastAPI + LangGraph</span></th></tr></thead>
+    <tbody>
+      <tr><td>Agent harness: skills, approvals, permissions, saved runs, sub-agents</td><td class="num">25%</td>
+        <td><span class="bar" style="--v:3"></span>3 · tools, MCP and tool approval are built in; SKILL.md loading and run storage are ours to write</td>
+        <td><span class="bar hi" style="--v:5"></span>5 · Harness ships <code>Skills</code> (SKILL.md), <code>Permissions</code>, deferred-tool approvals, a SQLite conversation store, step persistence and sub-agents</td>
+        <td><span class="bar" style="--v:4"></span>4 · checkpoints and interrupts are strong; skills are ours to write, and graphs add weight</td></tr>
+      <tr><td>Real token streaming to the UI</td><td class="num">15%</td>
+        <td><span class="bar hi" style="--v:5"></span>5 · <code>streamText</code> to a UI message stream</td>
+        <td><span class="bar hi" style="--v:5"></span>5 · <code>VercelAIAdapter</code> / AG-UI stream <code>run_stream_events()</code> as SSE straight into <code>useChat</code></td>
+        <td><span class="bar" style="--v:4"></span>4 · <code>astream_events</code> plus an adapter we maintain</td></tr>
+      <tr><td>Knowledge ingestion: web text, PDF, transcripts, local embeddings, Vietnamese tokenizing</td><td class="num">20%</td>
+        <td><span class="bar lo" style="--v:2"></span>2 · thin ecosystem; PDF and NLP need workarounds</td>
+        <td><span class="bar hi" style="--v:5"></span>5 · trafilatura, PyMuPDF, transcript APIs, fastembed, Vietnamese word segmenters</td>
+        <td><span class="bar hi" style="--v:5"></span>5 · same Python ecosystem</td></tr>
+      <tr><td>Owner's strength and AI contributor pool</td><td class="num">10%</td>
+        <td><span class="bar" style="--v:3"></span>3</td><td><span class="bar hi" style="--v:5"></span>5 · Python and Pydantic are home ground</td><td><span class="bar hi" style="--v:5"></span>5</td></tr>
+      <tr><td>Type safety across the API boundary</td><td class="num">10%</td>
+        <td><span class="bar hi" style="--v:5"></span>5 · shared zod schemas</td><td><span class="bar" style="--v:4"></span>4 · Pydantic to OpenAPI to a generated TS client, checked in CI</td><td><span class="bar" style="--v:3"></span>3</td></tr>
+      <tr><td>Packaging as a desktop app</td><td class="num">10%</td>
+        <td><span class="bar hi" style="--v:5"></span>5 · one runtime</td><td><span class="bar" style="--v:3"></span>3 · <code>uv</code> for web; a Python sidecar for desktop (Windows traps already known)</td><td><span class="bar" style="--v:3"></span>3</td></tr>
+      <tr><td>Few moving parts</td><td class="num">10%</td>
+        <td><span class="bar hi" style="--v:5"></span>5</td><td><span class="bar" style="--v:3"></span>3 · two languages</td><td><span class="bar lo" style="--v:2"></span>2 · two languages and a graph framework</td></tr>
+      <tr class="total"><td><b>Weighted score</b></td><td class="num">100%</td><td class="num"><b>3.70</b></td><td class="num"><b>4.50</b></td><td class="num"><b>3.90</b></td></tr>
+    </tbody>
+  </table></div>
+  <p><b>Decision (owner confirmed, 2 Dec 2026): B, a Python core with a React/TypeScript UI.</b> Studiolo is an agent harness that reads a lot of material. pydantic-ai's harness already contains most of what the PRD asks for, and Python owns the ingestion tools. What we give up is a single runtime: there are two languages, and the desktop build needs a Python sidecar. That cost is paid once, in phase 9.</p>
+
+  <h3>Real streaming, defined so it can be tested</h3>
+  <figure>
+    <div class="fig" id="figStream"><svg class="dg" viewBox="0 0 920 200" role="img" aria-label="Tokens flow from the model through pydantic-ai run_stream_events, the Vercel AI adapter and an SSE response to useChat in React, with no buffering step in between.">
+      <defs><marker id="ahS" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah acc" d="M0 0L10 5L0 10z"/></marker></defs>
+      <rect class="node" x="20" y="60" width="130" height="56" rx="4"/><text class="t" x="85" y="84" text-anchor="middle">Model</text><text class="s" x="85" y="102" text-anchor="middle">token stream</text>
+      <rect class="node hub" x="200" y="60" width="170" height="56" rx="4"/><text class="t" x="285" y="84" text-anchor="middle">run_stream_events()</text><text class="s" x="285" y="102" text-anchor="middle">pydantic-ai</text>
+      <rect class="node" x="420" y="60" width="150" height="56" rx="4"/><text class="t" x="495" y="84" text-anchor="middle">VercelAIAdapter</text><text class="s" x="495" y="102" text-anchor="middle">event encoder</text>
+      <rect class="node" x="620" y="60" width="120" height="56" rx="4"/><text class="t" x="680" y="84" text-anchor="middle">SSE response</text><text class="s" x="680" y="102" text-anchor="middle">no gzip, no buffer</text>
+      <rect class="node good" x="790" y="60" width="110" height="56" rx="4"/><text class="t" x="845" y="84" text-anchor="middle">useChat</text><text class="s" x="845" y="102" text-anchor="middle">React</text>
+      <path class="edge acc" d="M150 88 H200" marker-end="url(#ahS)"/>
+      <path class="edge acc" d="M370 88 H420" marker-end="url(#ahS)"/>
+      <path class="edge acc" d="M570 88 H620" marker-end="url(#ahS)"/>
+      <path class="edge acc" d="M740 88 H790" marker-end="url(#ahS)"/>
+      <text class="el" x="175" y="80" text-anchor="middle">delta</text>
+      <text class="el" x="395" y="80" text-anchor="middle">event</text>
+      <text class="el" x="595" y="80" text-anchor="middle">frame</text>
+      <text class="el" x="765" y="80" text-anchor="middle">frame</text>
+      <text class="el" x="460" y="160" text-anchor="middle">every hop forwards each delta as it arrives; nothing waits for the full answer</text>
+    </svg></div>
+    <figcaption>One path, no waiting. Run events for the board and the run trace use the same SSE transport from the event bus, with <code>Last-Event-ID</code> resume.</figcaption>
+  </figure>
+  <div class="tbl"><table>
+    <thead><tr><th>Rule</th><th>How it is enforced</th></tr></thead>
+    <tbody>
+      <tr><td>Never call <code>run()</code> or <code>run_sync()</code> and then chop the answer into pieces</td><td>Lint rule and review checklist: chat and run endpoints must use <code>run_stream_events()</code></td></tr>
+      <tr><td>Nothing on the path may buffer</td><td>No gzip on SSE routes; <code>Cache-Control: no-cache</code> and <code>X-Accel-Buffering: no</code>; the Vite dev proxy is set not to buffer</td></tr>
+      <tr><td>Streaming is proved by a test, not by looking</td><td>An integration test uses a scripted streaming model with delays between tokens. The first text frame must reach the client before the model sends its last token. Playwright checks that the answer grows on screen.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Stack B in detail</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>Capability</th><th>Default</th><th>Alternate</th></tr></thead>
+    <tbody>
+      <tr><td>Server</td><td>Python 3.12 · FastAPI · Uvicorn, managed with <code>uv</code></td><td>Litestar</td></tr>
+      <tr><td>Agent runtime</td><td>pydantic-ai and pydantic-ai-harness (Skills, Permissions, step persistence)</td><td>LangGraph</td></tr>
+      <tr><td>Agent definitions</td><td>pydantic-ai Agent Specs (YAML): system ones ship with the app, yours live in the vault</td><td>—</td></tr>
+      <tr><td>Stream protocol</td><td>Vercel AI Data Stream over SSE (<code>sdk_version=6</code>)</td><td>AG-UI</td></tr>
+      <tr><td>UI</td><td>React 19 · TypeScript · Vite · TanStack Router/Query · AI SDK UI <code>useChat</code> · dnd-kit</td><td>—</td></tr>
+      <tr><td>API contract</td><td>Pydantic → OpenAPI → generated TS client (<code>@hey-api/openapi-ts</code>), with CI failing on drift</td><td>orval</td></tr>
+      <tr><td>Storage</td><td>SQLite · SQLAlchemy 2 · Alembic · FTS5 · sqlite-vec</td><td>libSQL</td></tr>
+      <tr><td>Ingestion</td><td>trafilatura · PyMuPDF · YouTube transcripts</td><td>Docling</td></tr>
+      <tr><td>Embeddings</td><td>fastembed (local) or Ollama</td><td>provider APIs</td></tr>
+      <tr><td>MCP</td><td>official <code>mcp</code> Python SDK for our server; the pydantic-ai MCP client for outside tools</td><td>—</td></tr>
+      <tr><td>Quality tools</td><td>ruff · pyright · pytest │ biome · tsc · vitest · Playwright</td><td>—</td></tr>
+      <tr><td>Desktop (phase 9)</td><td>Tauri 2 with a PyInstaller sidecar, or Electron, chosen by set criteria</td><td>—</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Repository layout</h3>
+<pre class="mono" style="font-size:13px;line-height:1.55;background:var(--panel);padding:14px;border-radius:4px;overflow-x:auto;margin:0">studiolo/
+  AGENTS.md · CLAUDE.md            how to work in this repo, decisions index
+  backend/   (uv)  src/studiolo/
+             kernel/ registry · events · approvals · scheduler
+             storage/ · agents/ (runtime, specs, streaming) · api/ · mcp/ · cli/
+             modules/ library · capture · board · chat · agents · skills · automations · search
+  frontend/  (pnpm) src/app · src/features/&lt;module&gt; · src/ui · src/api (generated client)
+  system/    agents/*.yaml · skills/&lt;name&gt;/SKILL.md          ships with the app
+  docs/      adr/0001… · system-architecture · code-standards
+  plans/     versioned plans with phase status (shown in /plans-kanban)</pre>
+</section>
+
+<section id="extend">
+  <h2>Your agents, your skills, and @ and /</h2>
+  <p>Studiolo ships <b>System</b> agents and skills (Distiller, Librarian, Board Keeper, Digest Clerk, Skill Writer). You can make your own, called <b>Yours</b>, without writing code. Both tiers use one format, so a system agent can be duplicated and edited.</p>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>System</th><th>Yours</th></tr></thead>
+    <tbody>
+      <tr><td>Agent</td><td><code>system/agents/librarian.yaml</code>, read-only, updates with the app</td><td><code>vault/.studiolo/agents/paper-scout.yaml</code>, made in the builder or by hand</td></tr>
+      <tr><td>Skill</td><td><code>system/skills/distill/SKILL.md</code></td><td><code>vault/.studiolo/skills/arxiv-digest/SKILL.md</code>, written by you or drafted by Skill Writer</td></tr>
+      <tr><td>Authority</td><td colspan="2">A validated manifest grants the actions a skill or agent may call. Writes stop at the approval gate. Writes that follow web content always ask you.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="tbl"><table>
+    <thead><tr><th>Type</th><th>Opens</th><th>Then</th><th>Works in</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">@</td><td>An agent picker (Yours first, then System), showing each agent's profile and granted actions</td><td>The message goes to that agent. Several @ hand off in order. <code>@new-agent</code> opens the builder.</td><td>Chat, task comments, note margins, Ctrl K</td></tr>
+      <tr><td class="mono">/</td><td>A skill picker (Yours and System), showing "when to use" and allowed actions</td><td>Runs that skill with the rest of the line as input. <code>/new-skill</code> opens the builder.</td><td>Same places</td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">The trigger only picks who or what starts. The model still reads the whole message and decides what to do; Studiolo never routes on keywords.</p>
+</section>
+
+<section id="adr">
+  <h2>Architecture decisions</h2>
+  <p class="muted">Codex reviewed these on 2 Dec 2026. It returned <b>REVISE</b>, with 5 blockers and 5 major issues, all applied below. It kept ADR 01, 02 and 08 as written and changed 03–07 and 09. On 2 Dec the owner asked for a trade-off review of the stack, which moved ADR 02 and 03 to Python and pydantic-ai.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>ADR</th><th>Decision</th><th>Instead of</th><th>Because</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">01 Shape</td><td>Local web app first. A desktop shell wraps the same UI later.</td><td>Desktop from day one</td><td>One codebase and a fast loop. Desktop packaging problems on Windows get solved once, in their own phase.</td></tr>
+      <tr><td class="mono">02 Language</td><td>Python core (FastAPI) with a React/TypeScript UI. The contract is OpenAPI with a generated client.</td><td>TypeScript end to end</td><td>Scored 4.50 against 3.70 (see Choosing the stack). The agent harness and ingestion tools are best in Python.</td></tr>
+      <tr><td class="mono">03 Agents</td><td>pydantic-ai and its harness. Real SSE streaming from <code>run_stream_events()</code>, approvals as deferred tools, and agents as YAML Agent Specs bound to Model Profiles.</td><td>LangGraph; Vercel AI SDK; a hand-written loop</td><td>The model decides intent, offline use works through Ollama, and both System and Yours agents use one format.</td></tr>
+      <tr><td class="mono">04 Storage</td><td>The Markdown vault is the source of truth for accepted notes. SQLite holds everything else. All writes go through one write service: stable UUIDs, atomic rename, a transaction plus outbox, and <code>reindex</code>/<code>repair</code>.</td><td>MongoDB, Neo4j, Postgres</td><td>No Docker, agents read the files directly, and the vault works with git and Obsidian.</td></tr>
+      <tr><td class="mono">05 Core</td><td>One Action Registry. Every action declares its surfaces, scopes, idempotency, transaction and events, and has a version.</td><td>A separate API per surface</td><td>New features plug in once, and what agents and MCP can reach is always an explicit choice.</td></tr>
+      <tr><td class="mono">06 Extend</td><td>SKILL.md is instructions only. A validated manifest grants each skill its allowed actions. Automations are triggers that start agent runs.</td><td>A custom DSL</td><td>The format is familiar, and a skill never gets more authority than its grants.</td></tr>
+      <tr><td class="mono">07 Security</td><td>Loopback only. Scoped tokens per client, Origin/CSRF checks and rate limits. Taint is tracked on context and tool calls, and tainted writes need your OK. Writes are audited. MCP over HTTP is off by default; stdio is on.</td><td>Filters that try to detect prompt injection</td><td>Injection can't be detected reliably, but limiting what a run may do can be enforced.</td></tr>
+      <tr><td class="mono">08 Vectors</td><td>Every vector records the model that produced it</td><td>One implicit embedding model</td><td>Mixing vectors from two models fails silently.</td></tr>
+      <tr><td class="mono">09 License</td><td>MIT from the first public commit. A third-party notices file is kept from day one.</td><td>Apache-2.0; deciding later</td><td>The owner wants MIT, and adding a license after the fact is messy.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="standards">
+  <h2>Code standards and gates</h2>
+  <div class="duo">
+    <div>
+      <h3>In the code</h3>
+      <ul class="tight">
+        <li>TypeScript <code>strict</code>. Validate with zod wherever data enters or leaves.</li>
+        <li>kebab-case file names. Treat a file over 300 lines as a sign to split it.</li>
+        <li>Throw a typed <code>AppError</code> with a code, never a string.</li>
+        <li>Unit tests for each action, contract tests for each surface, and Playwright for the main user flows.</li>
+        <li>Write an ADR for each decision and update the architecture doc with each module.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Before code can land</h3>
+      <div class="tbl"><table style="min-width:0">
+        <tbody>
+          <tr><td>pre-commit</td><td>format and lint staged files</td></tr>
+          <tr><td>commit-msg</td><td>conventional commits</td></tr>
+          <tr><td>pre-push</td><td>typecheck and unit tests</td></tr>
+          <tr><td>CI</td><td>lint, types, tests with coverage, build, e2e, CodeQL, secret scan, dependency review, <code>impeccable detect</code></td></tr>
+          <tr><td>main</td><td>branch protection with required checks</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+</section>
+
+<section id="nfr">
+  <h2>Quality targets and success</h2>
+  <div class="duo">
+    <div class="tbl"><table style="min-width:0">
+      <thead><tr><th>Quality</th><th>Target</th></tr></thead>
+      <tbody>
+        <tr><td>Install</td><td><code>pnpm i &amp;&amp; pnpm dev</code> on any OS, no Docker</td></tr>
+        <tr><td>Cold start</td><td class="num">under 2 s</td></tr>
+        <tr><td>Search</td><td class="num">under 150 ms p95 at 10k notes</td></tr>
+        <tr><td>Offline</td><td>Ollama for chat and a local embedding model; keyword-only search when embeddings are unavailable</td></tr>
+        <tr><td>Privacy</td><td>no telemetry; only the model calls you choose leave the machine</td></tr>
+        <tr><td>Automations</td><td>run while Studiolo is open; on start, each missed schedule runs once (local time zone)</td></tr>
+        <tr><td>Safety</td><td>automatic SQLite backup before each migration; <code>studiolo backup</code> / <code>restore</code> / <code>doctor</code></td></tr>
+        <tr><td>Access</td><td>WCAG 2.2 AA; kanban fully usable from the keyboard</td></tr>
+      </tbody>
+    </table></div>
+    <div class="tbl"><table style="min-width:0">
+      <thead><tr><th>After 4 weeks of use</th><th>Target</th></tr></thead>
+      <tbody>
+        <tr><td>Notes captured per week</td><td class="num">10 or more</td></tr>
+        <tr><td>Captures with an accepted note</td><td class="num">70%</td></tr>
+        <tr><td>Tasks linked to a note</td><td class="num">40%</td></tr>
+        <tr><td>New notes written by agents over MCP</td><td class="num">20%</td></tr>
+        <tr><td>Weekly digest ran on time</td><td class="num">4 of 4</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section id="roadmap">
+  <h2>Nine phases, one at a time</h2>
+  <p>Each phase is a single <code>/cook</code> run and ends with a report and a pause. Phases 5 and 6 can run in either order. Phase 5 brings in a minimal agent loop with approvals, because Distill needs it. Phase 7 builds chat, more profiles and MCP on top of that loop.</p>
+  <div class="road-wrap"><div class="road">
+    <div class="ph on"><span class="n">01</span><b>Name + PRD</b><span>this page</span><span class="chip done">done</span></div>
+    <div class="ph on"><span class="n">02</span><b>Design</b><span>impeccable UI concept</span><span class="chip done">done</span></div>
+    <div class="ph"><span class="n">03</span><b>Foundation</b><span>monorepo, hooks, CI</span><span class="chip later">next</span></div>
+    <div class="ph"><span class="n">04</span><b>Kernel</b><span>registry, storage, vault</span></div>
+    <div class="ph"><span class="n">05</span><b>Library</b><span>capture, distill, search, plus a first agent loop</span></div>
+    <div class="ph"><span class="n">06</span><b>Board</b><span>kanban, list, links</span></div>
+    <div class="ph"><span class="n">07</span><b>Agents</b><span>chat, profiles, MCP</span></div>
+    <div class="ph"><span class="n">08</span><b>Automate</b><span>skills, triggers</span></div>
+    <div class="ph"><span class="n">09</span><b>Desktop</b><span>installer</span></div>
+  </div></div>
+</section>
+
+<section id="risks">
+  <h2>What could sink it</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Risk</th><th>Effect</th><th>Guard</th></tr></thead>
+    <tbody>
+      <tr><td>It tries to be an everything-app</td><td>It never ships</td><td>The roadmap gates each phase, and the registry keeps later features cheap to add</td></tr>
+      <tr><td>A captured page carries an injected instruction</td><td>An agent writes junk or leaks data</td><td>ADR-07: draft-only runs, the approval gate, no network tools in Distill</td></tr>
+      <tr><td>You edit .md files outside the app</td><td>Search goes stale</td><td>A file watcher with content hashes, plus <code>studiolo reindex</code></td></tr>
+      <tr><td>The embedding model changes</td><td>Search quietly gets worse</td><td>ADR-08: re-embed in the background</td></tr>
+      <tr><td>Desktop packaging on Windows</td><td>A late slip</td><td>Web first; packaging has its own phase</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Still open</h3>
+  <ul class="tight">
+    <li>Trademark check for "Studiolo" before a public release.</li>
+    <li>Sync across devices (a vault backed by git, or nothing). Decide after v1.</li>
+  </ul>
+</section>
+
+<footer><span>Studiolo · PRD v1 · 2 Dec 2026</span><span>Phu Nguyen — HCMC, VN</span></footer>
+</main>
+</div>

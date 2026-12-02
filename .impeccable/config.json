@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          "plans/261202-1112-studiolo-local-knowledge-agent-workspace/artifacts/studiolo-prd.html"
+        ],
+        "createdAt": "2026-12-02T08:06:09.910Z",
+        "reason": "Claude: the PRD is a standalone document artifact with its own type, not app UI governed by DESIGN.md"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          "concept/v1-metro-rejected.html"
+        ],
+        "createdAt": "2026-12-02T08:06:10.009Z",
+        "reason": "Claude: archived v1 concept the owner rejected, kept only as history"
+      }
+    ]
+  }
+}

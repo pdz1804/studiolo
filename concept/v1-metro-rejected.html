@@ -1,0 +1,726 @@
+<title>Studiolo Workspace</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;500;600;700&family=Overpass+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: app shell — navy line rail | top bar over one work area; work areas split into list + detail panes. */
+:root{
+  --ground:#eef1f5; --surface:#fbfcfe; --sunk:#e5e9ef; --ink:#121a2b; --muted:#4f5a6e; --faint:#5f6a7e;
+  --seam:#d3d9e2; --seam-strong:#b8c1ce;
+  --rail:#142036; --rail-2:#1d2c48; --rail-ink:#e8edf5; --rail-muted:#a3afc5;
+  --l-lib:#1f6fd1; --l-board:#b84a06; --l-chat:#7a44c9; --l-agent:#c42a72; --l-skill:#287843; --l-auto:#7f5f00; --l-cap:#077479; --l-lib-ink:#17549f; --on-line:#ffffff;
+  --crit:#b8232a; --crit-soft:#fbe9ea; --warn:#8a5200; --warn-soft:#fdf1df; --ok:#226b3b; --ok-soft:#e5f3ea;
+  --focus:#1f6fd1; --sel:#cfe0f7;
+  --ui:"Overpass", "Segoe UI", system-ui, sans-serif;
+  --mono:"Overpass Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --ground:#0d121b; --surface:#141b27; --sunk:#0f1520; --ink:#e3e8f0; --muted:#a2adbf; --faint:#8692a6;
+  --seam:#263143; --seam-strong:#36445a;
+  --rail:#080c14; --rail-2:#141d2e; --rail-ink:#e3e8f0; --rail-muted:#8f9bb2;
+  --l-lib:#5b9bf0; --l-board:#ff8a3d; --l-chat:#a77ff0; --l-agent:#f06aa5; --l-skill:#5cc07e; --l-auto:#d8ae2e; --l-cap:#3cc4c9; --l-lib-ink:#8fbcf6; --on-line:#0b0f17;
+  --crit:#ff6b6b; --crit-soft:#3a1a1d; --warn:#f0a94a; --warn-soft:#3a2a12; --ok:#62c987; --ok-soft:#14301f;
+  --focus:#7fb0f5; --sel:#203a5e; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --ground:#0d121b; --surface:#141b27; --sunk:#0f1520; --ink:#e3e8f0; --muted:#a2adbf; --faint:#8692a6;
+  --seam:#263143; --seam-strong:#36445a;
+  --rail:#080c14; --rail-2:#141d2e; --rail-ink:#e3e8f0; --rail-muted:#8f9bb2;
+  --l-lib:#5b9bf0; --l-board:#ff8a3d; --l-chat:#a77ff0; --l-agent:#f06aa5; --l-skill:#5cc07e; --l-auto:#d8ae2e; --l-cap:#3cc4c9; --l-lib-ink:#8fbcf6; --on-line:#0b0f17;
+  --crit:#ff6b6b; --crit-soft:#3a1a1d; --warn:#f0a94a; --warn-soft:#3a2a12; --ok:#62c987; --ok-soft:#14301f;
+  --focus:#7fb0f5; --sel:#203a5e; color-scheme:dark }
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--ground);color:var(--ink);font:14px/1.45 var(--ui);margin:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px;
+  caret-color:var(--focus);-webkit-font-smoothing:antialiased}
+::selection{background:var(--sel);color:var(--ink)}
+*{scrollbar-width:thin;scrollbar-color:var(--seam-strong) transparent}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
+button,input,select{font:inherit;color:inherit}
+a{color:var(--l-lib-ink);text-underline-offset:3px}
+::placeholder{color:var(--faint);opacity:1}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:0}
+.num{font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* ---------- shell ---------- */
+.app{display:grid;grid-template-columns:196px minmax(0,1fr);grid-template-rows:56px minmax(0,1fr);height:min(860px,calc(100vh - 72px));min-height:640px;
+  max-width:1560px;margin:0 auto;overflow:hidden;background:var(--surface);outline:1px solid var(--seam)}
+.rail{grid-row:1 / span 2;background:var(--rail);color:var(--rail-ink);display:flex;flex-direction:column;padding:14px 10px;gap:4px}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 14px;font-weight:700;font-size:17px;letter-spacing:-.01em}
+.brand svg{width:26px;height:26px}
+.rail nav{display:grid;gap:2px}
+.rail a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;color:var(--rail-muted);text-decoration:none;font-weight:500;font-size:14.5px}
+.rail a:hover{color:var(--rail-ink);background:var(--rail-2)}
+.rail a[aria-current="page"]{color:var(--rail-ink);background:var(--rail-2)}
+.badge{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:700 11.5px/1 var(--mono);color:var(--on-line);flex:none;background:var(--c)}
+.rail a:not([aria-current="page"]) .badge{background:transparent;box-shadow:inset 0 0 0 2px var(--c);color:var(--rail-ink)}
+.rail .count{margin-left:auto;font:500 12px var(--mono);color:var(--rail-muted)}
+.rail .group{margin:14px 10px 4px;font-size:12.5px;color:var(--rail-muted)}
+.rail .foot{margin-top:auto;padding:10px;font-size:12.5px;color:var(--rail-muted);display:grid;gap:4px;border-top:1px solid var(--rail-2)}
+.rail .foot .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px}
+
+.top{display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--seam);min-width:0}
+.search{display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border:1px solid var(--seam);border-radius:7px;background:var(--ground);color:var(--muted);min-width:0;flex:0 1 300px;cursor:text}
+.search span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+kbd{font:500 11.5px var(--mono);border:1px solid var(--seam-strong);border-bottom-width:2px;border-radius:4px;padding:1px 5px;color:var(--muted);background:var(--surface);margin-left:auto}
+.capture{display:flex;align-items:center;gap:0;flex:1 1 380px;min-width:0}
+.capture input{height:34px;flex:1;min-width:0;border:1px solid var(--seam);border-right:0;border-radius:7px 0 0 7px;padding:0 10px;background:var(--surface)}
+.capture input::placeholder{color:var(--faint)}
+.btn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:7px;border:1px solid var(--seam-strong);background:var(--surface);font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--ground)}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.primary{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.btn.primary:hover{background:color-mix(in oklab,var(--ink) 86%,var(--l-lib))}
+.btn.quiet{border-color:transparent;background:transparent;color:var(--muted)}
+.btn.quiet:hover{background:var(--ground);color:var(--ink)}
+.btn.danger{color:var(--crit);border-color:color-mix(in oklab,var(--crit) 45%,var(--seam))}
+.btn.danger:hover{background:var(--crit-soft)}
+.capture .btn{border-radius:0 7px 7px 0}
+.inbox-btn .pill{background:var(--l-agent);color:var(--on-line);border-radius:999px;font:700 12px/1 var(--mono);padding:3px 6px}
+.sample{font-size:12.5px;color:var(--muted);border:1px dashed var(--seam-strong);border-radius:999px;padding:3px 9px;white-space:nowrap}
+
+.work{min-width:0;min-height:0;overflow:hidden;display:flex}
+.view{flex:1;min-width:0;min-height:0;display:flex}
+.view[hidden]{display:none!important}
+
+/* ---------- shared bits ---------- */
+.pane{min-width:0;min-height:0;overflow:auto}
+.list-head{display:flex;align-items:center;gap:10px;padding:16px 18px 4px}
+.pane-head{display:flex;align-items:center;gap:10px;padding:14px 18px 16px;border-bottom:1px solid var(--seam);flex-wrap:wrap}
+h1,h2,h3{margin:0;text-wrap:balance;letter-spacing:-.01em}
+h1{font-size:27px;font-weight:700}
+h2{font-size:21.5px;font-weight:700}
+h3{font-size:17.5px;font-weight:600}
+.seg{display:inline-flex;gap:4px}
+
+.seg button{border:1px solid var(--seam-strong);border-radius:6px;background:var(--surface);height:30px;padding:0 12px;font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--surface)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--seam);background:var(--surface);font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.chip[aria-pressed="true"]{border-color:var(--ink);color:var(--ink);background:var(--ground)}
+.cat{font:500 12.5px var(--mono);color:var(--muted)}
+.ref{display:inline-flex;align-items:center;gap:5px;font:500 12.5px var(--mono);padding:2px 7px;border-radius:5px;border:1px solid var(--seam);background:var(--ground);color:var(--ink);text-decoration:none;white-space:nowrap}
+.ref:hover{border-color:var(--seam-strong)}
+.ref i{width:8px;height:8px;border-radius:50%;background:var(--c);display:inline-block}
+.tag{font-size:12.5px;color:var(--muted);background:var(--sunk);border-radius:5px;padding:1px 7px}
+.muted{color:var(--muted)}
+.ml-auto{margin-left:auto}
+
+/* priority magnitude ramp: a ring whose stroke weight is the priority */
+.prio{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.prio::before{content:"";width:11px;height:11px;border-radius:50%;box-shadow:inset 0 0 0 var(--w) var(--ink)}
+.prio.must{--w:3.5px;color:var(--ink)} .prio.should{--w:2px} .prio.could{--w:1px}
+
+/* agent name plate */
+.plate{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--ink)}
+.plate .av{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:700 11.5px/1 var(--mono);color:var(--on-line);background:var(--c,var(--muted))}
+.plate.me .av{background:var(--ink);color:var(--surface)}
+
+/* ---------- route strip (signature) ---------- */
+.route{display:flex;align-items:center;gap:0;--c:var(--l-board)}
+.route b{width:9px;height:9px;border-radius:50%;background:var(--surface);box-shadow:inset 0 0 0 2px var(--seam-strong);flex:none}
+.route b.on{background:var(--c);box-shadow:none}
+.route b.now{background:var(--surface);box-shadow:inset 0 0 0 3px var(--c);width:12px;height:12px}
+.route b.halt{background:var(--surface);box-shadow:inset 0 0 0 3px var(--crit);width:12px;height:12px}
+.route s{height:3px;flex:1;min-width:10px;background:var(--seam);text-decoration:none}
+.route s.on{background:var(--c)}
+
+/* ---------- board ---------- */
+.board-wrap{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
+.cols{flex:1;min-height:0;display:grid;scroll-padding-inline:14px;grid-template-columns:repeat(4,minmax(168px,1fr)) auto;gap:10px;padding:14px;overflow:auto;background:var(--ground)}
+.col{display:flex;flex-direction:column;min-height:0;border-radius:9px;background:var(--sunk);border:1px solid transparent;min-width:0}
+.col.drop{border-color:var(--l-board);background:color-mix(in oklab,var(--sunk) 80%,var(--l-board))}
+.col-head{display:flex;align-items:center;gap:8px;padding:10px 12px 8px;font-weight:700;font-size:14px}
+.col-head .stn{width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 3px var(--l-board)}
+.col-head .n{font:500 12.5px var(--mono);color:var(--muted)}
+.col.folded{width:64px;align-items:center}
+.col.folded ol{display:none}
+.col.folded:hover{background:color-mix(in oklab,var(--sunk) 85%,var(--l-board))}
+.unfold{all:unset;display:flex;align-items:center;gap:10px;padding:12px 0;writing-mode:vertical-rl;transform:rotate(180deg);font-weight:700;font-size:14px;cursor:pointer}
+.unfold:focus-visible{outline:2px solid var(--focus)}
+.unfold .stn{width:12px;height:12px;border-radius:50%;background:var(--l-board)}
+.hint{font-size:12.5px;color:var(--muted);margin:8px 0 0}
+.approve-strip{display:none;align-items:center;gap:8px 12px;flex-wrap:wrap;margin:10px 14px 0;padding:10px 12px;border:1px solid color-mix(in oklab,var(--warn) 45%,var(--seam));border-radius:8px;background:var(--warn-soft);font-size:13.5px}
+.approve-strip .acts{display:flex;gap:8px;margin-left:auto}
+.col ol{list-style:none;margin:0;padding:0 8px 10px;display:grid;gap:8px;align-content:start;min-height:60px}
+.card{background:var(--surface);border:1px solid var(--seam);border-radius:8px;padding:10px 11px;display:grid;gap:8px;cursor:grab;position:relative}
+.card:hover{border-color:var(--seam-strong)}
+.card[aria-selected="true"]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.card.dragging{opacity:.45}
+.card .t{font-weight:600;font-size:14px;line-height:1.35}
+.card .meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.card .row1{display:flex;align-items:center;gap:8px}
+.card .due.late{color:var(--crit);font-weight:600}
+.flag{font-size:12px;font-weight:700;color:var(--crit);background:var(--crit-soft);border-radius:5px;padding:1px 6px}
+.list-table{width:100%;border-collapse:collapse;font-size:14px}
+.list-wrap{flex:1;overflow:auto;padding:6px 18px 18px;background:var(--surface)}
+.list-table th{text-align:left;font-size:12.5px;color:var(--muted);font-weight:600;padding:10px 10px 8px 0;border-bottom:1px solid var(--seam-strong);white-space:nowrap}
+.list-table th button{all:unset;cursor:pointer}
+.list-table th button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.list-table td{padding:10px 10px 10px 0;border-bottom:1px solid var(--seam);vertical-align:middle}
+.list-table tr:hover td{background:var(--ground)}
+
+/* ---------- detail pane ---------- */
+.detail{width:340px;flex:none;border-left:1px solid var(--seam);background:var(--surface);display:flex;flex-direction:column}
+.detail-body{padding:16px 18px;display:grid;gap:18px;overflow:auto}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:13.5px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.links{display:grid;gap:6px}
+.links a{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;padding:8px 10px;border:1px solid var(--seam);border-radius:7px;text-decoration:none;color:var(--ink)}
+.links a:hover{border-color:var(--seam-strong)}
+.links a small{grid-column:2;color:var(--muted);font-size:12.5px}
+
+/* vertical run route */
+.run{display:grid;gap:0;--c:var(--l-agent)}
+.stop{display:grid;grid-template-columns:22px minmax(0,1fr);gap:0 10px;position:relative;padding-bottom:14px}
+.stop::before{content:"";position:absolute;left:9.5px;top:16px;bottom:-2px;width:3px;background:var(--c)}
+.stop:last-child::before{display:none}
+.stop.pending::before{background:var(--seam)}
+.stop .s{width:22px;height:22px;display:grid;place-items:center}
+.stop .s i{width:11px;height:11px;border-radius:50%;background:var(--c)}
+.stop.gate .s i{width:20px;height:20px;background:var(--surface);box-shadow:inset 0 0 0 3px var(--c),inset 0 0 0 6px var(--surface),inset 0 0 0 9px var(--c)}
+.stop.done-end .s i{width:16px;height:16px;background:var(--surface);box-shadow:inset 0 0 0 4px var(--c)}
+.stop.pending .s i{background:var(--surface);box-shadow:inset 0 0 0 2px var(--seam-strong)}
+.stop .what{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;padding-top:2px}
+.stop .act{font:600 13px var(--mono)}
+.perm{font-size:11.5px;font-weight:700;border-radius:4px;padding:0 5px;border:1px solid var(--seam-strong);color:var(--muted)}
+.perm.w{color:var(--warn);border-color:color-mix(in oklab,var(--warn) 50%,var(--seam));background:var(--warn-soft)}
+.stop .ms{font:500 12px var(--mono);color:var(--muted);margin-left:auto}
+.stop .note{grid-column:2;font-size:13px;color:var(--muted);margin-top:2px}
+.ask{grid-column:2;margin-top:8px;border:1px solid var(--seam-strong);border-radius:8px;padding:10px 12px;display:grid;gap:8px;background:var(--ground)}
+.ask .diff{font:500 12.5px var(--mono);display:grid;gap:2px}
+.ask .diff .rm{color:var(--crit)} .ask .diff .ad{color:var(--ok)}
+.ask .acts{display:flex;gap:8px;align-items:center}
+.ask .acts .gap{flex:1}
+.status{font-size:12.5px;font-weight:700;border-radius:999px;padding:2px 8px}
+.status.wait{color:var(--warn);background:var(--warn-soft)}
+.status.ok{color:var(--ok);background:var(--ok-soft)}
+.status.bad{color:var(--crit);background:var(--crit-soft)}
+
+/* ---------- library ---------- */
+.colls{width:220px;flex:none;border-right:1px solid var(--seam);padding:12px 10px;display:grid;gap:2px;align-content:start;background:var(--surface)}
+.colls button{all:unset;display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:6px;font-size:14px;cursor:pointer;color:var(--ink)}
+.colls button:hover{background:var(--ground)}
+.colls button[aria-pressed="true"]{background:var(--ground);font-weight:700}
+.colls button:focus-visible{outline:2px solid var(--focus)}
+.colls .n{margin-left:auto;font:500 12.5px var(--mono);color:var(--muted)}
+.colls .sw{width:8px;height:8px;border-radius:2px;background:var(--l-lib);opacity:.85}
+.colls h3{padding:12px 10px 6px;font-size:12.5px;color:var(--muted);font-weight:600}
+.notes{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--ground)}
+.review{margin:14px 14px 0;border:1px solid var(--seam-strong);border-radius:9px;background:var(--surface)}
+.review-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--seam)}
+.review-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;padding:12px 14px;align-items:center}
+.review-row + .review-row{border-top:1px solid var(--seam)}
+.review-row .route{--c:var(--l-cap);max-width:360px}
+.route-labels{display:flex;justify-content:space-between;max-width:360px;font-size:11.5px;color:var(--muted);margin-top:4px}
+.taint{font-size:12px;font-weight:700;color:var(--warn);background:var(--warn-soft);border-radius:5px;padding:1px 7px}
+.note-list{list-style:none;margin:0;padding:14px;display:grid;gap:8px}
+.note-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;padding:12px 14px;border:1px solid var(--seam);border-radius:8px;background:var(--surface);cursor:pointer;text-align:left;width:100%}
+.note-item:hover{border-color:var(--seam-strong)}
+.note-item[aria-current="true"]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.note-item .tt{font-weight:600}
+.note-item .sub{grid-column:2 / span 2;font-size:13px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.reader{width:440px;flex:none;border-left:1px solid var(--seam);background:var(--surface);overflow:auto}
+.reader article{padding:18px 22px;display:grid;gap:14px}
+.reader h2{font-size:21.5px;line-height:1.25}
+.reader p,.reader li{max-width:62ch;font-size:14px;text-wrap:pretty;line-height:1.6;margin:0}
+.reader ul{margin:0;padding-left:18px;display:grid;gap:4px}
+.reader blockquote{margin:0;padding:8px 12px;border:1px solid var(--seam);border-radius:7px;background:var(--ground);font-size:14px}
+.reader blockquote cite{display:block;font-style:normal;font-size:12.5px;color:var(--muted);margin-top:4px}
+.reader ul.checks{list-style:none;padding:0;gap:6px}
+.checks li{display:flex;align-items:center;gap:8px}
+input[type="checkbox"]{accent-color:var(--l-lib);width:16px;height:16px;margin:0}
+
+/* agents: tiers + builder drawer */
+.tier-head{display:flex;align-items:baseline;gap:10px;padding:16px 18px 0}
+.tier-head p{margin:0;font-size:13.5px;color:var(--muted)}
+.tier{font-size:11.5px;font-weight:700;border-radius:4px;padding:1px 6px;border:1px solid var(--seam-strong);color:var(--muted)}
+.tier.yours{color:var(--l-agent);border-color:color-mix(in oklab,var(--l-agent) 50%,var(--seam))}
+.member .acts{display:flex;gap:6px;margin-top:2px}
+.member.add{border-style:dashed;place-content:center;text-align:center;color:var(--muted);min-height:180px;cursor:pointer;background:transparent}
+.member.add:hover{border-color:var(--l-agent);color:var(--ink)}
+.agents-wrap{flex:1;min-width:0;display:flex;min-height:0}
+.builder{width:420px;flex:none;border-left:1px solid var(--seam);background:var(--surface);overflow:auto}
+.builder form{padding:16px 18px;display:grid;gap:14px}
+.field{display:grid;gap:5px}
+.field label,.field legend{font-size:13px;font-weight:600}
+.field small{font-size:12.5px;color:var(--muted)}
+.field input[type="text"],.field textarea{border:1px solid var(--seam-strong);border-radius:7px;padding:8px 10px;background:var(--surface);color:var(--ink);font:inherit}
+.field textarea{font:13px/1.55 var(--mono);min-height:150px;resize:vertical}
+fieldset.field{border:1px solid var(--seam);border-radius:8px;padding:10px 12px;margin:0}
+.grants{display:grid;gap:6px}
+.grants label{display:flex;align-items:center;gap:8px;font:500 13px var(--mono)}
+.builder .foot{display:flex;gap:8px;align-items:center;border-top:1px solid var(--seam);padding-top:12px}
+
+/* ---------- chat ---------- */
+.threads{width:240px;flex:none;border-right:1px solid var(--seam);padding:12px 10px;display:grid;gap:2px;align-content:start;background:var(--surface);overflow:auto}
+.threads button{all:unset;display:grid;gap:2px;padding:9px 10px;border-radius:6px;cursor:pointer}
+.threads button:hover{background:var(--ground)}
+.threads button[aria-pressed="true"]{background:var(--ground)}
+.threads button:focus-visible{outline:2px solid var(--focus)}
+.threads .tt{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.threads small{font-size:12.5px;color:var(--muted)}
+.convo{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--ground)}
+.msgs{flex:1;overflow:auto;padding:20px 24px;display:grid;gap:16px;align-content:start}
+.msg{max-width:680px;display:grid;gap:6px}
+.msg.me{justify-self:end;background:var(--surface);border:1px solid var(--seam);border-radius:10px;padding:10px 14px;max-width:520px}
+.msg.ai p{margin:0;max-width:64ch;line-height:1.6}
+.msg.ai .who{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.cite{font:600 12px var(--mono);color:var(--l-lib-ink);text-decoration:none;vertical-align:1px;padding:0 3px;border-radius:3px;background:color-mix(in oklab,var(--l-lib) 12%,transparent)}
+.composer{border-top:1px solid var(--seam);padding:12px 16px;display:grid;gap:8px;background:var(--surface)}
+.composer textarea{resize:none;border:1px solid var(--seam);border-radius:8px;padding:10px 12px;font:inherit;min-height:60px;background:var(--surface);color:var(--ink)}
+.composer .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select{height:32px;border:1px solid var(--seam-strong);border-radius:7px;background:var(--surface);padding:0 8px}
+
+/* ---------- agents ---------- */
+.agents{flex:1;min-width:0;overflow:auto;background:var(--ground)}
+.tabs{display:flex;gap:4px;padding:0 18px;border-bottom:1px solid var(--seam);background:var(--surface)}
+.tabs button{all:unset;padding:12px 12px 10px;font-weight:600;font-size:14px;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--l-agent)}
+.tabs button:focus-visible{outline:2px solid var(--focus)}
+.cast{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;padding:16px 18px}
+.member{background:var(--surface);border:1px solid var(--seam);border-radius:10px;padding:14px;display:grid;gap:10px;align-content:start}
+.member .top-row{display:flex;align-items:center;gap:10px}
+.member .av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:700 15px var(--mono);color:var(--on-line);background:var(--c)}
+.member .name{font-weight:700;font-size:16px}
+.member .line{font-size:13.5px;color:var(--muted);line-height:1.5}
+.member dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;font-size:13px;margin:0}
+.member dt{color:var(--muted)} .member dd{margin:0}
+.data{width:calc(100% - 36px);margin:16px 18px;border-collapse:collapse;background:var(--surface);border:1px solid var(--seam);border-radius:10px;overflow:hidden;font-size:14px}
+.data th{text-align:left;font-size:12.5px;color:var(--muted);font-weight:600;padding:10px 12px;border-bottom:1px solid var(--seam-strong);background:var(--surface)}
+.data td{padding:11px 12px;border-bottom:1px solid var(--seam);vertical-align:top}
+.data tr:last-child td{border-bottom:0}
+.switch{position:relative;width:36px;height:20px;border-radius:999px;background:var(--seam-strong);border:0;cursor:pointer;flex:none}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--surface);transition:transform .18s cubic-bezier(.2,.8,.2,1)}
+.switch[aria-checked="true"]{background:var(--l-auto)}
+.switch[aria-checked="true"]::after{transform:translateX(16px)}
+
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--surface);padding:9px 14px;border-radius:8px;font-size:14px;font-weight:600}
+.credit{max-width:1560px;margin:10px auto 0;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media (max-width:1280px){ .detail{width:320px} .reader{width:360px} .colls{width:190px} }
+@media (max-width:1060px){ .reader,.detail{display:none} .approve-strip:not([hidden]){display:flex} .threads{width:200px} }
+@media (max-width:760px){
+  body{padding-block:8px}
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;height:auto;min-height:0}
+  .rail{grid-row:3;flex-direction:row;padding:6px;gap:0;overflow-x:auto}
+  .rail .brand,.rail .group,.rail .foot,.rail .count{display:none}
+  .rail nav{display:flex;gap:2px;width:100%}
+  .rail a{flex:1;flex-direction:column;gap:3px;font-size:11.5px;padding:6px 4px;justify-content:center}
+  .top{flex-wrap:wrap;padding:10px;gap:8px}
+  .search{flex:1 1 100%}
+  .capture{flex:1 1 100%}
+  .sample{display:none}
+  .work{min-height:560px}
+  .cols{grid-template-columns:repeat(5,minmax(240px,82vw))}
+  .colls,.threads{display:none}
+  .view{flex-direction:column}
+  .review-row{grid-template-columns:minmax(0,1fr)}
+}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-lib" viewBox="0 0 24 24"><path d="M5 4h3v16H5zM10 4h3v16h-3zM15.2 4.6l2.9-.8 3.9 15.4-2.9.8z"/></symbol>
+  <symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="i-agents" viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 19c0-3 2.5-5 5-5s5 2 5 5M14 18.5c.3-2.3 1.7-3.7 3-3.7s3 1.4 3 3.7"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M4 13l2-8h12l2 8v6H4zM4 13h5l1 2h4l1-2h5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2-7z"/></symbol>
+</svg>
+
+<div class="app">
+  <aside class="rail" aria-label="Studiolo">
+    <div class="brand"><svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 17 L11 12 L15 15 L20 9" fill="none" stroke="#ff8a3d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="11" cy="12" r="2" fill="currentColor"/><circle cx="15" cy="15" r="2" fill="currentColor"/></svg>Studiolo</div>
+    <nav aria-label="Modules">
+      <a href="#board" data-view="board" style="--c:var(--l-board)"><span class="badge">B</span>Board<span class="count">10</span></a>
+      <a href="#library" data-view="library" style="--c:var(--l-lib)"><span class="badge">L</span>Library<span class="count">62</span></a>
+      <a href="#chat" data-view="chat" style="--c:var(--l-chat)"><span class="badge">C</span>Chat<span class="count">4</span></a>
+      <a href="#agents" data-view="agents" style="--c:var(--l-agent)"><span class="badge">A</span>Agents<span class="count">4</span></a>
+    </nav>
+    <div class="group">Lines</div>
+    <nav aria-label="Extensions">
+      <a href="#agents" data-view="agents" data-tab="skills" style="--c:var(--l-skill)"><span class="badge">S</span>Skills<span class="count">3</span></a>
+      <a href="#agents" data-view="agents" data-tab="autos" style="--c:var(--l-auto)"><span class="badge">Au</span>Automations<span class="count">3</span></a>
+    </nav>
+    <div class="foot"><span><span class="dot"></span>Local · 127.0.0.1</span><span class="mono">vault ~/Studiolo</span></div>
+  </aside>
+
+  <header class="top">
+    <label class="search" for="q"><svg class="i"><use href="#i-search"/></svg><span>Search notes, tasks, runs</span><kbd>Ctrl K</kbd></label>
+    <input id="q" class="sr" type="search" aria-label="Search notes, tasks and runs">
+    <form class="capture" id="capForm"><label for="cap" class="sr">Link to capture</label><input id="cap" type="url" placeholder="Paste a link to capture" autocomplete="off"><button class="btn" type="submit"><svg class="i"><use href="#i-link"/></svg>Capture</button></form>
+    <button class="btn quiet inbox-btn" type="button" data-go="library"><svg class="i"><use href="#i-inbox"/></svg>Review <span class="pill">3</span></button>
+    <span class="sample">Sample data</span>
+  </header>
+
+  <main class="work">
+    <!-- ================= BOARD ================= -->
+    <section class="view" id="v-board" aria-label="Board">
+      <div class="board-wrap">
+        <div class="pane-head">
+          <h1>Board</h1>
+          <div class="seg" role="group" aria-label="Layout"><button type="button" aria-pressed="true" data-layout="kanban">Board</button><button type="button" aria-pressed="false" data-layout="list">List</button></div>
+          <div class="chips" role="group" aria-label="Priority filter">
+            <button class="chip" type="button" aria-pressed="true" data-f="all">All</button>
+            <button class="chip" type="button" aria-pressed="false" data-f="must"><span class="prio must"></span>Must</button>
+            <button class="chip" type="button" aria-pressed="false" data-f="should"><span class="prio should"></span>Should</button>
+            <button class="chip" type="button" aria-pressed="false" data-f="could"><span class="prio could"></span>Could</button>
+          </div>
+          <button class="btn primary ml-auto" type="button"><svg class="i"><use href="#i-plus"/></svg>New task</button>
+        </div>
+        <div class="approve-strip" id="strip"><span class="cat">R-0311</span><span><strong>Board Keeper</strong> wants to move T-0117 to Doing</span><span class="acts"><button class="btn primary" type="button" data-approve>Approve move</button><button class="btn danger" type="button" data-deny>Deny</button></span></div>
+        <div class="cols" id="cols"></div>
+        <div class="list-wrap" id="listWrap" hidden><table class="list-table" id="listTable"></table></div>
+      </div>
+      <aside class="detail" aria-label="Task detail" id="detail"></aside>
+    </section>
+
+    <!-- ================= LIBRARY ================= -->
+    <section class="view" id="v-library" aria-label="Library" hidden>
+      <nav class="colls" aria-label="Collections">
+        <h3>Collections</h3>
+        <button type="button" aria-pressed="true"><span class="sw"></span>All notes<span class="n">62</span></button>
+        <button type="button" aria-pressed="false"><span class="sw"></span>Agents &amp; MCP<span class="n">14</span></button>
+        <button type="button" aria-pressed="false"><span class="sw"></span>Retrieval<span class="n">22</span></button>
+        <button type="button" aria-pressed="false"><span class="sw"></span>Vision<span class="n">9</span></button>
+        <button type="button" aria-pressed="false"><span class="sw"></span>Systems<span class="n">11</span></button>
+        <button type="button" aria-pressed="false"><span class="sw"></span>Xử lý tiếng Việt<span class="n">6</span></button>
+        <h3>Tags</h3>
+        <div class="chips" style="padding:0 10px"><span class="tag">embeddings</span><span class="tag">sqlite</span><span class="tag">mcp</span><span class="tag">eval</span><span class="tag">tracking</span></div>
+      </nav>
+      <div class="notes">
+        <section class="review" aria-label="Review inbox">
+          <div class="review-head"><h2>Review inbox</h2><span class="status wait">3 waiting</span><button class="btn quiet ml-auto" type="button">Open all</button></div>
+          <div class="review-row" id="rv1">
+            <div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="cat">C-0019</span><strong>Draft: Streamable HTTP transport in MCP</strong><span class="taint">From web page · writes ask you</span></div>
+              <div style="margin-top:8px"><div class="route" aria-label="Capture progress: fetched, distilled, waiting at draft"><b class="on"></b><s class="on"></s><b class="on"></b><s class="on"></s><b class="now"></b><s></s><b></b><s></s><b></b></div>
+              <div class="route-labels"><span>Fetched</span><span>Distilled</span><span>Draft</span><span>Accepted</span><span>Indexed</span></div></div>
+            </div>
+            <div style="display:flex;gap:8px"><button class="btn quiet" type="button">Edit</button><button class="btn primary" type="button" data-accept>Accept note</button></div>
+          </div>
+          <div class="review-row">
+            <div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="cat">C-0020</span><strong>Capture failed: arxiv.org/abs/2412.0xxxx</strong><span class="status bad">Fetch timed out after 20 s</span></div>
+            <div class="muted" style="font-size:13px;margin-top:4px">The page did not answer. Retry, or paste the text yourself.</div></div>
+            <div style="display:flex;gap:8px"><button class="btn quiet" type="button">Paste text</button><button class="btn" type="button">Retry</button></div>
+          </div>
+          <div class="review-row">
+            <div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="cat">R-0311</span><strong>Board Keeper wants to move T-0117 to Doing</strong><span class="status wait">Approval</span></div></div>
+            <div><button class="btn" type="button" data-go="board">Review on Board</button></div>
+          </div>
+        </section>
+        <div class="list-head"><h2>All notes</h2><span class="cat">62</span>
+          <div class="seg ml-auto" role="group" aria-label="Note layout"><button type="button" aria-pressed="false">Cards</button><button type="button" aria-pressed="true">List</button></div></div>
+        <ol class="note-list" id="noteList"></ol>
+      </div>
+      <aside class="reader" aria-label="Note" id="reader"></aside>
+    </section>
+
+    <!-- ================= CHAT ================= -->
+    <section class="view" id="v-chat" aria-label="Chat" hidden>
+      <nav class="threads" aria-label="Threads">
+        <button type="button" aria-pressed="true"><span class="tt">Embedding versioning, and is there a task?</span><small>Librarian · 2 min ago</small></button>
+        <button type="button" aria-pressed="false"><span class="tt">Weekly digest, 30 Nov</span><small>Digest Clerk · Sun</small></button>
+        <button type="button" aria-pressed="false"><span class="tt">ByteTrack vs. OC-SORT notes</span><small>Librarian · Thu</small></button>
+        <button type="button" aria-pressed="false"><span class="tt">Plan the kernel phase</span><small>Board Keeper · Tue</small></button>
+      </nav>
+      <div class="convo">
+        <div class="msgs">
+          <div class="msg me">What did I learn about embedding model versioning, and is there a task for it already?</div>
+          <div class="msg ai">
+            <div class="who"><span class="plate" style="--c:var(--l-chat)"><span class="av">Li</span>Librarian</span><span>fast profile · run <a class="ref" href="#chat" style="--c:var(--l-agent)"><i></i>R-0312</a></span></div>
+            <p>You saved two notes on it. Vectors from different embedding models can't be compared, and mixing them gives no error, only worse recall <a class="cite" href="#library">N-0042</a>. Your fix was to store the model id, dimension and normalisation on every chunk from the first migration, and to re-embed in the background when the model changes <a class="cite" href="#library">N-0051</a>.</p>
+            <p>There is a task: <a class="ref" href="#board" style="--c:var(--l-board)"><i></i>T-0117 Pin embedding model id in chunk schema</a>. It is in To do, marked must, due Thu 4 Dec. Board Keeper has asked to move it to Doing and is waiting for your approval.</p>
+          </div>
+        </div>
+        <form class="composer" id="composer">
+          <label for="ask" class="sr">Message</label>
+          <textarea id="ask" placeholder="Ask your library and board…"></textarea>
+          <div class="row"><label class="sr" for="agentSel">Agent</label><select id="agentSel"><option>Librarian · fast</option><option>Librarian · deep</option><option>Board Keeper · fast</option></select><span class="muted" style="font-size:13px">Reads freely. Writes ask you.</span><button class="btn primary ml-auto" type="submit"><svg class="i"><use href="#i-send"/></svg>Send</button></div>
+        </form>
+      </div>
+      <aside class="detail" aria-label="Run trace">
+        <div class="pane-head"><h2>Run R-0312</h2><span class="status ok">Finished</span><span class="mono muted ml-auto" style="font-size:12.5px">1.9 s · 4 steps · 0 writes</span></div>
+        <div class="detail-body">
+          <div class="run" style="--c:var(--l-chat)">
+            <div class="stop"><div class="s"><i></i></div><div class="what"><span class="act">run.start</span><span class="ms">14:06:02</span></div><div class="note">Librarian · profile fast · skill none</div></div>
+            <div class="stop"><div class="s"><i></i></div><div class="what"><span class="act">library.search</span><span class="perm">read</span><span class="ms">142 ms</span></div><div class="note">"embedding model versioning" → 6 hits</div></div>
+            <div class="stop"><div class="s"><i></i></div><div class="what"><span class="act">library.get_note</span><span class="perm">read</span><span class="ms">38 ms</span></div><div class="note">N-0042, N-0051</div></div>
+            <div class="stop"><div class="s"><i></i></div><div class="what"><span class="act">board.find_tasks</span><span class="perm">read</span><span class="ms">21 ms</span></div><div class="note">linked to N-0042 → T-0117</div></div>
+            <div class="stop done-end"><div class="s"><i></i></div><div class="what"><span class="act">run.finish</span><span class="ms">14:06:04</span></div><div class="note">answer with 2 citations</div></div>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- ================= AGENTS ================= -->
+    <section class="view" id="v-agents" aria-label="Agents, skills and automations" hidden>
+     <div class="agents-wrap">
+      <div class="agents">
+        <div class="pane-head" style="background:var(--surface)"><h1>Agents</h1><button class="btn ml-auto" type="button" data-build="skill"><svg class="i"><use href="#i-plus"/></svg>New skill</button><button class="btn primary" type="button" data-build="agent"><svg class="i"><use href="#i-plus"/></svg>New agent</button></div>
+        <div class="tabs" role="tablist" aria-label="Agent tools">
+          <button role="tab" id="t-cast" aria-selected="true" aria-controls="p-cast">Cast</button>
+          <button role="tab" id="t-skills" aria-selected="false" aria-controls="p-skills" tabindex="-1">Skills</button>
+          <button role="tab" id="t-autos" aria-selected="false" aria-controls="p-autos" tabindex="-1">Automations</button>
+        </div>
+        <div role="tabpanel" id="p-cast" aria-labelledby="t-cast">
+          <div class="tier-head"><h2>Yours</h2><p>Agents you made. Edit them freely.</p></div>
+          <div class="cast" id="castYours"></div>
+          <div class="tier-head"><h2>System</h2><p>Ship with Studiolo and update with the app. Duplicate one to change it.</p></div>
+          <div class="cast" id="cast"></div>
+        </div>
+        <div role="tabpanel" id="p-skills" aria-labelledby="t-skills" hidden>
+          <table class="data"><thead><tr><th>Skill</th><th>Kind</th><th>What it does</th><th>Allowed actions</th><th>Used by</th></tr></thead><tbody>
+            <tr><td><strong>arxiv-digest</strong><div class="cat">vault/.studiolo/skills/arxiv-digest/SKILL.md</div></td><td><span class="tier yours">Yours</span></td><td>Reads new arXiv listings for your topics and drafts one note per paper worth keeping.</td><td><span class="ref">capture.submit</span> <span class="ref">library.draft</span></td><td><span class="plate" style="--c:var(--l-cap)"><span class="av">Ps</span>Paper Scout</span></td></tr>
+            <tr><td><strong>distill</strong><div class="cat">app/skills/distill/SKILL.md</div></td><td><span class="tier">System</span></td><td>Turns a source snapshot into a draft note: summary, key ideas, milestones, quotes.</td><td><span class="ref">library.draft</span></td><td><span class="plate" style="--c:var(--l-agent)"><span class="av">Di</span>Distiller</span></td></tr>
+            <tr><td><strong>weekly-digest</strong><div class="cat">app/skills/weekly-digest/SKILL.md</div></td><td><span class="tier">System</span></td><td>Summarises the week's accepted notes and finished tasks into one note.</td><td><span class="ref">library.search</span> <span class="ref">board.find_tasks</span> <span class="ref">library.add_note</span></td><td><span class="plate" style="--c:var(--l-auto)"><span class="av">Dc</span>Digest Clerk</span></td></tr>
+            <tr><td><strong>spaced-review</strong><div class="cat">app/skills/spaced-review/SKILL.md</div></td><td><span class="tier">System</span></td><td>Picks notes due for review and asks you one question on each.</td><td><span class="ref">library.search</span> <span class="ref">review.schedule</span></td><td><span class="plate" style="--c:var(--l-chat)"><span class="av">Li</span>Librarian</span></td></tr>
+            <tr><td><strong>skill-writer</strong><div class="cat">app/skills/skill-writer/SKILL.md</div></td><td><span class="tier">System</span></td><td>Drafts a new SKILL.md from your description. You review it before it is saved.</td><td><span class="ref">skills.draft</span></td><td><span class="plate" style="--c:var(--l-skill)"><span class="av">Sw</span>Skill Writer</span></td></tr>
+          </tbody></table>
+        </div>
+        <div role="tabpanel" id="p-autos" aria-labelledby="t-autos" hidden>
+          <table class="data"><thead><tr><th>On</th><th>Automation</th><th>Trigger</th><th>Next run</th><th>Last run</th></tr></thead><tbody>
+            <tr><td><button class="switch" role="switch" aria-checked="true" aria-label="Weekly digest"></button></td><td><strong>Weekly digest</strong><div class="muted" style="font-size:13px">Digest Clerk · weekly-digest</div></td><td>Sundays 20:00</td><td class="mono">Sun 7 Dec 20:00</td><td><span class="status ok">Ran · 30 Nov</span></td></tr>
+            <tr><td><button class="switch" role="switch" aria-checked="true" aria-label="Morning review"></button></td><td><strong>Morning review</strong><div class="muted" style="font-size:13px">Librarian · spaced-review</div></td><td>Daily 08:00</td><td class="mono">Wed 3 Dec 08:00</td><td><span class="status ok">Ran · today</span></td></tr>
+            <tr><td><button class="switch" role="switch" aria-checked="false" aria-label="Suggest tasks from accepted notes"></button></td><td><strong>Suggest tasks from accepted notes</strong><div class="muted" style="font-size:13px">Board Keeper · event note.accepted</div></td><td>App event</td><td class="muted">Off</td><td><span class="status bad">Failed · model offline</span></td></tr>
+          </tbody></table>
+          <p class="muted" style="margin:0 18px 18px;font-size:13px;max-width:70ch">Automations run while Studiolo is open. A schedule missed while it was closed runs once when you start the app.</p>
+        </div>
+      </div>
+      <aside class="builder" id="builder" aria-label="Builder" hidden></aside>
+     </div>
+    </section>
+  </main>
+</div>
+<div class="credit"><span>Studiolo · app UI concept · all notes, tasks and runs are sample data</span><span>Phu Nguyen — HCMC, VN</span></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(() => {
+  const COLS = [["inbox","Inbox"],["todo","To do"],["doing","Doing"],["review","Review"],["done","Done"]];
+  const AG = {bk:{n:"Board Keeper",a:"Bk",c:"var(--l-board)"},di:{n:"Distiller",a:"Di",c:"var(--l-agent)"},li:{n:"Librarian",a:"Li",c:"var(--l-chat)"},dc:{n:"Digest Clerk",a:"Dc",c:"var(--l-auto)"},me:{n:"You",a:"P",c:""}};
+  const tasks = [
+    {id:"T-0121",t:"Read the MCP authorization spec",col:"inbox",p:"should",due:"Fri 5 Dec",n:"N-0058",who:"me"},
+    {id:"T-0122",t:"Try nomic-embed-text through Ollama",col:"inbox",p:"could",due:"",n:"",who:"me"},
+    {id:"T-0117",t:"Pin embedding model id in chunk schema",col:"todo",p:"must",due:"Thu 4 Dec",n:"N-0042",who:"bk",gate:true},
+    {id:"T-0118",t:"Write ADR-04: one write service for the vault",col:"todo",p:"must",due:"Wed 3 Dec",n:"N-0044",who:"me"},
+    {id:"T-0119",t:"Benchmark sqlite-vec search at 10k notes",col:"todo",p:"should",due:"Mon 8 Dec",n:"N-0047",who:"me"},
+    {id:"T-0114",t:"Scaffold pnpm monorepo and CI gates",col:"doing",p:"must",due:"Tue 2 Dec",late:true,n:"",who:"me"},
+    {id:"T-0115",t:"Chunking rules for Vietnamese notes (dấu, tách từ)",col:"doing",p:"should",due:"Sat 6 Dec",n:"N-0049",who:"di",blocked:"Waiting on tokenizer choice"},
+    {id:"T-0112",t:"Review Distill prompt against 5 saved pages",col:"review",p:"should",due:"Wed 3 Dec",n:"N-0039",who:"di"},
+    {id:"T-0109",t:"Decide license: MIT from first public commit",col:"done",p:"must",due:"",n:"",who:"me"},
+    {id:"T-0110",t:"Name check: GitHub, npm, PyPI",col:"done",p:"could",due:"",n:"",who:"me"}
+  ];
+  const notes = [
+    {id:"N-0042",t:"Embedding vectors from different models are not comparable",c:"Retrieval",tags:["embeddings"],src:"docs · internal lessons",when:"28 Nov",tasks:["T-0117"]},
+    {id:"N-0051",t:"Re-embed in the background when the model changes",c:"Retrieval",tags:["embeddings","sqlite"],src:"blog post",when:"29 Nov",tasks:["T-0117"]},
+    {id:"N-0044",t:"Atomic writes: temp file, then rename",c:"Systems",tags:["sqlite"],src:"man rename(2)",when:"30 Nov",tasks:["T-0118"]},
+    {id:"N-0047",t:"sqlite-vec: brute force is fine below 100k vectors",c:"Retrieval",tags:["sqlite"],src:"project README",when:"30 Nov",tasks:["T-0119"]},
+    {id:"N-0049",t:"Tách từ tiếng Việt trước khi chia chunk",c:"Xử lý tiếng Việt",tags:["tracking"],src:"ghi chú cá nhân",when:"1 Dec",tasks:["T-0115"]},
+    {id:"N-0039",t:"ByteTrack keeps low-score boxes for a second match",c:"Vision",tags:["tracking"],src:"arXiv paper",when:"24 Nov",tasks:[]}
+  ];
+  const stIdx = id => COLS.findIndex(c => c[0] === id);
+  let sel = "T-0117", filter = "all", layout = "kanban", noteSel = "N-0042", doneOpen = false;
+  const $ = s => document.querySelector(s);
+  const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+  function toast(msg){ const t=$("#toast"); t.textContent=msg; t.hidden=false; clearTimeout(toast.h); toast.h=setTimeout(()=>t.hidden=true,2200); }
+
+  function route(task){
+    const k = stIdx(task.col); let h = "";
+    COLS.forEach((c,i) => {
+      let cls = i < k ? "on" : i === k ? (task.blocked ? "halt" : (task.col==="done" ? "on" : "now")) : "";
+      h += `<b class="${cls}"></b>`; if (i < COLS.length-1) h += `<s class="${i < k ? "on" : ""}"></s>`;
+    });
+    return `<div class="route" aria-hidden="true">${h}</div>`;
+  }
+  function plate(w){ const a=AG[w]; return `<span class="plate ${w==="me"?"me":""}" style="--c:${a.c}"><span class="av">${a.a}</span>${a.n}</span>`; }
+  const visible = t => filter === "all" || t.p === filter;
+
+  function renderBoard(){
+    const cols = $("#cols"); cols.innerHTML = ""; cols.style.gridTemplateColumns = doneOpen ? "repeat(5,minmax(180px,1fr))" : "";
+    COLS.forEach(([id,label]) => {
+      const list = tasks.filter(t => t.col === id && visible(t));
+      const fold = id === "done" && !doneOpen;
+      const col = document.createElement("section"); col.className = "col" + (fold ? " folded" : ""); col.dataset.col = id; col.setAttribute("aria-label", label);
+      col.innerHTML = fold
+        ? `<button type="button" class="unfold" data-unfold aria-label="Show Done, ${list.length} tasks"><span class="stn"></span>${label}<span class="n">${list.length}</span></button><ol></ol>`
+        : `<div class="col-head"><span class="stn"></span>${label}<span class="n">${list.length}</span>${id === "done" ? '<button class="btn quiet ml-auto" style="height:26px;padding:0 8px;font-size:12.5px" type="button" data-fold>Fold</button>' : ""}</div><ol></ol>`;
+      const ol = col.querySelector("ol");
+      if (!list.length) ol.innerHTML = `<li class="muted" style="font-size:13px;padding:6px 4px">${filter==="all"?"Nothing here.":"No "+filter+" tasks here."}</li>`;
+      list.forEach(t => {
+        const li = document.createElement("li"); li.className = "card"; li.tabIndex = 0; li.draggable = true; li.dataset.id = t.id;
+        li.setAttribute("aria-selected", t.id === sel);
+        li.setAttribute("aria-label", `${t.id} ${t.t}, ${label}, ${t.p}`);
+        li.innerHTML = `<div class="row1"><span class="cat">${t.id}</span>${t.gate?'<span class="status wait" style="font-size:11.5px">Approval</span>':""}${t.blocked?'<span class="flag">Blocked</span>':""}</div>
+          <div class="t">${esc(t.t)}</div>${route(t)}
+          <div class="meta"><span class="prio ${t.p}">${t.p}</span>${t.due?`<span class="due ${t.late?"late":""}">${t.late?"Overdue · ":""}${t.due}</span>`:""}${t.n?`<span class="ref" style="--c:var(--l-lib)"><i></i>${t.n}</span>`:""}<span class="ml-auto">${plate(t.who)}</span></div>`;
+        ol.appendChild(li);
+      });
+      cols.appendChild(col);
+    });
+    renderList(); renderDetail();
+  }
+
+  function renderList(){
+    const rows = tasks.filter(visible).map(t => `<tr><td class="cat">${t.id}</td><td><strong>${esc(t.t)}</strong></td><td>${COLS[stIdx(t.col)][1]}${t.blocked?' <span class="flag">Blocked</span>':""}</td><td><span class="prio ${t.p}">${t.p}</span></td><td class="num ${t.late?"due late":""}">${t.due||"—"}</td><td>${t.n?`<span class="ref" style="--c:var(--l-lib)"><i></i>${t.n}</span>`:"—"}</td><td>${plate(t.who)}</td></tr>`).join("");
+    $("#listTable").innerHTML = `<thead><tr><th><button type="button">ID</button></th><th><button type="button">Title</button></th><th><button type="button">Column</button></th><th><button type="button">Priority</button></th><th><button type="button">Due</button></th><th>Note</th><th>Owner</th></tr></thead><tbody>${rows}</tbody>`;
+  }
+
+  function renderDetail(){
+    const t = tasks.find(x => x.id === sel) || tasks[0];
+    const nl = notes.filter(n => n.tasks.includes(t.id));
+    let run = "";
+    if (t.gate) run = `<div><h3 style="margin-bottom:10px">Run R-0311 · Board Keeper</h3><div class="run">
+      <div class="stop"><div class="s"><i></i></div><div class="what"><span class="act">run.start</span><span class="ms">14:02:11</span></div><div class="note">automation · note.accepted N-0051</div></div>
+      <div class="stop"><div class="s"><i></i></div><div class="what"><span class="act">library.get_note</span><span class="perm">read</span><span class="ms">41 ms</span></div><div class="note">N-0042, N-0051</div></div>
+      <div class="stop gate pending"><div class="s"><i></i></div><div class="what"><span class="act">board.move_task</span><span class="perm w">write</span><span class="status wait">Waiting for you</span></div>
+        <div class="ask"><div class="diff"><span class="rm">− column: To do</span><span class="ad">+ column: Doing</span><span class="ad">+ checklist: "migration adds 3 columns"</span></div>
+        <div class="acts"><button class="btn primary" type="button" data-approve>Approve move</button><span class="gap"></span><button class="btn danger" type="button" data-deny>Deny</button></div></div></div>
+      <div class="stop pending"><div class="s"><i></i></div><div class="what"><span class="act muted">run.finish</span></div></div></div></div>`;
+    $("#detail").innerHTML = `<div class="pane-head"><span class="cat">${t.id}</span><h2 style="flex-basis:100%">${esc(t.t)}</h2></div>
+      <div class="detail-body">
+        <div>${route(t)}<div class="route-labels" style="max-width:none">${COLS.map(c=>`<span>${c[1]}</span>`).join("")}</div><p class="hint"><kbd style="margin:0">Alt</kbd> + <kbd style="margin:0">←</kbd> <kbd style="margin:0">→</kbd> moves the selected card. You can also drag it.</p></div>
+        <dl class="kv"><dt>Priority</dt><dd><span class="prio ${t.p}">${t.p}</span></dd><dt>Due</dt><dd class="${t.late?"due late":""}">${t.due||"No date"}</dd><dt>Owner</dt><dd>${plate(t.who)}</dd>${t.blocked?`<dt>Blocked</dt><dd><span class="flag">${t.blocked}</span></dd>`:""}</dl>
+        ${run}
+        <div><h3 style="margin-bottom:8px">Why this task exists</h3><div class="links">${nl.length?nl.map(n=>`<a href="#library" data-note="${n.id}"><span class="cat">${n.id}</span><span>${esc(n.t)}</span><small>${n.c} · saved ${n.when}</small></a>`).join(""):'<p class="muted" style="margin:0;font-size:13.5px">No linked notes. Link one so this task keeps its reason.</p>'}</div></div>
+      </div>`;
+  }
+
+  function move(id, dir){
+    const t = tasks.find(x => x.id === id); const k = stIdx(t.col) + dir;
+    if (k < 0 || k >= COLS.length) return;
+    t.col = COLS[k][0]; if (t.gate && t.col !== "todo") t.gate = false;
+    sel = id; renderBoard(); toast(`${id} moved to ${COLS[k][1]}`);
+    const el = document.querySelector(`.card[data-id="${id}"]`); el && el.focus();
+  }
+
+  const cols = $("#cols");
+  cols.addEventListener("click", e => { if (e.target.closest("[data-unfold]")) { doneOpen = true; renderBoard(); return; } if (e.target.closest("[data-fold]")) { doneOpen = false; renderBoard(); return; } const c = e.target.closest(".card"); if (!c) return; sel = c.dataset.id; renderBoard(); document.querySelector(`.card[data-id="${sel}"]`).focus(); });
+  cols.addEventListener("keydown", e => {
+    const c = e.target.closest(".card"); if (!c) return;
+    if (e.altKey && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { e.preventDefault(); move(c.dataset.id, e.key === "ArrowRight" ? 1 : -1); }
+    else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); sel = c.dataset.id; renderBoard(); document.querySelector(`.card[data-id="${sel}"]`).focus(); }
+  });
+  cols.addEventListener("dragstart", e => { const c = e.target.closest(".card"); if (!c) return; e.dataTransfer.setData("text/plain", c.dataset.id); e.dataTransfer.effectAllowed = "move"; c.classList.add("dragging"); });
+  cols.addEventListener("dragend", e => { e.target.closest(".card")?.classList.remove("dragging"); document.querySelectorAll(".col.drop").forEach(x=>x.classList.remove("drop")); });
+  cols.addEventListener("dragover", e => { const col = e.target.closest(".col"); if (!col) return; e.preventDefault(); document.querySelectorAll(".col.drop").forEach(x=>x!==col&&x.classList.remove("drop")); col.classList.add("drop"); });
+  cols.addEventListener("drop", e => { const col = e.target.closest(".col"); if (!col) return; e.preventDefault(); const id = e.dataTransfer.getData("text/plain"); const t = tasks.find(x=>x.id===id); if (!t) return; t.col = col.dataset.col; if (t.col!=="todo") t.gate=false; sel = id; renderBoard(); toast(`${id} moved to ${COLS[stIdx(t.col)][1]}`); });
+
+  document.addEventListener("click", e => {
+    if (e.target.closest("[data-approve]")) { $("#strip").hidden = true; move("T-0117", 1); toast("Approved. T-0117 moved to Doing"); }
+    if (e.target.closest("[data-deny]")) { $("#strip").hidden = true; const t = tasks.find(x=>x.id==="T-0117"); t.gate=false; renderBoard(); toast("Denied. Board Keeper's run stopped"); }
+    const a = e.target.closest("[data-note]"); if (a) noteSel = a.dataset.note;
+  });
+
+  document.querySelectorAll("[data-layout]").forEach(b => b.addEventListener("click", () => {
+    layout = b.dataset.layout; document.querySelectorAll("[data-layout]").forEach(x => x.setAttribute("aria-pressed", x === b));
+    $("#cols").hidden = layout !== "kanban"; $("#listWrap").hidden = layout !== "list";
+  }));
+  document.querySelectorAll("[data-f]").forEach(b => b.addEventListener("click", () => {
+    filter = b.dataset.f; document.querySelectorAll("[data-f]").forEach(x => x.setAttribute("aria-pressed", x === b)); renderBoard();
+  }));
+
+  /* library */
+  function renderNotes(){
+    $("#noteList").innerHTML = notes.map(n => `<li><button type="button" class="note-item" data-n="${n.id}" aria-current="${n.id===noteSel}"><span class="cat">${n.id}</span><span class="tt">${esc(n.t)}</span><span class="muted" style="font-size:12.5px">${n.when}</span>
+      <span class="sub"><span>${n.c}</span>${n.tags.map(x=>`<span class="tag">${x}</span>`).join("")}${n.tasks.map(x=>`<span class="ref" style="--c:var(--l-board)"><i></i>${x}</span>`).join("")}</span></button></li>`).join("");
+    const n = notes.find(x => x.id === noteSel);
+    const body = n.id === "N-0042" ? `
+      <section><h3 style="margin-bottom:6px">Summary</h3><p>Two embedding models map the same text to unrelated spaces. A query embedded with one and compared against chunks from the other returns results that look plausible and are mostly wrong, and nothing raises an error.</p></section>
+      <section><h3 style="margin-bottom:6px">Key ideas</h3><ul><li>Store <span class="mono">embedding_model_id</span>, <span class="mono">dim</span> and <span class="mono">normalization</span> on every chunk.</li><li>Refuse to search across mixed models; re-embed instead.</li><li>Treat a model change as a migration, not a setting.</li></ul></section>
+      <section><h3 style="margin-bottom:8px">Milestones</h3><ul class="checks"><li><input type="checkbox" id="m1" checked><label for="m1">Understood why recall dropped</label></li><li><input type="checkbox" id="m2" checked><label for="m2">Schema rule written down</label></li><li><input type="checkbox" id="m3"><label for="m3">Rule enforced in the migration (T-0117)</label></li></ul></section>
+      <blockquote>"Every chunk row must carry the model that produced it, from the first migration."<cite>Your own words, PHUROS notes · source snapshot S-0031</cite></blockquote>` :
+      `<p class="muted">Open this note to read the distilled summary, key ideas and source quotes.</p>`;
+    $("#reader").innerHTML = `<article><div style="display:flex;gap:8px;align-items:center"><span class="cat">${n.id}</span><span class="status ok">Accepted</span><button class="btn quiet ml-auto" type="button">History</button></div>
+      <h2>${esc(n.t)}</h2>
+      <dl class="kv"><dt>Collection</dt><dd>${n.c}</dd><dt>Source</dt><dd>${esc(n.src)}</dd><dt>Saved</dt><dd>${n.when}</dd><dt>Tags</dt><dd>${n.tags.map(x=>`<span class="tag">${x}</span>`).join("")}</dd><dt>Tasks</dt><dd>${n.tasks.length?n.tasks.map(x=>`<a class="ref" href="#board" style="--c:var(--l-board)"><i></i>${x}</a>`).join(""):'<span class="muted">None yet</span>'}</dd><dt>File</dt><dd class="mono" style="font-size:12.5px">vault/${n.c.toLowerCase().replace(/[^a-z0-9]+/g,"-")}/${n.id.toLowerCase()}.md</dd></dl>${body}</article>`;
+  }
+  $("#noteList").addEventListener("click", e => { const b = e.target.closest("[data-n]"); if (!b) return; noteSel = b.dataset.n; renderNotes(); document.querySelector(`[data-n="${noteSel}"]`).focus(); });
+  document.querySelector("[data-accept]").addEventListener("click", e => { const row = $("#rv1"); row.querySelector(".route").innerHTML = '<b class="on"></b><s class="on"></s><b class="on"></b><s class="on"></s><b class="on"></b><s class="on"></s><b class="on"></b><s class="on"></s><b class="now"></b>'; e.target.disabled = true; e.target.textContent = "Accepted"; toast("Accepted. Saved as N-0058 and indexing"); });
+  $("#capForm").addEventListener("submit", e => { e.preventDefault(); const v = $("#cap").value.trim(); if (!v) { toast("Paste a link first"); $("#cap").focus(); return; } toast("Capturing. The draft will wait in Review"); $("#cap").value = ""; });
+  $("#composer").addEventListener("submit", e => { e.preventDefault(); toast("This concept doesn't send messages"); });
+
+  /* agents */
+  const cast = [
+    {k:"di",line:"Reads one captured page and writes a draft note. Never writes anything else.",prof:"deep",skills:"distill",acts:"1 action · library.draft",last:"C-0019 · 14:01"},
+    {k:"li",line:"Answers questions from your notes and board, always with citations.",prof:"fast",skills:"spaced-review",acts:"5 read actions",last:"R-0312 · 14:06"},
+    {k:"bk",line:"Suggests moves and checklists on the board. Every move asks you first.",prof:"fast",skills:"none",acts:"4 actions · 2 write",last:"R-0311 · waiting"},
+    {k:"dc",line:"Writes the Sunday digest from the week's accepted notes and finished tasks.",prof:"deep",skills:"weekly-digest",acts:"3 actions · 1 write",last:"Sun 30 Nov · ok"}
+  ];
+  AG.ps = {n:"Paper Scout",a:"Ps",c:"var(--l-cap)"};
+  const yours = [{k:"ps",line:"Every weekday at 07:30, checks arXiv for agent-eval and tracking papers and drafts the ones worth reading.",prof:"fast",skills:"arxiv-digest",acts:"2 actions · 0 write",last:"Tue 2 Dec · 3 drafts"}];
+  const member = (m, sys) => { const a = AG[m.k]; return `<article class="member" style="--c:${a.c}"><div class="top-row"><span class="av">${a.a}</span><div><div class="name">${a.n}</div><div class="cat">profile · ${m.prof}</div></div><span class="tier ${sys?"":"yours"} ml-auto">${sys?"System":"Yours"}</span></div><p class="line" style="margin:0">${m.line}</p><dl><dt>Skills</dt><dd>${m.skills}</dd><dt>Granted</dt><dd>${m.acts}</dd><dt>Last run</dt><dd class="mono" style="font-size:12.5px">${m.last}</dd></dl><div class="acts">${sys?`<button class="btn quiet" type="button" data-build="agent" data-from="${a.n}">Duplicate to edit</button>`:`<button class="btn quiet" type="button" data-build="agent" data-from="${a.n}">Edit</button><button class="btn quiet" type="button">Run now</button>`}</div></article>`; };
+  $("#cast").innerHTML = cast.map(m => member(m, true)).join("");
+  $("#castYours").innerHTML = yours.map(m => member(m, false)).join("") + `<button type="button" class="member add" data-build="agent"><svg class="i" style="margin:0 auto 6px;width:22px;height:22px"><use href="#i-plus"/></svg><strong>New agent</strong><span style="font-size:13px">Name it, pick skills, grant actions</span></button>`;
+
+  /* builder: one inline panel for agents and skills; nothing is saved in this concept */
+  const ACTIONS = [["library.search","read"],["library.get_note","read"],["board.find_tasks","read"],["capture.submit","write"],["library.draft","write"],["library.add_note","write"],["board.move_task","write"]];
+  function openBuilder(kind, from){
+    const b = $("#builder");
+    const grants = ACTIONS.map(([id,p],i) => `<label><input type="checkbox" id="g${i}" ${p==="read"?"checked":""}>${id}<span class="perm ${p==="write"?"w":""}">${p}</span></label>`).join("");
+    b.innerHTML = kind === "skill" ? `
+      <div class="pane-head"><h2>New skill</h2><span class="tier yours">Yours</span><button class="btn quiet ml-auto" type="button" data-close>Close</button></div>
+      <form id="bform">
+        <div class="field"><label for="sk-name">Name</label><input type="text" id="sk-name" value="vn-chunk-check"><small>Lowercase and dashes. Saved to vault/.studiolo/skills/vn-chunk-check/SKILL.md</small></div>
+        <div class="field"><label for="sk-when">When to use</label><input type="text" id="sk-when" value="When a note is in Vietnamese and is about to be indexed"></div>
+        <div class="field"><label for="sk-body">Instructions</label><textarea id="sk-body">---
+name: vn-chunk-check
+description: Check Vietnamese notes split on word boundaries before indexing.
+---
+1. Load the note with library.get_note.
+2. Flag chunks that cut a syllable or drop diacritics.
+3. Report the chunk ids that need a re-split.</textarea><small>Or describe it in one sentence and let Skill Writer draft this for you.</small></div>
+        <fieldset class="field"><legend>Allowed actions</legend><div class="grants">${grants}</div><small>A skill never gets more than you grant here. Writes still ask you.</small></fieldset>
+        <div class="foot"><button class="btn quiet" type="button" data-draft>Draft with Skill Writer</button><span class="ml-auto"></span><button class="btn" type="button" data-test>Test run</button><button class="btn primary" type="submit">Save skill</button></div>
+      </form>` : `
+      <div class="pane-head"><h2>${from ? (from==="Paper Scout"?"Edit Paper Scout":"Copy of "+from) : "New agent"}</h2><span class="tier yours">Yours</span><button class="btn quiet ml-auto" type="button" data-close>Close</button></div>
+      <form id="bform">
+        <div class="field"><label for="ag-name">Name</label><input type="text" id="ag-name" value="${from && from!=="Paper Scout" ? from+" (mine)" : from || "Talk Prep"}"></div>
+        <div class="field"><label for="ag-line">What it does, in one line</label><input type="text" id="ag-line" value="Turns a set of notes into a talk outline with sources."></div>
+        <div class="field"><label for="ag-prof">Model profile</label><select id="ag-prof"><option>fast · local or cloud</option><option>deep · best available</option><option>offline · Ollama only</option></select></div>
+        <fieldset class="field"><legend>Skills</legend><div class="grants"><label><input type="checkbox" checked>distill</label><label><input type="checkbox">weekly-digest</label><label><input type="checkbox" checked>arxiv-digest</label><label><input type="checkbox">vn-chunk-check</label></div></fieldset>
+        <fieldset class="field"><legend>Allowed actions</legend><div class="grants">${grants}</div><small>Writes always stop at the approval gate. Writes that follow web content always ask you, whatever the rule.</small></fieldset>
+        <div class="field"><label for="ag-when">Runs</label><select id="ag-when"><option>When I ask in Chat</option><option>On a schedule…</option><option>When an app event happens…</option></select></div>
+        <div class="foot"><button class="btn" type="button" data-test>Test run</button><span class="ml-auto"></span><button class="btn primary" type="submit">Save agent</button></div>
+      </form>`;
+    b.hidden = false; b.querySelector("input,textarea")?.focus();
+  }
+  document.addEventListener("click", e => {
+    const o = e.target.closest("[data-build]"); if (o) { openBuilder(o.dataset.build, o.dataset.from); return; }
+    if (e.target.closest("[data-close]")) { $("#builder").hidden = true; }
+    if (e.target.closest("[data-test]")) toast("Test run started in a sandbox. Nothing is saved");
+    if (e.target.closest("[data-draft]")) toast("Skill Writer is drafting. You review before saving");
+  });
+  document.addEventListener("submit", e => { if (e.target.id === "bform") { e.preventDefault(); $("#builder").hidden = true; toast("Saved to your vault"); } });
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  function selectTab(id){ tabs.forEach(t => { const on = t.id === id; t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1; document.getElementById(t.getAttribute("aria-controls")).hidden = !on; }); }
+  tabs.forEach((t,i) => { t.addEventListener("click", () => selectTab(t.id)); t.addEventListener("keydown", e => { if (e.key==="ArrowRight"||e.key==="ArrowLeft"){ const n = tabs[(i + (e.key==="ArrowRight"?1:-1) + tabs.length) % tabs.length]; selectTab(n.id); n.focus(); } }); });
+  document.querySelectorAll(".switch").forEach(s => s.addEventListener("click", () => s.setAttribute("aria-checked", s.getAttribute("aria-checked") !== "true")));
+
+  /* routing */
+  const views = ["board","library","chat","agents"];
+  function show(v, tab){
+    if (!views.includes(v)) v = "board";
+    views.forEach(x => document.getElementById("v-"+x).hidden = x !== v);
+    document.querySelectorAll(".rail a").forEach(a => a.toggleAttribute("aria-current", a.dataset.view === v && (!tab ? !a.dataset.tab : a.dataset.tab === tab)));
+    document.querySelectorAll(".rail a[aria-current]").forEach(a => a.setAttribute("aria-current","page"));
+    if (v === "agents") selectTab(tab === "skills" ? "t-skills" : tab === "autos" ? "t-autos" : "t-cast");
+    if (v === "library") renderNotes();
+  }
+  document.querySelector(".rail").addEventListener("click", e => { const a = e.target.closest("a[data-view]"); if (!a) return; if (a.dataset.tab){ e.preventDefault(); history.replaceState(null,"","#agents"); show("agents", a.dataset.tab); } });
+  document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => { location.hash = b.dataset.go; }));
+  window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+  document.addEventListener("keydown", e => { if ((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==="k"){ e.preventDefault(); toast("Search opens here"); } });
+
+  renderBoard(); renderNotes(); show(location.hash.slice(1) || "board");
+})();
+</script>

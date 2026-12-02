@@ -1,0 +1,723 @@
+<title>Studiolo Workspace</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400;1,8..60,600&display=swap">
+<style>
+/* Layout: a preprint you can work in. Top section tabs; each view is a numbered section; a right column carries runs, propositions and references. */
+:root{
+  --paper:#fbfbf8; --leaf:#ffffff; --tint:#f3f0e7; --ink:#121210; --mute:#5b5b55; --rule:#d6d5cc; --rule-ink:#121210;
+  --rubric:#a31515; --rubric-soft:#fbefec; --cite:#2a5db0; --ok:#2a6a38; --on-rubric:#ffffff; --sel:#f0d2cf;
+  --text:"Source Serif 4", Georgia, "Times New Roman", serif;
+  --mono:"JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --paper:#131311; --leaf:#1b1b18; --tint:#22211d; --ink:#ecebe5; --mute:#a9a8a0; --rule:#34332e; --rule-ink:#ecebe5;
+  --rubric:#ef8a7a; --rubric-soft:#2c1a17; --cite:#93b4f2; --ok:#7cc48c; --on-rubric:#160b09; --sel:#4a2a25; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --paper:#131311; --leaf:#1b1b18; --tint:#22211d; --ink:#ecebe5; --mute:#a9a8a0; --rule:#34332e; --rule-ink:#ecebe5;
+  --rubric:#ef8a7a; --rubric-soft:#2c1a17; --cite:#93b4f2; --ok:#7cc48c; --on-rubric:#160b09; --sel:#4a2a25; color-scheme:dark }
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 15px/1.45 var(--text);font-variant-numeric:tabular-nums;caret-color:var(--rubric);
+}
+::selection{background:var(--sel);color:var(--ink)}
+*{scrollbar-width:thin;scrollbar-color:var(--rule) transparent}
+:focus-visible{outline:2px solid var(--cite);outline-offset:2px}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--rubric);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.m{font-family:var(--mono);font-size:12.5px;letter-spacing:0}
+.mute{color:var(--mute)}
+.cite{color:var(--cite);font:600 12.5px var(--mono);text-decoration:none;white-space:nowrap}
+.cite:hover{text-decoration:underline}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+h1,h2,h3,h4{margin:0;text-wrap:balance;letter-spacing:-.01em}
+
+/* ---------- shell ---------- */
+.app{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;height:100%;min-height:640px}
+.top{display:flex;align-items:stretch;gap:24px;padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--rule-ink);min-height:54px}
+.brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:19px}
+.brand b{width:24px;height:24px;border:1.5px solid var(--ink);border-radius:3px;display:grid;place-items:center;font-size:15px;font-style:italic;color:var(--rubric)}
+.tabs{display:flex;gap:2px;overflow-x:auto;min-width:0}
+.tabs a{display:flex;align-items:center;gap:6px;padding:0 12px;color:var(--mute);text-decoration:none;font-size:15.5px;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tabs a .m{font-size:12px}
+.tabs a:hover{color:var(--ink)}
+.tabs a[aria-current="page"]{color:var(--ink);font-weight:600;border-color:var(--rubric)}
+.tools{margin-left:auto;display:flex;gap:10px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border:1px solid var(--ink);border-radius:4px;background:var(--paper);color:var(--ink);font:600 14px var(--text);white-space:nowrap;cursor:pointer;text-decoration:none}
+.btn:hover{background:var(--tint)}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.ink{background:var(--ink);color:var(--paper)}
+.btn.ink:hover{background:color-mix(in oklab,var(--ink) 85%,var(--rubric))}
+.btn.rubric{background:var(--rubric);border-color:var(--rubric);color:var(--on-rubric)}
+.btn.rubric:hover{background:color-mix(in oklab,var(--rubric) 88%,var(--ink))}
+.btn.quiet{border-color:var(--rule);color:var(--mute);font-weight:400}
+.btn.quiet:hover{color:var(--ink)}
+.kbd{font:500 12px var(--mono);border:1px solid var(--rule);border-radius:3px;padding:0 5px;color:var(--mute)}
+.count{background:var(--rubric);color:var(--on-rubric);border-radius:2px;font:600 12px var(--mono);padding:0 7px}
+.capture{display:flex}
+.capture input{height:34px;width:230px;border:1px solid var(--ink);border-right:0;border-radius:4px 0 0 4px;padding:0 10px;background:var(--leaf)}
+.capture input::placeholder,textarea::placeholder{color:var(--mute);opacity:1}
+.capture .btn{border-radius:0 4px 4px 0}
+
+.work{min-height:0;min-width:0;display:flex}
+.view{flex:1;min-width:0;min-height:0;display:flex}
+.view[hidden]{display:none!important}
+.sheet{flex:1;min-width:0;display:flex;flex-direction:column;padding:22px 24px 18px;overflow:auto}
+.head{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap;padding-bottom:16px}
+.head h1{font-size:36px;font-weight:700;line-height:1;letter-spacing:-.02em}
+.abs{font-style:italic;color:var(--mute);font-size:15.5px}
+.abs b{font-style:normal;font-weight:700;color:var(--ink);font-size:14px}
+.head .acts{margin-left:auto;display:flex;gap:8px;align-self:center;flex-wrap:wrap}
+.seg{display:inline-flex;gap:4px}
+.seg button{height:32px;padding:0 12px;border:1px solid var(--rule);border-radius:4px;background:var(--paper);font:600 13.5px var(--text);color:var(--mute);cursor:pointer}
+.seg button[aria-pressed="true"]{border-color:var(--ink);color:var(--ink);background:var(--tint)}
+
+.sh{display:flex;align-items:baseline;gap:7px;padding-bottom:7px;border-bottom:1px solid var(--rule-ink);font-size:16px;font-weight:600}
+.sh .no{color:var(--rubric);font:500 12.5px var(--mono)}
+.sh .n{margin-left:auto;font:400 12.5px var(--mono);color:var(--mute)}
+
+.tag{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--ink);border-radius:3px;padding:0 6px;font:500 12px/20px var(--mono);white-space:nowrap}
+.tag.must{background:var(--ink);color:var(--paper)}
+.tag.should{border-color:var(--rule);color:var(--mute)}
+.tag.could{border-color:var(--rule);border-style:dotted;color:var(--mute)}
+.tag.late{border-color:var(--rubric);color:var(--rubric)}
+.tag.blocked{border-style:dashed;color:var(--mute)}
+.tag.wait{border-color:var(--rubric);background:var(--rubric);color:var(--on-rubric)}
+.tag.sys{border-color:var(--rule);color:var(--mute)}
+.tag.yours{border-color:var(--rubric);color:var(--rubric)}
+
+/* ---------- board ---------- */
+.cols{flex:1;display:grid;grid-template-columns:repeat(5,minmax(190px,1fr));gap:16px;min-height:0;overflow-x:auto;align-items:stretch}
+.cols[hidden]{display:none}
+.col{display:flex;flex-direction:column;gap:12px;min-height:120px;min-width:0;padding-bottom:8px;border-radius:4px}
+.col.drop{background:var(--tint);outline:1px dashed var(--rubric);outline-offset:4px}
+.card{background:var(--leaf);border:1px solid var(--rule);border-radius:4px;padding:14px 14px 15px;display:grid;gap:10px;cursor:grab;box-shadow:0 1px 0 var(--rule)}
+.card:hover{border-color:color-mix(in oklab,var(--rule) 50%,var(--ink))}
+.card[aria-current="true"]{border:1.5px solid var(--rubric);background:var(--rubric-soft)}
+.card.dragging{opacity:.4}
+.card .id{color:var(--rubric)}
+.card p{margin:0;font-size:17px;line-height:1.28;font-weight:600;text-wrap:balance}
+.meta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13.5px;color:var(--mute)}
+.empty{border:1px dashed var(--rule);border-radius:4px;padding:14px 12px;color:var(--mute);font-style:italic;font-size:14px}
+.list{width:100%;border-collapse:collapse;font-size:15px}
+.list caption{text-align:left;font-size:14px;padding-bottom:8px}
+.list th{text-align:left;font:600 13px var(--text);color:var(--mute);border-bottom:1px solid var(--rule-ink);padding:8px 10px 8px 0}
+.list th button{all:unset;cursor:pointer}
+.list th button:focus-visible{outline:2px solid var(--cite)}
+.list td{border-bottom:1px solid var(--rule);padding:10px 10px 10px 0;vertical-align:top}
+
+/* composer with @ and / */
+.composer{position:relative;margin-top:14px;border:1px solid var(--ink);border-radius:5px;background:var(--leaf);padding:10px 12px;display:grid;gap:9px}
+.input{min-height:26px;font-size:16.5px;outline:none;white-space:pre-wrap;word-break:break-word}
+.input:empty::before{content:attr(data-ph);color:var(--mute);font-style:italic}
+.tok{font-weight:600;border-radius:3px;padding:0 2px}
+.tok.agent{color:var(--rubric)}
+.tok.skill{color:var(--cite)}
+.crow{display:flex;gap:7px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.crow em{margin-left:auto}
+.picker{position:absolute;left:12px;bottom:calc(100% + 6px);width:min(420px,calc(100% - 24px));background:var(--leaf);border:1.5px solid var(--ink);border-radius:2px;box-shadow:0 1px 0 var(--rule);z-index:30;padding:6px 0}
+.picker h4{font:italic 600 12.5px var(--text);color:var(--mute);padding:6px 12px 4px}
+.picker ul{list-style:none;margin:0;padding:0;max-height:280px;overflow:auto}
+.picker li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:7px 12px;cursor:pointer}
+.picker li small{grid-column:1 / 3;color:var(--mute);font-size:13px}
+.picker li[aria-selected="true"]{background:var(--tint)}
+.picker .nm{font-weight:600}
+.picker .k{font:500 12px var(--mono);color:var(--mute)}
+.picker .none{padding:8px 12px;color:var(--mute);font-style:italic}
+
+/* ---------- right column ---------- */
+aside.notes{width:380px;flex:none;border-left:1px solid var(--rule-ink);padding:20px 24px 16px;display:flex;flex-direction:column;gap:14px;overflow:auto;background:var(--paper)}
+aside.notes h2{font-size:20px;font-weight:700;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 8px}
+.nw{white-space:nowrap}
+aside.notes h2 small{font:400 12.5px var(--mono);color:var(--mute)}
+.alg{border-top:1px solid var(--rule-ink);border-bottom:1px solid var(--rule-ink);padding:6px 0}
+.alg .cap{font-size:14px;padding:4px 0 6px;border-bottom:1px solid var(--rule)}
+.alg .cap b{font-weight:700}
+.step{display:grid;grid-template-columns:22px 20px minmax(0,1fr) auto;gap:8px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--rule);font-size:14px}
+.step:last-child{border-bottom:0}
+.step .ln{font:400 12px var(--mono);color:var(--mute);text-align:right}
+.step .r{font:400 12.5px var(--mono);color:var(--mute)}
+.ok{color:var(--ok)} .wt{color:var(--rubric)}
+.step .r.wt{color:var(--rubric)}
+.diff{border-radius:4px;background:var(--tint);padding:12px 14px;display:grid;gap:5px;font:500 13px var(--mono)}
+.diff .rm{color:var(--mute);text-decoration:line-through}
+.prop{border:1.5px solid var(--ink);border-radius:2px;padding:14px 16px;background:var(--leaf)}
+.prop p{margin:0 0 12px;font-style:italic;font-size:16.5px;line-height:1.45}
+.prop p b{font-style:normal;font-weight:700;font-variant:small-caps;letter-spacing:.02em}
+.prop .row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.prop .row .gap{flex:1;min-width:8px}
+.prop.done p{color:var(--mute)}
+.refs{margin-top:auto;border-top:1px solid var(--rule-ink);padding-top:12px;font-size:14px;line-height:1.4}
+.refs h3{font-size:14px;font-weight:700;margin-bottom:6px}
+.refs div{display:flex;gap:8px;margin-bottom:6px}
+.refs .cite{min-width:26px;flex:none}
+.hint{font-size:13.5px;color:var(--mute);font-style:italic;margin:0}
+.swipe{display:none;font-size:13.5px;color:var(--mute);font-style:italic;margin:0 0 8px}
+.strip{display:none;align-items:center;gap:8px 12px;flex-wrap:wrap;border:1.5px solid var(--ink);border-radius:2px;background:var(--leaf);padding:10px 12px;margin-bottom:14px;font-size:15px}
+.strip b{font-variant:small-caps;letter-spacing:.02em}
+.strip .acts{display:flex;gap:8px;margin-left:auto}
+
+/* ---------- library ---------- */
+.lib{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:28px;min-height:0;flex:1}
+.papers{display:grid;gap:0;align-content:start}
+.paper{all:unset;display:grid;gap:4px;padding:13px 4px 13px 0;border-bottom:1px solid var(--rule);cursor:pointer}
+.paper:focus-visible{outline:2px solid var(--cite);outline-offset:2px}
+.paper .ttl{font-size:17px;font-weight:600;line-height:1.3}
+.paper .by{font-size:13.5px;color:var(--mute)}
+.paper[aria-current="true"] .ttl{color:var(--rubric)}
+.paper:hover .ttl{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.review{border:1px solid var(--ink);border-radius:4px;background:var(--leaf);margin-bottom:22px}
+.review .sh{padding:10px 14px;border-bottom:1px solid var(--rule)}
+.rv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:11px 14px;border-bottom:1px solid var(--rule)}
+.rv:last-child{border-bottom:0}
+.rv .what{font-size:15px}
+.rv .sub{grid-column:1;font-size:13.5px;color:var(--mute)}
+.rv .acts{grid-row:1 / span 2;grid-column:2;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.taint{color:var(--rubric);font-style:italic}
+.reader{overflow:auto;padding-right:6px}
+.reader article{max-width:66ch;display:grid;gap:14px}
+.reader h2{font-size:27px;line-height:1.2;font-weight:700}
+.reader .byline{font-size:14px;color:var(--mute);font-style:italic}
+.reader .abstract{border-top:1px solid var(--rule-ink);border-bottom:1px solid var(--rule-ink);padding:12px 0;font-size:16px;line-height:1.55}
+.reader .abstract b{font-weight:700}
+.reader h3{font-size:18px;font-weight:700;margin-top:4px}
+.reader h3 .no{color:var(--rubric);font:500 13px var(--mono);margin-right:6px}
+.reader p,.reader li{font-size:16px;line-height:1.6;margin:0;text-wrap:pretty}
+.reader ol{margin:0;padding-left:22px;display:grid;gap:6px}
+.reader blockquote{margin:0;padding:4px 0 4px 16px;border-left:2px solid var(--rule-ink);font-style:italic;font-size:16px}
+.checks{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.checks li{display:flex;gap:9px;align-items:baseline}
+input[type="checkbox"]{accent-color:var(--rubric);width:16px;height:16px;margin:0;transform:translateY(2px)}
+
+/* ---------- chat ---------- */
+.thread{flex:1;min-width:0;display:flex;flex-direction:column;padding:22px 24px 18px}
+.msgs{flex:1;overflow:auto;display:grid;gap:20px;align-content:start;padding-right:6px}
+.q{justify-self:end;max-width:560px;border:1px solid var(--rule);border-radius:4px;background:var(--leaf);padding:10px 14px;font-size:16px}
+.a{max-width:68ch;display:grid;gap:10px}
+.a .who{font-size:13.5px;color:var(--mute)}
+.a .who b{color:var(--rubric);font-weight:600}
+.a p{margin:0;font-size:16.5px;line-height:1.6}
+.typing::after{content:"";display:inline-block;width:2px;height:1em;background:var(--rubric);vertical-align:-2px;margin-left:3px;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+
+/* ---------- agents ---------- */
+.ttabs{display:flex;gap:2px;border-bottom:1px solid var(--rule);margin-bottom:16px}
+.ttabs button{all:unset;padding:9px 12px;font-size:15px;color:var(--mute);border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer}
+.ttabs button:hover{color:var(--ink)}
+.ttabs button[aria-selected="true"]{color:var(--ink);font-weight:600;border-color:var(--rubric)}
+.ttabs button:focus-visible{outline:2px solid var(--cite)}
+.tw{overflow-x:auto}
+table.t{width:100%;border-collapse:collapse;font-size:15px;margin-bottom:22px;min-width:760px}
+table.t caption{text-align:left;font-size:14px;padding-bottom:8px}
+table.t caption b{font-weight:700}
+table.t th{text-align:left;font:600 13px var(--text);color:var(--mute);border-top:1.5px solid var(--rule-ink);border-bottom:1px solid var(--rule-ink);padding:8px 12px 8px 0}
+table.t td{border-bottom:1px solid var(--rule);padding:10px 12px 10px 0;vertical-align:top}
+table.t tr:last-child td{border-bottom:1.5px solid var(--rule-ink)}
+table.t .nm{font-weight:600}
+.switch{position:relative;width:38px;height:22px;border-radius:3px;background:var(--rule);border:0;cursor:pointer}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:2px;background:var(--paper);transition:transform .18s cubic-bezier(.2,.8,.2,1)}
+.switch[aria-checked="true"]{background:var(--rubric)}
+.switch[aria-checked="true"]::after{transform:translateX(16px)}
+.builder form{display:grid;gap:13px}
+.field{display:grid;gap:5px}
+.field label,.field legend{font-size:14px;font-weight:600}
+.field small{font-size:13px;color:var(--mute)}
+.field input[type="text"],.field textarea,.field select{border:1px solid var(--ink);border-radius:4px;padding:7px 9px;background:var(--leaf)}
+.field textarea{font:13px/1.55 var(--mono);min-height:140px;resize:vertical}
+fieldset.field{border:1px solid var(--rule);border-radius:4px;padding:10px 12px;margin:0}
+.grants{display:grid;gap:5px}
+.grants label{display:flex;gap:8px;align-items:center;font:500 13px var(--mono)}
+
+.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:9px 14px;border-radius:4px;font-size:14.5px;z-index:40}
+.foot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:8px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));font-size:13px;color:var(--mute);border-top:1px solid var(--rule)}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media (max-width:1520px){ aside.notes{width:350px} .capture input{width:180px} }
+@media (max-width:1360px){ .search .lbl{display:none} }
+@media (max-width:1240px){ aside.notes{width:320px} .capture input{width:150px} }
+@media (max-width:980px){
+  .app{height:auto}
+  .top{flex-wrap:wrap;gap:8px 16px;padding-block:8px}
+  .tools{margin-left:0;flex-wrap:wrap;width:100%}
+  .capture{flex:1 1 100%;order:3;min-width:0}.capture input{width:100%;min-width:0}
+  .strip:not([hidden]){display:flex}
+  .search .lbl{display:none}
+  .view{flex-direction:column}
+  .sheet,.thread{padding:18px 16px}
+  aside.notes{width:auto;border-left:0;border-top:1px solid var(--rule-ink);padding:18px 16px}
+  .lib{grid-template-columns:minmax(0,1fr)}
+  .cols{grid-template-columns:repeat(5,minmax(230px,78vw));scroll-snap-type:x proximity}
+  .col{scroll-snap-align:start}
+  .swipe{display:block}
+  .head h1{font-size:30px}
+  .rv{grid-template-columns:minmax(0,1fr)}
+  .rv .acts{grid-row:auto;grid-column:1;justify-content:flex-start}
+}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="bot" viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11" rx="2.5"/><path d="M12 8V4.5M9 13v1.5M15 13v1.5"/></symbol>
+  <symbol id="ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol>
+  <symbol id="send" viewBox="0 0 24 24"><path d="M4 12 20 5l-5 15-3-6z"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+</svg>
+
+<div class="app">
+  <header class="top">
+    <div class="brand"><b>S</b>Studiolo</div>
+    <nav class="tabs" aria-label="Sections">
+      <a href="#library" data-v="library"><span class="m">§1</span>Library</a>
+      <a href="#board" data-v="board"><span class="m">§2</span>Board</a>
+      <a href="#chat" data-v="chat"><span class="m">§3</span>Chat</a>
+      <a href="#agents" data-v="agents"><span class="m">§4</span>Agents</a>
+    </nav>
+    <div class="tools">
+      <button class="btn quiet search" type="button" id="searchBtn" aria-label="Search notes, tasks and runs (Ctrl K)"><svg class="i"><use href="#search"/></svg><span class="lbl">Search notes, tasks, runs</span> <span class="kbd">Ctrl K</span></button>
+      <form class="capture" id="capForm"><label class="sr" for="cap">Link to capture</label><input id="cap" type="url" placeholder="Paste a link to capture" autocomplete="off"><button class="btn" type="submit"><svg class="i"><use href="#link"/></svg>Capture</button></form>
+      <a class="btn ink" href="#library">Review <span class="count">3</span></a>
+    </div>
+  </header>
+
+  <main class="work">
+    <section class="view" id="v-board" aria-label="Board">
+      <div class="sheet">
+        <div class="head"><h1>§2 Board</h1><span class="abs" id="abstract"></span>
+          <p class="hint" style="flex-basis:100%;order:3;margin-top:-6px">Drag a card, or select it and press <span class="kbd">Alt</span> + <span class="kbd">←</span> <span class="kbd">→</span>.</p>
+          <div class="acts"><div class="seg" role="group" aria-label="Layout"><button type="button" aria-pressed="true" data-lay="cols">Columns</button><button type="button" aria-pressed="false" data-lay="list">List</button></div>
+          <button class="btn" type="button" id="newTask"><svg class="i"><use href="#plus"/></svg>New task</button></div></div>
+        <div class="strip" id="strip"><span><b>Proposition 1 (pending).</b> <i>Board Keeper proposes moving T-0117 to Doing.</i></span><span class="acts"><button class="btn rubric" type="button" data-approve>Approve move</button><button class="btn" type="button" data-deny>Deny</button></span></div>
+        <p class="swipe">Swipe sideways for sections 2.2 to 2.5 →</p>
+        <div class="cols" id="cols"></div>
+        <div id="listWrap" class="tw" hidden><table class="list" id="listT"></table></div>
+        <div class="composer" data-composer>
+          <div class="input" contenteditable="true" role="textbox" aria-label="Ask an agent; type @ for agents, / for skills" data-ph="Ask anything. Type @ for an agent, / for a skill"><span class="tok agent" contenteditable="false">@Librarian</span> <span class="tok skill" contenteditable="false">/weekly-digest</span> what did I finish this week?</div>
+          <div class="crow"><span class="kbd">@</span> agent <span class="kbd">/</span> skill <em>Agents read freely. Writes wait for your approval.</em><button class="btn ink" type="button" data-send><svg class="i"><use href="#send"/></svg>Send</button></div>
+        </div>
+      </div>
+      <aside class="notes" aria-label="Run and references" id="boardAside"></aside>
+    </section>
+
+    <section class="view" id="v-library" aria-label="Library" hidden>
+      <div class="sheet">
+        <div class="head"><h1>§1 Library</h1><span class="abs"><b>Abstract.</b> 62 notes in 5 collections · 3 waiting for review</span></div>
+        <div class="lib">
+          <div>
+            <section class="review" aria-label="Review inbox">
+              <div class="sh"><span class="no">1.0</span>Under review<span class="n">3</span></div>
+              <div class="rv"><div class="what"><span class="m" style="color:var(--rubric)">C-0019</span> Draft: <b>Streamable HTTP transport in MCP</b></div>
+                <div class="sub">Distilled from a web page by Distiller. <span class="taint">It came from the web, so any write it suggests will ask you.</span></div>
+                <div class="acts"><button class="btn quiet" type="button" data-say="The draft opens in the editor; your changes are saved as a new version.">Edit</button><button class="btn ink" type="button" data-accept>Accept note</button></div></div>
+              <div class="rv"><div class="what"><span class="m" style="color:var(--rubric)">C-0020</span> Capture failed: arxiv.org/abs/2412.0xxxx</div>
+                <div class="sub">The page did not answer within 20 s. Retry, or paste the text yourself.</div>
+                <div class="acts"><button class="btn quiet" type="button" data-say="Paste the page text; Distiller drafts from it the same way.">Paste text</button><button class="btn" type="button" data-say="Retrying the fetch for C-0020.">Retry</button></div></div>
+              <div class="rv" id="rvProp"><div class="what"><span class="m" style="color:var(--rubric)">R-0311</span> Board Keeper wants to move T-0117 to Doing</div>
+                <div class="sub">Proposition 1, pending your decision.</div>
+                <div class="acts"><a class="btn" href="#board">Open on Board</a></div></div>
+            </section>
+            <div class="sh"><span class="no">1.1</span>Retrieval<span class="n">22</span></div>
+            <div class="papers" id="papers"></div>
+          </div>
+          <div class="reader" id="reader"></div>
+        </div>
+      </div>
+      <aside class="notes" aria-label="Cited by and references" id="libAside"></aside>
+    </section>
+
+    <section class="view" id="v-chat" aria-label="Chat" hidden>
+      <div class="thread">
+        <div class="head"><h1>§3 Chat</h1><span class="abs"><b>Thread.</b> Embedding versioning, and is there a task?</span></div>
+        <p class="sr" id="announce" aria-live="polite"></p>
+        <div class="msgs" id="msgs">
+          <div class="q">What did I learn about embedding model versioning, and is there a task for it already?</div>
+          <div class="a"><div class="who"><b>@Librarian</b> · fast profile · run <span class="m">R-0312</span></div>
+            <p>You saved two notes on it. Vectors from different embedding models can't be compared, and mixing them gives no error, only worse recall <a class="cite" href="#library" data-note="N-0042">[1]</a>. Your fix was to store the model id, dimension and normalisation on every chunk from the first migration, and to re-embed in the background when the model changes <a class="cite" href="#library" data-note="N-0051">[2]</a>.</p>
+            <p>There is a task, <a class="m" href="#board">T-0117</a> Pin embedding model id in chunk schema <a class="cite" href="#board">[3]</a>. It is in To do, marked must, due Thu 3 Dec. Board Keeper has proposed moving it to Doing and is waiting for you.</p></div>
+        </div>
+        <div class="composer" data-composer>
+          <div class="input" contenteditable="true" role="textbox" aria-label="Message; type @ for agents, / for skills" data-ph="Ask anything. Type @ for an agent, / for a skill"></div>
+          <div class="crow"><span class="kbd">@</span> agent <span class="kbd">/</span> skill <em>Answers stream in as they are written.</em><button class="btn ink" type="button" data-send><svg class="i"><use href="#send"/></svg>Send</button></div>
+        </div>
+      </div>
+      <aside class="notes" aria-label="Run trace and references">
+        <h2><span class="nw">Run R-0312</span> <small>1.9 s · 4 steps · 0 writes</small></h2>
+        <div class="alg"><div class="cap"><b>Algorithm 1.</b> Librarian answers from the library</div>
+          <div class="step"><span class="ln">1</span><svg class="i ok"><use href="#check"/></svg><span><span class="m">library.search</span> <span class="r">read</span><br><span class="mute" style="font-size:13px">"embedding model versioning" → 6 hits</span></span><span class="r">142 ms</span></div>
+          <div class="step"><span class="ln">2</span><svg class="i ok"><use href="#check"/></svg><span><span class="m">library.get_note</span> <span class="r">read</span><br><span class="mute" style="font-size:13px">N-0042, N-0051</span></span><span class="r">38 ms</span></div>
+          <div class="step"><span class="ln">3</span><svg class="i ok"><use href="#check"/></svg><span><span class="m">board.find_tasks</span> <span class="r">read</span><br><span class="mute" style="font-size:13px">linked to N-0042 → T-0117</span></span><span class="r">21 ms</span></div>
+          <div class="step"><span class="ln">4</span><svg class="i ok"><use href="#check"/></svg><span><span class="m">answer</span> <span class="r">stream</span><br><span class="mute" style="font-size:13px">first words after 0.4 s</span></span><span class="r">1.7 s</span></div>
+        </div>
+        <div class="refs"><h3>References</h3>
+          <div><span class="cite">[1]</span><span><a class="m" href="#library" data-note="N-0042">N-0042</a> Embedding vectors from different models are not comparable</span></div>
+          <div><span class="cite">[2]</span><span><a class="m" href="#library" data-note="N-0051">N-0051</a> Re-embed in the background when the model changes</span></div>
+          <div><span class="cite">[3]</span><span><a class="m" href="#board">T-0117</a> Pin embedding model id in chunk schema</span></div></div>
+      </aside>
+    </section>
+
+    <section class="view" id="v-agents" aria-label="Agents, skills and automations" hidden>
+      <div class="sheet">
+        <div class="head"><h1>§4 Agents</h1><span class="abs"><b>Abstract.</b> 5 agents · 5 skills · 3 automations. Yours first, then System.</span>
+          <div class="acts"><button class="btn" type="button" data-build="skill"><svg class="i"><use href="#plus"/></svg>New skill</button><button class="btn ink" type="button" data-build="agent"><svg class="i"><use href="#plus"/></svg>New agent</button></div></div>
+        <div class="ttabs" role="tablist" aria-label="Agent tools">
+          <button role="tab" id="t-ag" aria-selected="true" aria-controls="p-ag">Agents</button>
+          <button role="tab" id="t-sk" aria-selected="false" aria-controls="p-sk" tabindex="-1">Skills</button>
+          <button role="tab" id="t-au" aria-selected="false" aria-controls="p-au" tabindex="-1">Automations</button>
+        </div>
+        <div role="tabpanel" id="p-ag" aria-labelledby="t-ag" class="tw">
+          <table class="t"><caption><b>Table 1.</b> Agents. Call any of them with <span class="m">@name</span>.</caption>
+            <thead><tr><th>Agent</th><th>Kind</th><th>What it does</th><th>Profile</th><th>May call</th><th>Last run</th><th></th></tr></thead>
+            <tbody>
+              <tr><td class="nm">@Paper Scout</td><td><span class="tag yours">Yours</span></td><td>Each weekday at 07:30, checks arXiv for agent-eval and tracking papers and drafts the ones worth reading.</td><td class="m">fast</td><td class="m">capture.submit, library.draft</td><td class="m">Wed 2 Dec · 3 drafts</td><td><button class="btn quiet" type="button" data-build="agent" data-from="Paper Scout">Edit</button></td></tr>
+              <tr><td class="nm">@Librarian</td><td><span class="tag sys">System</span></td><td>Answers from your notes and board, always with citations.</td><td class="m">fast</td><td class="m">3 read actions</td><td class="m">R-0312 · 14:06</td><td><button class="btn quiet" type="button" data-build="agent" data-from="Librarian">Duplicate</button></td></tr>
+              <tr><td class="nm">@Board Keeper</td><td><span class="tag sys">System</span></td><td>Proposes moves and checklists. Every move waits for you.</td><td class="m">fast</td><td class="m">3 actions · 1 write</td><td class="m wt">R-0311 · waiting</td><td><button class="btn quiet" type="button" data-build="agent" data-from="Board Keeper">Duplicate</button></td></tr>
+              <tr><td class="nm">@Distiller</td><td><span class="tag sys">System</span></td><td>Turns one captured page into a draft note, and never writes anything else.</td><td class="m">deep</td><td class="m">library.draft</td><td class="m">C-0019 · 14:01</td><td><button class="btn quiet" type="button" data-build="agent" data-from="Distiller">Duplicate</button></td></tr>
+              <tr><td class="nm">@Digest Clerk</td><td><span class="tag sys">System</span></td><td>Writes the Sunday digest from the week's accepted notes and finished tasks.</td><td class="m">deep</td><td class="m">3 actions · 1 write</td><td class="m">Sun 29 Nov · ok</td><td><button class="btn quiet" type="button" data-build="agent" data-from="Digest Clerk">Duplicate</button></td></tr>
+            </tbody></table>
+        </div>
+        <div role="tabpanel" id="p-sk" aria-labelledby="t-sk" class="tw" hidden>
+          <table class="t"><caption><b>Table 2.</b> Skills. Run any of them with <span class="m">/name</span>.</caption>
+            <thead><tr><th>Skill</th><th>Kind</th><th>When to use</th><th>Allowed actions</th><th>File</th></tr></thead>
+            <tbody>
+              <tr><td class="nm">/arxiv-digest</td><td><span class="tag yours">Yours</span></td><td>New arXiv listings for my topics</td><td class="m">capture.submit, library.draft</td><td class="m">vault/.studiolo/skills/arxiv-digest/SKILL.md</td></tr>
+              <tr><td class="nm">/distill</td><td><span class="tag sys">System</span></td><td>A captured page needs a draft note</td><td class="m">library.draft</td><td class="m">system/skills/distill/SKILL.md</td></tr>
+              <tr><td class="nm">/weekly-digest</td><td><span class="tag sys">System</span></td><td>Summarise the week's notes and finished tasks</td><td class="m">library.search, board.find_tasks, library.add_note</td><td class="m">system/skills/weekly-digest/SKILL.md</td></tr>
+              <tr><td class="nm">/spaced-review</td><td><span class="tag sys">System</span></td><td>Quiz me on notes that are due</td><td class="m">library.search, review.schedule</td><td class="m">system/skills/spaced-review/SKILL.md</td></tr>
+              <tr><td class="nm">/new-skill</td><td><span class="tag sys">System</span></td><td>Draft a new SKILL.md from one sentence</td><td class="m">skills.draft</td><td class="m">system/skills/skill-writer/SKILL.md</td></tr>
+            </tbody></table>
+        </div>
+        <div role="tabpanel" id="p-au" aria-labelledby="t-au" class="tw" hidden>
+          <table class="t"><caption><b>Table 3.</b> Automations. They run while Studiolo is open; a missed schedule runs once on start.</caption>
+            <thead><tr><th>On</th><th>Automation</th><th>Trigger</th><th>Next run</th><th>Last run</th></tr></thead>
+            <tbody>
+              <tr><td><button class="switch" role="switch" aria-checked="true" aria-label="Weekly digest"></button></td><td class="nm">Weekly digest <span class="mute">· @Digest Clerk /weekly-digest</span></td><td>Sundays 20:00</td><td class="m">Sun 6 Dec 20:00</td><td class="m ok">29 Nov · ok</td></tr>
+              <tr><td><button class="switch" role="switch" aria-checked="true" aria-label="Morning review"></button></td><td class="nm">Morning review <span class="mute">· @Librarian /spaced-review</span></td><td>Daily 08:00</td><td class="m">Thu 3 Dec 08:00</td><td class="m ok">today · ok</td></tr>
+              <tr><td><button class="switch" role="switch" aria-checked="false" aria-label="Suggest tasks from accepted notes"></button></td><td class="nm">Suggest tasks <span class="mute">· @Board Keeper on note.accepted</span></td><td>App event</td><td class="m mute">off</td><td class="m wt">failed · model offline</td></tr>
+            </tbody></table>
+        </div>
+      </div>
+      <aside class="notes builder" id="builder" aria-label="Builder">
+        <h2>Appendix A <small>how to extend</small></h2>
+        <p style="margin:0;font-size:15.5px;line-height:1.55">Make your own agent or skill without code. <b>Yours</b> live in your vault and can be edited freely. <b>System</b> ones update with the app; duplicate one to change it.</p>
+        <p class="hint">Every agent and skill can only call the actions you grant it. Writes stop for your approval, and writes that follow web content always ask.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ink" type="button" data-build="agent">New agent</button><button class="btn" type="button" data-build="skill">New skill</button></div>
+      </aside>
+    </section>
+  </main>
+  <footer class="foot"><span>Studiolo · app concept · all notes, tasks and runs are sample data</span><span>Phu Nguyen — HCMC, VN</span></footer>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  function toast(t){ const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => el.hidden = true, 2400); }
+
+  /* sample data */
+  const COLS = [["inbox","Inbox"],["todo","To do"],["doing","Doing"],["review","Review"],["done","Done"]];
+  const tasks = [
+    {id:"T-0121", t:"Read the MCP authorization spec", col:"inbox", p:"should", due:"Fri 4 Dec"},
+    {id:"T-0117", t:"Pin embedding model id in chunk schema", col:"todo", p:"must", due:"Thu 3 Dec", cite:1, note:"N-0042", who:"Board Keeper", wait:true},
+    {id:"T-0118", t:"Write ADR-04: one write service for the vault", col:"todo", p:"must", due:"Wed 2 Dec", cite:2},
+    {id:"T-0119", t:"Benchmark sqlite-vec at 10k notes", col:"todo", p:"should", cite:3},
+    {id:"T-0114", t:"Scaffold monorepo and CI gates", col:"doing", p:"must", late:"Tue 1 Dec"},
+    {id:"T-0115", t:"Chunking rules for Vietnamese notes (dấu, tách từ)", col:"doing", p:"should", blocked:"waiting on tokenizer"},
+    {id:"T-0112", t:"Review Distill prompt against 5 saved pages", col:"review", p:"could"}
+  ];
+  const AGENTS = [
+    {n:"Paper Scout", kind:"Yours", d:"Drafts notes from new arXiv papers", prof:"fast"},
+    {n:"Librarian", kind:"System", d:"Answers from your notes, with citations", prof:"fast"},
+    {n:"Board Keeper", kind:"System", d:"Proposes task moves; every move waits for you", prof:"fast"},
+    {n:"Distiller", kind:"System", d:"Turns a captured page into a draft note", prof:"deep"},
+    {n:"Digest Clerk", kind:"System", d:"Writes the Sunday digest", prof:"deep"},
+    {n:"new-agent", kind:"Action", d:"Open the agent builder", prof:""}
+  ];
+  const SKILLS = [
+    {n:"arxiv-digest", kind:"Yours", d:"New arXiv listings for my topics"},
+    {n:"weekly-digest", kind:"System", d:"Summarise the week's notes and finished tasks"},
+    {n:"distill", kind:"System", d:"A captured page needs a draft note"},
+    {n:"spaced-review", kind:"System", d:"Quiz me on notes that are due"},
+    {n:"triage-inbox", kind:"System", d:"Sort the inbox by must, should, could"},
+    {n:"new-skill", kind:"Action", d:"Draft a new SKILL.md from one sentence"}
+  ];
+  const REF = {1:"N-0042", 2:"N-0044", 3:"N-0047"};
+  let sel = "T-0117", decided = null, accepted = false;
+  const idx = id => COLS.findIndex(c => c[0] === id);
+
+  /* board */
+  function tags(t){
+    let h = `<span class="tag ${t.p}">${t.p}</span>`;
+    if (t.late) h += `<span class="tag late"><svg class="i" style="width:12px;height:12px"><use href="#clock"/></svg>overdue ${t.late}</span>`;
+    if (t.blocked) h += `<span class="tag blocked"><svg class="i" style="width:12px;height:12px"><use href="#ban"/></svg>blocked</span>`;
+    return h;
+  }
+  function renderBoard(){
+    const late = tasks.filter(t => t.late).length, wait = tasks.filter(t => t.wait).length;
+    $("#abstract").innerHTML = `<b>Abstract.</b> ${tasks.length} tasks · ${late} overdue · ${wait ? wait + " awaiting your approval" : "nothing waiting for you"}`;
+    const cols = $("#cols"); cols.innerHTML = "";
+    COLS.forEach(([id, label], i) => {
+      const list = tasks.filter(t => t.col === id);
+      const col = document.createElement("section"); col.className = "col"; col.dataset.col = id; col.setAttribute("aria-label", label);
+      col.innerHTML = `<div class="sh"><span class="no">2.${i+1}</span>${label}<span class="n">${list.length}</span></div>`;
+      if (!list.length) col.insertAdjacentHTML("beforeend", `<div class="empty">Nothing ${id === "done" ? "closed" : "here"} yet. Ask <a href="#chat">@Librarian</a> for the week so far.</div>`);
+      list.forEach(t => {
+        const c = document.createElement("article"); c.className = "card"; c.tabIndex = 0; c.draggable = true; c.dataset.id = t.id;
+        c.setAttribute("aria-current", t.id === sel); c.setAttribute("aria-label", `${t.id} ${t.t}, ${label}, ${t.p}`);
+        c.innerHTML = `<div class="id m">${t.id}</div><p>${esc(t.t)}</p>
+          <div class="meta">${tags(t)}${t.due ? `<span>${t.due}</span>` : ""}${t.cite ? `<span>cites <a class="cite" href="#library" data-note="${REF[t.cite]}">[${t.cite}]</a></span>` : ""}</div>
+          ${t.note || t.who ? `<div class="meta">${t.note ? `<a class="m" href="#library" data-note="${t.note}">${t.note}</a>` : ""}${t.who ? `<span style="display:inline-flex;gap:4px;align-items:center"><svg class="i" style="width:14px;height:14px"><use href="#bot"/></svg>${t.who}</span>` : ""}</div>` : ""}
+          ${t.wait ? `<div class="meta"><span class="tag wait"><svg class="i" style="width:12px;height:12px"><use href="#pause"/></svg>awaiting approval</span></div>` : ""}`;
+        col.appendChild(c);
+      });
+      cols.appendChild(col);
+    });
+    $("#strip").hidden = !tasks.some(t => t.wait);
+    renderList(); renderAside(); syncReview();
+  }
+  function syncReview(){
+    const n = (accepted ? 0 : 1) + 1 + (decided ? 0 : 1);
+    document.querySelectorAll(".count").forEach(c => c.textContent = n);
+    const r = $("#rvProp"); if (r && decided) { r.querySelector(".sub").textContent = "Proposition 1, " + decided + "."; }
+  }
+  function renderList(){
+    $("#listT").innerHTML = `<caption><b>Table 1.</b> All tasks, sorted by section.</caption><thead><tr><th><button type="button">ID</button></th><th><button type="button">Task</button></th><th><button type="button">Section</button></th><th><button type="button">Priority</button></th><th><button type="button">Due</button></th><th>Cites</th></tr></thead><tbody>` +
+      tasks.map(t => `<tr><td class="m" style="color:var(--rubric)">${t.id}</td><td><b>${esc(t.t)}</b></td><td>2.${idx(t.col)+1} ${COLS[idx(t.col)][1]}</td><td>${tags(t)}</td><td>${t.due || t.late || "—"}</td><td>${t.cite ? `<span class="cite">[${t.cite}]</span>` : "—"}</td></tr>`).join("") + `</tbody>`;
+  }
+  function renderAside(){
+    const t = tasks.find(x => x.id === sel) || tasks[0];
+    let run;
+    if (t.id === "T-0117") {
+      const after = decided === "approved" ? `<p class="hint">Approved. T-0117 moved to Doing; logged in run r-2291.</p>` : decided === "denied" ? `<p class="hint">Denied. Board Keeper's run stopped; T-0117 stays in To do.</p>` : decided === "superseded" ? `<p class="hint">Superseded. You moved T-0117 yourself, so Board Keeper's proposal was withdrawn.</p>` : "";
+      run = `<div class="alg"><div class="cap"><b>Algorithm 2.</b> Board Keeper, run <span class="m">r-2291</span></div>
+        <div class="step"><span class="ln">1</span><svg class="i ok"><use href="#check"/></svg><span><span class="m">library.get_note</span> <span class="r">read</span></span><span class="r">41 ms</span></div>
+        <div class="step"><span class="ln">2</span><svg class="i ${decided ? "ok" : "wt"}"><use href="#${decided ? "check" : "clock"}"/></svg><span><span class="m">board.move_task</span> <span class="r">write</span></span><span class="r ${decided ? "" : "wt"}">${decided || "waiting"}</span></div></div>
+        <div class="diff"><span style="font-family:var(--text);color:var(--mute)">T-0117 · section</span><span class="rm">− 2.2 To do</span><span>+ 2.3 Doing</span></div>
+        <div class="prop ${decided ? "done" : ""}"><p><b>Proposition 1 (${decided || "pending"}).</b> Board Keeper proposes moving T-0117 to Doing, since note <span class="cite">[1]</span> settles the open schema question.</p>
+          ${decided ? after : `<div class="row"><button class="btn rubric" type="button" data-approve><svg class="i"><use href="#check"/></svg>Approve move</button><span class="gap"></span><button class="btn" type="button" data-deny><svg class="i"><use href="#x"/></svg>Deny</button></div><p class="hint" style="margin-top:10px">Nothing changes until you decide.</p>`}</div>`;
+    } else {
+      run = `<p class="hint">No agent run on this task. Ask <a href="#chat">@Board Keeper</a> to plan it.</p>`;
+    }
+    $("#boardAside").innerHTML = `<h2>${t.id} <small>${COLS[idx(t.col)][1]}</small></h2>
+      <p style="margin:-8px 0 0;font-size:17px;font-weight:600;line-height:1.3">${esc(t.t)}</p>
+      ${run}
+      <div class="refs"><h3>References</h3>
+        <div><span class="cite">[1]</span><span><a class="m" href="#library" data-note="N-0042">N-0042</a> Embedding vectors from different models are not comparable</span></div>
+        <div><span class="cite">[2]</span><span><a class="m" href="#library" data-note="N-0044">N-0044</a> Atomic writes: temp file, then rename</span></div>
+        <div><span class="cite">[3]</span><span><a class="m" href="#library" data-note="N-0047">N-0047</a> sqlite-vec: brute force is fine below 100k vectors</span></div></div>`;
+  }
+  function place(id, colId){
+    const t = tasks.find(x => x.id === id); if (!t || t.col === colId) return;
+    t.col = colId; if (t.wait) { t.wait = false; decided = "superseded"; }
+    sel = id; renderBoard(); toast(`${id} moved to ${COLS[idx(colId)][1]}`);
+    document.querySelector(`.card[data-id="${id}"]`)?.focus();
+  }
+  const cols = $("#cols");
+  cols.addEventListener("click", e => { const c = e.target.closest(".card"); if (!c || e.target.closest("a")) return; sel = c.dataset.id; renderBoard(); document.querySelector(`.card[data-id="${sel}"]`).focus(); });
+  cols.addEventListener("keydown", e => {
+    const c = e.target.closest(".card"); if (!c) return;
+    if (e.altKey && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { e.preventDefault(); const t = tasks.find(x => x.id === c.dataset.id); const k = idx(t.col) + (e.key === "ArrowRight" ? 1 : -1); if (k >= 0 && k < COLS.length) place(t.id, COLS[k][0]); }
+    else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); sel = c.dataset.id; renderBoard(); document.querySelector(`.card[data-id="${sel}"]`).focus(); }
+  });
+  cols.addEventListener("dragstart", e => { const c = e.target.closest(".card"); if (!c) return; e.dataTransfer.setData("text/plain", c.dataset.id); c.classList.add("dragging"); });
+  cols.addEventListener("dragend", e => { e.target.closest(".card")?.classList.remove("dragging"); document.querySelectorAll(".col.drop").forEach(x => x.classList.remove("drop")); });
+  cols.addEventListener("dragover", e => { const col = e.target.closest(".col"); if (!col) return; e.preventDefault(); document.querySelectorAll(".col.drop").forEach(x => x !== col && x.classList.remove("drop")); col.classList.add("drop"); });
+  cols.addEventListener("drop", e => { const col = e.target.closest(".col"); if (!col) return; e.preventDefault(); place(e.dataTransfer.getData("text/plain"), col.dataset.col); });
+  document.querySelectorAll("[data-lay]").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll("[data-lay]").forEach(x => x.setAttribute("aria-pressed", x === b));
+    $("#cols").hidden = b.dataset.lay !== "cols"; $("#listWrap").hidden = b.dataset.lay !== "list";
+  }));
+  document.addEventListener("click", e => {
+    if (e.target.closest("[data-approve]")) { const t = tasks.find(x => x.id === "T-0117"); t.wait = false; t.col = "doing"; decided = "approved"; sel = "T-0117"; renderBoard(); toast("Approved. T-0117 moved to Doing"); }
+    if (e.target.closest("[data-deny]")) { const t = tasks.find(x => x.id === "T-0117"); t.wait = false; decided = "denied"; renderBoard(); toast("Denied. Board Keeper's run stopped"); }
+  });
+
+  /* library */
+  const NOTES = [
+    {id:"N-0042", t:"Embedding vectors from different models are not comparable", by:"Your notes · from a migration postmortem · 28 Nov", cited:"T-0117"},
+    {id:"N-0051", t:"Re-embed in the background when the model changes", by:"Blog post · 29 Nov", cited:"T-0117"},
+    {id:"N-0044", t:"Atomic writes: temp file, then rename", by:"man rename(2) · 30 Nov", cited:"T-0118"},
+    {id:"N-0047", t:"sqlite-vec: brute force is fine below 100k vectors", by:"Project README · 30 Nov", cited:"T-0119"},
+    {id:"N-0049", t:"Tách từ tiếng Việt trước khi chia chunk", by:"Ghi chú cá nhân · 1 Dec", cited:"T-0115"}
+  ];
+  let noteSel = "N-0042";
+  function renderLib(){
+    $("#papers").innerHTML = NOTES.map(n => `<button type="button" class="paper" data-n="${n.id}" aria-current="${n.id === noteSel}"><span class="m" style="color:var(--rubric)">${n.id}</span><span class="ttl">${esc(n.t)}</span><span class="by">${esc(n.by)} · cited by <span class="m">${n.cited}</span></span></button>`).join("");
+    const n = NOTES.find(x => x.id === noteSel);
+    $("#reader").innerHTML = n.id === "N-0042" ? `<article>
+      <h2>${esc(n.t)}</h2>
+      <div class="byline"><span class="m" style="font-style:normal">${n.id}</span> · Retrieval · distilled by @Distiller from source snapshot S-0031 · accepted by you on 28 Nov · <a href="#library">history</a></div>
+      <div class="abstract"><b>Abstract.</b> Two embedding models map the same text to unrelated spaces. A query embedded with one and compared against chunks from the other returns results that look plausible and are mostly wrong, and nothing raises an error <a class="cite" href="#library">[S-0031]</a>.</div>
+      <h3><span class="no">1</span>Key ideas</h3>
+      <ol><li>Store <span class="m">embedding_model_id</span>, <span class="m">dim</span> and <span class="m">normalization</span> on every chunk.</li><li>Refuse to search across mixed models; re-embed instead.</li><li>Treat a model change as a migration, not a setting.</li></ol>
+      <h3><span class="no">2</span>Milestones</h3>
+      <ul class="checks"><li><input type="checkbox" id="m1" checked><label for="m1">Understood why recall dropped</label></li><li><input type="checkbox" id="m2" checked><label for="m2">Schema rule written down</label></li><li><input type="checkbox" id="m3"><label for="m3">Rule enforced in the migration (<a class="m" href="#board">T-0117</a>)</label></li></ul>
+      <h3><span class="no">3</span>Quote</h3>
+      <blockquote>Every chunk row must carry the model that produced it, from the first migration. <a class="cite" href="#library">[S-0031]</a></blockquote>
+      <p class="hint">Cited by <a class="m" href="#board">T-0117</a> and answer <span class="m">R-0312</span>. Ask about it with <span class="m">@Librarian /spaced-review</span>.</p></article>`
+      : `<article><h2>${esc(n.t)}</h2><div class="byline"><span class="m" style="font-style:normal">${n.id}</span> · ${esc(n.by)}</div><p class="hint">Open the sample note N-0042 to see a full distilled note.</p></article>`;
+    renderLibAside();
+  }
+  function renderLibAside(){
+    const n = NOTES.find(x => x.id === noteSel);
+    $("#libAside").innerHTML = `<h2><span class="nw">${n.id}</span> <small>accepted</small></h2>
+      <div class="alg"><div class="cap"><b>Cited by.</b> Where this note is used</div>
+        <div class="step"><span class="ln">1</span><svg class="i ok"><use href="#check"/></svg><span><a class="m" href="#board">${n.cited}</a> <span class="r">task</span><br><span class="mute" style="font-size:13px">${esc((tasks.find(t => t.id === n.cited) || {t:""}).t)}</span></span><span class="r">2.${idx((tasks.find(t => t.id === n.cited) || {col:"todo"}).col) + 1}</span></div>
+        ${n.id === "N-0042" ? `<div class="step"><span class="ln">2</span><svg class="i ok"><use href="#check"/></svg><span><span class="m">R-0312</span> <span class="r">answer</span><br><span class="mute" style="font-size:13px">@Librarian, citation [1]</span></span><span class="r">today</span></div>` : ""}</div>
+      <p class="hint">Ask about this note with <span class="m">@Librarian /spaced-review</span>, or link it to a task from §2.</p>
+      <div class="refs"><h3>References</h3>
+        <div><span class="cite">[S-0031]</span><span>Source snapshot, fetched 28 Nov 14:01, stored locally with its hash</span></div>
+        <div><span class="cite">[v3]</span><span>Note history: 3 versions, last edited by you</span></div></div>`;
+  }
+  $("#papers").addEventListener("click", e => { const b = e.target.closest("[data-n]"); if (!b) return; noteSel = b.dataset.n; renderLib(); document.querySelector(`[data-n="${noteSel}"]`).focus(); });
+  document.querySelector("[data-accept]").addEventListener("click", e => { e.currentTarget.disabled = true; e.currentTarget.textContent = "Accepted"; accepted = true; syncReview(); toast("Accepted. Saved as N-0058 and indexing"); });
+  $("#capForm").addEventListener("submit", e => { e.preventDefault(); if (!$("#cap").value.trim()) { toast("Paste a link first"); $("#cap").focus(); return; } toast("Capturing. The draft will wait under review"); $("#cap").value = ""; });
+  $("#searchBtn").addEventListener("click", () => toast("Search opens here (Ctrl K)"));
+  document.addEventListener("click", e => {
+    const say = e.target.closest("[data-say]"); if (say) { toast(say.dataset.say); return; }
+    const nl = e.target.closest("[data-note]"); if (nl) { noteSel = NOTES.some(n => n.id === nl.dataset.note) ? nl.dataset.note : noteSel; renderLib(); }
+    const th = e.target.closest("#listT th button"); if (th) { const k = th.textContent.trim(); const key = {ID:"id", Task:"t", Section:"col", Priority:"p", Due:"due"}[k]; const ord = ["inbox","todo","doing","review","done"], pr = ["must","should","could"];
+      const day = t => t.late ? -100 + parseInt(t.late.split(" ")[1]) : t.due ? parseInt(t.due.split(" ")[1]) : 999;
+      tasks.sort((a, b) => key === "col" ? ord.indexOf(a.col) - ord.indexOf(b.col) : key === "p" ? pr.indexOf(a.p) - pr.indexOf(b.p) : key === "due" ? day(a) - day(b) : String(a[key] || "~").localeCompare(String(b[key] || "~")));
+      renderList(); [...document.querySelectorAll("#listT th button")].find(b => b.textContent.trim() === k)?.focus(); toast("Sorted by " + k.toLowerCase()); }
+  });
+  $("#newTask").addEventListener("click", () => { const id = "T-0" + (123 + tasks.length - 7); tasks.unshift({id, t:"New task (click to rename)", col:"inbox", p:"could"}); sel = id; renderBoard(); toast(id + " added to Inbox"); document.querySelector(`.card[data-id="${id}"]`)?.focus(); });
+  document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); toast("Search opens here (Ctrl K)"); } });
+
+  /* composer: @ agents and / skills */
+  const rank = k => k === "Yours" ? 0 : k === "System" ? 1 : 2;
+  document.querySelectorAll("[data-composer]").forEach((comp, ci) => {
+    const input = comp.querySelector(".input");
+    let picker = null, items = [], active = 0, trig = null;
+    const close = () => { picker?.remove(); picker = null; input.removeAttribute("aria-activedescendant"); };
+    function caret(){
+      const s = getSelection(); if (!s.rangeCount) return null;
+      const r = s.getRangeAt(0), node = r.startContainer;
+      if (node.nodeType !== 3 || !input.contains(node)) return null;
+      const m = node.textContent.slice(0, r.startOffset).match(/(^|\s)([@/])([\w-]*)$/);
+      return m ? {node, end:r.startOffset, start:r.startOffset - 1 - m[3].length, trig:m[2], q:m[3].toLowerCase()} : null;
+    }
+    function open(info){
+      if (trig !== info.trig) active = 0;
+      trig = info.trig;
+      items = (trig === "@" ? AGENTS : SKILLS).filter(x => x.n.toLowerCase().replace(/\s/g, "").includes(info.q.replace(/-/g, "")) || x.n.toLowerCase().includes(info.q)).sort((a, b) => rank(a.kind) - rank(b.kind));
+      active = Math.min(active, Math.max(items.length - 1, 0));
+      if (!picker) { picker = document.createElement("div"); picker.className = "picker"; comp.appendChild(picker); }
+      const color = trig === "@" ? "var(--rubric)" : "var(--cite)";
+      picker.innerHTML = `<h4>${trig === "@" ? "Agents" : "Skills"}, yours first</h4>` + (items.length
+        ? `<ul role="listbox">` + items.map((x, i) => `<li role="option" id="op${ci}-${i}" aria-selected="${i === active}" data-i="${i}"><span class="nm" style="color:${color}">${trig}${esc(x.n)}</span><span class="k">${x.kind}${x.prof ? " · " + x.prof : ""}</span><small>${esc(x.d)}</small></li>`).join("") + `</ul>`
+        : `<div class="none">No ${trig === "@" ? "agent" : "skill"} matches. Make one with ${trig === "@" ? "@new-agent" : "/new-skill"}.</div>`);
+      input.setAttribute("aria-activedescendant", `op${ci}-${active}`);
+    }
+    function choose(i){
+      const info = caret(), x = items[i]; if (!info || !x) return close();
+      const text = info.node.textContent;
+      if (x.kind === "Action") { info.node.textContent = text.slice(0, info.start) + text.slice(info.end); close(); location.hash = "agents"; openBuilder(trig === "@" ? "agent" : "skill"); return; }
+      const after = info.node.splitText(info.end); info.node.textContent = text.slice(0, info.start);
+      const tok = document.createElement("span"); tok.className = "tok " + (trig === "@" ? "agent" : "skill"); tok.contentEditable = "false"; tok.textContent = trig + x.n.replace(/\s/g, "");
+      const sp = document.createTextNode(" ");
+      after.parentNode.insertBefore(tok, after); after.parentNode.insertBefore(sp, after);
+      const r = document.createRange(); r.setStart(sp, 1); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+      close();
+    }
+    input.addEventListener("input", () => { const info = caret(); info ? open(info) : close(); });
+    input.addEventListener("keydown", e => {
+      if (e.isComposing) return;
+      if (!picker) { if (e.key === "Enter") { e.preventDefault(); send(); } return; }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (items.length) { active = (active + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length; const info = caret(); info && open(info); } }
+      else if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); choose(active); }
+      else if (e.key === "Escape") { e.preventDefault(); close(); }
+    });
+    comp.addEventListener("mousedown", e => { const li = e.target.closest("li[data-i]"); if (li) { e.preventDefault(); choose(+li.dataset.i); } });
+    input.addEventListener("blur", () => setTimeout(close, 150));
+    function send(){
+      const text = input.innerText.trim(); if (!text) { toast("Type a question first"); input.focus(); return; }
+      const agent = input.querySelector(".tok.agent")?.textContent || "@Librarian";
+      const msgs = $("#msgs");
+      if (!comp.closest("#v-chat")) location.hash = "chat";
+      {
+        const q = document.createElement("div"); q.className = "q"; q.innerHTML = input.innerHTML; msgs.appendChild(q);
+        const a = document.createElement("div"); a.className = "a"; a.innerHTML = `<div class="who"><b>${esc(agent)}</b> · streaming</div><p class="typing"></p>`; msgs.appendChild(a);
+        input.innerHTML = "";
+        const live = a.querySelector("p"), words = "In the real app this answer arrives word by word as the model writes it, and each claim ends with a citation to the note it came from [1].".split(" ");
+        let i = 0; const tick = () => { if (i < words.length) { live.textContent += (i ? " " : "") + words[i++]; msgs.scrollTop = msgs.scrollHeight; setTimeout(tick, 70); } else { live.classList.remove("typing"); a.querySelector(".who").innerHTML = `<b>${esc(agent)}</b> · done`; $("#announce").textContent = agent + " answered: " + live.textContent; } };
+        tick();
+      }
+    }
+    comp.querySelector("[data-send]").addEventListener("click", send);
+  });
+
+  /* agents: tabs and builder */
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  function selTab(id){ tabs.forEach(t => { const on = t.id === id; t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1; document.getElementById(t.getAttribute("aria-controls")).hidden = !on; }); }
+  tabs.forEach((t, i) => { t.addEventListener("click", () => selTab(t.id)); t.addEventListener("keydown", e => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const n = tabs[(i + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length]; selTab(n.id); n.focus(); } }); });
+  document.querySelectorAll(".switch").forEach(s => s.addEventListener("click", () => s.setAttribute("aria-checked", s.getAttribute("aria-checked") !== "true")));
+  const ACTS = [["library.search","read"],["library.get_note","read"],["board.find_tasks","read"],["capture.submit","write"],["library.draft","write"],["library.add_note","write"],["board.move_task","write"]];
+  const HOME = $("#builder").innerHTML;
+  const SPEC = {
+    "Paper Scout": {d:"Drafts notes from new arXiv papers on my topics", prof:0, skills:["arxiv-digest"], acts:["capture.submit","library.draft"]},
+    Librarian: {d:"Answers from your notes and board, always with citations", prof:0, skills:["spaced-review"], acts:["library.search","library.get_note","board.find_tasks"]},
+    "Board Keeper": {d:"Proposes moves and checklists; every move waits for you", prof:0, skills:[], acts:["library.get_note","board.find_tasks","board.move_task"]},
+    Distiller: {d:"Turns one captured page into a draft note", prof:1, skills:["distill"], acts:["library.draft"]},
+    "Digest Clerk": {d:"Writes the Sunday digest from the week's notes and tasks", prof:1, skills:["weekly-digest"], acts:["library.search","board.find_tasks","library.add_note"]}
+  };
+  const NAMES = Object.keys(SPEC).map(n => n.toLowerCase().replace(/[\s()]/g, ""));
+  function openBuilder(kind, from){
+    const sp = from && SPEC[from];
+    const grants = ACTS.map(([a, p], i) => `<label><input type="checkbox" id="g${i}" ${(sp ? sp.acts.includes(a) : p === "read") ? "checked" : ""}>${a} <span class="mute">${p}</span></label>`).join("");
+    const skillBox = n => `<label><input type="checkbox" ${(sp ? sp.skills.includes(n) : ["distill","arxiv-digest"].includes(n)) ? "checked" : ""}>/${n}</label>`;
+    const profOpt = (i, t) => `<option ${sp && sp.prof === i ? "selected" : ""}>${t}</option>`;
+    const name = from && from !== "Paper Scout" ? from + " (mine)" : from || "Talk Prep";
+    $("#builder").innerHTML = kind === "skill" ? `<h2>Appendix B <small>new skill · Yours</small></h2>
+      <form id="bform"><div class="field"><label for="sk-n">Name</label><input type="text" id="sk-n" value="vn-chunk-check"><small>Saved to vault/.studiolo/skills/vn-chunk-check/SKILL.md, then callable as /vn-chunk-check</small></div>
+      <div class="field"><label for="sk-w">When to use</label><input type="text" id="sk-w" value="A Vietnamese note is about to be indexed"></div>
+      <div class="field"><label for="sk-b">Instructions (SKILL.md)</label><textarea id="sk-b">---
+name: vn-chunk-check
+description: Check that Vietnamese notes split on word boundaries before indexing.
+---
+1. Load the note with library.get_note.
+2. Flag chunks that cut a syllable or drop diacritics (dấu).
+3. Report the chunk ids that need a re-split.</textarea><small>Or describe it in one sentence and run /new-skill to draft this for you.</small></div>
+      <fieldset class="field"><legend>Allowed actions</legend><div class="grants">${grants}</div><small>A skill can never do more than you grant here.</small></fieldset>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn quiet" type="button" data-close>Cancel</button><button class="btn" type="button" data-test>Test run</button><button class="btn ink" type="submit">Save skill</button></div></form>`
+    : `<h2>Appendix A <small>${from ? (from === "Paper Scout" ? "edit · Yours" : "copy of " + from) : "new agent · Yours"}</small></h2>
+      <form id="bform" data-kind="agent" data-from="${esc(from || "")}"><div class="field"><label for="ag-n">Name</label><input type="text" id="ag-n" value="${esc(name)}"><small>Callable as @${esc(name.replace(/[\s()]/g, ""))}</small></div>
+      <div class="field"><label for="ag-l">What it does, in one line</label><input type="text" id="ag-l" value="${esc(from && SPEC[from] ? SPEC[from].d : "Turns a set of notes into a talk outline with sources")}"></div>
+      <div class="field"><label for="ag-p">Model profile</label><select id="ag-p">${profOpt(0, "fast · local or cloud")}${profOpt(1, "deep · best available")}${profOpt(2, "offline · Ollama only")}</select></div>
+      <fieldset class="field"><legend>Skills</legend><div class="grants">${["distill","arxiv-digest","weekly-digest","spaced-review"].map(skillBox).join("")}</div></fieldset>
+      <fieldset class="field"><legend>May call</legend><div class="grants">${grants}</div><small>Writes always stop for your approval.</small></fieldset>
+      <div class="field"><label for="ag-r">Runs</label><select id="ag-r"><option>When I call it with @</option><option>On a schedule…</option><option>When an app event happens…</option></select></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn quiet" type="button" data-close>Cancel</button><button class="btn" type="button" data-test>Test run</button><button class="btn ink" type="submit">Save agent</button></div></form>`;
+    setTimeout(() => $("#builder").querySelector("input")?.focus(), 60);
+  }
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-build]"); if (b) { openBuilder(b.dataset.build, b.dataset.from); return; }
+    if (e.target.closest("[data-close]")) $("#builder").innerHTML = HOME;
+    if (e.target.closest("[data-test]")) toast("Test run started in a sandbox. Nothing is saved");
+  });
+  document.addEventListener("submit", e => { if (e.target.id !== "bform") return; e.preventDefault();
+    const name = e.target.querySelector('input[type="text"]'); const err = e.target.querySelector(".err");
+    const v = name.value.trim(), key = v.toLowerCase().replace(/[\s()]/g, "");
+    const editingSelf = e.target.dataset.from === "Paper Scout" && key === "paperscout";
+    const msg = !v ? "Give it a name." : /[^\p{L}\p{M}\p{N}\s().-]/u.test(v) ? "Use letters (any language), numbers, spaces or dashes." : (e.target.dataset.kind === "agent" && NAMES.includes(key) && !editingSelf) ? "An agent called @" + v.replace(/[\s()]/g, "") + " already exists. Pick another name." : "";
+    if (msg) { if (err) err.textContent = msg; else name.insertAdjacentHTML("afterend", '<small class="err" style="color:var(--rubric);font-style:normal">' + esc(msg) + '</small>'); name.setAttribute("aria-invalid", "true"); name.focus(); return; }
+    $("#builder").innerHTML = HOME; toast("Saved to your vault"); });
+
+  /* routing */
+  const VIEWS = ["library", "board", "chat", "agents"];
+  function show(v){
+    if (!VIEWS.includes(v)) v = "board";
+    VIEWS.forEach(x => document.getElementById("v-" + x).hidden = x !== v);
+    document.querySelectorAll(".tabs a").forEach(a => a.dataset.v === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+    if (v === "library") renderLib();
+  }
+  window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+  renderBoard(); renderLib(); show(location.hash.slice(1) || "board");
+})();
+</script>
