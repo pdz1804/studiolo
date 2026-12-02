@@ -162,7 +162,8 @@ def free_id(home: StudioloHome, wanted: str) -> str:
 
 def slug(name: str) -> str:
     """Turn a display name into a skill name."""
-    return slugify(name).removeprefix("agent-") or "skill"
+    folded = slugify(name).removeprefix("agent-")
+    return folded if folded and folded[0].isalpha() else f"skill-{folded}".strip("-")
 
 
 def write_yours(home: StudioloHome, manifest: SkillManifest, body: str) -> None:

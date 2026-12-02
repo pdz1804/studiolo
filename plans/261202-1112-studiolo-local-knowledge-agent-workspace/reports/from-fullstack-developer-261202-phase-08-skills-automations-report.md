@@ -15,6 +15,7 @@ Status: DONE. Branch `worktree-agent-ace1af4cba61862a4`, built on main `cd3b77e`
 | Automations | `modules/automations`: cron (own 5-field parser, local time), app events (allow-list), file triggers (polled vault paths). Page `/automations` in the nav: create, edit, on/off, delete to Trash, Run now, per-attempt history (status, last/next run, last error as a sentence). |
 | Scheduler | `AutomationScheduler.tick()` on the injected `kernel.clock`; missed cron runs once (also on start); 3 retries = 4 attempts, backoff 30 s / 2 min / 8 min; one live attempt per automation. Details in ADR 0010. |
 | Approval gate | Automation runs use the same tool adapter on surface `agent`: writes become approvals (tested end to end). Event/file text is fenced as untrusted and taints the run. |
+| Review fixes | recall bar text, skill body sent once, `review.drafted` dropped from triggers (see Concerns), `skills.slug` fallback. |
 | Bundled | skills `weekly-digest` (files ONE draft through `library.draft`, so it lands in To review) and `spaced-review`; System agents `digest-clerk` and `review-coach`. |
 | Spaced review | SM-2-like schedule in `note_recall`. See the decision below. |
 | Migration | `0007_skills_automations` (down_revision `0006`): `note_recall`, `automations`, `automation_runs`. Tests use `head_revision()`. |
@@ -40,16 +41,16 @@ Status: DONE. Branch `worktree-agent-ace1af4cba61862a4`, built on main `cd3b77e`
 - `pnpm design-check`: 0 anti-patterns (4 advisory notes, all in the concept file).
 - `pnpm e2e` on lane ports 8795 / 8797 / 8798 / 4195: 37 passed.
 - New backend tests: `test_skills.py` (loader, hot reload on one app, broken/unknown grants, save/duplicate/delete/restore, owner-only surfaces, narrowing, `/skill` over HTTP), `test_automations.py` (cron, digest on a fake clock landing as a draft with the vault untouched, missed-run-once incl. start-up, retry/backoff 30/120/480 then give-up, retry that succeeds, approval gating then approve, event fencing, file triggers, run now, on/off/delete/restore, stale attempts closed), `test_recall.py`.
-- New e2e (`skills-automations.spec.ts`, in the `capture-e2e` project on the scripted model): create a skill; drop a folder on disk and see it appear; `/` in chat reaches the model (marker answer + "Followed the skill" step); create an automation, Run now, see the run recorded; Trash restore of both; 390 px no horizontal scroll. axe (wcag2a/aa, 21a/aa) clean on skills, automations and the mobile views.
+- New e2e (`skills-automations.spec.ts`, in the `capture-e2e` project on the scripted model): grade a note from the Library reader (axe and screenshot); create a skill; drop a folder on disk and see it appear; `/` in chat reaches the model (marker answer + "Followed the skill" step); create an automation, Run now, see the run recorded; Trash restore of both; 390 px no horizontal scroll. axe (wcag2a/aa, 21a/aa) clean on skills, automations and the mobile views.
 
 ## Screenshots (`reports/screens-08/`)
 
-`skills-1440`, `automations-1440`, `chat-skill-1440`, `skills-390`, `automations-390`. Looked at all. Fixed from what I saw: the long file path overflowed at 390 px (now wraps); axe found the scrollable SKILL.md box unreachable by keyboard (now focusable).
+`skills-1440`, `automations-1440`, `chat-skill-1440`, `library-recall-1440`, `skills-390`, `automations-390`. Looked at all. Fixed from what I saw (and in review): the recall bar read "due now.. How well" (double period, now one sentence; covered by a vitest and the e2e), the bundled skill/agent pairings sent the skill body twice (an attached skill that is also invoked is now added once; tests count it), digit-leading skill names (now `skill-` prefixed), the long file path overflowed at 390 px (now wraps); axe found the scrollable SKILL.md box unreachable by keyboard (now focusable).
 
 ## Concerns
 
 - At 390 px the mobile nav strip scrolls horizontally, so "Automations" is partly off-screen until scrolled (existing strip behaviour; five items no longer fit).
-- The recall bar in the note reader has unit-level coverage only through the generated client; no dedicated e2e or screenshot.
+- `review.drafted` is NOT an automation trigger: `library.draft` is the one ungated agent write, so an automation on that topic with a drafting agent could re-trigger itself through its own drafts. `review.accepted` and the others stay.
 - The digest relies on the model comparing dates from `created`/`updated` fields; there is no server-side week filter.
 - A file-trigger path is polled in full every tick (capped at 2000 files).
 

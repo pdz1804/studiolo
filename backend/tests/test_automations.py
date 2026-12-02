@@ -186,7 +186,8 @@ def test_digest_runs_on_the_fake_clock_and_lands_as_a_draft(
     assert attempt.status == "succeeded" and attempt.attempt == 1
     assert attempt.summary == "The digest is waiting in To review."
     assert "Today is 2026-12-06" in asked[0]  # "today" comes from the injected clock
-    assert "Write the owner's weekly digest" in asked[0]  # the attached skill's body
+    # The skill is both attached to the agent and named by the automation: its body arrives once.
+    assert asked[0].count("Write the owner's weekly digest") == 1
     # A draft, never a direct write: one pending review item, the vault untouched.
     drafts = call(kernel, "library.review.list", {"status": "pending"}).items
     assert [d.title for d in drafts] == ["Weekly digest 2026-11-30 to 2026-12-06"]

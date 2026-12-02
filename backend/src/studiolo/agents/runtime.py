@@ -52,6 +52,8 @@ def compose(kernel: Kernel, spec: AgentSpec, invoked: str | None = None) -> Comp
     home = kernel.home
     instructions = spec.instructions
     for skill_id in spec.skills:
+        if skill_id == invoked:
+            continue  # its instructions are added once, below, as the skill being run
         try:
             instructions += _skill_block(skills.usable(home, skill_id), invoked=False)
         except Exception as exc:  # a skill someone deleted must not stop the agent

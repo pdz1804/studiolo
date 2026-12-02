@@ -35,14 +35,14 @@ export function RecallBar({ noteId }: { noteId: string }) {
       <span className="muted sm">
         {state.data.due_on
           ? `Next review ${formatDate(state.data.due_on)}`
-          : "Not scheduled yet. It is due now."}
-        . How well did you remember it?
+          : "Not scheduled yet; it is due now."}{" "}
+        How well did you remember it?
       </span>
       <span className="row-acts">
         {GRADES.map((g) => (
           <button
             key={g.grade}
-            className="btn ghost sm"
+            className="btn sm"
             type="button"
             disabled={grade.isPending}
             onClick={() => grade.mutate(g.grade)}

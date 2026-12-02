@@ -176,6 +176,17 @@ def test_an_invoked_skill_can_only_narrow_the_agents_grants(kernel: Kernel) -> N
     assert {t.name for t in compose(kernel, spec).tools} == {"search_query", "library_notes_get"}
 
 
+def test_a_name_starting_with_a_digit_still_becomes_a_valid_skill_name(kernel: Kernel) -> None:
+    saved = call(kernel, "skills.save", {"name": "2026 recap", "description": "d", "body": "b"})
+    assert saved.id == "skill-2026-recap" and saved.manifest is not None
+
+
+def test_an_attached_skill_that_is_also_invoked_is_given_once(kernel: Kernel) -> None:
+    spec = _spec(["search.query"], ["weekly-digest"])
+    composed = compose(kernel, spec, "weekly-digest")
+    assert composed.instructions.count("Write the owner's weekly digest") == 1
+
+
 def test_attached_skills_add_instructions_and_missing_ones_are_skipped(kernel: Kernel) -> None:
     write_skill(kernel.home, "attached", grants=[], body="ATTACHED-MARKER")
     composed = compose(kernel, _spec(["search.query"], ["attached", "deleted-long-ago"]))

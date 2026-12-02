@@ -4,7 +4,6 @@ import type { AutomationRecord } from "../../api/actions";
 export const TOPIC_LABEL: Record<string, string> = {
   "capture.fetched": "A page is captured",
   "capture.failed": "A capture fails",
-  "review.drafted": "A draft arrives in To review",
   "review.accepted": "You accept a draft",
   "task.created": "A task is created",
   "task.moved": "A task is moved on the Board",

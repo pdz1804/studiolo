@@ -146,6 +146,29 @@ test("deleting a skill and an automation puts them in Trash, and Trash restores 
   await expect(page.getByRole("button", { name: /^\/disk-drop/ })).toBeVisible();
 });
 
+test("a note can be graded for spaced review from the Library reader", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/library");
+  const id = await page.evaluate(async () => {
+    const res = await fetch("/api/actions/library.notes.create", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "Spaced review note", body: "Remember this one." }),
+    });
+    return ((await res.json()) as { id: string }).id;
+  });
+  await page.goto(`/library?note=${id}`);
+  const bar = page.getByRole("region", { name: "Spaced review" });
+  await expect(bar).toContainText(
+    "Not scheduled yet; it is due now. How well did you remember it?",
+  );
+  await shot(page, "library-recall-1440");
+  await expectNoAxeViolations(page);
+  await bar.getByRole("button", { name: "Good" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Next review on" })).toBeVisible();
+  await expect(bar).toContainText("Next review");
+});
+
 test("small screens: skills and automations fit without horizontal scroll", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   for (const [url, name] of [

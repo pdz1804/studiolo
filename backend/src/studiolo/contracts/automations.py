@@ -10,12 +10,12 @@ from studiolo.contracts.skills import check_skill_name
 
 TriggerKind = Literal["cron", "event", "file"]
 AutomationRunStatus = Literal["queued", "running", "retrying", "succeeded", "failed"]
-# App events an automation may listen to. Run and automation events are left out on purpose: an
-# automation that reacted to its own runs could loop forever.
+# App events an automation may listen to. Run and automation events are left out on purpose:
+# an automation that reacted to its own runs could loop forever. `review.drafted` is left out
+# too: `library.draft` is the one ungated agent write, so it could re-trigger its own automation.
 EVENT_TOPICS = (
     "capture.fetched",
     "capture.failed",
-    "review.drafted",
     "review.accepted",
     "task.created",
     "task.moved",
