@@ -4,7 +4,8 @@ Studiolo intends to ship under the MIT license (see `docs/adr/0009-mit-license.m
 
 | Component | Path | License | Source |
 |---|---|---|---|
-| impeccable design skill, agents and launcher (v0.1.34) | `.claude/skills/impeccable/`, `.claude/agents/impeccable-*.md` | Apache-2.0 | https://github.com/pbakaus/impeccable |
+| impeccable design skill, agents and launcher (v0.1.34), incl. `scripts/font-index.json` | `.claude/skills/impeccable/`, `.claude/agents/impeccable-*.md` | Apache-2.0 (full text: `.claude/skills/impeccable/LICENSE`) | https://github.com/pbakaus/impeccable |
+| modern-screenshot (UMD build bundled by impeccable) | `.claude/skills/impeccable/scripts/modern-screenshot.umd.js` | MIT | https://github.com/qq15725/modern-screenshot |
 
 The impeccable engine binary is not vendored. It downloads to the user's home folder on first run.
 
