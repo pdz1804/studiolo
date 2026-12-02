@@ -9,6 +9,7 @@ from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.permissions import Permission, Surface
 from studiolo.kernel import ActionRegistry, CallerContext, Kernel, invoke
 from studiolo.kernel.scheduler import StubScheduler
+from studiolo.storage.migrate import head_revision
 from studiolo.storage.note_index import list_all
 
 UI = CallerContext(surface=Surface.UI)
@@ -48,7 +49,7 @@ def test_system_info_runs_in_process(kernel: Kernel) -> None:
     out = invoke(kernel, "system.info", {}, UI).output
     assert out is not None
     data = out.model_dump()
-    assert data["schema_revision"] == "0002" and data["action_count"] >= 4
+    assert data["schema_revision"] == head_revision() and data["action_count"] >= 4
     assert isinstance(data["vector_search"], bool) and "sqlite-vec" in data["vector_detail"]
 
 

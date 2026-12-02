@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useBlocker } from "@tanstack/react-router";
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { api, type NoteDetail } from "../../api/actions";
 import { toApiError } from "../../api/client";
 import { parseTags, shortId } from "../../ui/format";
 import { useToast } from "../../ui/toast";
+import { ConflictNotice, DiscardPrompt, useUnsavedGuard } from "../../ui/unsaved-guard";
 import { refreshLibrary, useCollections } from "./queries";
 
 type Props = {
@@ -53,29 +53,7 @@ export function NoteEditor({
     collectionId !== initial.collection ||
     tags !== initial.tags ||
     body !== initial.body;
-  const dirtyRef = useRef(dirty);
-  dirtyRef.current = dirty;
-  // Set when the owner chose to leave (saved, discarded, reloaded): later renders must not re-arm the guard.
-  const leavingRef = useRef(false);
-  const unsaved = useCallback(() => dirtyRef.current && !leavingRef.current, []);
-
-  // Any way out (list, rail, palette, tabs, route change, Cancel) asks first while there are
-  // unsaved changes; closing or reloading the browser tab gets the native prompt.
-  const blocker = useBlocker({
-    shouldBlockFn: unsaved,
-    withResolver: true,
-  });
-
-  // Closing or reloading the browser tab is not a router navigation, so it needs its own prompt.
-  useEffect(() => {
-    function warn(event: BeforeUnloadEvent) {
-      if (!unsaved()) return;
-      event.preventDefault();
-      event.returnValue = "";
-    }
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [unsaved]);
+  const { blocker, allowLeaving } = useUnsavedGuard(dirty);
 
   useEffect(() => titleRef.current?.focus(), []);
 
@@ -92,7 +70,7 @@ export function NoteEditor({
         ? api.updateNote({ id: note.id, expected_hash: baseHash ?? note.content_hash, ...fields() })
         : api.createNote(fields()),
     onSuccess: async (saved) => {
-      leavingRef.current = true;
+      allowLeaving();
       await refreshLibrary(client);
       toast(note ? `Saved ${shortId(saved.id)}` : `Created ${shortId(saved.id)}`);
       onSaved(saved.id);
@@ -111,7 +89,7 @@ export function NoteEditor({
   const saveAsNew = useMutation({
     mutationFn: () => api.createNote({ ...fields(), title: `${title.trim()} (my version)` }),
     onSuccess: async (created) => {
-      leavingRef.current = true;
+      allowLeaving();
       await refreshLibrary(client);
       toast(`Your text is saved as a new note, ${shortId(created.id)}`);
       onSavedAsNew(created.id);
@@ -141,7 +119,7 @@ export function NoteEditor({
   }
 
   async function reload() {
-    leavingRef.current = true;
+    allowLeaving();
     await onReload();
     onCancel();
   }
@@ -153,47 +131,16 @@ export function NoteEditor({
       aria-label={note ? `Edit ${shortId(note.id)}` : "New note"}
     >
       <h2 className="form-h">{note ? `Edit ${shortId(note.id)}` : "New note"}</h2>
-      {blocker.status === "blocked" && (
-        <div className="confirm" role="alertdialog" aria-label="Discard changes?">
-          <span>
-            <b>Discard changes?</b> You have edits that are not saved.
-          </span>
-          <button
-            className="btn danger sm"
-            type="button"
-            onClick={() => {
-              leavingRef.current = true;
-              blocker.proceed();
-            }}
-          >
-            Discard changes
-          </button>
-          <button className="btn sm" type="button" onClick={() => blocker.reset()}>
-            Keep editing
-          </button>
-        </div>
-      )}
+      <DiscardPrompt blocker={blocker} onDiscard={allowLeaving} />
       {conflict && (
-        <div className="confirm" role="alert">
-          <span>
-            This note changed since you opened it (another tab, an agent, or the file on disk). Your
-            text is still here. Keep it before you reload.
-          </span>
-          <button className="btn sm" type="button" onClick={copyText}>
-            Copy my text
-          </button>
-          <button
-            className="btn sm"
-            type="button"
-            disabled={saveAsNew.isPending}
-            onClick={() => saveAsNew.mutate()}
-          >
-            Save as a new note
-          </button>
-          <button className="btn sm" type="button" onClick={reload}>
-            Reload latest
-          </button>
-        </div>
+        <ConflictNotice
+          message="This note changed since you opened it (another tab, an agent, or the file on disk). Your text is still here. Keep it before you reload."
+          saveAsNewLabel="Save as a new note"
+          savingAsNew={saveAsNew.isPending}
+          onCopy={copyText}
+          onSaveAsNew={() => saveAsNew.mutate()}
+          onReload={reload}
+        />
       )}
       <div className="field">
         <label htmlFor="f-title">Title</label>

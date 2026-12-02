@@ -23,6 +23,7 @@ from studiolo.api.security import (
 )
 from studiolo.api.static import mount_spa
 from studiolo.kernel import ActionRegistry, EmbeddingWorker, Kernel, register_system_actions
+from studiolo.modules.board import register_board_actions
 from studiolo.modules.capture import register_capture_actions
 from studiolo.modules.capture.fetch import Fetcher, HttpFetcher
 from studiolo.modules.capture.pipeline import CapturePipeline, CaptureWorker, ModelFactory
@@ -41,6 +42,7 @@ def default_registry() -> ActionRegistry:
     registry = ActionRegistry()
     register_system_actions(registry)
     register_library_actions(registry)
+    register_board_actions(registry)
     register_capture_actions(registry)
     register_agent_actions(registry)
     return registry

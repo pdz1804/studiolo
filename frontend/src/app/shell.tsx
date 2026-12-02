@@ -30,14 +30,8 @@ function Topbar({ onSearch }: { onSearch: () => void }) {
   const count = review.data?.items.length ?? 0;
   return (
     <header className="topbar">
-      <button
-        type="button"
-        className="search-btn"
-        onClick={onSearch}
-        aria-label="Search notes and run actions (Ctrl K)"
-      >
-        <span>Search</span>
-        <span className="kbd">Ctrl K</span>
+      <button type="button" className="search-btn" onClick={onSearch}>
+        <span>Search</span> <span className="kbd">Ctrl K</span>
       </button>
       <CaptureForm />
       <Link to="/library" search={{ c: "review" }} className="btn review-btn">

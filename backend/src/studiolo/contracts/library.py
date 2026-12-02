@@ -130,6 +130,15 @@ class NoteVersionInfo(BaseModel):
     created: str
 
 
+class LinkedTask(BaseModel):
+    """A Board task that uses a note (the other half of the task's linked notes)."""
+
+    id: UUID
+    ref: str
+    title: str
+    column: str
+
+
 class NoteDetail(NoteSummary):
     """Everything about one note (the detail panel)."""
 
@@ -139,8 +148,8 @@ class NoteDetail(NoteSummary):
     author: str | None
     deleted_at: str | None
     source: SnapshotSummary | None
-    # Placeholder until the Board links tasks to notes.
-    linked_tasks: list[str] = Field(default_factory=list)
+    # Live tasks on the Board that use this note.
+    linked_tasks: list[LinkedTask] = Field(default_factory=list[LinkedTask])
     history: list[NoteVersionInfo]
 
 
@@ -176,7 +185,7 @@ class NoteRestoreVersionInput(BaseModel):
 class TrashItem(BaseModel):
     """A deleted item that can be restored or purged."""
 
-    kind: Literal["note", "collection"]
+    kind: Literal["note", "collection", "task"]
     id: UUID
     title: str
     deleted_at: str
@@ -191,14 +200,14 @@ class TrashListOutput(BaseModel):
 class TrashTargetInput(BaseModel):
     """Restore or purge one trashed item."""
 
-    kind: Literal["note", "collection"]
+    kind: Literal["note", "collection", "task"]
     id: UUID
 
 
 class TrashedOutput(BaseModel):
     """Result of a delete: what went to the trash, so the UI can offer Undo."""
 
-    kind: Literal["note", "collection"]
+    kind: Literal["note", "collection", "task"]
     id: UUID
     deleted_at: str
 
@@ -206,7 +215,7 @@ class TrashedOutput(BaseModel):
 class RestoredOutput(BaseModel):
     """Result of a restore from Trash."""
 
-    kind: Literal["note", "collection"]
+    kind: Literal["note", "collection", "task"]
     id: UUID
     title: str
 
@@ -214,7 +223,7 @@ class RestoredOutput(BaseModel):
 class PurgedOutput(BaseModel):
     """Result of deleting forever."""
 
-    kind: Literal["note", "collection"]
+    kind: Literal["note", "collection", "task"]
     id: UUID
 
 

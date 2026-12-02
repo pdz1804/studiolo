@@ -1,8 +1,39 @@
-import type { NoteDetail } from "../../api/actions";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { api, type NoteDetail } from "../../api/actions";
+import { toApiError } from "../../api/client";
 import { formatDateTime } from "../../ui/format";
 import { Tag } from "../../ui/tag";
+import { useToast } from "../../ui/toast";
+import { refreshBoard } from "../board/queries";
 
 type Props = { note: NoteDetail; collectionName: string };
+
+/** Start a task that keeps this note as the reason it exists, and open it for editing. */
+function MakeTask({ note }: { note: NoteDetail }) {
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const make = useMutation({
+    mutationFn: () => api.createTask({ title: `Act on: ${note.title}`, note_ids: [note.id] }),
+    onSuccess: async (created) => {
+      await refreshBoard(client);
+      toast(`${created.ref} created from this note`);
+      void navigate({ to: "/board", search: { task: created.id, edit: true } });
+    },
+    onError: (e) => toast(toApiError(e).message),
+  });
+  return (
+    <button
+      className="btn ghost sm"
+      type="button"
+      disabled={make.isPending}
+      onClick={() => make.mutate()}
+    >
+      Make a task from this note
+    </button>
+  );
+}
 
 /** Every stored field of a note, nothing hidden. */
 export function NoteDetails({ note, collectionName }: Props) {
@@ -62,7 +93,22 @@ export function NoteDetails({ note, collectionName }: Props) {
         {note.tainted ? "Yes. Anything an agent suggests from this note will ask you first." : "No"}
       </dd>
       <dt>Linked tasks</dt>
-      <dd>{note.linked_tasks?.length ? note.linked_tasks.join(", ") : "None yet"}</dd>
+      <dd>
+        {(note.linked_tasks ?? []).length ? (
+          <ul className="linked-notes">
+            {(note.linked_tasks ?? []).map((task) => (
+              <li key={task.id}>
+                <Link to="/board" search={{ task: task.id }} className="lnk">
+                  <span className="idf">{task.ref}</span>&nbsp;{task.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          "None yet"
+        )}
+        <MakeTask note={note} />
+      </dd>
       <dt>File</dt>
       <dd>
         <span className="idf">{note.path}</span>

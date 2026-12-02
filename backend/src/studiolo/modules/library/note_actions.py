@@ -6,6 +6,7 @@ from sqlalchemy import text
 
 from studiolo.contracts.library import (
     IdInput,
+    LinkedTask,
     NoteCreateInput,
     NoteDetail,
     NoteRestoreVersionInput,
@@ -81,12 +82,26 @@ def note_detail(
         text("SELECT snapshot_id, author FROM note_props WHERE note_id = :i"), {"i": str(note_id)}
     ).first()
     history = note_versions.list_versions(ctx.session, note_id)
+    # Read-only join over the Board's tables: the relation is stored once, on the task side.
+    linked = ctx.session.execute(
+        text(
+            "SELECT t.id, t.seq, t.title, t.col FROM task_notes l JOIN tasks t ON t.id = l.task_id "
+            "WHERE l.note_id = :i AND t.deleted_at IS NULL ORDER BY t.seq"
+        ),
+        {"i": str(note_id)},
+    ).all()
     return NoteDetail(
         **base.model_dump(), body=body, content_hash=rec.content_hash,
         author=None if props is None or props[1] is None else str(props[1]),
         deleted_at=rec.deleted_at,
         source=store.snapshot_summary(ctx.session, None if props is None else props[0]),
         history=[NoteVersionInfo(**vars(v)) for v in history],
+        linked_tasks=[
+            LinkedTask(
+                id=UUID(str(r[0])), ref=f"T-{int(r[1]):04d}", title=str(r[2]), column=str(r[3])
+            )
+            for r in linked
+        ],
     )  # fmt: skip
 
 

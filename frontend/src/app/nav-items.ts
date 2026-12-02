@@ -6,7 +6,7 @@ export const NAV_ITEMS = [
     label: "Board",
     blurb: "What you must do.",
     group: "main",
-    ready: false,
+    ready: true,
   },
   {
     to: "/chat",

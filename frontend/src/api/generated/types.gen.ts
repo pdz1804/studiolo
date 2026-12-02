@@ -249,6 +249,102 @@ export type CaptureSubmitOutput = {
 };
 
 /**
+ * ChecklistAddInput
+ *
+ * Add a line to the end of the checklist.
+ */
+export type ChecklistAddInput = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Text
+     */
+    text: string;
+};
+
+/**
+ * ChecklistEditInput
+ *
+ * Reword a line.
+ */
+export type ChecklistEditInput = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Item Id
+     */
+    item_id: string;
+    /**
+     * Text
+     */
+    text: string;
+};
+
+/**
+ * ChecklistItem
+ *
+ * One line of a task's checklist.
+ */
+export type ChecklistItem = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Text
+     */
+    text: string;
+    /**
+     * Done
+     */
+    done: boolean;
+    /**
+     * Order
+     */
+    order: number;
+};
+
+/**
+ * ChecklistRemoveInput
+ *
+ * Delete a line.
+ */
+export type ChecklistRemoveInput = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Item Id
+     */
+    item_id: string;
+};
+
+/**
+ * ChecklistToggleInput
+ *
+ * Tick or untick a line.
+ */
+export type ChecklistToggleInput = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Item Id
+     */
+    item_id: string;
+    /**
+     * Done
+     */
+    done: boolean;
+};
+
+/**
  * CollectionCreateInput
  *
  * Create a collection; names are unique (case-insensitively) among live ones.
@@ -337,6 +433,29 @@ export type CollectionsListOutput = {
 };
 
 /**
+ * Column
+ *
+ * Where a task stands. `blocked` is for work waiting on something outside the owner's hands.
+ */
+export type Column = 'inbox' | 'todo' | 'doing' | 'review' | 'done' | 'blocked';
+
+/**
+ * CommentAddInput
+ *
+ * Comment on a task; the author comes from who is calling, never from the payload.
+ */
+export type CommentAddInput = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Body
+     */
+    body: string;
+};
+
+/**
  * Empty
  *
  * An action that takes no arguments.
@@ -408,6 +527,50 @@ export type IdReassignment = {
      * New Id
      */
     new_id: string;
+};
+
+/**
+ * LinkedNote
+ *
+ * A note a task is based on. A trashed note stays linked and is flagged.
+ */
+export type LinkedNote = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Trashed
+     */
+    trashed: boolean;
+};
+
+/**
+ * LinkedTask
+ *
+ * A Board task that uses a note (the other half of the task's linked notes).
+ */
+export type LinkedTask = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Ref
+     */
+    ref: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Column
+     */
+    column: string;
 };
 
 /**
@@ -501,11 +664,27 @@ export type NoteDetail = {
     /**
      * Linked Tasks
      */
-    linked_tasks?: Array<string>;
+    linked_tasks?: Array<LinkedTask>;
     /**
      * History
      */
     history: Array<NoteVersionInfo>;
+};
+
+/**
+ * NoteLinkInput
+ *
+ * Link a task to a note, or remove the link.
+ */
+export type NoteLinkInput = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Note Id
+     */
+    note_id: string;
 };
 
 /**
@@ -706,6 +885,13 @@ export type NotesListOutput = {
 };
 
 /**
+ * Priority
+ *
+ * How much a task matters.
+ */
+export type Priority = 'must' | 'should' | 'could';
+
+/**
  * Problem
  *
  * JSON problem body (`application/problem+json`) returned for every API error.
@@ -731,6 +917,18 @@ export type Problem = {
 };
 
 /**
+ * ProposalsOutput
+ *
+ * Pending proposals on the board, newest first.
+ */
+export type ProposalsOutput = {
+    /**
+     * Proposals
+     */
+    proposals: Array<TaskProposal>;
+};
+
+/**
  * PurgedOutput
  *
  * Result of deleting forever.
@@ -739,7 +937,7 @@ export type PurgedOutput = {
     /**
      * Kind
      */
-    kind: 'note' | 'collection';
+    kind: 'note' | 'collection' | 'task';
     /**
      * Id
      */
@@ -799,7 +997,7 @@ export type RestoredOutput = {
     /**
      * Kind
      */
-    kind: 'note' | 'collection';
+    kind: 'note' | 'collection' | 'task';
     /**
      * Id
      */
@@ -1300,6 +1498,424 @@ export type TagsListOutput = {
 };
 
 /**
+ * TaskComment
+ *
+ * A comment; `author` is `user` or `agent:<run or name>`, taken from the caller.
+ */
+export type TaskComment = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Author
+     */
+    author: string;
+    /**
+     * Body
+     */
+    body: string;
+    /**
+     * Created
+     */
+    created: string;
+};
+
+/**
+ * TaskCreateInput
+ *
+ * Add a task at the end of a column.
+ */
+export type TaskCreateInput = {
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Description
+     */
+    description?: string;
+    column?: Column;
+    priority?: Priority;
+    /**
+     * Due
+     */
+    due?: string | null;
+    /**
+     * Owner
+     */
+    owner?: string;
+    /**
+     * Checklist
+     */
+    checklist?: Array<string>;
+    /**
+     * Note Ids
+     */
+    note_ids?: Array<string>;
+};
+
+/**
+ * TaskDetail
+ *
+ * Everything about one task (the panel).
+ */
+export type TaskDetail = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Ref
+     */
+    ref: string;
+    /**
+     * Title
+     */
+    title: string;
+    column: Column;
+    priority: Priority;
+    /**
+     * Due
+     */
+    due: string | null;
+    /**
+     * Owner
+     */
+    owner: string;
+    /**
+     * Order Key
+     */
+    order_key: string;
+    /**
+     * Checklist Done
+     */
+    checklist_done: number;
+    /**
+     * Checklist Total
+     */
+    checklist_total: number;
+    /**
+     * Note Count
+     */
+    note_count: number;
+    /**
+     * Comment Count
+     */
+    comment_count: number;
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Created
+     */
+    created: string;
+    /**
+     * Updated
+     */
+    updated: string;
+    /**
+     * Deleted At
+     */
+    deleted_at?: string | null;
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Checklist
+     */
+    checklist: Array<ChecklistItem>;
+    /**
+     * Notes
+     */
+    notes: Array<LinkedNote>;
+    /**
+     * Comments
+     */
+    comments: Array<TaskComment>;
+    /**
+     * History
+     */
+    history: Array<TaskHistoryEntry>;
+};
+
+/**
+ * TaskForNoteInput
+ *
+ * The live tasks that use a note.
+ */
+export type TaskForNoteInput = {
+    /**
+     * Note Id
+     */
+    note_id: string;
+};
+
+/**
+ * TaskHistoryEntry
+ *
+ * One change to a task, oldest first.
+ */
+export type TaskHistoryEntry = {
+    /**
+     * At
+     */
+    at: string;
+    /**
+     * Actor
+     */
+    actor: string;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Detail
+     */
+    detail: string;
+};
+
+/**
+ * TaskIdInput
+ *
+ * Target one task by id.
+ */
+export type TaskIdInput = {
+    /**
+     * Id
+     */
+    id: string;
+};
+
+/**
+ * TaskMoveInput
+ *
+ * Put a task in `column`, before `before_id` (or at the end when omitted).
+ *
+ * The server computes the new `order_key` from the neighbours it finds under the write lock.
+ */
+export type TaskMoveInput = {
+    /**
+     * Id
+     */
+    id: string;
+    column: Column;
+    /**
+     * Before Id
+     */
+    before_id?: string | null;
+};
+
+/**
+ * TaskProposal
+ *
+ * A write an agent asked for that waits for the owner (a pending board approval).
+ */
+export type TaskProposal = {
+    /**
+     * Approval Id
+     */
+    approval_id: string;
+    /**
+     * Action
+     */
+    action: string;
+    /**
+     * Actor
+     */
+    actor: string;
+    /**
+     * Task Id
+     */
+    task_id: string | null;
+    /**
+     * Summary
+     */
+    summary: string;
+    column: Column | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * TaskPurgedOutput
+ *
+ * Result of deleting a task forever.
+ */
+export type TaskPurgedOutput = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Ref
+     */
+    ref: string;
+};
+
+/**
+ * TaskSummary
+ *
+ * A task as a card or a list row.
+ */
+export type TaskSummary = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Ref
+     */
+    ref: string;
+    /**
+     * Title
+     */
+    title: string;
+    column: Column;
+    priority: Priority;
+    /**
+     * Due
+     */
+    due: string | null;
+    /**
+     * Owner
+     */
+    owner: string;
+    /**
+     * Order Key
+     */
+    order_key: string;
+    /**
+     * Checklist Done
+     */
+    checklist_done: number;
+    /**
+     * Checklist Total
+     */
+    checklist_total: number;
+    /**
+     * Note Count
+     */
+    note_count: number;
+    /**
+     * Comment Count
+     */
+    comment_count: number;
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Created
+     */
+    created: string;
+    /**
+     * Updated
+     */
+    updated: string;
+    /**
+     * Deleted At
+     */
+    deleted_at?: string | null;
+};
+
+/**
+ * TaskTrashedOutput
+ *
+ * Result of a delete: enough for the UI to offer Undo.
+ */
+export type TaskTrashedOutput = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Ref
+     */
+    ref: string;
+    /**
+     * Deleted At
+     */
+    deleted_at: string;
+};
+
+/**
+ * TaskUpdateInput
+ *
+ * Edit a task. Omitted fields stay; `due: null` clears the date.
+ */
+export type TaskUpdateInput = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Expected Version
+     */
+    expected_version: number;
+    /**
+     * Title
+     */
+    title?: string | null;
+    /**
+     * Description
+     */
+    description?: string | null;
+    column?: Column | null;
+    priority?: Priority | null;
+    /**
+     * Due
+     */
+    due?: string | null;
+    /**
+     * Owner
+     */
+    owner?: string | null;
+};
+
+/**
+ * TasksListInput
+ *
+ * Filter the board. Results come back in board order: column, then `order_key`.
+ */
+export type TasksListInput = {
+    column?: Column | null;
+    priority?: Priority | null;
+    /**
+     * Owner
+     */
+    owner?: string | null;
+    /**
+     * Q
+     */
+    q?: string | null;
+    /**
+     * Limit
+     */
+    limit?: number;
+};
+
+/**
+ * TasksListOutput
+ *
+ * Tasks plus how many matched.
+ */
+export type TasksListOutput = {
+    /**
+     * Tasks
+     */
+    tasks: Array<TaskSummary>;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
  * TrashItem
  *
  * A deleted item that can be restored or purged.
@@ -1308,7 +1924,7 @@ export type TrashItem = {
     /**
      * Kind
      */
-    kind: 'note' | 'collection';
+    kind: 'note' | 'collection' | 'task';
     /**
      * Id
      */
@@ -1344,7 +1960,7 @@ export type TrashTargetInput = {
     /**
      * Kind
      */
-    kind: 'note' | 'collection';
+    kind: 'note' | 'collection' | 'task';
     /**
      * Id
      */
@@ -1360,7 +1976,7 @@ export type TrashedOutput = {
     /**
      * Kind
      */
-    kind: 'note' | 'collection';
+    kind: 'note' | 'collection' | 'task';
     /**
      * Id
      */
@@ -1534,6 +2150,756 @@ export type ApprovalsListResponses = {
 };
 
 export type ApprovalsListResponse = ApprovalsListResponses[keyof ApprovalsListResponses];
+
+export type BoardChecklistAddData = {
+    body: ChecklistAddInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/board.checklist.add';
+};
+
+export type BoardChecklistAddErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type BoardChecklistAddError = BoardChecklistAddErrors[keyof BoardChecklistAddErrors];
+
+export type BoardChecklistAddResponses = {
+    /**
+     * Successful Response
+     */
+    200: TaskDetail;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type BoardChecklistAddResponse = BoardChecklistAddResponses[keyof BoardChecklistAddResponses];
+
+export type BoardChecklistEditData = {
+    body: ChecklistEditInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/board.checklist.edit';
+};
+
+export type BoardChecklistEditErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type BoardChecklistEditError = BoardChecklistEditErrors[keyof BoardChecklistEditErrors];
+
+export type BoardChecklistEditResponses = {
+    /**
+     * Successful Response
+     */
+    200: TaskDetail;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type BoardChecklistEditResponse = BoardChecklistEditResponses[keyof BoardChecklistEditResponses];
+
+export type BoardChecklistRemoveData = {
+    body: ChecklistRemoveInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/board.checklist.remove';
+};
+
+export type BoardChecklistRemoveErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type BoardChecklistRemoveError = BoardChecklistRemoveErrors[keyof BoardChecklistRemoveErrors];
+
+export type BoardChecklistRemoveResponses = {
+    /**
+     * Successful Response
+     */
+    200: TaskDetail;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type BoardChecklistRemoveResponse = BoardChecklistRemoveResponses[keyof BoardChecklistRemoveResponses];
+
+export type BoardChecklistToggleData = {
+    body: ChecklistToggleInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/board.checklist.toggle';
+};
+
+export type BoardChecklistToggleErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type BoardChecklistToggleError = BoardChecklistToggleErrors[keyof BoardChecklistToggleErrors];
+
+export type BoardChecklistToggleResponses = {
+    /**
+     * Successful Response
+     */
+    200: TaskDetail;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type BoardChecklistToggleResponse = BoardChecklistToggleResponses[keyof BoardChecklistToggleResponses];
+
+export type BoardCommentsAddData = {
+    body: CommentAddInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/board.comments.add';
+};
+
+export type BoardCommentsAddErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type BoardCommentsAddError = BoardCommentsAddErrors[keyof BoardCommentsAddErrors];
+
+export type BoardCommentsAddResponses = {
+    /**
+     * Successful Response
+     */
+    200: TaskDetail;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type BoardCommentsAddResponse = BoardCommentsAddResponses[keyof BoardCommentsAddResponses];
+
+export type BoardNotesLinkData = {
+    body: NoteLinkInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/board.notes.link';
+};
+
+export type BoardNotesLinkErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type BoardNotesLinkError = BoardNotesLinkErrors[keyof BoardNotesLinkErrors];
+
+export type BoardNotesLinkResponses = {
+    /**
+     * Successful Response
+     */
+    200: TaskDetail;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type BoardNotesLinkResponse = BoardNotesLinkResponses[keyof BoardNotesLinkResponses];
+
+export type BoardNotesUnlinkData = {
+    body: NoteLinkInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/board.notes.unlink';
+};
+
+export type BoardNotesUnlinkErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type BoardNotesUnlinkError = BoardNotesUnlinkErrors[keyof BoardNotesUnlinkErrors];
+
+export type BoardNotesUnlinkResponses = {
+    /**
+     * Successful Response
+     */
+    200: TaskDetail;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type BoardNotesUnlinkResponse = BoardNotesUnlinkResponses[keyof BoardNotesUnlinkResponses];
+
+export type BoardProposalsListData = {
+    body: Empty;
+    path?: never;
+    query?: never;
+    url: '/api/actions/board.proposals.list';
+};
+
+export type BoardProposalsListErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type BoardProposalsListError = BoardProposalsListErrors[keyof BoardProposalsListErrors];
+
+export type BoardProposalsListResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProposalsOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type BoardProposalsListResponse = BoardProposalsListResponses[keyof BoardProposalsListResponses];
+
+export type BoardTasksCreateData = {
+    body: TaskCreateInput;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/actions/board.tasks.create';
+};
+
+export type BoardTasksCreateErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type BoardTasksCreateError = BoardTasksCreateErrors[keyof BoardTasksCreateErrors];
+
+export type BoardTasksCreateResponses = {
+    /**
+     * Successful Response
+     */
+    200: TaskDetail;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type BoardTasksCreateResponse = BoardTasksCreateResponses[keyof BoardTasksCreateResponses];
+
+export type BoardTasksDeleteData = {
+    body: TaskIdInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/board.tasks.delete';
+};
+
+export type BoardTasksDeleteErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type BoardTasksDeleteError = BoardTasksDeleteErrors[keyof BoardTasksDeleteErrors];
+
+export type BoardTasksDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: TaskTrashedOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type BoardTasksDeleteResponse = BoardTasksDeleteResponses[keyof BoardTasksDeleteResponses];
+
+export type BoardTasksDuplicateData = {
+    body: TaskIdInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/board.tasks.duplicate';
+};
+
+export type BoardTasksDuplicateErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type BoardTasksDuplicateError = BoardTasksDuplicateErrors[keyof BoardTasksDuplicateErrors];
+
+export type BoardTasksDuplicateResponses = {
+    /**
+     * Successful Response
+     */
+    200: TaskDetail;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type BoardTasksDuplicateResponse = BoardTasksDuplicateResponses[keyof BoardTasksDuplicateResponses];
+
+export type BoardTasksForNoteData = {
+    body: TaskForNoteInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/board.tasks.for_note';
+};
+
+export type BoardTasksForNoteErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type BoardTasksForNoteError = BoardTasksForNoteErrors[keyof BoardTasksForNoteErrors];
+
+export type BoardTasksForNoteResponses = {
+    /**
+     * Successful Response
+     */
+    200: TasksListOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type BoardTasksForNoteResponse = BoardTasksForNoteResponses[keyof BoardTasksForNoteResponses];
+
+export type BoardTasksGetData = {
+    body: TaskIdInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/board.tasks.get';
+};
+
+export type BoardTasksGetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type BoardTasksGetError = BoardTasksGetErrors[keyof BoardTasksGetErrors];
+
+export type BoardTasksGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: TaskDetail;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type BoardTasksGetResponse = BoardTasksGetResponses[keyof BoardTasksGetResponses];
+
+export type BoardTasksListData = {
+    body: TasksListInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/board.tasks.list';
+};
+
+export type BoardTasksListErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type BoardTasksListError = BoardTasksListErrors[keyof BoardTasksListErrors];
+
+export type BoardTasksListResponses = {
+    /**
+     * Successful Response
+     */
+    200: TasksListOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type BoardTasksListResponse = BoardTasksListResponses[keyof BoardTasksListResponses];
+
+export type BoardTasksMoveData = {
+    body: TaskMoveInput;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/actions/board.tasks.move';
+};
+
+export type BoardTasksMoveErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type BoardTasksMoveError = BoardTasksMoveErrors[keyof BoardTasksMoveErrors];
+
+export type BoardTasksMoveResponses = {
+    /**
+     * Successful Response
+     */
+    200: TaskDetail;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type BoardTasksMoveResponse = BoardTasksMoveResponses[keyof BoardTasksMoveResponses];
+
+export type BoardTasksPurgeData = {
+    body: TaskIdInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/board.tasks.purge';
+};
+
+export type BoardTasksPurgeErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type BoardTasksPurgeError = BoardTasksPurgeErrors[keyof BoardTasksPurgeErrors];
+
+export type BoardTasksPurgeResponses = {
+    /**
+     * Successful Response
+     */
+    200: TaskPurgedOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type BoardTasksPurgeResponse = BoardTasksPurgeResponses[keyof BoardTasksPurgeResponses];
+
+export type BoardTasksRestoreData = {
+    body: TaskIdInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/board.tasks.restore';
+};
+
+export type BoardTasksRestoreErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type BoardTasksRestoreError = BoardTasksRestoreErrors[keyof BoardTasksRestoreErrors];
+
+export type BoardTasksRestoreResponses = {
+    /**
+     * Successful Response
+     */
+    200: TaskDetail;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type BoardTasksRestoreResponse = BoardTasksRestoreResponses[keyof BoardTasksRestoreResponses];
+
+export type BoardTasksUpdateData = {
+    body: TaskUpdateInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/board.tasks.update';
+};
+
+export type BoardTasksUpdateErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type BoardTasksUpdateError = BoardTasksUpdateErrors[keyof BoardTasksUpdateErrors];
+
+export type BoardTasksUpdateResponses = {
+    /**
+     * Successful Response
+     */
+    200: TaskDetail;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type BoardTasksUpdateResponse = BoardTasksUpdateResponses[keyof BoardTasksUpdateResponses];
 
 export type CaptureGetData = {
     body: CaptureGetInput;

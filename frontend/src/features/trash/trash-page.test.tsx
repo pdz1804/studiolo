@@ -19,6 +19,32 @@ describe("TrashPage", () => {
     expect(screen.getByText("Collection")).toBeInTheDocument();
   });
 
+  it("lists a trashed task and restores or purges it by its own kind", async () => {
+    const calls = stubApi({
+      "library.trash.list": () => ({
+        items: [
+          {
+            kind: "task",
+            id: "t-1",
+            title: "T-0117 Pin the model",
+            deleted_at: "2026-12-02T09:00:00Z",
+          },
+        ],
+      }),
+      "library.trash.restore": () => ({ kind: "task", id: "t-1", title: "T-0117 Pin the model" }),
+    });
+    renderWithProviders(<TrashPage />);
+    expect(await screen.findByText("T-0117 Pin the model")).toBeInTheDocument();
+    expect(screen.getByText("Task")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Restore T-0117 Pin the model" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.action === "library.trash.restore")?.body).toEqual({
+        kind: "task",
+        id: "t-1",
+      }),
+    );
+  });
+
   it("teaches what goes here when Trash is empty", async () => {
     stubApi({ "library.trash.list": () => ({ items: [] }) });
     renderWithProviders(<TrashPage />);
