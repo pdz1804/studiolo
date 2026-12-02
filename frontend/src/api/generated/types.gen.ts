@@ -5,6 +5,175 @@ export type ClientOptions = {
 };
 
 /**
+ * ApprovalDecideInput
+ *
+ * The owner's decision on a pending approval.
+ */
+export type ApprovalDecideInput = {
+    /**
+     * Approval Id
+     */
+    approval_id: string;
+    /**
+     * Decision
+     */
+    decision: 'approve' | 'deny';
+    /**
+     * Reason
+     */
+    reason?: string | null;
+};
+
+/**
+ * ApprovalDecideOutput
+ *
+ * Decision outcome; `result` holds the executed action's output on approve.
+ */
+export type ApprovalDecideOutput = {
+    /**
+     * Approval Id
+     */
+    approval_id: string;
+    status: ApprovalStatus;
+    /**
+     * Result
+     */
+    result?: {
+        [key: string]: unknown;
+    } | null;
+};
+
+/**
+ * ApprovalRecord
+ *
+ * A stored approval request.
+ */
+export type ApprovalRecord = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Action
+     */
+    action: string;
+    /**
+     * Action Version
+     */
+    action_version: number;
+    /**
+     * Surface
+     */
+    surface: string;
+    /**
+     * Actor
+     */
+    actor: string;
+    /**
+     * Tainted
+     */
+    tainted: boolean;
+    status: ApprovalStatus;
+    /**
+     * Input
+     */
+    input: {
+        [key: string]: unknown;
+    };
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Decided At
+     */
+    decided_at?: string | null;
+    /**
+     * Decided By
+     */
+    decided_by?: string | null;
+    /**
+     * Reason
+     */
+    reason?: string | null;
+    /**
+     * Result
+     */
+    result?: {
+        [key: string]: unknown;
+    } | null;
+};
+
+/**
+ * ApprovalRequired
+ *
+ * Returned instead of a result when the gate holds an invocation for the owner.
+ */
+export type ApprovalRequired = {
+    /**
+     * Status
+     */
+    status?: 'approval_required';
+    /**
+     * Approval Id
+     */
+    approval_id: string;
+    /**
+     * Action
+     */
+    action: string;
+};
+
+/**
+ * ApprovalStatus
+ *
+ * State of a persisted approval request.
+ */
+export type ApprovalStatus = 'pending' | 'approved' | 'denied';
+
+/**
+ * ApprovalsListInput
+ *
+ * Filter for `approvals.list`.
+ */
+export type ApprovalsListInput = {
+    status?: ApprovalStatus | null;
+    /**
+     * Limit
+     */
+    limit?: number;
+};
+
+/**
+ * ApprovalsListOutput
+ *
+ * Approvals, newest first.
+ */
+export type ApprovalsListOutput = {
+    /**
+     * Approvals
+     */
+    approvals: Array<ApprovalRecord>;
+};
+
+/**
+ * ErrorCode
+ *
+ * Stable machine-readable codes; clients may switch on these, never on messages.
+ */
+export type ErrorCode = 'invalid_input' | 'unauthorized' | 'forbidden_origin' | 'surface_not_exposed' | 'tainted_context' | 'action_not_found' | 'not_found' | 'conflict' | 'idempotency_conflict' | 'approval_already_decided' | 'approval_stale' | 'invalid_path' | 'reindex_refused' | 'vault_error' | 'migration_error' | 'internal_error';
+
+/**
+ * HTTPValidationError
+ */
+export type HttpValidationError = {
+    /**
+     * Detail
+     */
+    detail?: Array<ValidationError>;
+};
+
+/**
  * HealthResponse
  *
  * Liveness answer of the local server.
@@ -18,6 +187,140 @@ export type HealthResponse = {
      * Version
      */
     version: string;
+};
+
+/**
+ * Problem
+ *
+ * JSON problem body (`application/problem+json`) returned for every API error.
+ */
+export type Problem = {
+    /**
+     * Type
+     */
+    type: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Status
+     */
+    status: number;
+    /**
+     * Detail
+     */
+    detail: string;
+    code: ErrorCode;
+};
+
+/**
+ * ReindexInput
+ *
+ * Options of `vault.reindex`.
+ */
+export type ReindexInput = {
+    /**
+     * Force
+     */
+    force?: boolean;
+};
+
+/**
+ * ReindexReport
+ *
+ * Outcome of rebuilding the index from the vault.
+ */
+export type ReindexReport = {
+    /**
+     * Added
+     */
+    added: number;
+    /**
+     * Updated
+     */
+    updated: number;
+    /**
+     * Unchanged
+     */
+    unchanged: number;
+    /**
+     * Removed
+     */
+    removed: number;
+    /**
+     * Skipped
+     */
+    skipped: Array<string>;
+};
+
+/**
+ * SystemInfoInput
+ *
+ * `system.info` takes no arguments.
+ */
+export type SystemInfoInput = {
+    [key: string]: unknown;
+};
+
+/**
+ * SystemInfoOutput
+ *
+ * Runtime facts about this installation (never secrets).
+ */
+export type SystemInfoOutput = {
+    /**
+     * Version
+     */
+    version: string;
+    /**
+     * Schema Revision
+     */
+    schema_revision: string | null;
+    /**
+     * Vector Search
+     */
+    vector_search: boolean;
+    /**
+     * Vector Detail
+     */
+    vector_detail: string;
+    /**
+     * Vault Path
+     */
+    vault_path: string;
+    /**
+     * Action Count
+     */
+    action_count: number;
+};
+
+/**
+ * ValidationError
+ */
+export type ValidationError = {
+    /**
+     * Location
+     */
+    loc: Array<string | number>;
+    /**
+     * Message
+     */
+    msg: string;
+    /**
+     * Error Type
+     */
+    type: string;
+    /**
+     * Input
+     */
+    input?: unknown;
+    /**
+     * Context
+     */
+    ctx?: {
+        [key: string]: unknown;
+    };
 };
 
 export type GetHealthData = {
@@ -35,3 +338,205 @@ export type GetHealthResponses = {
 };
 
 export type GetHealthResponse = GetHealthResponses[keyof GetHealthResponses];
+
+export type StreamEventsData = {
+    body?: never;
+    headers?: {
+        /**
+         * Last-Event-Id
+         */
+        'Last-Event-ID'?: string | null;
+    };
+    path?: never;
+    query?: {
+        /**
+         * Since
+         *
+         * Replay events after this id (0 = all).
+         */
+        since?: string | null;
+    };
+    url: '/api/events';
+};
+
+export type StreamEventsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type StreamEventsError = StreamEventsErrors[keyof StreamEventsErrors];
+
+export type StreamEventsResponses = {
+    /**
+     * Successful Response
+     */
+    200: string;
+};
+
+export type StreamEventsResponse = StreamEventsResponses[keyof StreamEventsResponses];
+
+export type ApprovalsDecideData = {
+    body: ApprovalDecideInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/approvals.decide';
+};
+
+export type ApprovalsDecideErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ApprovalsDecideError = ApprovalsDecideErrors[keyof ApprovalsDecideErrors];
+
+export type ApprovalsDecideResponses = {
+    /**
+     * Successful Response
+     */
+    200: ApprovalDecideOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type ApprovalsDecideResponse = ApprovalsDecideResponses[keyof ApprovalsDecideResponses];
+
+export type ApprovalsListData = {
+    body: ApprovalsListInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/approvals.list';
+};
+
+export type ApprovalsListErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ApprovalsListError = ApprovalsListErrors[keyof ApprovalsListErrors];
+
+export type ApprovalsListResponses = {
+    /**
+     * Successful Response
+     */
+    200: ApprovalsListOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type ApprovalsListResponse = ApprovalsListResponses[keyof ApprovalsListResponses];
+
+export type SystemInfoData = {
+    body: SystemInfoInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/system.info';
+};
+
+export type SystemInfoErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SystemInfoError = SystemInfoErrors[keyof SystemInfoErrors];
+
+export type SystemInfoResponses = {
+    /**
+     * Successful Response
+     */
+    200: SystemInfoOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type SystemInfoResponse = SystemInfoResponses[keyof SystemInfoResponses];
+
+export type VaultReindexData = {
+    body: ReindexInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/vault.reindex';
+};
+
+export type VaultReindexErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type VaultReindexError = VaultReindexErrors[keyof VaultReindexErrors];
+
+export type VaultReindexResponses = {
+    /**
+     * Successful Response
+     */
+    200: ReindexReport;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type VaultReindexResponse = VaultReindexResponses[keyof VaultReindexResponses];

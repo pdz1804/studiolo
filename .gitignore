@@ -40,3 +40,6 @@ blob-report/
 *.db-wal
 *.db-shm
 *.tsbuildinfo
+
+# local dev data dir (pnpm dev)
+.studiolo-dev/

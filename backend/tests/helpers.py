@@ -1,0 +1,72 @@
+"""Test-only actions registered next to the kernel's own, to exercise the invoke path."""
+
+import time
+
+from pydantic import BaseModel
+
+from studiolo.contracts.notes import NoteRecord
+from studiolo.contracts.permissions import Permission, Surface
+from studiolo.kernel import ActionContext, ActionRegistry
+
+UI_AGENT = frozenset({Surface.UI, Surface.AGENT, Surface.CLI})
+# Counts how often the idempotent handler really ran.
+RUNS: list[str] = []
+HOLD_SECONDS = 0.1
+
+
+class NoteIn(BaseModel):
+    """Input of `test.write_note`."""
+
+    path: str
+    title: str
+    body: str = ""
+    expected_hash: str | None = None
+
+
+class CountOut(BaseModel):
+    """Output of `test.count` and `test.agent_only`."""
+
+    count: int
+
+
+class Empty(BaseModel):
+    """No input."""
+
+
+def register_test_actions(registry: ActionRegistry) -> None:
+    """Add test.write_note (write), test.count (idempotent write) and test.agent_only."""
+
+    @registry.action(
+        name="test.write_note", input=NoteIn, output=NoteRecord,
+        permission=Permission.WRITE, surfaces=UI_AGENT, idempotent=True,
+    )  # fmt: skip
+    def write_note(ctx: ActionContext, data: NoteIn) -> NoteRecord:
+        """Write a note through the vault write service."""
+        rec = ctx.kernel.vault.write_note(
+            ctx.uow,
+            path=data.path,
+            title=data.title,
+            body=data.body,
+            expected_hash=data.expected_hash,
+        )
+        time.sleep(HOLD_SECONDS)  # hold the write lock so racing callers really overlap
+        return rec
+
+    @registry.action(
+        name="test.count", input=Empty, output=CountOut,
+        permission=Permission.WRITE, surfaces=UI_AGENT, idempotent=True,
+    )  # fmt: skip
+    def count(ctx: ActionContext, _: Empty) -> CountOut:
+        """Record a run and return how many ran so far."""
+        RUNS.append("x")
+        time.sleep(HOLD_SECONDS)
+        ctx.emit("test.counted", {"n": len(RUNS)})
+        return CountOut(count=len(RUNS))
+
+    @registry.action(
+        name="test.agent_only", input=Empty, output=CountOut,
+        permission=Permission.READ, surfaces=frozenset({Surface.AGENT}),
+    )  # fmt: skip
+    def agent_only(_: ActionContext, __: Empty) -> CountOut:
+        """Reachable by agents only; never mounted on HTTP."""
+        return CountOut(count=0)

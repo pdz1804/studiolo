@@ -1,0 +1,43 @@
+"""The Kernel: wires the database, vault, event bus and registry for one data directory."""
+
+from contextlib import AbstractContextManager
+
+from studiolo.kernel.events import EventBus
+from studiolo.kernel.registry import ActionRegistry
+from studiolo.storage.database import Database
+from studiolo.storage.migrate import current_revision, migrate
+from studiolo.storage.paths import StudioloHome
+from studiolo.storage.uow import UnitOfWork, unit_of_work
+from studiolo.storage.vault import VaultService
+
+
+class Kernel:
+    """Everything an action handler may use besides its own transaction."""
+
+    def __init__(self, home: StudioloHome, registry: ActionRegistry) -> None:
+        """Open the data dir: create it, back up and migrate the DB, start the bus."""
+        home.ensure()
+        self.home = home
+        self.registry = registry
+        self.db = Database(home.db_path)
+        self.last_backup = migrate(self.db.engine, home.db_path, home.backups_dir)
+        self.vault = VaultService(home.vault_dir)
+        self.bus = EventBus(self.db.engine)
+        # Flush anything a previous run committed but never relayed, then trim old history.
+        self.bus.relay()
+        self.bus.prune()
+
+    def uow(self, *, write: bool = True) -> AbstractContextManager[UnitOfWork]:
+        """Open a unit of work (DB transaction plus staged file operations).
+
+        Write units take the database write lock up front; pass `write=False` for pure reads.
+        """
+        return unit_of_work(self.db.engine, write=write)
+
+    def schema_revision(self) -> str | None:
+        """Return the current Alembic revision of the database."""
+        return current_revision(self.db.engine)
+
+    def close(self) -> None:
+        """Release database connections."""
+        self.db.dispose()

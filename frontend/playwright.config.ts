@@ -1,6 +1,10 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 const BACKEND_PORT = 8000;
+// One fresh data dir shared by the backend (writes the token) and vite preview (reads it).
+const STUDIOLO_HOME = join(tmpdir(), "studiolo-e2e");
 const PREVIEW_PORT = 4173;
 
 // Real stack, no mocks: the actual backend plus the production build served by vite preview,
@@ -19,12 +23,14 @@ export default defineConfig({
       url: `http://127.0.0.1:${BACKEND_PORT}/api/health`,
       reuseExistingServer: false,
       timeout: 60_000,
+      env: { STUDIOLO_HOME },
     },
     {
       command: `pnpm build && pnpm preview`,
       url: `http://127.0.0.1:${PREVIEW_PORT}`,
       reuseExistingServer: false,
       timeout: 120_000,
+      env: { STUDIOLO_HOME },
     },
   ],
 });

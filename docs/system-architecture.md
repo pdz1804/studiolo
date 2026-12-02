@@ -55,6 +55,16 @@ Adding a feature means adding a module that registers actions. The UI, agents, M
 - **SQLite**: everything else (tasks, chats, runs, search index, embeddings with their model, dimension and normalization).
 - **OS keychain**: API keys and tokens. Nothing secret lives in the repo or the vault.
 
+## Kernel runtime
+
+- **One invoke path.** Every surface calls `invoke(kernel, name, input, caller)`: surface check, input validation, idempotency, approval gate, handler in one transaction, commit, outbox relay.
+- **Approval gate.** A write or dangerous action called from the `agent` surface, or from any surface with a tainted context, is stored as a pending approval. `approvals.decide` runs the stored invocation exactly once, or records a denial.
+- **Write ordering.** Temp file (fsynced) then DB statements, then `os.replace`, then COMMIT. A failure before COMMIT rolls back and reverts the files; the vault stays the source of truth and `studiolo reindex` rebuilds the index.
+- **Events.** Handlers write to the `outbox` in their transaction; the bus relays rows into `events` (monotonic id) and to subscribers. `GET /api/events` streams them as SSE and resumes from `Last-Event-ID`.
+- **API guards.** Host allow-list (400), same-origin check (403), per-launch bearer token from `<data>/session.token` (401; only `/api/health` is public). The Vite proxy reads the token file named by `STUDIOLO_HOME`.
+- **Data dir.** `STUDIOLO_HOME`, else the platformdirs user data dir. It holds `studiolo.db`, `vault/`, `backups/` (a copy is taken before any pending migration) and the token file.
+- **CLI.** `studiolo reindex`, `doctor` and `backup` work on the same data dir.
+
 ## Streaming path
 
 Chat and run endpoints stream the agent run through Server-Sent Events, frame by frame.

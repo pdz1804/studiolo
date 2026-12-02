@@ -1,0 +1,116 @@
+"""Approval gate: which invocations must wait for the owner, and the persisted requests."""
+
+import json
+from typing import Any
+from uuid import UUID
+
+from pydantic import BaseModel
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from studiolo.contracts.approvals import ApprovalRecord, ApprovalRequired, ApprovalStatus
+from studiolo.contracts.errors import AppError, ErrorCode
+from studiolo.contracts.ids import new_id, utc_now_iso
+from studiolo.contracts.permissions import Permission, Surface
+from studiolo.kernel.context import CallerContext
+from studiolo.kernel.registry import ActionSpec
+from studiolo.storage.outbox import enqueue
+from studiolo.storage.sqlutil import execute_dml
+
+_COLUMNS = (
+    "id, action, action_version, input_json, surface, actor, tainted, idempotency_key, "
+    "status, created_at, decided_at, decided_by, reason, result_json"
+)
+
+
+def needs_approval(spec: ActionSpec, caller: CallerContext) -> bool:
+    """Decide whether writes wait for the owner (agent caller or untrusted content involved)."""
+    if not spec.gated or spec.permission is Permission.READ:
+        return False
+    return caller.surface is Surface.AGENT or caller.tainted
+
+
+def create_pending(
+    session: Session, spec: ActionSpec, parsed: BaseModel, caller: CallerContext
+) -> ApprovalRequired:
+    """Persist a pending approval (one per action + idempotency key) and announce it."""
+    key = caller.idempotency_key
+    if key is not None:
+        prior = session.execute(
+            text("SELECT id, status FROM approvals WHERE action = :a AND idempotency_key = :k"),
+            {"a": spec.name, "k": key},
+        ).first()
+        if prior is not None:
+            if prior[1] == ApprovalStatus.PENDING.value:
+                return ApprovalRequired(approval_id=UUID(str(prior[0])), action=spec.name)
+            raise AppError(ErrorCode.CONFLICT, "this request was already decided")
+    approval_id = new_id()
+    session.execute(
+        text(
+            f"INSERT INTO approvals ({_COLUMNS}) VALUES (:id, :a, :v, :inp, :s, :actor, :t, :k, "
+            "'pending', :c, NULL, NULL, NULL, NULL)"
+        ),
+        {
+            "id": str(approval_id), "a": spec.name, "v": spec.version,
+            "inp": parsed.model_dump_json(), "s": caller.surface.value, "actor": caller.actor,
+            "t": int(caller.tainted), "k": key, "c": utc_now_iso(),
+        },
+    )  # fmt: skip
+    enqueue(session, "approval.requested", {"approval_id": str(approval_id), "action": spec.name})
+    return ApprovalRequired(approval_id=approval_id, action=spec.name)
+
+
+def _record(row: Any) -> ApprovalRecord:  # SQLAlchemy Row is loosely typed
+    return ApprovalRecord(
+        id=UUID(str(row[0])), action=row[1], action_version=row[2], input=json.loads(row[3]),
+        surface=row[4], actor=row[5], tainted=bool(row[6]), status=ApprovalStatus(row[8]),
+        created_at=row[9], decided_at=row[10], decided_by=row[11], reason=row[12],
+        result=None if row[13] is None else json.loads(row[13]),
+    )  # fmt: skip
+
+
+def load(session: Session, approval_id: UUID) -> tuple[ApprovalRecord, str | None]:
+    """Fetch one approval and its idempotency key."""
+    row = session.execute(
+        text(f"SELECT {_COLUMNS} FROM approvals WHERE id = :i"), {"i": str(approval_id)}
+    ).first()
+    if row is None:
+        raise AppError(ErrorCode.NOT_FOUND, "approval not found")
+    return _record(row), row[7]
+
+
+def list_records(
+    session: Session, status: ApprovalStatus | None, limit: int
+) -> list[ApprovalRecord]:
+    """Approvals, newest first, optionally filtered by status."""
+    where = "WHERE status = :s" if status else ""
+    rows = session.execute(
+        text(f"SELECT {_COLUMNS} FROM approvals {where} ORDER BY created_at DESC, id LIMIT :n"),
+        {"s": status.value if status else None, "n": limit},
+    ).all()
+    return [_record(r) for r in rows]
+
+
+def claim(
+    session: Session, approval_id: UUID, status: ApprovalStatus, actor: str, reason: str | None
+) -> None:
+    """Move a pending approval to its final status; exactly one caller can win."""
+    claimed = execute_dml(
+        session,
+        (
+            "UPDATE approvals SET status = :s, decided_at = :d, decided_by = :a, reason = :r "
+            "WHERE id = :i AND status = 'pending'"
+        ),
+        {"s": status.value, "d": utc_now_iso(), "a": actor, "r": reason, "i": str(approval_id)},
+    )
+    if claimed.rowcount != 1:
+        raise AppError(ErrorCode.APPROVAL_ALREADY_DECIDED, "approval was already decided")
+    enqueue(session, "approval.decided", {"approval_id": str(approval_id), "status": status.value})
+
+
+def store_result(session: Session, approval_id: UUID, result_json: str) -> None:
+    """Keep the output of the executed invocation next to its approval."""
+    session.execute(
+        text("UPDATE approvals SET result_json = :r WHERE id = :i"),
+        {"r": result_json, "i": str(approval_id)},
+    )

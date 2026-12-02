@@ -1,14 +1,45 @@
 /// <reference types="vitest/config" />
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type ProxyOptions } from "vite";
 
 const API_TARGET = "http://127.0.0.1:8000";
+
+// The backend mints a token per launch and writes it to <STUDIOLO_HOME>/session.token. The proxy
+// is the only place the browser's requests get it: the token never reaches page JavaScript.
+// STUDIOLO_HOME is set by `pnpm dev` and by the Playwright config, so backend and proxy agree.
+function readToken(): string {
+  const home = process.env.STUDIOLO_HOME;
+  if (!home) {
+    throw new Error(
+      "STUDIOLO_HOME is not set; start the stack with `pnpm dev` or set it for both.",
+    );
+  }
+  return readFileSync(join(home, "session.token"), "utf8").trim();
+}
+
+const apiProxy: ProxyOptions = {
+  target: API_TARGET,
+  configure: (proxy) => {
+    proxy.on("proxyReq", (proxyReq, _req, res) => {
+      try {
+        proxyReq.setHeader("Authorization", `Bearer ${readToken()}`);
+      } catch (error) {
+        // Fail loudly instead of forwarding an unauthenticated request.
+        proxyReq.destroy();
+        res.writeHead(502, { "Content-Type": "text/plain" });
+        res.end(`Cannot read the API token: ${(error as Error).message}`);
+      }
+    });
+  },
+};
 
 // The browser only talks to its own origin; /api is proxied to the loopback backend.
 export default defineConfig({
   plugins: [react()],
-  server: { host: "127.0.0.1", port: 5173, strictPort: true, proxy: { "/api": API_TARGET } },
-  preview: { host: "127.0.0.1", port: 4173, strictPort: true, proxy: { "/api": API_TARGET } },
+  server: { host: "127.0.0.1", port: 5173, strictPort: true, proxy: { "/api": apiProxy } },
+  preview: { host: "127.0.0.1", port: 4173, strictPort: true, proxy: { "/api": apiProxy } },
   test: {
     environment: "jsdom",
     setupFiles: ["src/test/setup.ts"],
