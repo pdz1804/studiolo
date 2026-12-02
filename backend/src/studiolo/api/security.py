@@ -8,6 +8,7 @@ import os
 import secrets
 import subprocess
 from collections.abc import Sequence
+from http.cookies import CookieError, SimpleCookie
 from pathlib import Path
 
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -16,6 +17,9 @@ from studiolo.api.problems import problem_response
 from studiolo.contracts.errors import AppError, ErrorCode
 
 PUBLIC_PATHS = frozenset({"/api/health"})
+# HttpOnly cookie that carries the token when the backend serves the UI itself (no dev proxy).
+COOKIE_NAME = "studiolo_session"
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 # Ports the browser UI may be served from besides the API port: vite dev and vite preview.
 DEV_PORTS = (5173, 4173)
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
@@ -97,8 +101,8 @@ class SecurityMiddleware:
         error: AppError | None = None
         if origin is not None and origin.decode("latin-1") not in self._origins:
             error = AppError(ErrorCode.FORBIDDEN_ORIGIN, "request origin is not allowed")
-        elif path not in PUBLIC_PATHS and not self._token_ok(headers.get(b"authorization")):
-            error = AppError(ErrorCode.UNAUTHORIZED, "missing or invalid bearer token")
+        elif path not in PUBLIC_PATHS:
+            error = self._authenticate(scope["method"], headers, origin)
         if error is not None:
             response = problem_response(error.to_problem())
             if error.code is ErrorCode.UNAUTHORIZED:
@@ -106,6 +110,34 @@ class SecurityMiddleware:
             await response(scope, receive, send)
             return
         await self.app(scope, receive, send)
+
+    def _authenticate(
+        self, method: str, headers: dict[bytes, bytes], origin: bytes | None
+    ) -> AppError | None:
+        """Accept the bearer header, or the session cookie (which also demands a proven origin).
+
+        A cookie rides along on any request the browser makes, so for a cookie-authenticated
+        state-changing request the Origin header must be present (and was already checked to be
+        ours). A bearer header is never sent by a foreign page, so it needs no such proof.
+        """
+        if self._token_ok(headers.get(b"authorization")):
+            return None
+        if self._cookie_ok(headers.get(b"cookie")):
+            if method.upper() in SAFE_METHODS or origin is not None:
+                return None
+            return AppError(ErrorCode.FORBIDDEN_ORIGIN, "cookie requests must carry an Origin")
+        return AppError(ErrorCode.UNAUTHORIZED, "missing or invalid bearer token")
+
+    def _cookie_ok(self, header: bytes | None) -> bool:
+        if header is None:
+            return False
+        jar: SimpleCookie = SimpleCookie()
+        try:
+            jar.load(header.decode("latin-1"))
+        except CookieError:
+            return False
+        morsel = jar.get(COOKIE_NAME)
+        return morsel is not None and secrets.compare_digest(morsel.value.encode(), self._token)
 
     def _token_ok(self, header: bytes | None) -> bool:
         if header is None or not header.startswith(b"Bearer "):

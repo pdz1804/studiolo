@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from studiolo import __version__
+from studiolo.agents import register_agent_actions
 from studiolo.api.actions import mount_actions
 from studiolo.api.events import router as events_router
 from studiolo.api.health import router as health_router
@@ -20,7 +21,13 @@ from studiolo.api.security import (
     ui_ports_from_env,
     write_token_file,
 )
-from studiolo.kernel import ActionRegistry, Kernel, register_system_actions
+from studiolo.api.static import mount_spa
+from studiolo.kernel import ActionRegistry, EmbeddingWorker, Kernel, register_system_actions
+from studiolo.modules.capture import register_capture_actions
+from studiolo.modules.capture.fetch import Fetcher, HttpFetcher
+from studiolo.modules.capture.pipeline import CapturePipeline, CaptureWorker, ModelFactory
+from studiolo.modules.library import register_library_actions
+from studiolo.storage.embeddings import Embedder
 from studiolo.storage.paths import StudioloHome
 
 # The server is loopback-only; rejecting other Host headers blocks DNS-rebinding from web pages.
@@ -33,6 +40,9 @@ def default_registry() -> ActionRegistry:
     """Registry with the kernel's own actions; features add theirs here as they land."""
     registry = ActionRegistry()
     register_system_actions(registry)
+    register_library_actions(registry)
+    register_capture_actions(registry)
+    register_agent_actions(registry)
     return registry
 
 
@@ -42,10 +52,18 @@ def create_app(
     serve_port: int = DEFAULT_PORT,
     ui_ports: Sequence[int] | None = None,
     registry: ActionRegistry | None = None,
+    static_dir: Path | None = None,
+    fetcher: Fetcher | None = None,
+    model_factory: ModelFactory | None = None,
+    embedder: Embedder | None = None,
 ) -> FastAPI:
     """Build the application. Routes come from the registry; the database opens on startup.
 
     Nothing here touches disk, so exporting the OpenAPI document has no side effects.
+
+    `static_dir` (the built frontend) turns on single-origin serving with cookie auth. `fetcher`,
+    `model_factory` and `embedder` default to the real network fetcher, the keychain-backed `fast`
+    profile and the env-configured embedder; tests inject scripted ones.
     """
     registry = registry or default_registry()
     origin_ports = ui_ports_from_env() if ui_ports is None else tuple(ui_ports)
@@ -54,12 +72,20 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         data_home = StudioloHome.resolve(home)
-        kernel = Kernel(data_home, registry)
+        kernel = Kernel(data_home, registry, embedder)
         write_token_file(data_home.token_path, token)
         app.state.kernel = kernel
+        pipeline = CapturePipeline(kernel, fetcher or HttpFetcher(), model_factory)
+        worker = CaptureWorker(kernel, pipeline)
+        app.state.capture_pipeline = pipeline
+        worker.start()
+        embedding = EmbeddingWorker(kernel)  # fills vectors after commit, off the write lock
+        embedding.start()
         try:
             yield
         finally:
+            embedding.stop()
+            worker.stop()
             kernel.close()
             with contextlib.suppress(OSError):
                 data_home.token_path.unlink()  # a stale token must not outlive its server
@@ -76,4 +102,6 @@ def create_app(
     app.include_router(health_router, prefix="/api")
     app.include_router(events_router, prefix="/api")
     mount_actions(app, registry)
+    if static_dir is not None:
+        mount_spa(app, static_dir, token)  # last: real routes win over the SPA fallback
     return app

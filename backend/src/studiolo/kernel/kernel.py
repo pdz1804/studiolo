@@ -5,6 +5,7 @@ from contextlib import AbstractContextManager
 from studiolo.kernel.events import EventBus
 from studiolo.kernel.registry import ActionRegistry
 from studiolo.storage.database import Database
+from studiolo.storage.embeddings import Embedder, embedder_from_env
 from studiolo.storage.migrate import current_revision, migrate
 from studiolo.storage.paths import StudioloHome
 from studiolo.storage.uow import UnitOfWork, unit_of_work
@@ -14,11 +15,18 @@ from studiolo.storage.vault import VaultService
 class Kernel:
     """Everything an action handler may use besides its own transaction."""
 
-    def __init__(self, home: StudioloHome, registry: ActionRegistry) -> None:
-        """Open the data dir: create it, back up and migrate the DB, start the bus."""
+    def __init__(
+        self, home: StudioloHome, registry: ActionRegistry, embedder: Embedder | None = None
+    ) -> None:
+        """Open the data dir: create it, back up and migrate the DB, start the bus.
+
+        `embedder` enables hybrid search; by default it comes from STUDIOLO_EMBEDDING_MODEL
+        (None keeps search keyword-only).
+        """
         home.ensure()
         self.home = home
         self.registry = registry
+        self.embedder: Embedder | None = embedder or embedder_from_env()
         self.db = Database(home.db_path)
         self.last_backup = migrate(self.db.engine, home.db_path, home.backups_dir)
         self.vault = VaultService(home.vault_dir)

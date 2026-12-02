@@ -1,0 +1,133 @@
+"""The run log: each run and each step is saved in its own short transaction as it happens.
+
+A run must never hold a write transaction open while the model thinks, so every call here opens,
+writes and commits immediately (and then relays the outbox so the UI sees the step at once).
+"""
+
+from uuid import UUID
+
+from sqlalchemy import text
+
+from studiolo.contracts.errors import AppError, ErrorCode
+from studiolo.contracts.ids import new_id, utc_now_iso
+from studiolo.contracts.runs import RunDetail, RunRecord, RunStatus, RunStep
+from studiolo.kernel import Kernel
+from studiolo.storage.outbox import enqueue
+
+MAX_DETAIL = 2000
+_COLUMNS = (
+    "id, trigger, status, agent_id, subject, model_profile, steps, input_tokens, "
+    "output_tokens, started_at, finished_at, error"
+)
+
+
+def _clip(value: str | None, limit: int = MAX_DETAIL) -> str | None:
+    if value is None or len(value) <= limit:
+        return value
+    return value[: limit - 1] + "…"
+
+
+def start_run(
+    kernel: Kernel, *, trigger: str, agent_id: str, subject: str, model_profile: str
+) -> UUID:
+    """Create a `running` run row and announce it."""
+    run_id = new_id()
+    with kernel.uow() as uow:
+        uow.session.execute(
+            text(
+                "INSERT INTO runs (id, trigger, status, agent_id, subject, model_profile, "
+                "started_at) VALUES (:i, :t, 'running', :a, :s, :m, :c)"
+            ),
+            {"i": str(run_id), "t": trigger, "a": agent_id, "s": subject, "m": model_profile,
+             "c": utc_now_iso()},
+        )  # fmt: skip
+        enqueue(uow.session, "run.started", {"run_id": str(run_id), "agent": agent_id})
+    kernel.bus.relay()
+    return run_id
+
+
+def record_step(
+    kernel: Kernel, run_id: UUID, kind: str, name: str | None = None, detail: str | None = None
+) -> int:
+    """Append a step (numbered from 1) and bump the run's step counter; returns the number."""
+    with kernel.uow() as uow:
+        number = int(
+            uow.session.execute(
+                text("UPDATE runs SET steps = steps + 1 WHERE id = :i RETURNING steps"),
+                {"i": str(run_id)},
+            ).scalar_one()
+        )
+        uow.session.execute(
+            text("INSERT INTO run_steps VALUES (:i, :n, :k, :name, :d, :c)"),
+            {"i": str(run_id), "n": number, "k": kind, "name": name, "d": _clip(detail),
+             "c": utc_now_iso()},
+        )  # fmt: skip
+        enqueue(uow.session, "run.step", {"run_id": str(run_id), "n": number, "kind": kind})
+    kernel.bus.relay()
+    return number
+
+
+def finish_run(
+    kernel: Kernel,
+    run_id: UUID,
+    status: RunStatus,
+    *,
+    error: str | None = None,
+    input_tokens: int = 0,
+    output_tokens: int = 0,
+) -> None:
+    """Close a run with its outcome and token usage."""
+    with kernel.uow() as uow:
+        uow.session.execute(
+            text(
+                "UPDATE runs SET status = :s, error = :e, input_tokens = :a, output_tokens = :b, "
+                "finished_at = :f WHERE id = :i"
+            ),
+            {"s": status.value, "e": _clip(error), "a": input_tokens, "b": output_tokens,
+             "f": utc_now_iso(), "i": str(run_id)},
+        )  # fmt: skip
+        enqueue(uow.session, "run.finished", {"run_id": str(run_id), "status": status.value})
+    kernel.bus.relay()
+
+
+def _record(row: tuple[object, ...]) -> RunRecord:
+    return RunRecord(
+        id=UUID(str(row[0])), trigger=str(row[1]), status=RunStatus(str(row[2])),
+        agent_id=None if row[3] is None else str(row[3]),
+        subject=None if row[4] is None else str(row[4]),
+        model_profile=None if row[5] is None else str(row[5]),
+        steps=int(str(row[6])), input_tokens=int(str(row[7])), output_tokens=int(str(row[8])),
+        started_at=str(row[9]), finished_at=None if row[10] is None else str(row[10]),
+        error=None if row[11] is None else str(row[11]),
+    )  # fmt: skip
+
+
+def list_runs(kernel: Kernel, limit: int) -> list[RunRecord]:
+    """Recent runs, newest first."""
+    with kernel.uow(write=False) as uow:
+        rows = uow.session.execute(
+            text(f"SELECT {_COLUMNS} FROM runs ORDER BY started_at DESC, id LIMIT :n"), {"n": limit}
+        ).all()
+    return [_record(tuple(r)) for r in rows]
+
+
+def get_run(kernel: Kernel, run_id: UUID) -> RunDetail:
+    """One run with its steps, or NOT_FOUND."""
+    with kernel.uow(write=False) as uow:
+        row = uow.session.execute(
+            text(f"SELECT {_COLUMNS} FROM runs WHERE id = :i"), {"i": str(run_id)}
+        ).first()
+        if row is None:
+            raise AppError(ErrorCode.NOT_FOUND, "run not found")
+        steps = uow.session.execute(
+            text("SELECT n, kind, name, detail, created_at FROM run_steps WHERE run_id = :i "
+                 "ORDER BY n"),
+            {"i": str(run_id)},
+        ).all()  # fmt: skip
+    return RunDetail(
+        **_record(tuple(row)).model_dump(),
+        step_log=[
+            RunStep(n=int(r[0]), kind=str(r[1]), name=r[2], detail=r[3], created_at=str(r[4]))
+            for r in steps
+        ],
+    )

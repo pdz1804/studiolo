@@ -1,5 +1,7 @@
 """Shapes of the kernel's own system actions."""
 
+from typing import Literal
+
 from pydantic import BaseModel
 
 from studiolo.contracts.notes import ReindexReport
@@ -16,6 +18,9 @@ class SystemInfoOutput(BaseModel):
     schema_revision: str | None
     vector_search: bool
     vector_detail: str
+    # "keyword" (FTS5 only) or "hybrid" (FTS5 plus embeddings); never silently one or the other.
+    search_mode: Literal["keyword", "hybrid"]
+    embedding_model: str | None
     vault_path: str
     action_count: int
 

@@ -29,7 +29,9 @@ class ActionSpec:
     # True: the action accepts an idempotency key and replays the stored result for repeats.
     idempotent: bool = False
     version: int = 1
-    # False only for the actions that decide approvals; they must never queue behind the gate.
+    # False only for (a) the actions that decide approvals, which must never queue behind the gate,
+    # and (b) staging writes whose own review queue is the owner's approval (`library.draft`:
+    # it can only insert a pending review row and never touches the vault or the notes index).
     gated: bool = True
     description: str = ""
 

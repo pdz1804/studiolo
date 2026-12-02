@@ -139,19 +139,27 @@ def test_reindex_removes_vanished_files_and_skips_dot_dirs(kernel: Kernel) -> No
     assert rec.id
 
 
-def test_reindex_copy_is_skipped_and_the_indexed_path_wins(kernel: Kernel) -> None:
+def test_reindex_copy_gets_a_fresh_id_and_the_indexed_path_keeps_its_own(kernel: Kernel) -> None:
     rec = _write(kernel, "orig.md", "Orig")
-    copy = (kernel.vault.root / "orig.md").read_bytes()
-    (kernel.vault.root / "copy.md").write_bytes(copy)  # sorts before orig.md
+    original = (kernel.vault.root / "orig.md").read_bytes()
+    (kernel.vault.root / "copy.md").write_bytes(original)  # sorts before orig.md
     (kernel.vault.root / "bad.md").write_text("---\n: [unclosed\n---\nx", encoding="utf-8")
     with kernel.uow() as uow:
         report = reindex(kernel.vault, uow)
         rows = {n.path: n for n in list_all(uow.session)}
-    assert (report.added, report.updated, report.unchanged) == (0, 0, 1)
-    assert sorted(report.skipped) == ["bad.md", "copy.md"]  # files with an id are never rewritten
-    assert rows["orig.md"].id == rec.id and "copy.md" not in rows
+    assert (report.added, report.updated, report.unchanged) == (1, 0, 1)
+    assert report.skipped == ["bad.md"]  # unparsable files are reported, never rewritten
+    (moved,) = report.reassigned
+    assert (moved.path, moved.old_id) == ("copy.md", str(rec.id))
+    assert rows["orig.md"].id == rec.id and str(rows["copy.md"].id) == moved.new_id != str(rec.id)
+    # Only the id line differs between the copy and the original.
+    expected = original.replace(str(rec.id).encode(), moved.new_id.encode())
+    assert (kernel.vault.root / "copy.md").read_bytes() == expected
+    assert (kernel.vault.root / "orig.md").read_bytes() == original
     # The original path stays writable: it is indexed, so no "run reindex" dead end.
     assert _write(kernel, "orig.md", "Orig v2").id == rec.id
+    with kernel.uow() as uow:  # a second run finds nothing left to fix
+        assert reindex(kernel.vault, uow).reassigned == []
 
 
 def test_fts_matches_vietnamese_with_and_without_diacritics(kernel: Kernel) -> None:

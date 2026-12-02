@@ -363,8 +363,8 @@ BAD_MIGRATION = '''"""Creates a table, then fails."""
 
 from alembic import op
 
-revision = "0002"
-down_revision = "0001"
+revision = "0003"
+down_revision = "0002"
 branch_labels = None
 depends_on = None
 
@@ -381,7 +381,7 @@ def _scripts_with(tmp_path: Path, source: str) -> Path:
 
     scripts = tmp_path / "migrations"
     shutil.copytree(MIGRATIONS_DIR, scripts, ignore=shutil.ignore_patterns("__pycache__"))
-    (scripts / "versions" / "0002_later.py").write_text(source, encoding="utf-8")
+    (scripts / "versions" / "0003_later.py").write_text(source, encoding="utf-8")
     return scripts
 
 
@@ -396,7 +396,7 @@ def test_failed_migration_leaves_the_database_as_it_was(tmp_path: Path) -> None:
     with pytest.raises(AppError) as err:
         migrate(db.engine, db.path, tmp_path / "backups", scripts)
     assert err.value.code is ErrorCode.MIGRATION_ERROR
-    assert current_revision(db.engine) == "0001"
+    assert current_revision(db.engine) == "0002"
     with db.engine.connect() as conn:
         tables = {r[0] for r in conn.exec_driver_sql("SELECT name FROM sqlite_master")}
         assert "half_done" not in tables
@@ -417,7 +417,7 @@ def test_migration_lock_blocks_a_second_migrator(
     assert current_revision(db.engine) is None
     monkeypatch.setattr("studiolo.storage.migrate.LOCK_STALE_SECONDS", 0.0)
     migrate(db.engine, db.path, tmp_path / "backups")  # a stale lock is taken over
-    assert current_revision(db.engine) == "0001" and not lock.exists()
+    assert current_revision(db.engine) == "0002" and not lock.exists()
     db.dispose()
 
 

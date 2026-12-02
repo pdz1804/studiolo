@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
+from uuid import UUID
 
 from sqlalchemy.orm import Session
 
@@ -22,6 +23,9 @@ class CallerContext:
     # True when untrusted content (a web page, a tool result) influenced this call.
     tainted: bool = False
     idempotency_key: str | None = None
+    # Set by an agent run so actions can trust where a call comes from instead of its payload.
+    run_id: UUID | None = None
+    snapshot_id: UUID | None = None
 
 
 @dataclass

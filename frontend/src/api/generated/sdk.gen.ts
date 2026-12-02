@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, ServerSentEventsResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { ApprovalsDecideData, ApprovalsDecideErrors, ApprovalsDecideResponses, ApprovalsListData, ApprovalsListErrors, ApprovalsListResponses, GetHealthData, GetHealthResponses, StreamEventsData, StreamEventsErrors, StreamEventsResponse, StreamEventsResponses, SystemInfoData, SystemInfoErrors, SystemInfoResponses, VaultReindexData, VaultReindexErrors, VaultReindexResponses } from './types.gen';
+import type { ApprovalsDecideData, ApprovalsDecideErrors, ApprovalsDecideResponses, ApprovalsListData, ApprovalsListErrors, ApprovalsListResponses, CaptureGetData, CaptureGetErrors, CaptureGetResponses, CaptureSubmitData, CaptureSubmitErrors, CaptureSubmitResponses, GetHealthData, GetHealthResponses, LibraryCollectionsCreateData, LibraryCollectionsCreateErrors, LibraryCollectionsCreateResponses, LibraryCollectionsDeleteData, LibraryCollectionsDeleteErrors, LibraryCollectionsDeleteResponses, LibraryCollectionsListData, LibraryCollectionsListErrors, LibraryCollectionsListResponses, LibraryCollectionsRestoreData, LibraryCollectionsRestoreErrors, LibraryCollectionsRestoreResponses, LibraryCollectionsUpdateData, LibraryCollectionsUpdateErrors, LibraryCollectionsUpdateResponses, LibraryNotesCreateData, LibraryNotesCreateErrors, LibraryNotesCreateResponses, LibraryNotesDeleteData, LibraryNotesDeleteErrors, LibraryNotesDeleteResponses, LibraryNotesDuplicateData, LibraryNotesDuplicateErrors, LibraryNotesDuplicateResponses, LibraryNotesGetData, LibraryNotesGetErrors, LibraryNotesGetResponses, LibraryNotesListData, LibraryNotesListErrors, LibraryNotesListResponses, LibraryNotesPurgeData, LibraryNotesPurgeErrors, LibraryNotesPurgeResponses, LibraryNotesRestoreData, LibraryNotesRestoreErrors, LibraryNotesRestoreResponses, LibraryNotesRestoreVersionData, LibraryNotesRestoreVersionErrors, LibraryNotesRestoreVersionResponses, LibraryNotesUpdateData, LibraryNotesUpdateErrors, LibraryNotesUpdateResponses, LibraryReviewAcceptData, LibraryReviewAcceptErrors, LibraryReviewAcceptResponses, LibraryReviewListData, LibraryReviewListErrors, LibraryReviewListResponses, LibraryReviewRejectData, LibraryReviewRejectErrors, LibraryReviewRejectResponses, LibraryTagsListData, LibraryTagsListErrors, LibraryTagsListResponses, LibraryTrashListData, LibraryTrashListErrors, LibraryTrashListResponses, LibraryTrashPurgeData, LibraryTrashPurgeErrors, LibraryTrashPurgeResponses, LibraryTrashRestoreData, LibraryTrashRestoreErrors, LibraryTrashRestoreResponses, RunsGetData, RunsGetErrors, RunsGetResponses, RunsListData, RunsListErrors, RunsListResponses, SearchQueryData, SearchQueryErrors, SearchQueryResponses, StreamEventsData, StreamEventsErrors, StreamEventsResponse, StreamEventsResponses, SystemInfoData, SystemInfoErrors, SystemInfoResponses, VaultReindexData, VaultReindexErrors, VaultReindexResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -56,6 +56,370 @@ export const approvalsDecide = <ThrowOnError extends boolean = false>(options: O
  */
 export const approvalsList = <ThrowOnError extends boolean = false>(options: Options<ApprovalsListData, ThrowOnError>): RequestResult<ApprovalsListResponses, ApprovalsListErrors, ThrowOnError> => (options.client ?? client).post<ApprovalsListResponses, ApprovalsListErrors, ThrowOnError>({
     url: '/api/actions/approvals.list',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * capture.get
+ *
+ * Where a capture stands: fetch state, the Distill run and its drafts.
+ */
+export const captureGet = <ThrowOnError extends boolean = false>(options: Options<CaptureGetData, ThrowOnError>): RequestResult<CaptureGetResponses, CaptureGetErrors, ThrowOnError> => (options.client ?? client).post<CaptureGetResponses, CaptureGetErrors, ThrowOnError>({
+    url: '/api/actions/capture.get',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * capture.submit
+ *
+ * Queue a web page for capture; it is fetched, stored as untrusted and distilled.
+ */
+export const captureSubmit = <ThrowOnError extends boolean = false>(options: Options<CaptureSubmitData, ThrowOnError>): RequestResult<CaptureSubmitResponses, CaptureSubmitErrors, ThrowOnError> => (options.client ?? client).post<CaptureSubmitResponses, CaptureSubmitErrors, ThrowOnError>({
+    url: '/api/actions/capture.submit',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * library.collections.create
+ *
+ * Create a collection.
+ */
+export const libraryCollectionsCreate = <ThrowOnError extends boolean = false>(options: Options<LibraryCollectionsCreateData, ThrowOnError>): RequestResult<LibraryCollectionsCreateResponses, LibraryCollectionsCreateErrors, ThrowOnError> => (options.client ?? client).post<LibraryCollectionsCreateResponses, LibraryCollectionsCreateErrors, ThrowOnError>({
+    url: '/api/actions/library.collections.create',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * library.collections.delete
+ *
+ * Move a collection to Trash; its notes become unfiled until it is restored.
+ */
+export const libraryCollectionsDelete = <ThrowOnError extends boolean = false>(options: Options<LibraryCollectionsDeleteData, ThrowOnError>): RequestResult<LibraryCollectionsDeleteResponses, LibraryCollectionsDeleteErrors, ThrowOnError> => (options.client ?? client).post<LibraryCollectionsDeleteResponses, LibraryCollectionsDeleteErrors, ThrowOnError>({
+    url: '/api/actions/library.collections.delete',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * library.collections.list
+ *
+ * List live collections with their note counts.
+ */
+export const libraryCollectionsList = <ThrowOnError extends boolean = false>(options: Options<LibraryCollectionsListData, ThrowOnError>): RequestResult<LibraryCollectionsListResponses, LibraryCollectionsListErrors, ThrowOnError> => (options.client ?? client).post<LibraryCollectionsListResponses, LibraryCollectionsListErrors, ThrowOnError>({
+    url: '/api/actions/library.collections.list',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * library.collections.restore
+ *
+ * Restore a trashed collection and re-file its notes.
+ */
+export const libraryCollectionsRestore = <ThrowOnError extends boolean = false>(options: Options<LibraryCollectionsRestoreData, ThrowOnError>): RequestResult<LibraryCollectionsRestoreResponses, LibraryCollectionsRestoreErrors, ThrowOnError> => (options.client ?? client).post<LibraryCollectionsRestoreResponses, LibraryCollectionsRestoreErrors, ThrowOnError>({
+    url: '/api/actions/library.collections.restore',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * library.collections.update
+ *
+ * Rename and/or describe a collection.
+ */
+export const libraryCollectionsUpdate = <ThrowOnError extends boolean = false>(options: Options<LibraryCollectionsUpdateData, ThrowOnError>): RequestResult<LibraryCollectionsUpdateResponses, LibraryCollectionsUpdateErrors, ThrowOnError> => (options.client ?? client).post<LibraryCollectionsUpdateResponses, LibraryCollectionsUpdateErrors, ThrowOnError>({
+    url: '/api/actions/library.collections.update',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * library.notes.create
+ *
+ * Write a new accepted note into the vault.
+ */
+export const libraryNotesCreate = <ThrowOnError extends boolean = false>(options: Options<LibraryNotesCreateData, ThrowOnError>): RequestResult<LibraryNotesCreateResponses, LibraryNotesCreateErrors, ThrowOnError> => (options.client ?? client).post<LibraryNotesCreateResponses, LibraryNotesCreateErrors, ThrowOnError>({
+    url: '/api/actions/library.notes.create',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * library.notes.delete
+ *
+ * Move a note to Trash (its file goes to `.trash/`); restore undoes it.
+ */
+export const libraryNotesDelete = <ThrowOnError extends boolean = false>(options: Options<LibraryNotesDeleteData, ThrowOnError>): RequestResult<LibraryNotesDeleteResponses, LibraryNotesDeleteErrors, ThrowOnError> => (options.client ?? client).post<LibraryNotesDeleteResponses, LibraryNotesDeleteErrors, ThrowOnError>({
+    url: '/api/actions/library.notes.delete',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * library.notes.duplicate
+ *
+ * Copy a note into a new note with a fresh id.
+ */
+export const libraryNotesDuplicate = <ThrowOnError extends boolean = false>(options: Options<LibraryNotesDuplicateData, ThrowOnError>): RequestResult<LibraryNotesDuplicateResponses, LibraryNotesDuplicateErrors, ThrowOnError> => (options.client ?? client).post<LibraryNotesDuplicateResponses, LibraryNotesDuplicateErrors, ThrowOnError>({
+    url: '/api/actions/library.notes.duplicate',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * library.notes.get
+ *
+ * Open one note with all its fields, source, linked tasks and history.
+ */
+export const libraryNotesGet = <ThrowOnError extends boolean = false>(options: Options<LibraryNotesGetData, ThrowOnError>): RequestResult<LibraryNotesGetResponses, LibraryNotesGetErrors, ThrowOnError> => (options.client ?? client).post<LibraryNotesGetResponses, LibraryNotesGetErrors, ThrowOnError>({
+    url: '/api/actions/library.notes.get',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * library.notes.list
+ *
+ * List notes with filter (collection, tag, status), text search and sort.
+ */
+export const libraryNotesList = <ThrowOnError extends boolean = false>(options: Options<LibraryNotesListData, ThrowOnError>): RequestResult<LibraryNotesListResponses, LibraryNotesListErrors, ThrowOnError> => (options.client ?? client).post<LibraryNotesListResponses, LibraryNotesListErrors, ThrowOnError>({
+    url: '/api/actions/library.notes.list',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * library.notes.purge
+ *
+ * Delete a trashed note forever (its file, history and index rows).
+ */
+export const libraryNotesPurge = <ThrowOnError extends boolean = false>(options: Options<LibraryNotesPurgeData, ThrowOnError>): RequestResult<LibraryNotesPurgeResponses, LibraryNotesPurgeErrors, ThrowOnError> => (options.client ?? client).post<LibraryNotesPurgeResponses, LibraryNotesPurgeErrors, ThrowOnError>({
+    url: '/api/actions/library.notes.purge',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * library.notes.restore
+ *
+ * Restore a trashed note.
+ */
+export const libraryNotesRestore = <ThrowOnError extends boolean = false>(options: Options<LibraryNotesRestoreData, ThrowOnError>): RequestResult<LibraryNotesRestoreResponses, LibraryNotesRestoreErrors, ThrowOnError> => (options.client ?? client).post<LibraryNotesRestoreResponses, LibraryNotesRestoreErrors, ThrowOnError>({
+    url: '/api/actions/library.notes.restore',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * library.notes.restore_version
+ *
+ * Make an earlier version current again; it is saved as a new version, never rewritten.
+ */
+export const libraryNotesRestoreVersion = <ThrowOnError extends boolean = false>(options: Options<LibraryNotesRestoreVersionData, ThrowOnError>): RequestResult<LibraryNotesRestoreVersionResponses, LibraryNotesRestoreVersionErrors, ThrowOnError> => (options.client ?? client).post<LibraryNotesRestoreVersionResponses, LibraryNotesRestoreVersionErrors, ThrowOnError>({
+    url: '/api/actions/library.notes.restore_version',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * library.notes.update
+ *
+ * Edit a note; refused with CONFLICT when `expected_hash` is stale.
+ */
+export const libraryNotesUpdate = <ThrowOnError extends boolean = false>(options: Options<LibraryNotesUpdateData, ThrowOnError>): RequestResult<LibraryNotesUpdateResponses, LibraryNotesUpdateErrors, ThrowOnError> => (options.client ?? client).post<LibraryNotesUpdateResponses, LibraryNotesUpdateErrors, ThrowOnError>({
+    url: '/api/actions/library.notes.update',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * library.review.accept
+ *
+ * Accept a draft (optionally edited): the write service puts the note in the vault.
+ */
+export const libraryReviewAccept = <ThrowOnError extends boolean = false>(options: Options<LibraryReviewAcceptData, ThrowOnError>): RequestResult<LibraryReviewAcceptResponses, LibraryReviewAcceptErrors, ThrowOnError> => (options.client ?? client).post<LibraryReviewAcceptResponses, LibraryReviewAcceptErrors, ThrowOnError>({
+    url: '/api/actions/library.review.accept',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * library.review.list
+ *
+ * List review items (pending by default), newest first.
+ */
+export const libraryReviewList = <ThrowOnError extends boolean = false>(options: Options<LibraryReviewListData, ThrowOnError>): RequestResult<LibraryReviewListResponses, LibraryReviewListErrors, ThrowOnError> => (options.client ?? client).post<LibraryReviewListResponses, LibraryReviewListErrors, ThrowOnError>({
+    url: '/api/actions/library.review.list',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * library.review.reject
+ *
+ * Reject a draft; it stays on record but never reaches the vault.
+ */
+export const libraryReviewReject = <ThrowOnError extends boolean = false>(options: Options<LibraryReviewRejectData, ThrowOnError>): RequestResult<LibraryReviewRejectResponses, LibraryReviewRejectErrors, ThrowOnError> => (options.client ?? client).post<LibraryReviewRejectResponses, LibraryReviewRejectErrors, ThrowOnError>({
+    url: '/api/actions/library.review.reject',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * library.tags.list
+ *
+ * List tags in use with how many live notes carry each.
+ */
+export const libraryTagsList = <ThrowOnError extends boolean = false>(options: Options<LibraryTagsListData, ThrowOnError>): RequestResult<LibraryTagsListResponses, LibraryTagsListErrors, ThrowOnError> => (options.client ?? client).post<LibraryTagsListResponses, LibraryTagsListErrors, ThrowOnError>({
+    url: '/api/actions/library.tags.list',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * library.trash.list
+ *
+ * List trashed notes and collections, newest first.
+ */
+export const libraryTrashList = <ThrowOnError extends boolean = false>(options: Options<LibraryTrashListData, ThrowOnError>): RequestResult<LibraryTrashListResponses, LibraryTrashListErrors, ThrowOnError> => (options.client ?? client).post<LibraryTrashListResponses, LibraryTrashListErrors, ThrowOnError>({
+    url: '/api/actions/library.trash.list',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * library.trash.purge
+ *
+ * Delete a trashed item forever (the note file, its history and its index rows).
+ */
+export const libraryTrashPurge = <ThrowOnError extends boolean = false>(options: Options<LibraryTrashPurgeData, ThrowOnError>): RequestResult<LibraryTrashPurgeResponses, LibraryTrashPurgeErrors, ThrowOnError> => (options.client ?? client).post<LibraryTrashPurgeResponses, LibraryTrashPurgeErrors, ThrowOnError>({
+    url: '/api/actions/library.trash.purge',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * library.trash.restore
+ *
+ * Restore one trashed item to where it was; it comes back with the same id.
+ */
+export const libraryTrashRestore = <ThrowOnError extends boolean = false>(options: Options<LibraryTrashRestoreData, ThrowOnError>): RequestResult<LibraryTrashRestoreResponses, LibraryTrashRestoreErrors, ThrowOnError> => (options.client ?? client).post<LibraryTrashRestoreResponses, LibraryTrashRestoreErrors, ThrowOnError>({
+    url: '/api/actions/library.trash.restore',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * runs.get
+ *
+ * Open one run with every step it took.
+ */
+export const runsGet = <ThrowOnError extends boolean = false>(options: Options<RunsGetData, ThrowOnError>): RequestResult<RunsGetResponses, RunsGetErrors, ThrowOnError> => (options.client ?? client).post<RunsGetResponses, RunsGetErrors, ThrowOnError>({
+    url: '/api/actions/runs.get',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * runs.list
+ *
+ * List recent agent runs, newest first.
+ */
+export const runsList = <ThrowOnError extends boolean = false>(options: Options<RunsListData, ThrowOnError>): RequestResult<RunsListResponses, RunsListErrors, ThrowOnError> => (options.client ?? client).post<RunsListResponses, RunsListErrors, ThrowOnError>({
+    url: '/api/actions/runs.list',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * search.query
+ *
+ * Search notes: keyword (diacritic-insensitive) and, when configured, semantic.
+ */
+export const searchQuery = <ThrowOnError extends boolean = false>(options: Options<SearchQueryData, ThrowOnError>): RequestResult<SearchQueryResponses, SearchQueryErrors, ThrowOnError> => (options.client ?? client).post<SearchQueryResponses, SearchQueryErrors, ThrowOnError>({
+    url: '/api/actions/search.query',
     ...options,
     headers: {
         'Content-Type': 'application/json',

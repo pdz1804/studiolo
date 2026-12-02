@@ -14,7 +14,7 @@ from uuid import UUID
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.ids import new_id, utc_now_iso
 from studiolo.contracts.notes import NoteRecord, NoteStatus
-from studiolo.storage import frontmatter, note_index
+from studiolo.storage import frontmatter, note_index, note_versions
 from studiolo.storage.outbox import enqueue
 from studiolo.storage.uow import UnitOfWork
 
@@ -106,8 +106,15 @@ class VaultService:
         tainted: bool = False,
         note_id: UUID | None = None,
         expected_hash: str | None = None,
+        extra: dict[str, Any] | None = None,
+        author: str = "user",
+        reason: str | None = None,
     ) -> NoteRecord:
-        """Create or update the note at `path`; commit happens when the unit of work exits."""
+        """Create or update the note at `path`; commit happens when the unit of work exits.
+
+        `extra` is merged into the frontmatter (a None value removes the key). Every call appends
+        a history row attributed to `author` ("user" or "agent:<run id>") with an optional `reason`.
+        """
         rel, absolute = self.resolve(path)
         row = note_index.get_by_path(uow.session, rel)
         meta: dict[str, Any] = {}
@@ -134,13 +141,27 @@ class VaultService:
             id=str(note_id), title=title, status=status.value, tainted=tainted, created=created,
             updated=now,
         )  # fmt: skip
+        for key, value in (extra or {}).items():
+            if value is None:
+                meta.pop(key, None)
+            else:
+                meta[key] = value
         data = frontmatter.render(meta, body)
         rec = NoteRecord(
             id=note_id, path=rel, title=title, status=status, tainted=tainted,
             content_hash=frontmatter.content_hash(data), created=created, updated=now,
         )  # fmt: skip
         uow.stage_write(absolute, data, verify_prior=True, prior=prior)
-        note_index.upsert(uow.session, rec, body)
+        note_index.upsert(uow.session, rec, body, meta)
+        note_versions.append(
+            uow.session,
+            rec.id,
+            title=title,
+            body=body,
+            content_hash=rec.content_hash,
+            author=author,
+            reason=reason,
+        )
         enqueue(uow.session, "note.written", {"id": str(rec.id), "path": rel})
         self.markers.expect(absolute, rec.content_hash)
         return rec
@@ -186,7 +207,7 @@ class VaultService:
         )
         uow.stage_write(dest, data)
         uow.stage_delete(source, verify_prior=True, prior=raw)
-        note_index.upsert(uow.session, trashed, body)
+        note_index.upsert(uow.session, trashed, body, meta)
         enqueue(uow.session, "note.trashed", {"id": str(note_id), "path": rec.path})
         self.markers.expect(dest, trashed.content_hash)
         return trashed
@@ -211,7 +232,49 @@ class VaultService:
         )
         uow.stage_write(target, data, verify_prior=True, prior=None)
         uow.stage_delete(source, verify_prior=True, prior=raw)
-        note_index.upsert(uow.session, restored, body)
+        note_index.upsert(uow.session, restored, body, meta)
         enqueue(uow.session, "note.restored", {"id": str(note_id), "path": rel})
         self.markers.expect(target, restored.content_hash)
         return restored
+
+    def purge_note(self, uow: UnitOfWork, note_id: UUID) -> None:
+        """Delete a trashed note for good: its file, index row, tags and history."""
+        rec = note_index.get_by_id(uow.session, note_id)
+        if rec is None or rec.deleted_at is None:
+            raise AppError(ErrorCode.NOT_FOUND, "no such note in the trash")
+        source = self.root / rec.path
+        raw = source.read_bytes() if source.exists() else None
+        uow.stage_delete(source, verify_prior=raw is not None, prior=raw)
+        note_index.delete(uow.session, note_id)
+        enqueue(uow.session, "note.purged", {"id": str(note_id)})
+
+    def update_meta(self, uow: UnitOfWork, note_id: UUID, extra: dict[str, Any]) -> NoteRecord:
+        """Rewrite only a note's frontmatter keys (None removes a key); works for trashed notes.
+
+        Used when a collection is renamed, deleted or restored. The body and history are untouched.
+        """
+        rec = note_index.get_by_id(uow.session, note_id)
+        if rec is None:
+            raise AppError(ErrorCode.NOT_FOUND, "note not found")
+        absolute = self.root / rec.path
+        raw = self._indexed_bytes(absolute, rec)
+        meta, body = frontmatter.parse(raw.decode("utf-8"))
+        before = dict(meta)
+        for key, value in extra.items():
+            if value is None:
+                meta.pop(key, None)
+            else:
+                meta[key] = value
+        if meta == before:
+            return rec
+        now = utc_now_iso()
+        meta["updated"] = now
+        data = frontmatter.render(meta, body)
+        updated = rec.model_copy(
+            update={"updated": now, "content_hash": frontmatter.content_hash(data)}
+        )
+        uow.stage_write(absolute, data, verify_prior=True, prior=raw)
+        note_index.upsert(uow.session, updated, body, meta)
+        enqueue(uow.session, "note.meta_updated", {"id": str(note_id), "path": rec.path})
+        self.markers.expect(absolute, updated.content_hash)
+        return updated

@@ -15,8 +15,8 @@ SECOND_MIGRATION = '''"""Adds a table, standing in for a future migration."""
 
 from alembic import op
 
-revision = "0002"
-down_revision = "0001"
+revision = "0003"
+down_revision = "0002"
 branch_labels = None
 depends_on = None
 
@@ -30,7 +30,7 @@ def upgrade() -> None:
 def test_fresh_database_migrates_without_a_backup(tmp_path: Path) -> None:
     db = Database(tmp_path / "s.db")
     assert migrate(db.engine, db.path, tmp_path / "backups") is None
-    assert current_revision(db.engine) == "0001"
+    assert current_revision(db.engine) == "0002"
     assert not (tmp_path / "backups").exists()
     db.dispose()
 
@@ -45,16 +45,16 @@ def test_pending_migration_takes_a_backup_before_applying(tmp_path: Path) -> Non
 
     scripts = tmp_path / "migrations"
     shutil.copytree(MIGRATIONS_DIR, scripts, ignore=shutil.ignore_patterns("__pycache__"))
-    (scripts / "versions" / "0002_later.py").write_text(SECOND_MIGRATION, encoding="utf-8")
+    (scripts / "versions" / "0003_later.py").write_text(SECOND_MIGRATION, encoding="utf-8")
 
     backup = migrate(db.engine, db.path, tmp_path / "backups", scripts)
 
-    assert current_revision(db.engine) == "0002"
+    assert current_revision(db.engine) == "0003"
     assert backup is not None and backup.parent == tmp_path / "backups"
     # The backup holds the database as it was BEFORE the migration ran.
     snap = sqlite3.connect(backup)
     try:
-        assert snap.execute("SELECT version_num FROM alembic_version").fetchone() == ("0001",)
+        assert snap.execute("SELECT version_num FROM alembic_version").fetchone() == ("0002",)
         tables = {r[0] for r in snap.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         assert "added_later" not in tables
         assert snap.execute("SELECT id FROM runs").fetchone() == ("r1",)
@@ -75,7 +75,7 @@ def test_failed_migration_raises_typed_error(tmp_path: Path) -> None:
     scripts = tmp_path / "migrations"
     shutil.copytree(MIGRATIONS_DIR, scripts, ignore=shutil.ignore_patterns("__pycache__"))
     broken = SECOND_MIGRATION.replace("CREATE TABLE added_later (x INTEGER)", "NOT VALID SQL")
-    (scripts / "versions" / "0002_later.py").write_text(broken, encoding="utf-8")
+    (scripts / "versions" / "0003_later.py").write_text(broken, encoding="utf-8")
     with pytest.raises(AppError) as err:
         migrate(db.engine, db.path, tmp_path / "backups", scripts)
     assert err.value.code is ErrorCode.MIGRATION_ERROR
@@ -100,7 +100,7 @@ def test_cli_doctor_reindex_backup(isolated_home: Path, kernel: Kernel) -> None:
 
     doctor = runner.invoke(app, ["doctor"])
     assert doctor.exit_code == 0
-    assert "[  ok] migrations: at head (0001)" in doctor.output
+    assert "[  ok] migrations: at head (0002)" in doctor.output
     assert "warn] index: 0 indexed vs 1 files" in doctor.output
     assert "vector search" in doctor.output
 

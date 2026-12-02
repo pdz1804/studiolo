@@ -13,7 +13,7 @@ Every capability is a typed **action** in one **Action Registry**. The web UI, t
 
 ## Status
 
-The repo is no longer docs-only: the phase 3 skeleton exists (backend and frontend packages, scripts, hooks, CI, `GET /api/health`). Product features arrive phase by phase; see `plans/` and run `/plans-kanban` to see the board.
+The repo is no longer docs-only: the phase 3 skeleton, the phase 4 kernel and the phase 5 Library backend (notes, collections, trash, review inbox, capture, Distiller, hybrid search) exist. Product features arrive phase by phase; see `plans/` and run `/plans-kanban` to see the board.
 
 ## Decisions (read before changing anything structural)
 

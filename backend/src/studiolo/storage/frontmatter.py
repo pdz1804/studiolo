@@ -55,6 +55,31 @@ def inject_keys(raw: bytes, keys: dict[str, str]) -> bytes:
     return bom + f"---{eol}".encode() + lines + f"---{eol}".encode() + rest
 
 
+def replace_id(raw: bytes, old: str, new: str) -> bytes | None:
+    """Swap the value on the frontmatter `id:` line, touching no other byte (quotes, EOLs, BOM).
+
+    Returns None when no plain `id: <old>` line exists inside the frontmatter block (for example
+    a flow-style mapping), so the caller can report the file instead of guessing.
+    """
+    lines = raw.decode("utf-8").splitlines(keepends=True)
+    if not lines or lines[0].lstrip("\ufeff").rstrip("\r\n \t") != FENCE:
+        return None
+    pattern = re.compile(
+        rf"(id[ \t]*:[ \t]*)([\"']?){re.escape(old)}\2(?=[ \t]*(?:#.*)?$)", re.IGNORECASE
+    )
+    for index in range(1, len(lines)):
+        content = lines[index].rstrip("\r\n")
+        if content.rstrip(" \t") == FENCE:
+            return None
+        match = pattern.match(content)
+        if match is not None:
+            quote = match.group(2)
+            rebuilt = match.group(1) + quote + new + quote + content[match.end() :]
+            lines[index] = rebuilt + lines[index][len(content) :]
+            return "".join(lines).encode("utf-8")
+    return None
+
+
 def render(meta: dict[str, Any], body: str) -> bytes:
     """Serialize frontmatter (known keys first) plus body to UTF-8 bytes with LF endings."""
     ordered = {k: meta[k] for k in KEY_ORDER if k in meta}

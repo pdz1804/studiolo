@@ -3,7 +3,7 @@
 from enum import StrEnum
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class NoteStatus(StrEnum):
@@ -27,6 +27,14 @@ class NoteRecord(BaseModel):
     deleted_at: str | None = None
 
 
+class IdReassignment(BaseModel):
+    """A copied note that reused an existing id and was given a fresh one."""
+
+    path: str
+    old_id: str
+    new_id: str
+
+
 class ReindexReport(BaseModel):
     """Outcome of rebuilding the index from the vault."""
 
@@ -35,3 +43,5 @@ class ReindexReport(BaseModel):
     unchanged: int
     removed: int
     skipped: list[str]
+    # Files whose id was already taken; each now carries a fresh id (only its `id:` line changed).
+    reassigned: list[IdReassignment] = Field(default_factory=lambda: list[IdReassignment]())

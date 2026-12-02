@@ -157,11 +157,200 @@ export type ApprovalsListOutput = {
 };
 
 /**
+ * CaptureGetInput
+ *
+ * Target one capture.
+ */
+export type CaptureGetInput = {
+    /**
+     * Snapshot Id
+     */
+    snapshot_id: string;
+};
+
+/**
+ * CaptureStatus
+ *
+ * Where a capture is: fetch, the Distill run, and the drafts it produced.
+ */
+export type CaptureStatus = {
+    /**
+     * Snapshot Id
+     */
+    snapshot_id: string;
+    /**
+     * Url
+     */
+    url: string;
+    /**
+     * Final Url
+     */
+    final_url: string | null;
+    /**
+     * Title
+     */
+    title: string | null;
+    /**
+     * Status
+     */
+    status: 'queued' | 'fetching' | 'fetched' | 'failed';
+    /**
+     * Error
+     */
+    error: string | null;
+    /**
+     * Untrusted
+     */
+    untrusted: boolean;
+    /**
+     * Run Id
+     */
+    run_id: string | null;
+    /**
+     * Draft Ids
+     */
+    draft_ids: Array<string>;
+    /**
+     * Created
+     */
+    created: string;
+    /**
+     * Fetched At
+     */
+    fetched_at: string | null;
+};
+
+/**
+ * CaptureSubmitInput
+ *
+ * A page to capture. Only http and https are accepted.
+ */
+export type CaptureSubmitInput = {
+    /**
+     * Url
+     */
+    url: string;
+};
+
+/**
+ * CaptureSubmitOutput
+ *
+ * The queued capture; progress arrives as events and through `capture.get`.
+ */
+export type CaptureSubmitOutput = {
+    /**
+     * Snapshot Id
+     */
+    snapshot_id: string;
+    /**
+     * Status
+     */
+    status: 'queued' | 'fetching' | 'fetched' | 'failed';
+};
+
+/**
+ * CollectionCreateInput
+ *
+ * Create a collection; names are unique (case-insensitively) among live ones.
+ */
+export type CollectionCreateInput = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Description
+     */
+    description?: string;
+};
+
+/**
+ * CollectionRecord
+ *
+ * A named group of notes (index-level; not a vault folder).
+ */
+export type CollectionRecord = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Created
+     */
+    created: string;
+    /**
+     * Updated
+     */
+    updated: string;
+    /**
+     * Deleted At
+     */
+    deleted_at?: string | null;
+    /**
+     * Note Count
+     */
+    note_count?: number;
+};
+
+/**
+ * CollectionUpdateInput
+ *
+ * Rename and/or describe a collection.
+ */
+export type CollectionUpdateInput = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Description
+     */
+    description?: string | null;
+};
+
+/**
+ * CollectionsListOutput
+ *
+ * Live collections, by name, plus how many notes are not filed anywhere.
+ */
+export type CollectionsListOutput = {
+    /**
+     * Collections
+     */
+    collections: Array<CollectionRecord>;
+    /**
+     * Unfiled Count
+     */
+    unfiled_count: number;
+};
+
+/**
+ * Empty
+ *
+ * An action that takes no arguments.
+ */
+export type Empty = {
+    [key: string]: unknown;
+};
+
+/**
  * ErrorCode
  *
  * Stable machine-readable codes; clients may switch on these, never on messages.
  */
-export type ErrorCode = 'invalid_input' | 'unauthorized' | 'forbidden_origin' | 'surface_not_exposed' | 'tainted_context' | 'action_not_found' | 'not_found' | 'conflict' | 'idempotency_conflict' | 'approval_already_decided' | 'approval_stale' | 'invalid_path' | 'reindex_refused' | 'vault_error' | 'migration_error' | 'internal_error';
+export type ErrorCode = 'invalid_input' | 'unauthorized' | 'forbidden_origin' | 'surface_not_exposed' | 'tainted_context' | 'action_not_found' | 'not_found' | 'conflict' | 'idempotency_conflict' | 'approval_already_decided' | 'approval_stale' | 'invalid_path' | 'reindex_refused' | 'vault_error' | 'model_unavailable' | 'capture_rejected' | 'fetch_failed' | 'migration_error' | 'internal_error';
 
 /**
  * HTTPValidationError
@@ -190,6 +379,333 @@ export type HealthResponse = {
 };
 
 /**
+ * IdInput
+ *
+ * Target one item by id.
+ */
+export type IdInput = {
+    /**
+     * Id
+     */
+    id: string;
+};
+
+/**
+ * IdReassignment
+ *
+ * A copied note that reused an existing id and was given a fresh one.
+ */
+export type IdReassignment = {
+    /**
+     * Path
+     */
+    path: string;
+    /**
+     * Old Id
+     */
+    old_id: string;
+    /**
+     * New Id
+     */
+    new_id: string;
+};
+
+/**
+ * NoteCreateInput
+ *
+ * Write a new accepted note.
+ */
+export type NoteCreateInput = {
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Body
+     */
+    body?: string;
+    /**
+     * Tags
+     */
+    tags?: Array<string>;
+    /**
+     * Collection Id
+     */
+    collection_id?: string | null;
+};
+
+/**
+ * NoteDetail
+ *
+ * Everything about one note (the detail panel).
+ */
+export type NoteDetail = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Path
+     */
+    path: string;
+    status: NoteStatus;
+    /**
+     * Tainted
+     */
+    tainted: boolean;
+    /**
+     * Tags
+     */
+    tags: Array<string>;
+    /**
+     * Collection Id
+     */
+    collection_id: string | null;
+    /**
+     * Source Url
+     */
+    source_url: string | null;
+    /**
+     * Snippet
+     */
+    snippet: string;
+    /**
+     * Created
+     */
+    created: string;
+    /**
+     * Updated
+     */
+    updated: string;
+    /**
+     * Body
+     */
+    body: string;
+    /**
+     * Content Hash
+     */
+    content_hash: string;
+    /**
+     * Author
+     */
+    author: string | null;
+    /**
+     * Deleted At
+     */
+    deleted_at: string | null;
+    source: SnapshotSummary | null;
+    /**
+     * Linked Tasks
+     */
+    linked_tasks?: Array<string>;
+    /**
+     * History
+     */
+    history: Array<NoteVersionInfo>;
+};
+
+/**
+ * NoteRestoreVersionInput
+ *
+ * Make an earlier version the current text again (recorded as a new version).
+ */
+export type NoteRestoreVersionInput = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Expected Hash
+     */
+    expected_hash: string;
+};
+
+/**
+ * NoteStatus
+ *
+ * Lifecycle of a note: agents draft, the owner accepts.
+ */
+export type NoteStatus = 'draft' | 'accepted';
+
+/**
+ * NoteSummary
+ *
+ * A note as shown in a list: enough to browse without opening it.
+ */
+export type NoteSummary = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Path
+     */
+    path: string;
+    status: NoteStatus;
+    /**
+     * Tainted
+     */
+    tainted: boolean;
+    /**
+     * Tags
+     */
+    tags: Array<string>;
+    /**
+     * Collection Id
+     */
+    collection_id: string | null;
+    /**
+     * Source Url
+     */
+    source_url: string | null;
+    /**
+     * Snippet
+     */
+    snippet: string;
+    /**
+     * Created
+     */
+    created: string;
+    /**
+     * Updated
+     */
+    updated: string;
+};
+
+/**
+ * NoteUpdateInput
+ *
+ * Edit a note. Omitted fields stay; `collection_id: null` unfiles it.
+ */
+export type NoteUpdateInput = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Expected Hash
+     */
+    expected_hash: string;
+    /**
+     * Title
+     */
+    title?: string | null;
+    /**
+     * Body
+     */
+    body?: string | null;
+    /**
+     * Tags
+     */
+    tags?: Array<string> | null;
+    /**
+     * Collection Id
+     */
+    collection_id?: string | null;
+};
+
+/**
+ * NoteVersionInfo
+ *
+ * One entry of a note's history.
+ */
+export type NoteVersionInfo = {
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Content Hash
+     */
+    content_hash: string;
+    /**
+     * Author
+     */
+    author: string;
+    /**
+     * Reason
+     */
+    reason?: string | null;
+    /**
+     * Created
+     */
+    created: string;
+};
+
+/**
+ * NotesListInput
+ *
+ * Filter, search and sort the note list.
+ */
+export type NotesListInput = {
+    /**
+     * Collection Id
+     */
+    collection_id?: string | null;
+    /**
+     * Unfiled
+     */
+    unfiled?: boolean;
+    /**
+     * Tag
+     */
+    tag?: string | null;
+    status?: NoteStatus | null;
+    /**
+     * Q
+     */
+    q?: string | null;
+    /**
+     * Sort
+     */
+    sort?: 'updated' | 'created' | 'title';
+    /**
+     * Direction
+     */
+    direction?: 'asc' | 'desc';
+    /**
+     * Limit
+     */
+    limit?: number;
+    /**
+     * Offset
+     */
+    offset?: number;
+};
+
+/**
+ * NotesListOutput
+ *
+ * One page of notes and the total that matched.
+ */
+export type NotesListOutput = {
+    /**
+     * Notes
+     */
+    notes: Array<NoteSummary>;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
  * Problem
  *
  * JSON problem body (`application/problem+json`) returned for every API error.
@@ -212,6 +728,22 @@ export type Problem = {
      */
     detail: string;
     code: ErrorCode;
+};
+
+/**
+ * PurgedOutput
+ *
+ * Result of deleting forever.
+ */
+export type PurgedOutput = {
+    /**
+     * Kind
+     */
+    kind: 'note' | 'collection';
+    /**
+     * Id
+     */
+    id: string;
 };
 
 /**
@@ -252,6 +784,442 @@ export type ReindexReport = {
      * Skipped
      */
     skipped: Array<string>;
+    /**
+     * Reassigned
+     */
+    reassigned?: Array<IdReassignment>;
+};
+
+/**
+ * RestoredOutput
+ *
+ * Result of a restore from Trash.
+ */
+export type RestoredOutput = {
+    /**
+     * Kind
+     */
+    kind: 'note' | 'collection';
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
+ * ReviewAcceptInput
+ *
+ * Accept a draft, optionally editing it first; this is what writes the vault note.
+ */
+export type ReviewAcceptInput = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title?: string | null;
+    /**
+     * Body
+     */
+    body?: string | null;
+    /**
+     * Tags
+     */
+    tags?: Array<string> | null;
+    /**
+     * Collection Id
+     */
+    collection_id?: string | null;
+};
+
+/**
+ * ReviewAcceptOutput
+ *
+ * The decided item and the note it became.
+ */
+export type ReviewAcceptOutput = {
+    item: ReviewItem;
+    note: NoteSummary;
+};
+
+/**
+ * ReviewItem
+ *
+ * A note an agent proposed; it is not in the vault until the owner accepts it.
+ */
+export type ReviewItem = {
+    /**
+     * Id
+     */
+    id: string;
+    status: ReviewStatus;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Body
+     */
+    body: string;
+    /**
+     * Tags
+     */
+    tags: Array<string>;
+    /**
+     * Source Url
+     */
+    source_url: string | null;
+    /**
+     * Snapshot Id
+     */
+    snapshot_id: string | null;
+    /**
+     * Run Id
+     */
+    run_id: string | null;
+    /**
+     * Author
+     */
+    author: string;
+    /**
+     * Tainted
+     */
+    tainted: boolean;
+    /**
+     * Created
+     */
+    created: string;
+    /**
+     * Decided At
+     */
+    decided_at?: string | null;
+    /**
+     * Note Id
+     */
+    note_id?: string | null;
+};
+
+/**
+ * ReviewListInput
+ *
+ * Which review items to list.
+ */
+export type ReviewListInput = {
+    status?: ReviewStatus;
+    /**
+     * Limit
+     */
+    limit?: number;
+};
+
+/**
+ * ReviewListOutput
+ *
+ * Review items, newest first.
+ */
+export type ReviewListOutput = {
+    /**
+     * Items
+     */
+    items: Array<ReviewItem>;
+};
+
+/**
+ * ReviewStatus
+ *
+ * Where a review item stands: agents propose, the owner decides.
+ */
+export type ReviewStatus = 'pending' | 'accepted' | 'rejected';
+
+/**
+ * RunDetail
+ *
+ * A run with its steps.
+ */
+export type RunDetail = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Trigger
+     */
+    trigger: string;
+    status: RunStatus;
+    /**
+     * Agent Id
+     */
+    agent_id: string | null;
+    /**
+     * Subject
+     */
+    subject: string | null;
+    /**
+     * Model Profile
+     */
+    model_profile: string | null;
+    /**
+     * Steps
+     */
+    steps: number;
+    /**
+     * Input Tokens
+     */
+    input_tokens: number;
+    /**
+     * Output Tokens
+     */
+    output_tokens: number;
+    /**
+     * Started At
+     */
+    started_at: string;
+    /**
+     * Finished At
+     */
+    finished_at: string | null;
+    /**
+     * Error
+     */
+    error: string | null;
+    /**
+     * Step Log
+     */
+    step_log: Array<RunStep>;
+};
+
+/**
+ * RunRecord
+ *
+ * A persisted agent run.
+ */
+export type RunRecord = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Trigger
+     */
+    trigger: string;
+    status: RunStatus;
+    /**
+     * Agent Id
+     */
+    agent_id: string | null;
+    /**
+     * Subject
+     */
+    subject: string | null;
+    /**
+     * Model Profile
+     */
+    model_profile: string | null;
+    /**
+     * Steps
+     */
+    steps: number;
+    /**
+     * Input Tokens
+     */
+    input_tokens: number;
+    /**
+     * Output Tokens
+     */
+    output_tokens: number;
+    /**
+     * Started At
+     */
+    started_at: string;
+    /**
+     * Finished At
+     */
+    finished_at: string | null;
+    /**
+     * Error
+     */
+    error: string | null;
+};
+
+/**
+ * RunStatus
+ *
+ * Lifecycle of one agent run.
+ */
+export type RunStatus = 'running' | 'succeeded' | 'failed';
+
+/**
+ * RunStep
+ *
+ * One thing an agent did, recorded as it happened.
+ */
+export type RunStep = {
+    /**
+     * N
+     */
+    n: number;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Name
+     */
+    name: string | null;
+    /**
+     * Detail
+     */
+    detail: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * RunsGetInput
+ *
+ * Target one run.
+ */
+export type RunsGetInput = {
+    /**
+     * Id
+     */
+    id: string;
+};
+
+/**
+ * RunsListInput
+ *
+ * Recent runs.
+ */
+export type RunsListInput = {
+    /**
+     * Limit
+     */
+    limit?: number;
+};
+
+/**
+ * RunsListOutput
+ *
+ * Runs, newest first.
+ */
+export type RunsListOutput = {
+    /**
+     * Runs
+     */
+    runs: Array<RunRecord>;
+};
+
+/**
+ * SearchHit
+ *
+ * One match.
+ */
+export type SearchHit = {
+    /**
+     * Note Id
+     */
+    note_id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Path
+     */
+    path: string;
+    /**
+     * Snippet
+     */
+    snippet: string;
+    /**
+     * Score
+     */
+    score: number;
+    /**
+     * Origin
+     */
+    origin: 'keyword' | 'vector' | 'both';
+};
+
+/**
+ * SearchQueryInput
+ *
+ * A search over live notes.
+ */
+export type SearchQueryInput = {
+    /**
+     * Q
+     */
+    q: string;
+    /**
+     * Limit
+     */
+    limit?: number;
+};
+
+/**
+ * SearchQueryOutput
+ *
+ * Hits plus the mode that produced them, so keyword-only is never silent.
+ */
+export type SearchQueryOutput = {
+    /**
+     * Hits
+     */
+    hits: Array<SearchHit>;
+    /**
+     * Mode
+     */
+    mode: 'keyword' | 'hybrid';
+};
+
+/**
+ * SnapshotSummary
+ *
+ * The captured page a note came from.
+ */
+export type SnapshotSummary = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Url
+     */
+    url: string;
+    /**
+     * Final Url
+     */
+    final_url: string | null;
+    /**
+     * Title
+     */
+    title: string | null;
+    /**
+     * Attribution
+     */
+    attribution: string | null;
+    /**
+     * Sha256
+     */
+    sha256: string | null;
+    /**
+     * Fetched At
+     */
+    fetched_at: string | null;
+    /**
+     * Untrusted
+     */
+    untrusted: boolean;
 };
 
 /**
@@ -286,6 +1254,14 @@ export type SystemInfoOutput = {
      */
     vector_detail: string;
     /**
+     * Search Mode
+     */
+    search_mode: 'keyword' | 'hybrid';
+    /**
+     * Embedding Model
+     */
+    embedding_model: string | null;
+    /**
      * Vault Path
      */
     vault_path: string;
@@ -293,6 +1269,106 @@ export type SystemInfoOutput = {
      * Action Count
      */
     action_count: number;
+};
+
+/**
+ * TagCount
+ *
+ * A tag and how many live notes carry it.
+ */
+export type TagCount = {
+    /**
+     * Tag
+     */
+    tag: string;
+    /**
+     * Count
+     */
+    count: number;
+};
+
+/**
+ * TagsListOutput
+ *
+ * All tags in use, most used first.
+ */
+export type TagsListOutput = {
+    /**
+     * Tags
+     */
+    tags: Array<TagCount>;
+};
+
+/**
+ * TrashItem
+ *
+ * A deleted item that can be restored or purged.
+ */
+export type TrashItem = {
+    /**
+     * Kind
+     */
+    kind: 'note' | 'collection';
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Deleted At
+     */
+    deleted_at: string;
+};
+
+/**
+ * TrashListOutput
+ *
+ * Everything in the Library trash, newest first.
+ */
+export type TrashListOutput = {
+    /**
+     * Items
+     */
+    items: Array<TrashItem>;
+};
+
+/**
+ * TrashTargetInput
+ *
+ * Restore or purge one trashed item.
+ */
+export type TrashTargetInput = {
+    /**
+     * Kind
+     */
+    kind: 'note' | 'collection';
+    /**
+     * Id
+     */
+    id: string;
+};
+
+/**
+ * TrashedOutput
+ *
+ * Result of a delete: what went to the trash, so the UI can offer Undo.
+ */
+export type TrashedOutput = {
+    /**
+     * Kind
+     */
+    kind: 'note' | 'collection';
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Deleted At
+     */
+    deleted_at: string;
 };
 
 /**
@@ -458,6 +1534,1072 @@ export type ApprovalsListResponses = {
 };
 
 export type ApprovalsListResponse = ApprovalsListResponses[keyof ApprovalsListResponses];
+
+export type CaptureGetData = {
+    body: CaptureGetInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/capture.get';
+};
+
+export type CaptureGetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CaptureGetError = CaptureGetErrors[keyof CaptureGetErrors];
+
+export type CaptureGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: CaptureStatus;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type CaptureGetResponse = CaptureGetResponses[keyof CaptureGetResponses];
+
+export type CaptureSubmitData = {
+    body: CaptureSubmitInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/capture.submit';
+};
+
+export type CaptureSubmitErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CaptureSubmitError = CaptureSubmitErrors[keyof CaptureSubmitErrors];
+
+export type CaptureSubmitResponses = {
+    /**
+     * Successful Response
+     */
+    200: CaptureSubmitOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type CaptureSubmitResponse = CaptureSubmitResponses[keyof CaptureSubmitResponses];
+
+export type LibraryCollectionsCreateData = {
+    body: CollectionCreateInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/library.collections.create';
+};
+
+export type LibraryCollectionsCreateErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LibraryCollectionsCreateError = LibraryCollectionsCreateErrors[keyof LibraryCollectionsCreateErrors];
+
+export type LibraryCollectionsCreateResponses = {
+    /**
+     * Successful Response
+     */
+    200: CollectionRecord;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type LibraryCollectionsCreateResponse = LibraryCollectionsCreateResponses[keyof LibraryCollectionsCreateResponses];
+
+export type LibraryCollectionsDeleteData = {
+    body: IdInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/library.collections.delete';
+};
+
+export type LibraryCollectionsDeleteErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LibraryCollectionsDeleteError = LibraryCollectionsDeleteErrors[keyof LibraryCollectionsDeleteErrors];
+
+export type LibraryCollectionsDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: TrashedOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type LibraryCollectionsDeleteResponse = LibraryCollectionsDeleteResponses[keyof LibraryCollectionsDeleteResponses];
+
+export type LibraryCollectionsListData = {
+    body: Empty;
+    path?: never;
+    query?: never;
+    url: '/api/actions/library.collections.list';
+};
+
+export type LibraryCollectionsListErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LibraryCollectionsListError = LibraryCollectionsListErrors[keyof LibraryCollectionsListErrors];
+
+export type LibraryCollectionsListResponses = {
+    /**
+     * Successful Response
+     */
+    200: CollectionsListOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type LibraryCollectionsListResponse = LibraryCollectionsListResponses[keyof LibraryCollectionsListResponses];
+
+export type LibraryCollectionsRestoreData = {
+    body: IdInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/library.collections.restore';
+};
+
+export type LibraryCollectionsRestoreErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LibraryCollectionsRestoreError = LibraryCollectionsRestoreErrors[keyof LibraryCollectionsRestoreErrors];
+
+export type LibraryCollectionsRestoreResponses = {
+    /**
+     * Successful Response
+     */
+    200: CollectionRecord;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type LibraryCollectionsRestoreResponse = LibraryCollectionsRestoreResponses[keyof LibraryCollectionsRestoreResponses];
+
+export type LibraryCollectionsUpdateData = {
+    body: CollectionUpdateInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/library.collections.update';
+};
+
+export type LibraryCollectionsUpdateErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LibraryCollectionsUpdateError = LibraryCollectionsUpdateErrors[keyof LibraryCollectionsUpdateErrors];
+
+export type LibraryCollectionsUpdateResponses = {
+    /**
+     * Successful Response
+     */
+    200: CollectionRecord;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type LibraryCollectionsUpdateResponse = LibraryCollectionsUpdateResponses[keyof LibraryCollectionsUpdateResponses];
+
+export type LibraryNotesCreateData = {
+    body: NoteCreateInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/library.notes.create';
+};
+
+export type LibraryNotesCreateErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LibraryNotesCreateError = LibraryNotesCreateErrors[keyof LibraryNotesCreateErrors];
+
+export type LibraryNotesCreateResponses = {
+    /**
+     * Successful Response
+     */
+    200: NoteDetail;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type LibraryNotesCreateResponse = LibraryNotesCreateResponses[keyof LibraryNotesCreateResponses];
+
+export type LibraryNotesDeleteData = {
+    body: IdInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/library.notes.delete';
+};
+
+export type LibraryNotesDeleteErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LibraryNotesDeleteError = LibraryNotesDeleteErrors[keyof LibraryNotesDeleteErrors];
+
+export type LibraryNotesDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: TrashedOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type LibraryNotesDeleteResponse = LibraryNotesDeleteResponses[keyof LibraryNotesDeleteResponses];
+
+export type LibraryNotesDuplicateData = {
+    body: IdInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/library.notes.duplicate';
+};
+
+export type LibraryNotesDuplicateErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LibraryNotesDuplicateError = LibraryNotesDuplicateErrors[keyof LibraryNotesDuplicateErrors];
+
+export type LibraryNotesDuplicateResponses = {
+    /**
+     * Successful Response
+     */
+    200: NoteDetail;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type LibraryNotesDuplicateResponse = LibraryNotesDuplicateResponses[keyof LibraryNotesDuplicateResponses];
+
+export type LibraryNotesGetData = {
+    body: IdInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/library.notes.get';
+};
+
+export type LibraryNotesGetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LibraryNotesGetError = LibraryNotesGetErrors[keyof LibraryNotesGetErrors];
+
+export type LibraryNotesGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: NoteDetail;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type LibraryNotesGetResponse = LibraryNotesGetResponses[keyof LibraryNotesGetResponses];
+
+export type LibraryNotesListData = {
+    body: NotesListInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/library.notes.list';
+};
+
+export type LibraryNotesListErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LibraryNotesListError = LibraryNotesListErrors[keyof LibraryNotesListErrors];
+
+export type LibraryNotesListResponses = {
+    /**
+     * Successful Response
+     */
+    200: NotesListOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type LibraryNotesListResponse = LibraryNotesListResponses[keyof LibraryNotesListResponses];
+
+export type LibraryNotesPurgeData = {
+    body: IdInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/library.notes.purge';
+};
+
+export type LibraryNotesPurgeErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LibraryNotesPurgeError = LibraryNotesPurgeErrors[keyof LibraryNotesPurgeErrors];
+
+export type LibraryNotesPurgeResponses = {
+    /**
+     * Successful Response
+     */
+    200: PurgedOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type LibraryNotesPurgeResponse = LibraryNotesPurgeResponses[keyof LibraryNotesPurgeResponses];
+
+export type LibraryNotesRestoreData = {
+    body: IdInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/library.notes.restore';
+};
+
+export type LibraryNotesRestoreErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LibraryNotesRestoreError = LibraryNotesRestoreErrors[keyof LibraryNotesRestoreErrors];
+
+export type LibraryNotesRestoreResponses = {
+    /**
+     * Successful Response
+     */
+    200: NoteSummary;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type LibraryNotesRestoreResponse = LibraryNotesRestoreResponses[keyof LibraryNotesRestoreResponses];
+
+export type LibraryNotesRestoreVersionData = {
+    body: NoteRestoreVersionInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/library.notes.restore_version';
+};
+
+export type LibraryNotesRestoreVersionErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LibraryNotesRestoreVersionError = LibraryNotesRestoreVersionErrors[keyof LibraryNotesRestoreVersionErrors];
+
+export type LibraryNotesRestoreVersionResponses = {
+    /**
+     * Successful Response
+     */
+    200: NoteDetail;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type LibraryNotesRestoreVersionResponse = LibraryNotesRestoreVersionResponses[keyof LibraryNotesRestoreVersionResponses];
+
+export type LibraryNotesUpdateData = {
+    body: NoteUpdateInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/library.notes.update';
+};
+
+export type LibraryNotesUpdateErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LibraryNotesUpdateError = LibraryNotesUpdateErrors[keyof LibraryNotesUpdateErrors];
+
+export type LibraryNotesUpdateResponses = {
+    /**
+     * Successful Response
+     */
+    200: NoteDetail;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type LibraryNotesUpdateResponse = LibraryNotesUpdateResponses[keyof LibraryNotesUpdateResponses];
+
+export type LibraryReviewAcceptData = {
+    body: ReviewAcceptInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/library.review.accept';
+};
+
+export type LibraryReviewAcceptErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LibraryReviewAcceptError = LibraryReviewAcceptErrors[keyof LibraryReviewAcceptErrors];
+
+export type LibraryReviewAcceptResponses = {
+    /**
+     * Successful Response
+     */
+    200: ReviewAcceptOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type LibraryReviewAcceptResponse = LibraryReviewAcceptResponses[keyof LibraryReviewAcceptResponses];
+
+export type LibraryReviewListData = {
+    body: ReviewListInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/library.review.list';
+};
+
+export type LibraryReviewListErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LibraryReviewListError = LibraryReviewListErrors[keyof LibraryReviewListErrors];
+
+export type LibraryReviewListResponses = {
+    /**
+     * Successful Response
+     */
+    200: ReviewListOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type LibraryReviewListResponse = LibraryReviewListResponses[keyof LibraryReviewListResponses];
+
+export type LibraryReviewRejectData = {
+    body: IdInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/library.review.reject';
+};
+
+export type LibraryReviewRejectErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LibraryReviewRejectError = LibraryReviewRejectErrors[keyof LibraryReviewRejectErrors];
+
+export type LibraryReviewRejectResponses = {
+    /**
+     * Successful Response
+     */
+    200: ReviewItem;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type LibraryReviewRejectResponse = LibraryReviewRejectResponses[keyof LibraryReviewRejectResponses];
+
+export type LibraryTagsListData = {
+    body: Empty;
+    path?: never;
+    query?: never;
+    url: '/api/actions/library.tags.list';
+};
+
+export type LibraryTagsListErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LibraryTagsListError = LibraryTagsListErrors[keyof LibraryTagsListErrors];
+
+export type LibraryTagsListResponses = {
+    /**
+     * Successful Response
+     */
+    200: TagsListOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type LibraryTagsListResponse = LibraryTagsListResponses[keyof LibraryTagsListResponses];
+
+export type LibraryTrashListData = {
+    body: Empty;
+    path?: never;
+    query?: never;
+    url: '/api/actions/library.trash.list';
+};
+
+export type LibraryTrashListErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LibraryTrashListError = LibraryTrashListErrors[keyof LibraryTrashListErrors];
+
+export type LibraryTrashListResponses = {
+    /**
+     * Successful Response
+     */
+    200: TrashListOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type LibraryTrashListResponse = LibraryTrashListResponses[keyof LibraryTrashListResponses];
+
+export type LibraryTrashPurgeData = {
+    body: TrashTargetInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/library.trash.purge';
+};
+
+export type LibraryTrashPurgeErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LibraryTrashPurgeError = LibraryTrashPurgeErrors[keyof LibraryTrashPurgeErrors];
+
+export type LibraryTrashPurgeResponses = {
+    /**
+     * Successful Response
+     */
+    200: PurgedOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type LibraryTrashPurgeResponse = LibraryTrashPurgeResponses[keyof LibraryTrashPurgeResponses];
+
+export type LibraryTrashRestoreData = {
+    body: TrashTargetInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/library.trash.restore';
+};
+
+export type LibraryTrashRestoreErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LibraryTrashRestoreError = LibraryTrashRestoreErrors[keyof LibraryTrashRestoreErrors];
+
+export type LibraryTrashRestoreResponses = {
+    /**
+     * Successful Response
+     */
+    200: RestoredOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type LibraryTrashRestoreResponse = LibraryTrashRestoreResponses[keyof LibraryTrashRestoreResponses];
+
+export type RunsGetData = {
+    body: RunsGetInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/runs.get';
+};
+
+export type RunsGetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RunsGetError = RunsGetErrors[keyof RunsGetErrors];
+
+export type RunsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: RunDetail;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type RunsGetResponse = RunsGetResponses[keyof RunsGetResponses];
+
+export type RunsListData = {
+    body: RunsListInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/runs.list';
+};
+
+export type RunsListErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RunsListError = RunsListErrors[keyof RunsListErrors];
+
+export type RunsListResponses = {
+    /**
+     * Successful Response
+     */
+    200: RunsListOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type RunsListResponse = RunsListResponses[keyof RunsListResponses];
+
+export type SearchQueryData = {
+    body: SearchQueryInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/search.query';
+};
+
+export type SearchQueryErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SearchQueryError = SearchQueryErrors[keyof SearchQueryErrors];
+
+export type SearchQueryResponses = {
+    /**
+     * Successful Response
+     */
+    200: SearchQueryOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type SearchQueryResponse = SearchQueryResponses[keyof SearchQueryResponses];
 
 export type SystemInfoData = {
     body: SystemInfoInput;

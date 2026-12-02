@@ -9,3 +9,15 @@ Studiolo intends to ship under the MIT license (see `docs/adr/0009-mit-license.m
 The impeccable engine binary is not vendored. It downloads to the user's home folder on first run.
 
 When you add a dependency that is copied into the repo (not installed by a package manager), add a row here in the same PR.
+
+## Installed runtime dependencies (not vendored)
+
+Listed for transparency; licenses are read from each package's installed metadata and are compatible with distributing Studiolo under MIT.
+
+| Package | Version | License | Used for |
+|---|---|---|---|
+| pydantic-ai-slim (with the openai and anthropic extras) | 2.77.0 | MIT | Agent runtime (Distiller) |
+| trafilatura | 2.4.0 | Apache-2.0 | Readable-text extraction in capture |
+| keyring | 25.7.0 | MIT | API keys in the OS keychain |
+| httpx | 0.29.0 | BSD-3-Clause | Safe page fetching |
+| fastembed (optional `embeddings` extra) | 0.9.1 | Apache-2.0 | Local embeddings for hybrid search |

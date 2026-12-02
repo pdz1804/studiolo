@@ -32,11 +32,14 @@ def register_system_actions(registry: ActionRegistry) -> None:
     def system_info(ctx: ActionContext, _: SystemInfoInput) -> SystemInfoOutput:
         """Report version, schema revision and vector-search availability."""
         vector = ctx.kernel.db.vector
+        embedder = ctx.kernel.embedder
         return SystemInfoOutput(
             version=__version__,
             schema_revision=ctx.kernel.schema_revision(),
             vector_search=vector.available,
             vector_detail=vector.detail,
+            search_mode="hybrid" if embedder is not None else "keyword",
+            embedding_model=None if embedder is None else embedder.model_id,
             vault_path=str(ctx.kernel.home.vault_dir),
             action_count=len(ctx.kernel.registry.names()),
         )

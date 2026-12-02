@@ -1,11 +1,13 @@
 """SQL for the notes index: rows, FTS entries and text chunks (shared by writes and reindex)."""
 
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from studiolo.contracts.notes import NoteRecord, NoteStatus
+from studiolo.storage import note_props
 from studiolo.storage.search import fold
 
 CHUNK_CHARS = 900
@@ -82,8 +84,12 @@ def list_all(session: Session) -> list[NoteRecord]:
     return [_record(tuple(r)) for r in rows]
 
 
-def upsert(session: Session, rec: NoteRecord, body: str) -> bool:
+def upsert(
+    session: Session, rec: NoteRecord, body: str, meta: dict[str, Any] | None = None
+) -> bool:
     """Write the notes row, FTS entry and chunks. Returns True when chunks were rewritten.
+
+    With `meta` (the note's frontmatter) tags and source properties are refreshed as well.
 
     Chunks (and any embeddings on them) are only replaced when the chunk text changed.
     """
@@ -108,6 +114,8 @@ def upsert(session: Session, rec: NoteRecord, body: str) -> bool:
         },
     )
     set_fts(session, rec, body)
+    if meta is not None:
+        note_props.sync_from_meta(session, rec.id, meta)
     return _replace_chunks(session, rec.id, chunk_text(body))
 
 

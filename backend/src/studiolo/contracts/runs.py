@@ -1,0 +1,65 @@
+"""Shapes of the agent run log (`runs.get`, `runs.list`) and the capture status action."""
+
+from enum import StrEnum
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+
+
+class RunStatus(StrEnum):
+    """Lifecycle of one agent run."""
+
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+
+
+class RunStep(BaseModel):
+    """One thing an agent did, recorded as it happened."""
+
+    n: int
+    kind: str
+    name: str | None
+    detail: str | None
+    created_at: str
+
+
+class RunRecord(BaseModel):
+    """A persisted agent run."""
+
+    id: UUID
+    trigger: str
+    status: RunStatus
+    agent_id: str | None
+    subject: str | None
+    model_profile: str | None
+    steps: int
+    input_tokens: int
+    output_tokens: int
+    started_at: str
+    finished_at: str | None
+    error: str | None
+
+
+class RunDetail(RunRecord):
+    """A run with its steps."""
+
+    step_log: list[RunStep]
+
+
+class RunsGetInput(BaseModel):
+    """Target one run."""
+
+    id: UUID
+
+
+class RunsListInput(BaseModel):
+    """Recent runs."""
+
+    limit: int = Field(default=20, ge=1, le=200)
+
+
+class RunsListOutput(BaseModel):
+    """Runs, newest first."""
+
+    runs: list[RunRecord]

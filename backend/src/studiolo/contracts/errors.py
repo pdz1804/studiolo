@@ -22,6 +22,9 @@ class ErrorCode(StrEnum):
     INVALID_PATH = "invalid_path"
     REINDEX_REFUSED = "reindex_refused"
     VAULT_ERROR = "vault_error"
+    MODEL_UNAVAILABLE = "model_unavailable"
+    CAPTURE_REJECTED = "capture_rejected"
+    FETCH_FAILED = "fetch_failed"
     MIGRATION_ERROR = "migration_error"
     INTERNAL = "internal_error"
 
@@ -42,6 +45,9 @@ STATUS_BY_CODE: dict[ErrorCode, int] = {
     ErrorCode.INVALID_PATH: 422,
     ErrorCode.REINDEX_REFUSED: 409,
     ErrorCode.VAULT_ERROR: 500,
+    ErrorCode.MODEL_UNAVAILABLE: 503,
+    ErrorCode.CAPTURE_REJECTED: 422,
+    ErrorCode.FETCH_FAILED: 502,
     ErrorCode.MIGRATION_ERROR: 500,
     ErrorCode.INTERNAL: 500,
 }

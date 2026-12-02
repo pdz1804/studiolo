@@ -1,5 +1,6 @@
 """SQLite engine factory: WAL, foreign keys, busy timeout, optional sqlite-vec."""
 
+import importlib
 import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,7 +23,8 @@ class VectorStatus:
 def _load_vec(dbapi_conn: sqlite3.Connection) -> VectorStatus:
     """Try to load the sqlite-vec extension; never raises."""
     try:
-        import sqlite_vec  # pyright: ignore[reportMissingTypeStubs]  # optional extra, ships no stubs
+        # importlib keeps pyright strict green whether or not the optional extra is installed.
+        sqlite_vec: Any = importlib.import_module("sqlite_vec")
     except ImportError:
         return VectorStatus(False, "vector search unavailable: sqlite-vec is not installed")
     try:

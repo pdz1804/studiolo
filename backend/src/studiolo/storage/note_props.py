@@ -1,0 +1,75 @@
+"""Tags and note properties mirrored from frontmatter into SQLite (so reindex can rebuild them)."""
+
+from collections.abc import Iterable
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from studiolo.contracts.ids import new_id, utc_now_iso
+
+
+def normalize_tags(raw: Iterable[object]) -> list[str]:
+    """Trim, drop a leading '#', lowercase and dedupe tags, keeping first-seen order."""
+    seen: dict[str, None] = {}
+    for item in raw:
+        tag = str(item).strip().lstrip("#").strip().lower()
+        if tag:
+            seen.setdefault(tag, None)
+    return list(seen)
+
+
+def _text_or_none(value: object) -> str | None:
+    return None if value is None or str(value).strip() == "" else str(value)
+
+
+def sync_from_meta(session: Session, note_id: UUID, meta: dict[str, Any]) -> None:
+    """Replace a note's tags and its source/snapshot/author props from its frontmatter.
+
+    The `collection` key (a name) is resolved case-insensitively to a live collection, which is
+    created when missing, so a reindex rebuilds collections and membership from the files.
+    """
+    key = str(note_id)
+    raw_tags: object = meta.get("tags", [])
+    tags = normalize_tags(raw_tags if isinstance(raw_tags, list) else [raw_tags])  # type: ignore[reportUnknownArgumentType]  # YAML value
+    session.execute(text("DELETE FROM note_tags WHERE note_id = :i"), {"i": key})
+    for tag in tags:
+        session.execute(
+            text("INSERT INTO note_tags (note_id, tag) VALUES (:i, :t)"), {"i": key, "t": tag}
+        )
+    session.execute(
+        text(
+            "INSERT INTO note_props (note_id, collection_id, source_url, snapshot_id, author) "
+            "VALUES (:i, :c, :u, :s, :a) ON CONFLICT(note_id) DO UPDATE SET "
+            "collection_id = excluded.collection_id, source_url = excluded.source_url, "
+            "snapshot_id = excluded.snapshot_id, author = excluded.author"
+        ),
+        {
+            "i": key,
+            "c": _collection_id(session, meta.get("collection")),
+            "u": _text_or_none(meta.get("source_url")),
+            "s": _text_or_none(meta.get("snapshot_id")),
+            "a": _text_or_none(meta.get("author")),
+        },
+    )
+
+
+def _collection_id(session: Session, name: object) -> str | None:
+    """Find (or create) the live collection called `name`; None when the note is unfiled."""
+    label = _text_or_none(name)
+    if label is None:
+        return None
+    label = label.strip()
+    row = session.execute(
+        text("SELECT id FROM collections WHERE name = :n COLLATE NOCASE AND deleted_at IS NULL"),
+        {"n": label},
+    ).first()
+    if row is not None:
+        return str(row[0])
+    collection_id, now = str(new_id()), utc_now_iso()
+    session.execute(
+        text("INSERT INTO collections (id, name, created, updated) VALUES (:i, :n, :c, :c)"),
+        {"i": collection_id, "n": label, "c": now},
+    )
+    return collection_id

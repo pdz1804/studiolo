@@ -1,0 +1,218 @@
+"""Capture -> Distill -> review inbox -> accept -> search, with a scripted model (no real LLM)."""
+
+from pathlib import Path
+from uuid import UUID
+
+import pytest
+from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
+from pydantic_ai.models.function import FunctionModel
+from sqlalchemy import text
+from tests.lib_helpers import (
+    ARTICLE_HTML,
+    ARTICLE_TITLE,
+    call,
+    draft_then_done,
+    local_site,
+    scripted_model,
+)
+
+from studiolo.agents import distiller, run_store
+from studiolo.agents.distiller import DistillSource, run_distill
+from studiolo.contracts.capture import CaptureStatus
+from studiolo.contracts.errors import AppError, ErrorCode
+from studiolo.contracts.permissions import Surface
+from studiolo.contracts.runs import RunStatus
+from studiolo.kernel import CallerContext, Kernel, invoke
+from studiolo.modules.capture.fetch import HttpFetcher
+from studiolo.modules.capture.pipeline import CapturePipeline
+from studiolo.storage.frontmatter import parse
+
+PAGES = {"/article": ("text/html", ARTICLE_HTML.encode())}
+
+
+def _capture(kernel: Kernel, base: str, model: FunctionModel) -> CaptureStatus:
+    pipeline = CapturePipeline(kernel, HttpFetcher(allow_private=True), lambda: model)
+    queued = call(kernel, "capture.submit", {"url": f"{base}/article"})
+    assert queued.status == "queued"
+    return pipeline.process(queued.snapshot_id)
+
+
+def test_fixture_url_to_searchable_vault_note(kernel: Kernel) -> None:
+    with local_site(PAGES) as base:
+        status = _capture(kernel, base, draft_then_done())
+    assert status.status == "fetched" and status.untrusted and status.title == ARTICLE_TITLE
+    assert status.run_id is not None and len(status.draft_ids) == 1
+
+    # The draft waits in the inbox, tainted and pending; the vault is still empty.
+    inbox = call(kernel, "library.review.list").items
+    assert [i.id for i in inbox] == status.draft_ids
+    draft = inbox[0]
+    assert draft.tainted and draft.status == "pending" and draft.snapshot_id == status.snapshot_id
+    assert draft.tags == ["tiếng việt", "learning"]
+    assert list(kernel.vault.root.rglob("*.md")) == []
+    assert call(kernel, "library.notes.list").total == 0
+
+    accepted = call(kernel, "library.review.accept", {"id": str(draft.id)})
+    note = accepted.note
+    assert accepted.item.status == "accepted" and accepted.item.note_id == note.id
+    files = list(kernel.vault.root.rglob("*.md"))
+    assert [f.relative_to(kernel.vault.root).as_posix() for f in files] == [
+        "notes/hoc-tieng-viet-o-sai-gon.md"
+    ]
+    meta, body = parse(files[0].read_text(encoding="utf-8"))
+    assert meta["id"] == str(note.id) and meta["tainted"] is True and meta["status"] == "accepted"
+    assert meta["snapshot_id"] == str(status.snapshot_id) and "Nghe nhiều" in body
+
+    for query in ("tiếng việt", "tieng viet", "NGHE NHIEU"):
+        hits = call(kernel, "search.query", {"q": query}, surface=Surface.AGENT)
+        assert hits.mode == "keyword"
+        assert [h.note_id for h in hits.hits] == [note.id], query
+    detail = call(kernel, "library.notes.get", {"id": str(note.id)})
+    assert detail.source.untrusted and detail.source.url.endswith("/article")
+    assert [v.author for v in detail.history] == [f"agent:{draft.run_id}"]
+
+
+def test_run_is_persisted_with_live_steps_and_tokens(kernel: Kernel) -> None:
+    counts: list[int] = []
+
+    def respond(_messages: list[ModelMessage], n: int) -> ModelResponse:
+        with kernel.uow(write=False) as uow:  # what is on disk while the model is still working
+            counts.append(
+                int(uow.session.execute(text("SELECT COUNT(*) FROM run_steps")).scalar_one())
+            )
+        if n == 1:
+            args = {"title": "Live", "body": "body text", "tags": []}
+            return ModelResponse(parts=[ToolCallPart("library_draft", args)])
+        return ModelResponse(parts=[TextPart("Done.")])
+
+    with local_site(PAGES) as base:
+        status = _capture(kernel, base, scripted_model(respond))
+    assert status.run_id is not None
+    run = run_store.get_run(kernel, status.run_id)
+    assert run.status is RunStatus.SUCCEEDED and run.error is None
+    assert [s.kind for s in run.step_log] == [
+        "model_request", "tool_call", "tool_result", "model_request"
+    ]  # fmt: skip
+    assert run.steps == 4 and run.step_log[1].name == "library_draft"
+    assert run.input_tokens > 0 and run.output_tokens > 0
+    # Request 1 saw only its own step; request 2 already saw the tool call and result on disk.
+    assert counts == [1, 4]
+    assert [r.id for r in call(kernel, "runs.list").runs] == [run.id]
+
+
+def test_agent_cannot_write_an_accepted_note_and_its_draft_is_tainted(kernel: Kernel) -> None:
+    for name in ("library.notes.create", "library.review.accept", "library.notes.update"):
+        with pytest.raises(AppError) as err:
+            call(kernel, name, {"title": "x"}, surface=Surface.AGENT, tainted=True)
+        assert err.value.code is ErrorCode.SURFACE_NOT_EXPOSED
+    out = call(
+        kernel, "library.draft", {"title": "Idea", "body": "text"},
+        surface=Surface.AGENT, tainted=True, actor="agent:distiller",
+    )  # fmt: skip
+    with kernel.uow(write=False) as uow:
+        assert uow.session.execute(text("SELECT COUNT(*) FROM notes")).scalar_one() == 0
+        row = uow.session.execute(
+            text("SELECT tainted, status FROM review_items WHERE id = :i"),
+            {"i": str(out.review_id)},
+        ).one()
+    assert tuple(row) == (1, "pending") and list(kernel.vault.root.rglob("*.md")) == []
+    # Accepting from tainted context is held by the approval gate, not executed.
+    held = invoke(
+        kernel, "library.review.accept", {"id": str(out.review_id)},
+        CallerContext(surface=Surface.UI, tainted=True),
+    )  # fmt: skip
+    assert held.approval is not None and held.output is None
+    assert list(kernel.vault.root.rglob("*.md")) == []
+    call(kernel, "library.review.reject", {"id": str(out.review_id)})
+    with pytest.raises(AppError) as twice:
+        call(kernel, "library.review.accept", {"id": str(out.review_id)})
+    assert twice.value.code is ErrorCode.CONFLICT
+    assert list(kernel.vault.root.rglob("*.md")) == []
+
+
+def test_looping_model_is_stopped_by_the_step_budget(kernel: Kernel) -> None:
+    def loop(_messages: list[ModelMessage], n: int) -> ModelResponse:
+        args = {"title": f"Again {n}", "body": "x", "tags": []}
+        return ModelResponse(parts=[ToolCallPart("library_draft", args)])
+
+    model = scripted_model(loop)
+    snapshot = _snapshot(kernel)
+    outcome = run_distill(kernel, snapshot, model, "fast")
+    assert outcome.status is RunStatus.FAILED
+    assert outcome.error is not None and "budget" in outcome.error
+    run = run_store.get_run(kernel, outcome.run_id)
+    assert run.status is RunStatus.FAILED and "budget" in (run.error or "")
+    # Bounded: one draft only (the tool refuses repeats) and no more requests than the budget.
+    assert len(outcome.draft_ids) == 1
+    assert (
+        sum(1 for s in run.step_log if s.kind == "model_request") <= distiller.BUDGET.request_limit
+    )  # type: ignore[operator]
+
+
+def test_model_that_never_drafts_is_a_failed_run(kernel: Kernel) -> None:
+    model = scripted_model(lambda _m, _n: ModelResponse(parts=[TextPart("no tool, sorry")]))
+    outcome = run_distill(kernel, _snapshot(kernel), model, "fast")
+    assert outcome.status is RunStatus.FAILED and "without saving a draft" in (outcome.error or "")
+    assert call(kernel, "library.review.list").items == []
+
+
+def test_missing_model_key_is_a_clear_failed_run(
+    kernel: Kernel, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for var in ("STUDIOLO_FAST_PROVIDER", "STUDIOLO_FAST_MODEL"):
+        monkeypatch.delenv(var, raising=False)
+    with local_site(PAGES) as base:
+        pipeline = CapturePipeline(kernel, HttpFetcher(allow_private=True))  # real profile lookup
+        queued = call(kernel, "capture.submit", {"url": f"{base}/article"})
+        status = pipeline.process(queued.snapshot_id)
+    assert status.status == "fetched" and status.draft_ids == []  # the snapshot is kept
+    assert status.run_id is not None
+    run = run_store.get_run(kernel, status.run_id)
+    assert run.status is RunStatus.FAILED and "model_unavailable" in (run.error or "")
+    assert "STUDIOLO_FAST_MODEL" in (run.error or "")
+
+
+def test_failed_fetch_marks_the_capture_failed(kernel: Kernel) -> None:
+    with local_site({}) as base:
+        pipeline = CapturePipeline(kernel, HttpFetcher(allow_private=True), draft_then_done)
+        queued = call(kernel, "capture.submit", {"url": f"{base}/missing"})
+        status = pipeline.process(queued.snapshot_id)
+        again = pipeline.process(queued.snapshot_id)  # claimed already: a no-op, not a second run
+    assert status.status == "failed" and "404" in (status.error or "")
+    assert again.status == "failed" and status.run_id is None
+
+
+def test_capture_get_and_submit_validation(kernel: Kernel) -> None:
+    for bad in (
+        "file:///etc/passwd",
+        "ftp://example.com/x",
+        "http://user:pw@example.com/",
+        "not a url",
+    ):
+        with pytest.raises(AppError) as err:
+            call(kernel, "capture.submit", {"url": bad})
+        assert err.value.code is ErrorCode.CAPTURE_REJECTED, bad
+    with pytest.raises(AppError) as missing:
+        call(kernel, "capture.get", {"snapshot_id": str(UUID(int=1))})
+    assert missing.value.code is ErrorCode.NOT_FOUND
+
+
+def _snapshot(kernel: Kernel) -> DistillSource:
+    from studiolo.contracts.ids import new_id
+    from studiolo.modules.capture import snapshots
+
+    with kernel.uow() as uow:
+        snapshot_id = snapshots.create_queued(uow.session, "http://example.test/a")
+        snapshots.claim(uow.session, snapshot_id)
+        snapshots.mark_fetched(
+            uow.session, snapshot_id, final_url="http://example.test/a", title="T",
+            attribution=None, content="Some readable page text. " * 5,
+        )  # fmt: skip
+    assert new_id() != snapshot_id
+    return DistillSource(snapshot_id, "http://example.test/a", "T", "Some readable page text.")
+
+
+def test_vault_dir_is_untouched_by_captures(kernel: Kernel, isolated_home: Path) -> None:
+    with local_site(PAGES) as base:
+        _capture(kernel, base, draft_then_done())
+    assert not list((isolated_home / "vault").rglob("*.md"))

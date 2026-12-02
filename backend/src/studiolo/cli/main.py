@@ -7,12 +7,17 @@ from typing import Annotated
 import typer
 import uvicorn
 
+from studiolo.agents.profiles import PROVIDERS, store_api_key
 from studiolo.api import create_app
 from studiolo.api.app import default_registry
+from studiolo.api.static import default_static_dir
+from studiolo.contracts.capture import CaptureSubmitOutput
 from studiolo.contracts.errors import AppError
 from studiolo.contracts.notes import ReindexReport
 from studiolo.contracts.permissions import Surface
 from studiolo.kernel import CallerContext, Kernel, invoke
+from studiolo.modules.capture.fetch import HttpFetcher
+from studiolo.modules.capture.pipeline import CapturePipeline
 from studiolo.storage.doctor import run_checks
 from studiolo.storage.migrate import backup_database
 from studiolo.storage.paths import StudioloHome
@@ -26,7 +31,10 @@ LOOPBACK_HOST = "127.0.0.1"
 @app.command()
 def serve(port: Annotated[int, typer.Option(help="TCP port on 127.0.0.1.")] = 8000) -> None:
     """Run the API server on 127.0.0.1 only."""
-    uvicorn.run(create_app(serve_port=port), host=LOOPBACK_HOST, port=port)
+    static_dir = default_static_dir()
+    if not (static_dir / "index.html").is_file():
+        typer.echo(f"no built frontend at {static_dir} yet (run `pnpm build`)", err=True)
+    uvicorn.run(create_app(serve_port=port, static_dir=static_dir), host=LOOPBACK_HOST, port=port)
 
 
 @app.command("export-openapi")
@@ -63,6 +71,8 @@ def reindex(
     )
     for path in report.skipped:
         typer.echo(f"  skipped: {path}")
+    for moved in report.reassigned:
+        typer.echo(f"  new id for copy: {moved.path} ({moved.old_id} -> {moved.new_id})")
 
 
 @app.command()
@@ -83,3 +93,69 @@ def backup() -> None:
         typer.echo("nothing to back up: no database yet", err=True)
         raise typer.Exit(1)
     typer.echo(f"wrote {backup_database(home.db_path, home.backups_dir, 'manual')}")
+
+
+@app.command()
+def action(
+    name: Annotated[str, typer.Argument(help="Action name, e.g. library.notes.list.")],
+    payload: Annotated[str, typer.Argument(help="JSON input.")] = "{}",
+) -> None:
+    """Run any action exposed on the CLI surface and print its JSON result."""
+    try:
+        data: object = json.loads(payload)
+    except json.JSONDecodeError as exc:
+        typer.echo(f"payload is not valid JSON: {exc}", err=True)
+        raise typer.Exit(2) from exc
+    kernel = Kernel(StudioloHome.resolve(), default_registry())
+    try:
+        result = invoke(kernel, name, data, CallerContext(surface=Surface.CLI, actor="cli"))
+    except AppError as exc:
+        typer.echo(f"{exc.code.value}: {exc.message}", err=True)
+        raise typer.Exit(1) from exc
+    finally:
+        kernel.close()
+    shown = result.output or result.approval
+    typer.echo(shown.model_dump_json(indent=2) if shown is not None else "{}")
+
+
+@app.command()
+def capture(url: Annotated[str, typer.Argument(help="http(s) page to capture.")]) -> None:
+    """Capture a page and run the Distiller inline; the draft waits in the review inbox."""
+    kernel = Kernel(StudioloHome.resolve(), default_registry())
+    caller = CallerContext(surface=Surface.CLI, actor="cli")
+    try:
+        queued = invoke(kernel, "capture.submit", {"url": url}, caller).output
+        assert isinstance(queued, CaptureSubmitOutput)
+        status = CapturePipeline(kernel, HttpFetcher()).process(queued.snapshot_id)
+    except AppError as exc:
+        typer.echo(f"capture failed: {exc.message}", err=True)
+        raise typer.Exit(1) from exc
+    finally:
+        kernel.close()
+    typer.echo(f"capture {status.status}: {status.title or status.url}")
+    if status.error:
+        typer.echo(f"  error: {status.error}", err=True)
+    for draft in status.draft_ids:
+        typer.echo(f"  draft waiting for review: {draft}")
+    if status.status != "fetched" or not status.draft_ids:
+        raise typer.Exit(1)
+
+
+@app.command("set-key")
+def set_key(
+    provider: Annotated[str, typer.Argument(help="Provider name: openai or anthropic.")],
+) -> None:
+    """Store a provider API key in the OS keychain (prompted, never echoed)."""
+    if provider not in PROVIDERS:
+        typer.echo(f"provider must be one of: {', '.join(PROVIDERS)}", err=True)
+        raise typer.Exit(2)
+    key = typer.prompt(f"{provider} API key", hide_input=True).strip()
+    if not key:
+        typer.echo("empty key; nothing stored", err=True)
+        raise typer.Exit(2)
+    try:
+        store_api_key(provider, key)
+    except AppError as exc:
+        typer.echo(exc.message, err=True)
+        raise typer.Exit(1) from exc
+    typer.echo(f"stored the {provider} key in the OS keychain")

@@ -10,7 +10,7 @@ from sqlalchemy import text
 
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.ids import new_id
-from studiolo.contracts.notes import NoteRecord, NoteStatus, ReindexReport
+from studiolo.contracts.notes import IdReassignment, NoteRecord, NoteStatus, ReindexReport
 from studiolo.storage import frontmatter, note_index
 from studiolo.storage.uow import UnitOfWork
 from studiolo.storage.vault import TRASH_DIR, VaultService, first_heading
@@ -98,6 +98,19 @@ def _give_missing_id(uow: UnitOfWork, vault: VaultService, entry: _Entry) -> Non
     entry.data, entry.note_id = data, keys["id"]
 
 
+def _reassign_id(uow: UnitOfWork, vault: VaultService, entry: _Entry) -> IdReassignment | None:
+    """Give a copied note a fresh id by rewriting only its `id:` line; None when it cannot be."""
+    old, fresh = str(entry.meta["id"]), str(new_id())
+    data = frontmatter.replace_id(entry.data, old, fresh)
+    if data is None:
+        return None
+    uow.stage_write(entry.path, data, verify_prior=True, prior=entry.data)
+    vault.markers.expect(entry.path, frontmatter.content_hash(data))
+    entry.meta, entry.body = frontmatter.parse(data.decode("utf-8"))
+    entry.data, entry.note_id = data, fresh
+    return IdReassignment(path=entry.rel, old_id=old, new_id=fresh)
+
+
 def _record(entry: _Entry, old: NoteRecord | None) -> NoteRecord:
     """Build the index row. Missing timestamps reuse the indexed ones, else the file's mtime."""
     meta, digest = entry.meta, frontmatter.content_hash(entry.data)
@@ -145,29 +158,40 @@ def _refuse_if_destructive(
 def reindex(vault: VaultService, uow: UnitOfWork, *, force: bool = False) -> ReindexReport:
     """Make notes, notes_fts and chunk text mirror the vault; the files always win.
 
-    Files that already carry an id are never rewritten. Id-less files get the missing keys
-    inserted textually. A copied file whose id is taken is skipped and reported: the path already
-    indexed for an id keeps it. Without `force`, an empty vault or a drop of more than half of
-    the index is refused, which protects against an unmounted or wrong vault directory.
+    Files that already carry a unique id are never rewritten. Id-less files get the missing keys
+    inserted textually. A copied file whose id is taken keeps its content but gets a fresh id,
+    written into its `id:` line only and listed in the report; the path already indexed for an id
+    keeps it. (A file whose id line cannot be rewritten textually is skipped and reported.)
+
+    Without `force`, an empty vault or a drop of more than half of the index is refused, which
+    protects against an unmounted or wrong vault directory.
     """
     existing = {str(r.id): r for r in note_index.list_all(uow.session)}
     entries, skipped = _parse_entries(vault)
     losers = _duplicate_losers(entries, existing)
-    skipped.extend(e.rel for e in entries if e.rel in losers)
-    entries = [e for e in entries if e.rel not in losers]
+    reassigned: list[IdReassignment] = []
+    unfixable: set[str] = set()
+    for entry in (e for e in entries if e.rel in losers):
+        moved = _reassign_id(uow, vault, entry)
+        if moved is None:
+            unfixable.add(entry.rel)
+            skipped.append(entry.rel)
+        else:
+            reassigned.append(moved)
+    entries = [e for e in entries if e.rel not in unfixable]
     for entry in entries:
         if entry.note_id is None:
             _give_missing_id(uow, vault, entry)
-    prepared = [(_record(e, existing.get(str(e.note_id))), e.body) for e in entries]
+    prepared = [(_record(e, existing.get(str(e.note_id))), e.body, e.meta) for e in entries]
 
-    seen = {str(rec.id) for rec, _ in prepared}
+    seen = {str(rec.id) for rec, _, _ in prepared}
     removed_ids = [i for i in existing if i not in seen]
     _refuse_if_destructive(vault, len(existing), len(prepared), len(removed_ids), force)
     # Removed rows go first so a path they held can be taken by a note that moved onto it.
     for note_id in removed_ids:
         note_index.delete(uow.session, UUID(note_id))
     # Park moving rows on a unique temporary path so swaps (a<->b) cannot hit the UNIQUE index.
-    for rec, _ in prepared:
+    for rec, _, _ in prepared:
         old = existing.get(str(rec.id))
         if old is not None and old.path != rec.path:
             uow.session.execute(
@@ -175,7 +199,7 @@ def reindex(vault: VaultService, uow: UnitOfWork, *, force: bool = False) -> Rei
                 {"tmp": f"?moving/{rec.id}", "i": str(rec.id)},
             )
     added = updated = unchanged = 0
-    for rec, body in prepared:
+    for rec, body, meta in prepared:
         old = existing.get(str(rec.id))
         if old is None:
             added += 1
@@ -183,7 +207,8 @@ def reindex(vault: VaultService, uow: UnitOfWork, *, force: bool = False) -> Rei
             unchanged += 1
         else:
             updated += 1
-        note_index.upsert(uow.session, rec, body)
+        note_index.upsert(uow.session, rec, body, meta)
     return ReindexReport(
-        added=added, updated=updated, unchanged=unchanged, removed=len(removed_ids), skipped=skipped
-    )
+        added=added, updated=updated, unchanged=unchanged, removed=len(removed_ids),
+        skipped=skipped, reassigned=reassigned,
+    )  # fmt: skip
