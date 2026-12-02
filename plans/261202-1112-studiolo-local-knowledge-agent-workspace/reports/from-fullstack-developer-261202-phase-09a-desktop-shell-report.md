@@ -104,3 +104,47 @@ and all font assets returning 200 under the CSP, so the policy does not break th
 
 Unresolved questions: none blocking. Whether the CSP should also apply to plain `serve` is a
 product call; kept off to leave `serve` unchanged.
+
+## Review fixes
+
+Commit `1760e93` on top of the merge of `main` (`46a2fed`; the only conflict was `.gitignore`,
+and the CSP change sits on top of the rewritten `static.py` guard).
+
+| Finding | Fix |
+|---|---|
+| H1 external links | Checked the Tauri 2.13 source first: with no handler, new-window requests are denied silently (links just do nothing). The window is now created in code (`WebviewWindowBuilder`) with `on_new_window` always returning Deny and `on_navigation` guarding top level moves. http(s) links to non-local hosts without credentials open in the system browser via `ShellExecuteW` from Rust (no opener capability); `javascript:`, `file:`, `data:`, loopback hosts and everything else are dropped and logged. Unit tests cover the filter (3 tests). No smoke assertion: a click cannot be driven in WebView2 from the script |
+| M2 lost startup error | The message now travels in the splash URL (`?error=`) and `splash.js` reads it on load; a 20 s fallback text replaces "Starting" |
+| M1 docs, revision | ADR and `docs/desktop.md` say the hash pin is a consistency check, not tamper-proofing; `backend/packaging/build.ps1` throws without a git revision; `STUDIOLO_SIDECAR_EXE` documented |
+| M3 | workflow uses `dtolnay/rust-toolchain@stable` with `toolchain: 1.92.0` |
+| M4 | `-Release` throws while the overlay has `OWNER` placeholders; the interrupted-update behaviour (a "Reinstall Studiolo" message, nothing started) is documented |
+| M5 | `update-manifest.mjs` writes via temp file + rename; URL must contain the release version; signature must be non-empty base64 (7 node tests) |
+| L1 | `verify.rs` uses `file_type()` and refuses symlinks and junctions (reparse points); junction test added |
+| L2 | token probe gives up after 3 consecutive 401/403 |
+| L3 | comment on `style-src 'unsafe-inline'` in `static.py` |
+| L4 | OpenThread failure no longer skips closing the snapshot handle |
+| L6 | splash drops the unloaded font (generic sans-serif) |
+| L7 | smoke asserts `/api/events` is 200 with the cookie and 401 without |
+| L8 | ADR 0010 row added to `AGENTS.md` |
+
+Follow-up commit `192c4c9` after the first re-run of the smoke showed six failures (backend crash and
+both stale-sidecar cases). A diagnostic copy of the script passed everything, so the app was fine:
+the check killed the backend right after `/api/health` answered, which can be before the shell
+finished starting and began watching it (a server that dies during startup is a startup error, the
+shell stays up and shows it; that one then blocked the next launch as a second instance). The smoke
+now waits for the SPA to load before killing the backend and cleans up a shell that did not exit.
+Window creation also retries up to 8 times with every failure logged, as cheap insurance against
+WebView2 refusing to start while a previous instance is shutting down (a 0 s relaunch after a
+forced kill was probed separately and worked).
+
+Final verification on head `192c4c9` (revision `192c4c9f9a27` in the installer and sidecar manifest):
+
+| Gate | Result |
+|---|---|
+| `cargo fmt --check`, `cargo clippy --all-targets`, `cargo check --features updater` | clean, zero warnings |
+| `cargo test` | 14 passed |
+| `node --test` (update manifest) | 7 passed |
+| `pnpm desktop:build` | exit 0, installer 38 MB |
+| `smoke.ps1`, two runs in a row | `SMOKE PASSED` both (28 assertions each, includes `/api/events` cookie check) |
+| `pnpm check` | exit 0 ("All checks passed."): ruff, pyright strict, import-linter, pytest 218 passed, biome, tsc, vitest, vite build, openapi drift |
+
+The Playwright e2e was not run (CSP is desktop-only; the e2e server uses plain `serve`).
