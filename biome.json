@@ -10,7 +10,8 @@
       "!frontend/dist",
       "!frontend/coverage",
       "!frontend/playwright-report",
-      "!frontend/test-results"
+      "!frontend/test-results",
+      "!!**/.claude"
     ]
   },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
