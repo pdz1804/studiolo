@@ -70,3 +70,24 @@ Phu Nguyen — HCMC, VN
 Status: DONE_WITH_CONCERNS
 Summary: Phase 06 Board is built end to end (tasks, fractional ordering, Kanban + List, panel, agent proposals through the approval gate, Trash and notes relations, live events). All gates pass except that root biome is blocked by another agent's worktree config.
 Concerns/Blockers: see items 1 to 4 above (worktree biome.json, shared e2e ports, test-only agent helper file, MCP not gated).
+
+
+## Review fixes
+
+Follow-up on the code review of the Board lane (branch `lane/board`, after merging origin/main).
+
+| Area | Fix |
+|---|---|
+| Input | Task title, checklist text and comment body are stripped and must be non-empty (`invalid_input` otherwise). |
+| Move | A move that changes nothing returns the task unchanged: no version bump, no history entry, no `task.moved`. |
+| Restore | A restored task goes back to its old `order_key` when no live card in the column holds it, else to the end of the column. |
+| Approvals | `list_records(action_prefix=...)` filters in SQL; board proposals use the `board.` prefix instead of scanning every record. |
+| Trash | `_run_registered` refuses with `SURFACE_NOT_EXPOSED` when the caller's surface is not served by the inner action. |
+| MCP | MCP now reaches `board.comments.add`; MCP writes pend for approval on main (concern 4 above is resolved by main's gate). Tests cover create, move and comment each pending. |
+| Drag | The drop position comes from the dragged card's translated box (centre y), so autoscroll no longer skews it. |
+| Live region | A repeated identical message is announced again (cleared, then set on the next animation frame). |
+| Panel | Esc and the close button hand focus back to the card only when the panel really closed, not while "Discard changes?" is showing. |
+| A11y and polish | Header count line is no longer `role="status"`; the visual card body is `aria-hidden` since the open button's label says it all; "Act on: ..." titles are cut at 300 characters; dead `useTasksForNote` and `forNote` key removed. |
+| Docs | `system-architecture.md` gains a Board section (tables, `task.*` topics, order keys, known debt: Library reads Board tables in SQL). `DESIGN.md`: blocked tasks join the red-pen list, board has six columns. |
+
+Concern 10 above (docs) is now done.
