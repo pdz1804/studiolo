@@ -1805,6 +1805,10 @@ export type RecallItem = {
      * Snippet
      */
     snippet: string;
+    /**
+     * Tainted
+     */
+    tainted?: boolean;
 };
 
 /**

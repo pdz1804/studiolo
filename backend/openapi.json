@@ -10304,6 +10304,11 @@
           "snippet": {
             "type": "string",
             "title": "Snippet"
+          },
+          "tainted": {
+            "type": "boolean",
+            "title": "Tainted",
+            "default": false
           }
         },
         "type": "object",

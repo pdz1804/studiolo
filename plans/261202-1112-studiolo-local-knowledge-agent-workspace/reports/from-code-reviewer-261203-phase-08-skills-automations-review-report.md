@@ -131,4 +131,32 @@ None found.
 - `automations.agent_id` and `skill` have no FK (agents and skills live on disk). That is by design and handled at run time.
 - No index on `automation_runs(status)`. `has_live_run` and `due_retries` filter by status, which is fine at this scale.
 
+
+
+## Fixes
+
+Branch `phase-08-review-fixes`. Each item was written test-first (the test failed before the fix).
+
+| Item | Commit | Test |
+|---|---|---|
+| I1 orphaned `queued` runs; M5 stuck `running` after a post-claim error | `1b920f5` fix(automations) | `test_automations.py`: `test_a_queued_attempt_orphaned_by_a_restart_runs_on_start`, `test_a_queued_attempt_nobody_holds_is_picked_up_by_the_next_tick`, `test_a_crash_after_the_claim_still_ends_the_attempt_as_failed` |
+| I2 `library.recall.due` loses taint | `c20e89b` fix(library) | `test_recall.py::test_a_web_captured_note_stays_tainted_in_the_due_list`; `test_automations.py::test_a_spaced_review_that_reads_a_web_note_asks_with_the_untrusted_warning` |
+| I3 stale file baseline | `1b920f5` | `test_changing_the_watched_path_does_not_replay_the_new_folder`, `test_turning_a_file_trigger_back_on_does_not_replay_what_changed_while_off` |
+| I4 walk under the write lock; cap while walking; hidden dirs | `1b920f5` | `test_the_file_walk_happens_outside_the_write_transaction`, `test_the_scan_stops_at_the_cap_and_never_enters_hidden_folders` |
+| I5 disabled automations still run | `1b920f5` | `test_a_disabled_automation_does_not_run_an_attempt_that_was_already_queued`, `test_a_disabled_automation_does_not_retry` |
+| M4 SM-2 lapse keeps ease | `c20e89b` | `test_recall.py::test_sm2_intervals_grow_and_a_lapse_starts_over` |
+| M6 skills files: links, copy, trash collision, unknown frontmatter | `83ef838` fix(skills) | `test_skills.py`: `test_symlinked_skill_files_and_folders_are_not_followed`, `test_link_checks_are_applied_even_where_symlinks_cannot_be_made`, `test_a_copied_skill_never_follows_links`, `test_copy_folder_is_told_not_to_follow_links`, `test_deleting_a_skill_whose_name_is_already_in_the_trash_gets_a_free_name`, `test_hand_added_frontmatter_survives_an_edit_and_a_copy` |
+| M7 `recall.graded` refresh; RecallBar error and Retry | `b4c223d` fix(frontend) | `recall-bar.test.tsx`: "says so and offers Retry...", "is refreshed by the same refresh the live events trigger" |
+
+Design notes:
+- Orphans: a tick resubmits any `queued` row this process has not handed to the pool; `start()` runs a tick, so a restart recovers them. A double hand-off is harmless because `claim_run` is atomic.
+- The claim now commits on its own, so an error after it can no longer roll the claim back; the attempt ends `failed` with "The run failed unexpectedly. The details are in the log."
+- There is no `skipped` run status (it would need a migration and an API change). An attempt for a switched-off or deleted automation ends as `failed` with "This automation was turned off." (or "...turned off, so the retry was cancelled."), and it does not overwrite the automation's `last_status`.
+- Trash collision: the second skill goes to `<name>-2` and its SKILL.md `name` is rewritten to match, so it stays a loadable skill.
+- Two symlink tests skip on machines that cannot create symlinks (this one); the monkeypatched variants cover the same code paths there.
+
+Known limits (out of scope by decision):
+- Cron DST handling (M3) is unchanged.
+- No event-chain loop guard (M1); each hop needs owner approval.
+- Not addressed: M2 (skipped events not recorded), the alias-bomb YAML cap, skills polling, `fullmatch` for skill names, skills-trash purge.
 Phu Nguyen — HCMC, VN
