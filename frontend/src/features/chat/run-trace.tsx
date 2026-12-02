@@ -10,6 +10,7 @@ const KIND_LABEL: Record<string, string> = {
   tool_call: "Called",
   tool_result: "Got back from",
   approval: "Asked for your approval",
+  skill: "Followed the skill",
 };
 
 /** The short plain-words line for one step; the raw detail sits underneath. */

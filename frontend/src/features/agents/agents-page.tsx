@@ -5,6 +5,8 @@ import { type AgentRecord, api } from "../../api/actions";
 import { toApiError } from "../../api/client";
 import { Tabs } from "../../ui/tabs";
 import { useToast } from "../../ui/toast";
+import { useSkills } from "../skills/queries";
+import { SkillsTab } from "../skills/skills-tab";
 import { AgentBuilder } from "./agent-builder";
 import { AgentDetail } from "./agent-detail";
 import "./agents.css";
@@ -15,7 +17,9 @@ export type AgentsSearch = {
   tab?: AgentsTab;
   /** The open agent's id. */
   agent?: string;
-  /** "new" for the builder on a new agent, or an agent id to edit. */
+  /** The open skill (Skills tab). */
+  skill?: string;
+  /** "new" for the builder on a new agent or skill, or an id to edit. */
   edit?: string;
 };
 
@@ -25,6 +29,7 @@ export function validateAgentsSearch(raw: Record<string, unknown>): AgentsSearch
   return {
     tab: raw.tab === "skills" ? "skills" : undefined,
     agent: text(raw.agent),
+    skill: text(raw.skill),
     edit: text(raw.edit),
   };
 }
@@ -84,18 +89,6 @@ function AgentRow({
   );
 }
 
-function SkillsTab() {
-  return (
-    <div className="empty">
-      <b>No skills yet.</b>
-      <p>
-        Skills are reusable instructions an agent can load, picked with / in the message box. They
-        arrive in a later phase; nothing is stored here yet.
-      </p>
-    </div>
-  );
-}
-
 /** Agents and skills: System (read-only) and Yours, with the builder. */
 export function AgentsPage() {
   const search = useSearch({ from: "/agents" });
@@ -103,6 +96,7 @@ export function AgentsPage() {
   const client = useQueryClient();
   const toast = useToast();
   const agents = useAgents();
+  const skills = useSkills();
   const tab = search.tab ?? "agents";
   const list = agents.data?.agents ?? [];
   const trashed = agents.data?.trashed ?? [];
@@ -128,9 +122,9 @@ export function AgentsPage() {
     <section className="agents-v" aria-label="Agents and skills">
       <div className="view-h">
         <h1 className="view-title">Agents &amp; skills</h1>
-        <span className="muted">Yours first, then System. System agents are read-only.</span>
-        {tab === "agents" && (
-          <div className="view-acts">
+        <span className="muted">Yours first, then System. System ones are read-only.</span>
+        <div className="view-acts">
+          {tab === "agents" ? (
             <button
               className="btn primary"
               type="button"
@@ -138,24 +132,37 @@ export function AgentsPage() {
             >
               New agent
             </button>
-          </div>
-        )}
+          ) : (
+            <button
+              className="btn primary"
+              type="button"
+              onClick={() => go({ edit: "new", skill: undefined })}
+            >
+              New skill
+            </button>
+          )}
+        </div>
       </div>
       <Tabs
         tabs={[
           { key: "agents", label: `Agents · ${list.length}` },
-          { key: "skills", label: "Skills · 0" },
+          { key: "skills", label: `Skills · ${skills.data?.skills.length ?? 0}` },
         ]}
         value={tab}
         onChange={(key) =>
-          go({ tab: key === "agents" ? undefined : key, agent: undefined, edit: undefined })
+          go({
+            tab: key === "agents" ? undefined : key,
+            agent: undefined,
+            skill: undefined,
+            edit: undefined,
+          })
         }
         label="Agents and skills"
         idPrefix="agents"
       />
       <div role="tabpanel" id="agents-panel" aria-labelledby={`agents-tab-${tab}`}>
         {tab === "skills" ? (
-          <SkillsTab />
+          <SkillsTab open={search.skill} edit={search.edit} go={go} />
         ) : (
           <>
             {agents.isError && (

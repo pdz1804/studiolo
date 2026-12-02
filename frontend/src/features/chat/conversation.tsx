@@ -5,6 +5,7 @@ import { DefaultChatTransport } from "ai";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AgentRecord, ThreadDetail } from "../../api/actions";
 import { refreshAgents } from "../agents/queries";
+import { useSkills } from "../skills/queries";
 import { describeChatError, pairAnswers, toUiMessages } from "./chat-logic";
 import { Composer } from "./composer";
 import { MessageView } from "./message-view";
@@ -33,6 +34,9 @@ export function Conversation({ detail, agents, starter, onStarterUsed }: Props) 
   const [agentId, setAgentId] = useState(detail.thread.agent_id);
   const agentRef = useRef(agentId);
   agentRef.current = agentId;
+  const skills = useSkills();
+  // The /skill picked for the message being sent (read by the transport at send time).
+  const skillRef = useRef<string | undefined>(undefined);
   const log = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
 
@@ -41,7 +45,9 @@ export function Conversation({ detail, agents, starter, onStarterUsed }: Props) 
       new DefaultChatTransport({
         api: `/api/chat/${threadId}/stream`,
         prepareSendMessagesRequest: ({ id, messages, trigger, messageId }) => ({
-          api: `/api/chat/${threadId}/stream?agent=${encodeURIComponent(agentRef.current)}`,
+          api:
+            `/api/chat/${threadId}/stream?agent=${encodeURIComponent(agentRef.current)}` +
+            (skillRef.current ? `&skill=${encodeURIComponent(skillRef.current)}` : ""),
           body: { id, messages: messages.slice(-1), trigger, messageId },
         }),
       }),
@@ -123,7 +129,7 @@ export function Conversation({ detail, agents, starter, onStarterUsed }: Props) 
             <b>Ask your library.</b>
             <p>
               The answer streams in as it is written, with the notes it used. Type @ to pick another
-              agent.
+              agent, or / to use a skill.
             </p>
           </div>
         )}
@@ -162,11 +168,13 @@ export function Conversation({ detail, agents, starter, onStarterUsed }: Props) 
       </p>
       <Composer
         agents={agents}
+        skills={skills.data?.skills ?? []}
         agentId={agentId}
         onAgentChange={setAgentId}
-        onSend={(text) => {
+        onSend={(text, skill) => {
           stick.current = true;
           setAnnounce("");
+          skillRef.current = skill;
           void chat.sendMessage({ text });
         }}
         onStop={() => void chat.stop()}

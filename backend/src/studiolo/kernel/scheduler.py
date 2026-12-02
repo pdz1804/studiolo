@@ -1,27 +1,18 @@
-"""Scheduler interface. Only a stub for now: automations (cron/event/file triggers) come later."""
+"""What the kernel knows of the automation scheduler (the module that owns it lives above)."""
 
+from datetime import UTC, datetime
 from typing import Protocol
+from uuid import UUID
+
+
+def local_now() -> datetime:
+    """Return the current time, timezone-aware, in the machine's local zone."""
+    return datetime.now(UTC).astimezone()
 
 
 class Scheduler(Protocol):
-    """What the kernel will offer to automations once they exist."""
+    """Offered to actions by the running app; absent in the CLI and MCP processes."""
 
-    def schedule(self, job_id: str, cron: str, action: str) -> None:
-        """Run `action` on a cron schedule."""
+    def tick(self) -> list[UUID]:
+        """Queue everything due now and start it; returns the attempts queued."""
         ...
-
-    def cancel(self, job_id: str) -> None:
-        """Stop a scheduled job."""
-        ...
-
-
-class StubScheduler:
-    """Placeholder that refuses clearly instead of pretending to schedule."""
-
-    def schedule(self, job_id: str, cron: str, action: str) -> None:
-        """Not implemented yet."""
-        raise NotImplementedError("the scheduler arrives with automations")
-
-    def cancel(self, job_id: str) -> None:
-        """Not implemented yet."""
-        raise NotImplementedError("the scheduler arrives with automations")

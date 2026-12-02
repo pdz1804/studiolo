@@ -1,5 +1,9 @@
 import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
 import { AgentsPage, validateAgentsSearch } from "../features/agents/agents-page";
+import {
+  AutomationsPage,
+  validateAutomationsSearch,
+} from "../features/automations/automations-page";
 import { BoardPage } from "../features/board/board-page";
 import { validateBoardSearch } from "../features/board/board-search";
 import { ChatPage, validateChatSearch } from "../features/chat/chat-page";
@@ -55,6 +59,13 @@ const agentsRoute = createRoute({
   component: AgentsPage,
 });
 
+const automationsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/automations",
+  validateSearch: validateAutomationsSearch,
+  component: AutomationsPage,
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   libraryRoute,
@@ -63,6 +74,7 @@ const routeTree = rootRoute.addChildren([
   settingsRoute,
   chatRoute,
   agentsRoute,
+  automationsRoute,
 ]);
 
 export const router = createRouter({ routeTree });

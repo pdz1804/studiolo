@@ -13,6 +13,7 @@ import { NoteDetails } from "./note-details";
 import { NoteEditor } from "./note-editor";
 import { NoteHistory } from "./note-history";
 import { keys, refreshLibrary, useCollections, useNote } from "./queries";
+import { RecallBar } from "./recall-bar";
 
 type Props = {
   search: LibrarySearch;
@@ -120,6 +121,7 @@ function NoteView({ note, search, onChange }: { note: NoteDetail } & Props) {
             </button>
           </div>
         )}
+        {note.status === "accepted" && <RecallBar noteId={note.id} />}
         <Tabs
           tabs={TABS.map((t) => ({
             key: t.key,

@@ -1,4 +1,4 @@
-import type { AgentRecord, ChatMessage, ChatSource } from "../../api/actions";
+import type { AgentRecord, ChatMessage, ChatSource, SkillRecord } from "../../api/actions";
 
 /** A piece of an answer: plain text, or a [n] that points at a note the answer was built from. */
 export type AnswerPart =
@@ -54,6 +54,15 @@ export function pickableAgents(agents: AgentRecord[], query: string): AgentRecor
   return agents
     .filter((a) => a.spec?.chat && a.enabled)
     .filter((a) => !q || a.id.includes(q) || a.spec?.name.toLowerCase().includes(q))
+    .sort((a, b) => (a.tier === b.tier ? 0 : a.tier === "yours" ? -1 : 1));
+}
+
+/** Skills the owner may pick with /: valid ones, Yours before System. */
+export function pickableSkills(skills: SkillRecord[], query: string): SkillRecord[] {
+  const q = query.toLowerCase();
+  return skills
+    .filter((s) => s.manifest !== null)
+    .filter((s) => !q || s.id.includes(q) || s.manifest?.description.toLowerCase().includes(q))
     .sort((a, b) => (a.tier === b.tier ? 0 : a.tier === "yours" ? -1 : 1));
 }
 

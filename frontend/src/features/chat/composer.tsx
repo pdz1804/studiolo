@@ -1,18 +1,21 @@
 import { useNavigate } from "@tanstack/react-router";
 import { type ChangeEvent, type KeyboardEvent, useId, useRef, useState } from "react";
-import type { AgentRecord } from "../../api/actions";
-import { findTrigger, pickableAgents } from "./chat-logic";
+import type { AgentRecord, SkillRecord } from "../../api/actions";
+import { findTrigger, pickableAgents, pickableSkills } from "./chat-logic";
 
 const NEW_AGENT = "new-agent";
+const NEW_SKILL = "new-skill";
 
 type Option = { id: string; name: string; hint: string; detail: string };
 
 type Props = {
   agents: AgentRecord[];
+  skills: SkillRecord[];
   /** The agent that will answer the next message. */
   agentId: string;
   onAgentChange: (id: string) => void;
-  onSend: (text: string) => void;
+  /** `skill` is the /skill picked for this one message, if any. */
+  onSend: (text: string, skill?: string) => void;
   onStop: () => void;
   /** True while an answer is being written. */
   busy: boolean;
@@ -23,7 +26,7 @@ type Props = {
  * intent (the model decides that). The picker is an ARIA combobox: arrows move, Enter or Tab
  * chooses, Escape closes.
  */
-export function Composer({ agents, agentId, onAgentChange, onSend, onStop, busy }: Props) {
+export function Composer({ agents, skills, agentId, onAgentChange, onSend, onStop, busy }: Props) {
   const navigate = useNavigate();
   const id = useId();
   const listId = `${id}-list`;
@@ -32,22 +35,35 @@ export function Composer({ agents, agentId, onAgentChange, onSend, onStop, busy 
   const [caret, setCaret] = useState(0);
   const [active, setActive] = useState(0);
   const [dismissed, setDismissed] = useState(false);
+  const [skill, setSkill] = useState<string | null>(null);
 
   const trigger = dismissed ? null : findTrigger(value, caret);
   const options: Option[] =
-    trigger?.char === "@"
+    trigger?.char === "/"
       ? [
-          ...pickableAgents(agents, trigger.query).map((a) => ({
-            id: a.id,
-            name: `@${a.spec?.name ?? a.id}`,
-            hint: a.tier === "yours" ? "Yours" : "System",
-            detail: a.spec?.description ?? "",
+          ...pickableSkills(skills, trigger.query).map((s) => ({
+            id: s.id,
+            name: `/${s.id}`,
+            hint: s.tier === "yours" ? "Yours" : "System",
+            detail: s.manifest?.description ?? "",
           })),
-          ...(NEW_AGENT.includes(trigger.query.toLowerCase())
-            ? [{ id: NEW_AGENT, name: "@new-agent", hint: "Action", detail: "Make a new agent" }]
+          ...(NEW_SKILL.includes(trigger.query.toLowerCase())
+            ? [{ id: NEW_SKILL, name: "/new-skill", hint: "Action", detail: "Make a new skill" }]
             : []),
         ]
-      : [];
+      : trigger?.char === "@"
+        ? [
+            ...pickableAgents(agents, trigger.query).map((a) => ({
+              id: a.id,
+              name: `@${a.spec?.name ?? a.id}`,
+              hint: a.tier === "yours" ? "Yours" : "System",
+              detail: a.spec?.description ?? "",
+            })),
+            ...(NEW_AGENT.includes(trigger.query.toLowerCase())
+              ? [{ id: NEW_AGENT, name: "@new-agent", hint: "Action", detail: "Make a new agent" }]
+              : []),
+          ]
+        : [];
   const selected = agents.find((a) => a.id === agentId);
   const index = Math.min(active, Math.max(options.length - 1, 0));
 
@@ -67,7 +83,12 @@ export function Composer({ agents, agentId, onAgentChange, onSend, onStop, busy 
       void navigate({ to: "/agents", search: { edit: "new" } });
       return;
     }
-    onAgentChange(option.id);
+    if (option.id === NEW_SKILL) {
+      void navigate({ to: "/agents", search: { tab: "skills", edit: "new" } });
+      return;
+    }
+    if (trigger.char === "/") setSkill(option.id);
+    else onAgentChange(option.id);
     requestAnimationFrame(() => {
       input.current?.focus();
       input.current?.setSelectionRange(trigger.start, trigger.start);
@@ -75,9 +96,11 @@ export function Composer({ agents, agentId, onAgentChange, onSend, onStop, busy 
   }
 
   function submit() {
-    const text = value.trim();
+    // A skill alone is a request too: the model is told which skill to follow.
+    const text = value.trim() || (skill ? `Use the ${skill} skill.` : "");
     if (!text || busy) return;
-    onSend(text);
+    onSend(text, skill ?? undefined);
+    setSkill(null);
     setValue("");
     setCaret(0);
   }
@@ -126,33 +149,31 @@ export function Composer({ agents, agentId, onAgentChange, onSend, onStop, busy 
           <div className="picker-h">
             {trigger.char === "@" ? "Choose an agent" : "Choose a skill"}
           </div>
-          {trigger.char === "@" ? (
-            options.length > 0 ? (
-              <div id={listId} role="listbox" aria-label="Agents">
-                {options.map((option, i) => (
-                  <div
-                    key={option.id}
-                    id={`${id}-opt-${i}`}
-                    role="option"
-                    aria-selected={i === index}
-                    tabIndex={-1}
-                    onMouseDown={(event) => {
-                      event.preventDefault();
-                      choose(option);
-                    }}
-                  >
-                    <span className="pk-n">{option.name}</span>
-                    <span className="pk-k">{option.hint}</span>
-                    {option.detail && <small>{option.detail}</small>}
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="pk-none">No agent matches. Turn one on in Agents.</p>
-            )
+          {options.length > 0 ? (
+            <div id={listId} role="listbox" aria-label={trigger.char === "@" ? "Agents" : "Skills"}>
+              {options.map((option, i) => (
+                <div
+                  key={option.id}
+                  id={`${id}-opt-${i}`}
+                  role="option"
+                  aria-selected={i === index}
+                  tabIndex={-1}
+                  onMouseDown={(event) => {
+                    event.preventDefault();
+                    choose(option);
+                  }}
+                >
+                  <span className="pk-n">{option.name}</span>
+                  <span className="pk-k">{option.hint}</span>
+                  {option.detail && <small>{option.detail}</small>}
+                </div>
+              ))}
+            </div>
           ) : (
             <p className="pk-none">
-              No skills yet. Skills arrive in a later phase; you will pick them here with /.
+              {trigger.char === "@"
+                ? "No agent matches. Turn one on in Agents."
+                : "No skill matches. Make one in Agents & skills."}
             </p>
           )}
         </div>
@@ -178,6 +199,19 @@ export function Composer({ agents, agentId, onAgentChange, onSend, onStop, busy 
         <span>
           Answers from <span className="tok">@{selected?.spec?.name ?? agentId}</span>
         </span>
+        {skill && (
+          <span className="skill-chip">
+            Using <span className="tok skill">/{skill}</span>
+            <button
+              type="button"
+              className="btn ghost sm"
+              aria-label={`Stop using /${skill}`}
+              onClick={() => setSkill(null)}
+            >
+              Remove
+            </button>
+          </span>
+        )}
         <span className="grow" />
         <span className="kbd">Enter</span> sends
         {busy ? (
@@ -185,7 +219,7 @@ export function Composer({ agents, agentId, onAgentChange, onSend, onStop, busy 
             Stop
           </button>
         ) : (
-          <button type="submit" className="btn primary sm" disabled={!value.trim()}>
+          <button type="submit" className="btn primary sm" disabled={!value.trim() && !skill}>
             Send
           </button>
         )}

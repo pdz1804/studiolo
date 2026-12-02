@@ -8,7 +8,6 @@ from studiolo.contracts.approvals import ApprovalDecideOutput, ApprovalRequired,
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.permissions import Permission, Surface
 from studiolo.kernel import ActionRegistry, CallerContext, Kernel, invoke
-from studiolo.kernel.scheduler import StubScheduler
 from studiolo.storage.migrate import head_revision
 from studiolo.storage.note_index import list_all
 
@@ -221,11 +220,8 @@ def test_reindex_action_is_dangerous_and_gated_for_agents(kernel: Kernel) -> Non
     assert report is not None
 
 
-def test_scheduler_is_an_explicit_stub() -> None:
-    with pytest.raises(NotImplementedError):
-        StubScheduler().schedule("j", "* * * * *", "system.info")
-    with pytest.raises(NotImplementedError):
-        StubScheduler().cancel("j")
+def test_scheduler_is_absent_until_the_app_starts_it(kernel: Kernel) -> None:
+    assert kernel.scheduler is None
 
 
 def test_note_in_model_is_used() -> None:

@@ -251,6 +251,14 @@
   background: var(--accent-soft);
   color: var(--accent-ink);
 }
+.tok.skill {
+  color: var(--link);
+}
+.skill-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .picker {
   position: absolute;
   left: 10px;

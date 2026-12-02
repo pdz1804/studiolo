@@ -44,6 +44,9 @@ LOOPBACK_HOST = "127.0.0.1"
 # Slow enough that a browser can be seen mid-answer; the words still arrive one by one.
 WORD_DELAY_SECONDS = 0.25
 ANSWER = "Ownership means each value has exactly one owner [1]. Borrowing lends it out safely [1]."
+# A skill whose body holds this marker makes the scripted model say so (proves /skill arrived).
+SKILL_MARKER = "SKILL-E2E-MARKER"
+SKILL_ANSWER = "Skill followed: the instructions arrived with SKILL-E2E-MARKER inside."
 WRITE_ARGS = {
     "path": "notes/agent-wrote.md",
     "title": "Agent note",
@@ -93,6 +96,8 @@ def scripted_chat_model() -> Model:
 
     def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         tools = {t.name for t in info.function_tools}
+        if SKILL_MARKER in (info.instructions or ""):
+            return ModelResponse(parts=[TextPart(SKILL_ANSWER)])
         if not tools:
             return ModelResponse(parts=[TextPart("ok")])  # the Settings "Test connection" call
         if _has_tool_result(messages):

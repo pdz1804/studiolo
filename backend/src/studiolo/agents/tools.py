@@ -14,7 +14,7 @@ so it outlives the run.
 import asyncio
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from typing import Any, cast
 from uuid import UUID
@@ -181,12 +181,19 @@ def _make_tool(action: ActionSpec) -> Tool[RunDeps]:
     return tool
 
 
-def build_tools(registry: ActionRegistry, spec: AgentSpec) -> tuple[list[Tool[RunDeps]], list[str]]:
-    """Tools for the actions this agent may call, and the grants that cannot be honoured."""
+def build_tools(
+    registry: ActionRegistry, spec: AgentSpec, only: Collection[str] | None = None
+) -> tuple[list[Tool[RunDeps]], list[str]]:
+    """Tools for the actions this agent may call, and the grants that cannot be honoured.
+
+    `only` narrows the grants further (a skill's grants); it can never add an action.
+    """
     tools: list[Tool[RunDeps]] = []
     skipped: list[str] = []
     exposed = {s.name: s for s in registry.for_surface(Surface.AGENT)}
     for name in spec.allowed_actions:
+        if only is not None and name not in only:
+            continue
         action = exposed.get(name)
         if action is None:
             skipped.append(name)

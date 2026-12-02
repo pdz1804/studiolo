@@ -27,7 +27,7 @@ Design: 02 Vở Ô Li Notebook, light only (`DESIGN.md`, `concept/studiolo-app.h
 | 5 | [Library + Capture](./phase-05-library-and-capture.md) | Completed |
 | 6 | [Board](./phase-06-board.md) | Completed |
 | 7 | [Agent runtime + Chat + MCP](./phase-07-agent-runtime-chat-mcp.md) | Completed |
-| 8 | [Skills + Automations](./phase-08-skills-automations.md) | In Progress |
+| 8 | [Skills + Automations](./phase-08-skills-automations.md) | In Review |
 | 9 | [Desktop shell](./phase-09-desktop-shell.md) | In Progress |
 
 ## Exit criteria
@@ -64,4 +64,4 @@ Dependencies: 03 → 04 → {05, 06} → 07 → 08 → 09. Phase 9's shell and p
 | 7C | MCP server + CLI over the same registry (merged a4af101, reviewed: surface-gated approvals) | worktree | Completed |
 | 9A | Desktop shell: Tauri 2 + pinned PyInstaller sidecar (Codex gpt-6.1-sol, ADR 0010) + installer (merged, review fixed; final installer rebuild after phase 8) | worktree | Completed |
 | R | History privacy sweep (clean), licenses + private links fixed; repo PUBLIC 2026-12-02 22:40 with secret scanning + push protection + Dependabot alerts | main | Completed |
-| 8 | Skills + automations | worktree | In Progress |
+| 8 | Skills + automations (merged; review: 0 critical, 5 important being fixed) | worktree | In Review |

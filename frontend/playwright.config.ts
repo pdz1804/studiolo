@@ -18,7 +18,7 @@ const CAPTURE_PORT = Number(process.env.STUDIOLO_CAPTURE_PORT);
 const STUDIOLO_HOME = process.env.STUDIOLO_E2E_HOME;
 const CAPTURE_HOME = process.env.STUDIOLO_E2E_CAPTURE_HOME;
 const PREVIEW_PORT = Number(process.env.STUDIOLO_PREVIEW_PORT);
-const BROWSER_SPECS = /(capture-draft|chat-agents)\.spec\.ts/;
+const BROWSER_SPECS = /(capture-draft|chat-agents|skills-automations)\.spec\.ts/;
 // The capture server serves its own build so it never races the preview server's `vite build`.
 const CAPTURE_DIST = resolve("node_modules", ".cache", "studiolo-e2e-capture-dist");
 

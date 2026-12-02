@@ -1,6 +1,6 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AgentRecord } from "../../api/actions";
+import type { AgentRecord, SkillRecord } from "../../api/actions";
 import { renderWithProviders, stubApi } from "../../test/api-stub";
 import { Composer } from "./composer";
 
@@ -28,6 +28,21 @@ const make = (id: string, tier: "yours" | "system"): AgentRecord =>
 
 const agents = [make("librarian", "system"), make("mine", "yours")];
 
+const skill = (id: string, tier: "yours" | "system"): SkillRecord =>
+  ({
+    id,
+    tier,
+    error: null,
+    body: "x",
+    skill_md: "",
+    resources: [],
+    used_by: [],
+    unavailable_actions: [],
+    manifest: { name: id, description: `${id} skill`, allowed_actions: [] },
+  }) as SkillRecord;
+
+const skills = [skill("weekly-digest", "system"), skill("mine-skill", "yours")];
+
 async function setup() {
   stubApi({});
   const onSend = vi.fn();
@@ -35,6 +50,7 @@ async function setup() {
   renderWithProviders(
     <Composer
       agents={agents}
+      skills={skills}
       agentId="librarian"
       onAgentChange={onAgentChange}
       onSend={onSend}
@@ -71,10 +87,42 @@ describe("Composer", () => {
     expect(screen.queryByRole("option")).toBeNull();
   });
 
-  it("shows an honest empty state for skills on /", async () => {
-    const { box } = await setup();
+  it("opens the skill picker on /, picks one as a chip and sends it with the message", async () => {
+    const { box, onSend, onAgentChange } = await setup();
     type(box, "/");
-    expect(await screen.findByText(/No skills yet/)).toBeInTheDocument();
+    const options = await screen.findAllByRole("option");
+    expect(options[0]).toHaveTextContent("/mine-skill");
+    expect(options[1]).toHaveTextContent("/weekly-digest");
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(onAgentChange).not.toHaveBeenCalled(); // a skill never changes who answers
+    expect(screen.getByText("/weekly-digest", { selector: ".tok" })).toBeInTheDocument();
+    type(box, "summarise this week");
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(onSend).toHaveBeenCalledWith("summarise this week", "weekly-digest");
+    expect(screen.queryByText("/weekly-digest", { selector: ".tok" })).toBeNull(); // one message only
+  });
+
+  it("lets a skill be sent alone and removed before sending", async () => {
+    const { box, onSend } = await setup();
+    type(box, "/weekly");
+    fireEvent.keyDown(box, { key: "Enter" });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(onSend).toHaveBeenCalledWith("Use the weekly-digest skill.", "weekly-digest");
+    type(box, "/mine");
+    fireEvent.keyDown(box, { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: "Stop using /mine-skill" }));
+    type(box, "hello");
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(onSend).toHaveBeenLastCalledWith("hello", undefined);
+  });
+
+  it("offers /new-skill and says so when no skill matches", async () => {
+    const { box } = await setup();
+    type(box, "/new");
+    expect(await screen.findByRole("option", { name: /new-skill/ })).toBeInTheDocument();
+    type(box, "/zzz");
+    expect(await screen.findByText(/No skill matches/)).toBeInTheDocument();
   });
 
   it("does not open a picker for a URL", async () => {
@@ -92,7 +140,7 @@ describe("Composer", () => {
     fireEvent.keyDown(box, { key: "Enter", isComposing: true });
     expect(onSend).not.toHaveBeenCalled();
     fireEvent.keyDown(box, { key: "Enter" });
-    expect(onSend).toHaveBeenCalledWith("Xin chào");
+    expect(onSend).toHaveBeenCalledWith("Xin chào", undefined);
     expect(box).toHaveValue("");
   });
 

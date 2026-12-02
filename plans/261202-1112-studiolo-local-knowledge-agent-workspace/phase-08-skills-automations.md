@@ -1,6 +1,6 @@
 ---
 title: "Skills + Automations"
-status: pending
+status: in-review
 priority: P1
 ---
 
@@ -15,3 +15,6 @@ priority: P1
 ## Validation
 - The digest runs on a fake clock in tests.
 - A new skill folder appears without a restart.
+
+## Result (2026-12-03)
+Skills (SKILL.md, System and Yours, hot reload, `/` in chat, attach to agents), automations (cron, app-event and file triggers; missed run once; 3 retries with backoff; every attempt recorded; approval-gated writes), the bundled weekly digest and spaced review, and the Skills tab and Automations page are built. Migration `0007`; ADR 0011. Gates: `pnpm check`, `pnpm design-check` and `pnpm e2e` green. Details, decisions and screenshots: [report](./reports/from-fullstack-developer-261202-phase-08-skills-automations-report.md).

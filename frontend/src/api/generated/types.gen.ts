@@ -353,6 +353,280 @@ export type ApprovalsListOutput = {
 };
 
 /**
+ * AutomationIdInput
+ *
+ * Target one automation.
+ */
+export type AutomationIdInput = {
+    /**
+     * Id
+     */
+    id: string;
+};
+
+/**
+ * AutomationRecord
+ *
+ * An automation with its schedule state.
+ */
+export type AutomationRecord = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * Kind
+     */
+    kind: 'cron' | 'event' | 'file';
+    /**
+     * Cron
+     */
+    cron: string | null;
+    /**
+     * Topic
+     */
+    topic: string | null;
+    /**
+     * Watch Path
+     */
+    watch_path: string | null;
+    /**
+     * Agent Id
+     */
+    agent_id: string;
+    /**
+     * Skill
+     */
+    skill: string | null;
+    /**
+     * Prompt
+     */
+    prompt: string;
+    /**
+     * Next Run At
+     */
+    next_run_at: string | null;
+    /**
+     * Last Run At
+     */
+    last_run_at: string | null;
+    /**
+     * Last Status
+     */
+    last_status: 'queued' | 'running' | 'retrying' | 'succeeded' | 'failed' | null;
+    /**
+     * Last Error
+     */
+    last_error: string | null;
+    /**
+     * Deleted At
+     */
+    deleted_at?: string | null;
+    /**
+     * Created
+     */
+    created: string;
+    /**
+     * Updated
+     */
+    updated: string;
+};
+
+/**
+ * AutomationRun
+ *
+ * One attempt to run an automation, as the owner sees it.
+ */
+export type AutomationRun = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Automation Id
+     */
+    automation_id: string;
+    /**
+     * Trigger Text
+     */
+    trigger_text: string;
+    /**
+     * Status
+     */
+    status: 'queued' | 'running' | 'retrying' | 'succeeded' | 'failed';
+    /**
+     * Attempt
+     */
+    attempt: number;
+    /**
+     * Run Id
+     */
+    run_id: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Started At
+     */
+    started_at: string | null;
+    /**
+     * Finished At
+     */
+    finished_at: string | null;
+    /**
+     * Retry At
+     */
+    retry_at: string | null;
+    /**
+     * Error
+     */
+    error: string | null;
+    /**
+     * Summary
+     */
+    summary: string | null;
+};
+
+/**
+ * AutomationRunNowOutput
+ *
+ * The run that was started.
+ */
+export type AutomationRunNowOutput = {
+    run: AutomationRun;
+};
+
+/**
+ * AutomationRunsInput
+ *
+ * History of one automation.
+ */
+export type AutomationRunsInput = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Limit
+     */
+    limit?: number;
+};
+
+/**
+ * AutomationRunsOutput
+ *
+ * Attempts, newest first.
+ */
+export type AutomationRunsOutput = {
+    /**
+     * Runs
+     */
+    runs: Array<AutomationRun>;
+};
+
+/**
+ * AutomationSaveInput
+ *
+ * Create (`id` empty) or update an automation.
+ */
+export type AutomationSaveInput = {
+    /**
+     * Id
+     */
+    id?: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Kind
+     */
+    kind: 'cron' | 'event' | 'file';
+    /**
+     * Cron
+     */
+    cron?: string | null;
+    /**
+     * Topic
+     */
+    topic?: string | null;
+    /**
+     * Watch Path
+     */
+    watch_path?: string | null;
+    /**
+     * Agent Id
+     */
+    agent_id: string;
+    /**
+     * Skill
+     */
+    skill?: string | null;
+    /**
+     * Prompt
+     */
+    prompt?: string;
+};
+
+/**
+ * AutomationSetEnabledInput
+ *
+ * Turn an automation on or off.
+ */
+export type AutomationSetEnabledInput = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+};
+
+/**
+ * AutomationsListInput
+ *
+ * No filter.
+ */
+export type AutomationsListInput = {
+    [key: string]: unknown;
+};
+
+/**
+ * AutomationsListOutput
+ *
+ * Live automations, deleted ones, and what a trigger may be.
+ */
+export type AutomationsListOutput = {
+    /**
+     * Automations
+     */
+    automations: Array<AutomationRecord>;
+    /**
+     * Trashed
+     */
+    trashed: Array<AutomationRecord>;
+    /**
+     * Topics
+     */
+    topics: Array<string>;
+    /**
+     * Scheduler Running
+     */
+    scheduler_running: boolean;
+};
+
+/**
  * CaptureGetInput
  *
  * Target one capture.
@@ -1458,6 +1732,122 @@ export type PurgedOutput = {
 };
 
 /**
+ * RecallDueInput
+ *
+ * Ask for the notes due for review today.
+ */
+export type RecallDueInput = {
+    /**
+     * Limit
+     */
+    limit?: number;
+};
+
+/**
+ * RecallDueOutput
+ *
+ * Notes due on or before today (graded ones first, then never-graded, oldest first).
+ */
+export type RecallDueOutput = {
+    /**
+     * Today
+     */
+    today: string;
+    /**
+     * Items
+     */
+    items: Array<RecallItem>;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
+ * RecallGradeInput
+ *
+ * Grade how well a note was remembered.
+ */
+export type RecallGradeInput = {
+    /**
+     * Note Id
+     */
+    note_id: string;
+    /**
+     * Grade
+     */
+    grade: 'forgot' | 'hard' | 'good' | 'easy';
+};
+
+/**
+ * RecallItem
+ *
+ * One note to review.
+ */
+export type RecallItem = {
+    /**
+     * Note Id
+     */
+    note_id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Due On
+     */
+    due_on: string;
+    /**
+     * Reps
+     */
+    reps: number;
+    /**
+     * Snippet
+     */
+    snippet: string;
+};
+
+/**
+ * RecallNoteInput
+ *
+ * Target one note.
+ */
+export type RecallNoteInput = {
+    /**
+     * Note Id
+     */
+    note_id: string;
+};
+
+/**
+ * RecallState
+ *
+ * A note's review schedule (null fields: never graded).
+ */
+export type RecallState = {
+    /**
+     * Note Id
+     */
+    note_id: string;
+    /**
+     * Due On
+     */
+    due_on: string | null;
+    /**
+     * Interval Days
+     */
+    interval_days: number | null;
+    /**
+     * Reps
+     */
+    reps: number;
+    /**
+     * Ease
+     */
+    ease: number | null;
+};
+
+/**
  * ReindexInput
  *
  * Options of `vault.reindex`.
@@ -1895,6 +2285,151 @@ export type SearchQueryOutput = {
      * Mode
      */
     mode: 'keyword' | 'hybrid';
+};
+
+/**
+ * SkillDeletedOutput
+ *
+ * A skill of Yours moved to the trash (Undo restores it).
+ */
+export type SkillDeletedOutput = {
+    /**
+     * Id
+     */
+    id: string;
+};
+
+/**
+ * SkillIdInput
+ *
+ * Target one skill. The id is a well-formed name, so it can never be a path.
+ */
+export type SkillIdInput = {
+    /**
+     * Id
+     */
+    id: string;
+};
+
+/**
+ * SkillManifest
+ *
+ * The frontmatter of a SKILL.md: what the skill is for and which actions it may use.
+ *
+ * `name` and `description` are the Agent Skills fields. `allowed_actions` is the grant: the
+ * registry actions the skill may call, never more than the agent running it already has.
+ */
+export type SkillManifest = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Allowed Actions
+     */
+    allowed_actions?: Array<string>;
+};
+
+/**
+ * SkillRecord
+ *
+ * A skill as the catalogue shows it.
+ */
+export type SkillRecord = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Tier
+     */
+    tier: 'system' | 'yours';
+    manifest: SkillManifest | null;
+    /**
+     * Body
+     */
+    body?: string;
+    /**
+     * Error
+     */
+    error?: string | null;
+    /**
+     * Unavailable Actions
+     */
+    unavailable_actions?: Array<string>;
+    /**
+     * Resources
+     */
+    resources?: Array<string>;
+    /**
+     * Used By
+     */
+    used_by?: Array<string>;
+    /**
+     * Skill Md
+     */
+    skill_md?: string;
+};
+
+/**
+ * SkillSaveInput
+ *
+ * Create (`id` empty) or update one of Yours.
+ */
+export type SkillSaveInput = {
+    /**
+     * Id
+     */
+    id?: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Body
+     */
+    body: string;
+    /**
+     * Allowed Actions
+     */
+    allowed_actions?: Array<string>;
+};
+
+/**
+ * SkillsListInput
+ *
+ * No filter.
+ */
+export type SkillsListInput = {
+    [key: string]: unknown;
+};
+
+/**
+ * SkillsListOutput
+ *
+ * Yours first, then System; plus Yours that were deleted and can come back.
+ */
+export type SkillsListOutput = {
+    /**
+     * Skills
+     */
+    skills: Array<SkillRecord>;
+    /**
+     * Trashed
+     */
+    trashed: Array<SkillRecord>;
+    /**
+     * Grantable
+     */
+    grantable: Array<GrantableAction>;
 };
 
 /**
@@ -3031,6 +3566,293 @@ export type ApprovalsListResponses = {
 };
 
 export type ApprovalsListResponse = ApprovalsListResponses[keyof ApprovalsListResponses];
+
+export type AutomationsDeleteData = {
+    body: AutomationIdInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/automations.delete';
+};
+
+export type AutomationsDeleteErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AutomationsDeleteError = AutomationsDeleteErrors[keyof AutomationsDeleteErrors];
+
+export type AutomationsDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: AutomationRecord;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type AutomationsDeleteResponse = AutomationsDeleteResponses[keyof AutomationsDeleteResponses];
+
+export type AutomationsListData = {
+    body: AutomationsListInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/automations.list';
+};
+
+export type AutomationsListErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AutomationsListError = AutomationsListErrors[keyof AutomationsListErrors];
+
+export type AutomationsListResponses = {
+    /**
+     * Successful Response
+     */
+    200: AutomationsListOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type AutomationsListResponse = AutomationsListResponses[keyof AutomationsListResponses];
+
+export type AutomationsRestoreData = {
+    body: AutomationIdInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/automations.restore';
+};
+
+export type AutomationsRestoreErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AutomationsRestoreError = AutomationsRestoreErrors[keyof AutomationsRestoreErrors];
+
+export type AutomationsRestoreResponses = {
+    /**
+     * Successful Response
+     */
+    200: AutomationRecord;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type AutomationsRestoreResponse = AutomationsRestoreResponses[keyof AutomationsRestoreResponses];
+
+export type AutomationsRunNowData = {
+    body: AutomationIdInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/automations.run_now';
+};
+
+export type AutomationsRunNowErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AutomationsRunNowError = AutomationsRunNowErrors[keyof AutomationsRunNowErrors];
+
+export type AutomationsRunNowResponses = {
+    /**
+     * Successful Response
+     */
+    200: AutomationRunNowOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type AutomationsRunNowResponse = AutomationsRunNowResponses[keyof AutomationsRunNowResponses];
+
+export type AutomationsRunsData = {
+    body: AutomationRunsInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/automations.runs';
+};
+
+export type AutomationsRunsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AutomationsRunsError = AutomationsRunsErrors[keyof AutomationsRunsErrors];
+
+export type AutomationsRunsResponses = {
+    /**
+     * Successful Response
+     */
+    200: AutomationRunsOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type AutomationsRunsResponse = AutomationsRunsResponses[keyof AutomationsRunsResponses];
+
+export type AutomationsSaveData = {
+    body: AutomationSaveInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/automations.save';
+};
+
+export type AutomationsSaveErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AutomationsSaveError = AutomationsSaveErrors[keyof AutomationsSaveErrors];
+
+export type AutomationsSaveResponses = {
+    /**
+     * Successful Response
+     */
+    200: AutomationRecord;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type AutomationsSaveResponse = AutomationsSaveResponses[keyof AutomationsSaveResponses];
+
+export type AutomationsSetEnabledData = {
+    body: AutomationSetEnabledInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/automations.set_enabled';
+};
+
+export type AutomationsSetEnabledErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AutomationsSetEnabledError = AutomationsSetEnabledErrors[keyof AutomationsSetEnabledErrors];
+
+export type AutomationsSetEnabledResponses = {
+    /**
+     * Successful Response
+     */
+    200: AutomationRecord;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type AutomationsSetEnabledResponse = AutomationsSetEnabledResponses[keyof AutomationsSetEnabledResponses];
 
 export type BoardChecklistAddData = {
     body: ChecklistAddInput;
@@ -4848,6 +5670,129 @@ export type LibraryNotesUpdateResponses = {
 
 export type LibraryNotesUpdateResponse = LibraryNotesUpdateResponses[keyof LibraryNotesUpdateResponses];
 
+export type LibraryRecallDueData = {
+    body: RecallDueInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/library.recall.due';
+};
+
+export type LibraryRecallDueErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LibraryRecallDueError = LibraryRecallDueErrors[keyof LibraryRecallDueErrors];
+
+export type LibraryRecallDueResponses = {
+    /**
+     * Successful Response
+     */
+    200: RecallDueOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type LibraryRecallDueResponse = LibraryRecallDueResponses[keyof LibraryRecallDueResponses];
+
+export type LibraryRecallGetData = {
+    body: RecallNoteInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/library.recall.get';
+};
+
+export type LibraryRecallGetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LibraryRecallGetError = LibraryRecallGetErrors[keyof LibraryRecallGetErrors];
+
+export type LibraryRecallGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: RecallState;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type LibraryRecallGetResponse = LibraryRecallGetResponses[keyof LibraryRecallGetResponses];
+
+export type LibraryRecallGradeData = {
+    body: RecallGradeInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/library.recall.grade';
+};
+
+export type LibraryRecallGradeErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LibraryRecallGradeError = LibraryRecallGradeErrors[keyof LibraryRecallGradeErrors];
+
+export type LibraryRecallGradeResponses = {
+    /**
+     * Successful Response
+     */
+    200: RecallState;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type LibraryRecallGradeResponse = LibraryRecallGradeResponses[keyof LibraryRecallGradeResponses];
+
 export type LibraryReviewAcceptData = {
     body: ReviewAcceptInput;
     path?: never;
@@ -5503,6 +6448,211 @@ export type SearchQueryResponses = {
 };
 
 export type SearchQueryResponse = SearchQueryResponses[keyof SearchQueryResponses];
+
+export type SkillsDeleteData = {
+    body: SkillIdInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/skills.delete';
+};
+
+export type SkillsDeleteErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SkillsDeleteError = SkillsDeleteErrors[keyof SkillsDeleteErrors];
+
+export type SkillsDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: SkillDeletedOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type SkillsDeleteResponse = SkillsDeleteResponses[keyof SkillsDeleteResponses];
+
+export type SkillsDuplicateData = {
+    body: SkillIdInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/skills.duplicate';
+};
+
+export type SkillsDuplicateErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SkillsDuplicateError = SkillsDuplicateErrors[keyof SkillsDuplicateErrors];
+
+export type SkillsDuplicateResponses = {
+    /**
+     * Successful Response
+     */
+    200: SkillRecord;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type SkillsDuplicateResponse = SkillsDuplicateResponses[keyof SkillsDuplicateResponses];
+
+export type SkillsListData = {
+    body: SkillsListInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/skills.list';
+};
+
+export type SkillsListErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SkillsListError = SkillsListErrors[keyof SkillsListErrors];
+
+export type SkillsListResponses = {
+    /**
+     * Successful Response
+     */
+    200: SkillsListOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type SkillsListResponse = SkillsListResponses[keyof SkillsListResponses];
+
+export type SkillsRestoreData = {
+    body: SkillIdInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/skills.restore';
+};
+
+export type SkillsRestoreErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SkillsRestoreError = SkillsRestoreErrors[keyof SkillsRestoreErrors];
+
+export type SkillsRestoreResponses = {
+    /**
+     * Successful Response
+     */
+    200: SkillRecord;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type SkillsRestoreResponse = SkillsRestoreResponses[keyof SkillsRestoreResponses];
+
+export type SkillsSaveData = {
+    body: SkillSaveInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/skills.save';
+};
+
+export type SkillsSaveErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SkillsSaveError = SkillsSaveErrors[keyof SkillsSaveErrors];
+
+export type SkillsSaveResponses = {
+    /**
+     * Successful Response
+     */
+    200: SkillRecord;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type SkillsSaveResponse = SkillsSaveResponses[keyof SkillsSaveResponses];
 
 export type SystemInfoData = {
     body: SystemInfoInput;

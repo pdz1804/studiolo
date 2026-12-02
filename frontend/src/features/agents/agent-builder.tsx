@@ -4,6 +4,7 @@ import { type AgentRecord, api, type GrantableAction } from "../../api/actions";
 import { toApiError } from "../../api/client";
 import { DiscardPrompt, useDirtyGuard } from "../../ui/dirty-guard";
 import { useToast } from "../../ui/toast";
+import { useSkills } from "../skills/queries";
 import { refreshAgents, useProfiles } from "./queries";
 
 type Props = {
@@ -20,6 +21,7 @@ export function AgentBuilder({ agent, grantable, onSaved, onCancel }: Props) {
   const toast = useToast();
   const formId = useId();
   const profiles = useProfiles();
+  const skillList = useSkills();
   const spec = agent?.spec ?? null;
   const initial = {
     name: spec?.name ?? "",
@@ -27,12 +29,14 @@ export function AgentBuilder({ agent, grantable, onSaved, onCancel }: Props) {
     profile: spec?.profile ?? "fast",
     instructions: spec?.instructions ?? "",
     grants: spec?.allowed_actions?.filter((a) => grantable.some((g) => g.name === a)) ?? [],
+    skills: spec?.skills ?? [],
   };
   const [name, setName] = useState(initial.name);
   const [description, setDescription] = useState(initial.description);
   const [profile, setProfile] = useState(initial.profile);
   const [instructions, setInstructions] = useState(initial.instructions);
   const [grants, setGrants] = useState<string[]>(initial.grants);
+  const [attached, setAttached] = useState<string[]>(initial.skills);
   const [error, setError] = useState<string | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
 
@@ -41,7 +45,8 @@ export function AgentBuilder({ agent, grantable, onSaved, onCancel }: Props) {
     description !== initial.description ||
     profile !== initial.profile ||
     instructions !== initial.instructions ||
-    grants.join("|") !== initial.grants.join("|");
+    grants.join("|") !== initial.grants.join("|") ||
+    attached.join("|") !== initial.skills.join("|");
   const guard = useDirtyGuard(dirty);
 
   const save = useMutation({
@@ -53,7 +58,7 @@ export function AgentBuilder({ agent, grantable, onSaved, onCancel }: Props) {
         profile,
         instructions: instructions.trim(),
         allowed_actions: grants,
-        skills: spec?.skills ?? [],
+        skills: attached,
       }),
     onSuccess: async (saved) => {
       guard.allowLeave();
@@ -78,6 +83,13 @@ export function AgentBuilder({ agent, grantable, onSaved, onCancel }: Props) {
   function toggle(action: string) {
     setGrants((all) => (all.includes(action) ? all.filter((a) => a !== action) : [...all, action]));
   }
+
+  function toggleSkill(id: string) {
+    setAttached((all) => (all.includes(id) ? all.filter((s) => s !== id) : [...all, id]));
+  }
+
+  const usableSkills = (skillList.data?.skills ?? []).filter((s) => s.manifest);
+  const missingSkills = attached.filter((id) => !usableSkills.some((s) => s.id === id));
 
   const profileNames = [
     ...(profiles.data?.profiles.map((p) => p.name) ?? ["fast", "deep", "offline"]),
@@ -162,7 +174,34 @@ export function AgentBuilder({ agent, grantable, onSaved, onCancel }: Props) {
         ))}
         {grantable.length === 0 && <p className="muted">No actions are open to agents.</p>}
       </fieldset>
-      <p className="muted sm">Skills arrive in a later phase; you will attach them here.</p>
+      <fieldset className="checkgrid">
+        <legend>Skills it always has</legend>
+        {usableSkills.map((s) => (
+          <label key={s.id}>
+            <input
+              type="checkbox"
+              checked={attached.includes(s.id)}
+              onChange={() => toggleSkill(s.id)}
+            />
+            <span className="idf">/{s.id}</span>
+            <span className="muted">{s.manifest?.description}</span>
+          </label>
+        ))}
+        {missingSkills.map((id) => (
+          <label key={id}>
+            <input type="checkbox" checked onChange={() => toggleSkill(id)} />
+            <span className="idf">/{id}</span>
+            <span className="muted">not found; untick to remove</span>
+          </label>
+        ))}
+        {usableSkills.length === 0 && missingSkills.length === 0 && (
+          <p className="muted">No skills yet. Make one in the Skills tab.</p>
+        )}
+      </fieldset>
+      <p className="muted sm">
+        Attached skills add their instructions to every answer. Use / in Chat to run one for a
+        single message.
+      </p>
       {error && (
         <p className="err" role="alert">
           {error}

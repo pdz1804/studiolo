@@ -1,13 +1,20 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { refreshAgents } from "../features/agents/queries";
+import { refreshAutomations } from "../features/automations/queries";
 import { refreshBoard } from "../features/board/queries";
 import { refreshThreads } from "../features/chat/queries";
 import { refreshLibrary } from "../features/library/queries";
+import { refreshSkills } from "../features/skills/queries";
 
 /** Agents, approvals, runs, profiles and chat threads all follow the same event stream. */
 const refreshAgentsAndChat = (client: Parameters<typeof refreshAgents>[0]) =>
-  Promise.all([refreshAgents(client), refreshThreads(client)]);
+  Promise.all([
+    refreshAgents(client),
+    refreshThreads(client),
+    refreshSkills(client),
+    refreshAutomations(client),
+  ]);
 
 // The backend sends named SSE frames (`event: <topic>`), so `onmessage` never fires: each topic
 // needs its own listener.
@@ -40,6 +47,12 @@ export const EVENT_TOPICS = [
   "chat.thread_changed",
   "agent.saved",
   "agent.deleted",
+  "skill.saved",
+  "skill.deleted",
+  "automation.saved",
+  "automation.run",
+  "automation.run_queued",
+  "recall.graded",
   "profile.saved",
   "profile.deleted",
   "profile.key_changed",
