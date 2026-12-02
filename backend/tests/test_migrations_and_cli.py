@@ -9,14 +9,14 @@ from typer.testing import CliRunner
 from studiolo.cli.main import app
 from studiolo.kernel import Kernel
 from studiolo.storage.database import Database
-from studiolo.storage.migrate import MIGRATIONS_DIR, current_revision, migrate
+from studiolo.storage.migrate import MIGRATIONS_DIR, current_revision, head_revision, migrate
 
 SECOND_MIGRATION = '''"""Adds a table, standing in for a future migration."""
 
 from alembic import op
 
 revision = "0009"
-down_revision = "0004"
+down_revision = "__HEAD__"
 branch_labels = None
 depends_on = None
 
@@ -25,12 +25,13 @@ def upgrade() -> None:
     """Create the marker table."""
     op.execute("CREATE TABLE added_later (x INTEGER)")
 '''
+SECOND_MIGRATION = SECOND_MIGRATION.replace("__HEAD__", head_revision())
 
 
 def test_fresh_database_migrates_without_a_backup(tmp_path: Path) -> None:
     db = Database(tmp_path / "s.db")
     assert migrate(db.engine, db.path, tmp_path / "backups") is None
-    assert current_revision(db.engine) == "0004"
+    assert current_revision(db.engine) == head_revision()
     assert not (tmp_path / "backups").exists()
     db.dispose()
 
@@ -54,7 +55,9 @@ def test_pending_migration_takes_a_backup_before_applying(tmp_path: Path) -> Non
     # The backup holds the database as it was BEFORE the migration ran.
     snap = sqlite3.connect(backup)
     try:
-        assert snap.execute("SELECT version_num FROM alembic_version").fetchone() == ("0004",)
+        assert snap.execute("SELECT version_num FROM alembic_version").fetchone() == (
+            head_revision(),
+        )
         tables = {r[0] for r in snap.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         assert "added_later" not in tables
         assert snap.execute("SELECT id FROM runs").fetchone() == ("r1",)
@@ -100,7 +103,7 @@ def test_cli_doctor_reindex_backup(isolated_home: Path, kernel: Kernel) -> None:
 
     doctor = runner.invoke(app, ["doctor"])
     assert doctor.exit_code == 0
-    assert "[  ok] migrations: at head (0004)" in doctor.output
+    assert f"[  ok] migrations: at head ({head_revision()})" in doctor.output
     assert "warn] index: 0 indexed vs 1 files" in doctor.output
     assert "vector search" in doctor.output
 
