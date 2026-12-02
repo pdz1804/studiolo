@@ -1,34 +1,72 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { FAIL_ONCE_TITLE, FIXTURE_TITLE } from "./global-setup";
 
 // Runs only in the `capture-e2e` project: the test-only backend may fetch the loopback fixture page
 // and drafts with a scripted model (title below). Everything else is the real app in a real browser.
-// Both tests share one backend and the first asserts an exact To review count, so they run in order.
+// The tests share one backend: a draft one test leaves behind has the same scripted title as the
+// next one, and a CI retry runs on top of what the failed attempt left. So every count below is
+// read from the API before the step and checked relative to it, never as an absolute number.
 test.describe.configure({ mode: "serial" });
 
 const DRAFT_TITLE = "Học tiếng Việt ở Sài Gòn";
 
+/** What the server holds right now: pending drafts (and those with the scripted title) + failures. */
+async function reviewState(page: Page) {
+  return page.evaluate(async (title) => {
+    const post = async (action: string, body: unknown) => {
+      const res = await fetch(`/api/actions/${action}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      return res.json();
+    };
+    const review = (await post("library.review.list", { status: "pending" })) as {
+      items: { title: string }[];
+    };
+    const failed = (await post("capture.list", { filter: "failed" })) as { total: number };
+    return {
+      toReview: review.items.length + failed.total,
+      scripted: review.items.filter((item) => item.title === title).length,
+    };
+  }, DRAFT_TITLE);
+}
+
+/** Every draft with the scripted title in To review. */
+function scriptedDrafts(page: Page) {
+  return page
+    .getByRole("region", { name: /Drafts to check/ })
+    .getByRole("button", { name: new RegExp(DRAFT_TITLE) });
+}
+
 test("capture a page, watch it become a draft, accept it into the Library", async ({ page }) => {
   const fixtureUrl = `http://127.0.0.1:${process.env.STUDIOLO_FIXTURE_PORT}/article`;
   await page.goto("/library");
+  const before = await reviewState(page);
 
   await page.getByLabel("Link to capture").fill(fixtureUrl);
   await page.getByRole("button", { name: "Capture" }).click();
   await expect(page.getByRole("status")).toContainText("Capturing");
 
-  // Live status: the strip follows the pipeline and ends on "drafted".
+  // Live status: the strip follows the pipeline and ends on "drafted"; the count goes up by one.
   const strip = page.getByRole("list", { name: "Captures in progress" });
   await expect(strip.getByTestId("capture-state")).toContainText("drafted", { timeout: 30_000 });
   await expect(strip).toContainText(FIXTURE_TITLE);
-  await expect(page.getByRole("banner").getByRole("link", { name: /^To review/ })).toContainText(
-    "1",
+  await expect(page.getByRole("banner").getByRole("link", { name: /^To review/ })).toHaveText(
+    new RegExp(`\\b${before.toReview + 1}$`),
   );
 
   // The draft waits in To review, marked as untrusted web content, with the run that wrote it.
+  // Earlier drafts may share the scripted title, so open the one whose source is this page.
   await strip.getByRole("link", { name: "Open To review" }).click();
-  await page.getByRole("button", { name: new RegExp(DRAFT_TITLE) }).click();
   const draft = page.getByRole("region", { name: "Draft" });
-  await expect(draft.getByRole("heading", { name: DRAFT_TITLE, level: 2 })).toBeVisible();
+  const candidates = scriptedDrafts(page);
+  await expect(candidates).toHaveCount(before.scripted + 1);
+  for (const candidate of await candidates.all()) {
+    await candidate.click();
+    await expect(draft.getByRole("heading", { name: DRAFT_TITLE, level: 2 })).toBeVisible();
+    if (await draft.getByText(`Source: ${fixtureUrl}`).isVisible()) break;
+  }
   await expect(draft.getByText("From the web, untrusted")).toBeVisible();
   await expect(draft.getByText(`Source: ${fixtureUrl}`)).toBeVisible();
   await expect(draft.getByText(/succeeded/)).toBeVisible();
@@ -43,7 +81,8 @@ test("capture a page, watch it become a draft, accept it into the Library", asyn
   await expect(
     page
       .getByRole("region", { name: "Notes" })
-      .getByRole("button", { name: new RegExp(DRAFT_TITLE) }),
+      .getByRole("button", { name: new RegExp(DRAFT_TITLE) })
+      .first(),
   ).toBeVisible();
 });
 
@@ -60,23 +99,20 @@ test("a failed draft step shows in To review and Retry turns it into a draft", a
     .getByRole("link", { name: /^To review/ })
     .click();
   const group = page.getByRole("region", { name: /Captures that didn't work/ });
-  const row = group.getByRole("listitem");
+  const row = group.getByRole("listitem").filter({ hasText: url });
   await expect(row.getByText("Could not draft")).toBeVisible();
   await expect(row.getByText("The drafting model returned an error.")).toBeVisible();
   await expect(row.getByText("1 attempt")).toBeVisible();
   // Nothing from the provider's raw error reaches the screen.
   await expect(page.getByText("api.internal.test")).toHaveCount(0);
 
+  const before = await reviewState(page);
   await row.getByRole("button", { name: /^Retry capture of/ }).click();
   await expect(page.locator(".toast", { hasText: "Trying again (attempt 2)" })).toBeVisible();
 
-  // The second attempt succeeds: the failure leaves the group and a draft appears.
+  // The second attempt succeeds: the failure leaves the group and exactly one draft appears.
   await expect(row).toHaveCount(0, { timeout: 30_000 });
-  await expect(
-    page.getByRole("region", { name: /Drafts to check/ }).getByRole("button", {
-      name: /Học tiếng Việt ở Sài Gòn/,
-    }),
-  ).toBeVisible({ timeout: 30_000 });
+  await expect(scriptedDrafts(page)).toHaveCount(before.scripted + 1, { timeout: 30_000 });
   await expect(strip).toContainText(FAIL_ONCE_TITLE, { timeout: 30_000 });
 });
 
@@ -96,17 +132,19 @@ test("a failed fetch shows in To review and Retry fetches the page again", async
     .getByRole("link", { name: /^To review/ })
     .click();
   const group = page.getByRole("region", { name: /Captures that didn't work/ });
-  const row = group.getByRole("listitem");
+  const row = group.getByRole("listitem").filter({ hasText: url });
   await expect(row.getByText("Could not fetch")).toBeVisible();
   await expect(row.getByText(/answered with an error \(503\)/)).toBeVisible();
 
+  const before = await reviewState(page);
   await row.getByRole("button", { name: /^Retry capture of/ }).click();
   await expect(page.locator(".toast", { hasText: "Trying again (attempt 2)" })).toBeVisible();
   await expect(row).toHaveCount(0, { timeout: 30_000 });
-  await expect(group.getByRole("heading", { level: 2 })).toBeFocused();
+  // Focus stays in the group: on the next failure's Retry, or on the heading once it is empty.
   await expect(
-    page.getByRole("region", { name: /Drafts to check/ }).getByRole("button", {
-      name: /Học tiếng Việt ở Sài Gòn/,
-    }),
-  ).toBeVisible({ timeout: 30_000 });
+    group
+      .getByRole("heading", { level: 2 })
+      .or(group.getByRole("button", { name: /^Retry capture of/ }).first()),
+  ).toBeFocused();
+  await expect(scriptedDrafts(page)).toHaveCount(before.scripted + 1, { timeout: 30_000 });
 });
