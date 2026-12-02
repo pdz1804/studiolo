@@ -24,7 +24,7 @@ Design: 02 Vở Ô Li Notebook, light only (`DESIGN.md`, `concept/studiolo-app.h
 | 2 | [Impeccable design](./phase-02-impeccable-design.md) | Completed |
 | 3 | [Repo foundation](./phase-03-repo-foundation.md) | Completed |
 | 4 | [Core kernel](./phase-04-core-kernel.md) | Completed |
-| 5 | [Library + Capture](./phase-05-library-and-capture.md) | Pending |
+| 5 | [Library + Capture](./phase-05-library-and-capture.md) | Completed |
 | 6 | [Board](./phase-06-board.md) | Pending |
 | 7 | [Agent runtime + Chat + MCP](./phase-07-agent-runtime-chat-mcp.md) | Pending |
 | 8 | [Skills + Automations](./phase-08-skills-automations.md) | Pending |

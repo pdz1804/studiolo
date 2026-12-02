@@ -54,6 +54,8 @@
   --f-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
   --brand-font: 700 19px var(--f-ui);
   --title-font: 400 40px / 1.05 var(--f-display);
+  --note-title-font: 400 34px / 1.15 var(--f-display);
+  --panel-title-font: 400 28px / 1.2 var(--f-display);
 
   color-scheme: light;
 }

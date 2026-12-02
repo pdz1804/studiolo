@@ -4,7 +4,8 @@ import { join } from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type ProxyOptions } from "vite";
 
-const API_TARGET = "http://127.0.0.1:8000";
+// `pnpm dev` uses 8000; the e2e config points this at its own port so it never meets a dev server.
+const API_TARGET = `http://127.0.0.1:${process.env.STUDIOLO_API_PORT ?? "8000"}`;
 
 // The backend mints a token per launch and writes it to <STUDIOLO_HOME>/session.token. The proxy
 // is the only place the browser's requests get it: the token never reaches page JavaScript.

@@ -8,14 +8,31 @@ import { router } from "./router";
 afterEach(() => vi.unstubAllGlobals());
 
 it("renders every nav item and redirects / to Library", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ status: "ok", version: "1" })));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockImplementation(() =>
+      Promise.resolve(
+        Response.json({
+          notes: [],
+          total: 0,
+          collections: [],
+          unfiled_count: 0,
+          tags: [],
+          items: [],
+        }),
+      ),
+    ),
+  );
   router.update({ history: createMemoryHistory({ initialEntries: ["/"] }) });
   render(
     <QueryClientProvider client={new QueryClient()}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  expect(await screen.findByRole("heading", { name: "Library" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "All notes" })).toBeInTheDocument();
   const nav = screen.getByRole("navigation", { name: "Main" });
-  for (const item of NAV_ITEMS) expect(nav).toHaveTextContent(item.label);
+  const more = screen.getByRole("navigation", { name: "More" });
+  for (const item of NAV_ITEMS) {
+    expect(item.group === "main" ? nav : more).toHaveTextContent(item.label);
+  }
 });

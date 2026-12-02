@@ -1,0 +1,70 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { refreshLibrary } from "../features/library/queries";
+
+// The backend sends named SSE frames (`event: <topic>`), so `onmessage` never fires: each topic
+// needs its own listener.
+export const EVENT_TOPICS = [
+  "capture.queued",
+  "capture.fetched",
+  "capture.failed",
+  "review.drafted",
+  "review.accepted",
+  "review.rejected",
+  "collection.created",
+  "collection.updated",
+  "collection.trashed",
+  "collection.restored",
+  "collection.purged",
+] as const;
+
+export type LiveStatus = "live" | "reconnecting" | "stopped";
+
+/** While the stream is down the library refreshes on this interval instead. */
+export const FALLBACK_POLL_MS = 10_000;
+
+/**
+ * Subscribe to /api/events (cookie auth when served by `studiolo serve`, token proxy in dev).
+ * Every event refreshes the library queries; `onEvent` lets other features react too.
+ *
+ * - A (re)connect refetches everything, since events may have been missed while it was down.
+ * - EventSource retries network drops by itself and resumes through Last-Event-ID. If the browser
+ *   gives up (readyState CLOSED, e.g. the session was refused), the status becomes "stopped" and
+ *   the library polls instead, so the screen still catches up.
+ */
+export function useLiveEvents(onEvent?: (topic: string) => void): LiveStatus {
+  const client = useQueryClient();
+  const handler = useRef(onEvent);
+  handler.current = onEvent;
+  const [status, setStatus] = useState<LiveStatus>("live");
+
+  useEffect(() => {
+    if (typeof EventSource === "undefined") return;
+    const source = new EventSource("/api/events");
+    const refresh = (topic: string) => {
+      void refreshLibrary(client);
+      handler.current?.(topic);
+    };
+    source.onopen = () => {
+      setStatus("live");
+      refresh("open");
+    };
+    source.onerror = () => {
+      setStatus(source.readyState === EventSource.CLOSED ? "stopped" : "reconnecting");
+    };
+    const listener = (event: Event) => refresh(event.type);
+    for (const topic of EVENT_TOPICS) source.addEventListener(topic, listener);
+    return () => source.close();
+  }, [client]);
+
+  useEffect(() => {
+    if (status === "live") return;
+    const timer = setInterval(() => {
+      void refreshLibrary(client);
+      handler.current?.("poll");
+    }, FALLBACK_POLL_MS);
+    return () => clearInterval(timer);
+  }, [status, client]);
+
+  return status;
+}

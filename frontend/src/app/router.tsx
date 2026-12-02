@@ -1,46 +1,23 @@
-import {
-  createRootRoute,
-  createRoute,
-  createRouter,
-  Link,
-  Outlet,
-  redirect,
-} from "@tanstack/react-router";
-import { HealthStatus } from "../features/health/health-status";
+import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
+import { LibraryPage } from "../features/library/library-page";
+import { validateLibrarySearch } from "../features/library/library-search";
+import { SettingsPage } from "../features/settings/settings-page";
+import { TrashPage } from "../features/trash/trash-page";
 import { NAV_ITEMS, type NavItem } from "./nav-items";
+import { Shell } from "./shell";
 
-function Shell() {
+/** Honest empty state for screens that arrive in a later phase. No fake data. */
+function LaterPhase({ item }: { item: NavItem }) {
   return (
-    <div className="app">
-      <aside className="side">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            S
-          </span>
-          <span className="brand-name">Studiolo</span>
-        </div>
-        <nav className="nav" aria-label="Main">
-          {NAV_ITEMS.map((item) => (
-            <Link key={item.to} to={item.to}>
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-        <p className="side-foot">Local only</p>
-      </aside>
-      <main className="view">
-        <Outlet />
-      </main>
-    </div>
-  );
-}
-
-function Placeholder({ item }: { item: NavItem }) {
-  return (
-    <section className="page">
-      <h1 className="view-title">{item.label}</h1>
-      <p className="muted">{item.blurb} Coming in a later phase.</p>
-      <HealthStatus />
+    <section className="plain-v" aria-label={item.label}>
+      <div className="view-h">
+        <h1 className="view-title">{item.label}</h1>
+        <span className="muted">{item.blurb}</span>
+      </div>
+      <div className="empty">
+        <b>{item.label} arrives in a later phase.</b>
+        <p>Nothing is stored here yet. The Library, Trash and capture already work.</p>
+      </div>
     </section>
   );
 }
@@ -55,15 +32,38 @@ const indexRoute = createRoute({
   },
 });
 
-const navRoutes = NAV_ITEMS.map((item) =>
+const libraryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/library",
+  validateSearch: validateLibrarySearch,
+  component: LibraryPage,
+});
+const trashRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/trash",
+  component: TrashPage,
+});
+const settingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings",
+  component: SettingsPage,
+});
+
+const laterRoutes = NAV_ITEMS.filter((item) => !item.ready).map((item) =>
   createRoute({
     getParentRoute: () => rootRoute,
     path: item.to,
-    component: () => <Placeholder item={item} />,
+    component: () => <LaterPhase item={item} />,
   }),
 );
 
-const routeTree = rootRoute.addChildren([indexRoute, ...navRoutes]);
+const routeTree = rootRoute.addChildren([
+  indexRoute,
+  libraryRoute,
+  trashRoute,
+  settingsRoute,
+  ...laterRoutes,
+]);
 
 export const router = createRouter({ routeTree });
 

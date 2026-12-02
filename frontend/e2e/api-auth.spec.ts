@@ -1,16 +1,18 @@
 import { expect, test } from "@playwright/test";
 
+const BACKEND = `http://127.0.0.1:${process.env.STUDIOLO_API_PORT}`;
+
 // The real stack: the browser-facing proxy injects the per-launch token, the backend enforces it.
 test("an authenticated action works through the proxy", async ({ request }) => {
   const res = await request.post("/api/actions/system.info", { data: {} });
   expect(res.status()).toBe(200);
   const body = await res.json();
-  expect(body.schema_revision).toBe("0001");
+  expect(body.schema_revision).toBe("0002");
   expect(typeof body.vector_search).toBe("boolean");
 });
 
 test("the backend rejects a request that bypasses the proxy", async ({ request }) => {
-  const res = await request.post("http://127.0.0.1:8000/api/actions/system.info", { data: {} });
+  const res = await request.post(`${BACKEND}/api/actions/system.info`, { data: {} });
   expect(res.status()).toBe(401);
   expect((await res.json()).code).toBe("unauthorized");
 });
