@@ -1,9 +1,10 @@
 """Agent catalogue actions: list, save, duplicate, delete to trash, restore, on/off (ui + cli)."""
 
+from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from studiolo.agents import specs
+from studiolo.agents import profile_store, specs
 from studiolo.contracts.agents import (
     AgentDeletedOutput,
     AgentIdInput,
@@ -18,6 +19,7 @@ from studiolo.contracts.agents import (
 )
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.permissions import Permission, Surface
+from studiolo.contracts.profiles import DEFAULT_PROFILES
 from studiolo.kernel import ActionContext, ActionRegistry
 
 HUMAN = frozenset({Surface.UI, Surface.CLI})
@@ -66,12 +68,28 @@ def _check_grants(ctx: ActionContext, grants: list[str]) -> None:
         )
 
 
+def _check_profile(ctx: ActionContext, profile: str) -> None:
+    known = {*DEFAULT_PROFILES, *profile_store.db_profiles(ctx.session)}
+    if profile not in known:
+        choices = ", ".join(sorted(known))
+        raise AppError(
+            ErrorCode.INVALID_INPUT,
+            f"there is no model profile named '{profile}' (choose one of: {choices})",
+        )
+
+
 def _build_spec(agent_id: str, data: AgentSaveInput) -> AgentSpec:
-    return AgentSpec(
-        id=agent_id, name=data.name.strip(), description=data.description.strip(),
-        profile=data.profile.strip() or "fast", instructions=data.instructions.strip(),
-        allowed_actions=data.allowed_actions, skills=data.skills,
-    )  # fmt: skip
+    try:
+        return AgentSpec(
+            id=agent_id, name=data.name, description=data.description.strip(),
+            profile=data.profile, instructions=data.instructions,
+            allowed_actions=data.allowed_actions, skills=data.skills,
+        )  # fmt: skip
+    except ValidationError as exc:  # a shape the input model let through: say so, never a 500
+        first = exc.errors()[0]
+        where = ".".join(str(p) for p in first["loc"])
+        reason = first["msg"]
+        raise AppError(ErrorCode.INVALID_INPUT, f"{where}: {reason}") from exc
 
 
 def register_spec_actions(registry: ActionRegistry) -> None:
@@ -104,6 +122,7 @@ def register_spec_actions(registry: ActionRegistry) -> None:
         """Create a new agent of Yours, or update one (System agents cannot be edited)."""
         home = ctx.kernel.home
         _check_grants(ctx, data.allowed_actions)
+        _check_profile(ctx, data.profile)
         if data.id is None:
             agent_id = specs.free_id(home, specs.slugify(data.name))
         else:

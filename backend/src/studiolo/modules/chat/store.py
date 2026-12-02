@@ -106,6 +106,19 @@ def messages(session: Session, thread_id: UUID) -> list[ChatMessage]:
     ]  # fmt: skip
 
 
+def thread_sources(session: Session, thread_id: UUID) -> list[ChatSource]:
+    """Every note the thread has cited so far, with the numbers the owner already saw."""
+    rows = session.execute(
+        text("SELECT sources_json FROM chat_messages WHERE thread_id = :t ORDER BY seq"),
+        {"t": str(thread_id)},
+    ).all()
+    seen: dict[int, ChatSource] = {}
+    for row in rows:
+        for source in _SOURCES.validate_json(str(row[0])):
+            seen.setdefault(source.n, source)
+    return [seen[n] for n in sorted(seen)]
+
+
 def history(session: Session, thread_id: UUID) -> list[ModelMessage]:
     """Load the model-facing message history of a thread."""
     raw = session.execute(

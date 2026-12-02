@@ -132,9 +132,16 @@ def write_yours(home: StudioloHome, spec: AgentSpec) -> None:
     os.replace(temp, target)
 
 
+def _inside(path: Path, folder: Path) -> bool:
+    """Whether `path` resolves to a file directly inside `folder` (no `..`, no symlink out)."""
+    return path.resolve().parent == folder.resolve()
+
+
 def move_to_trash(home: StudioloHome, agent_id: str) -> None:
     """Move one of Yours into the agent trash."""
     source = yours_dir(home) / f"{agent_id}.yaml"
+    if not _inside(source, yours_dir(home)):
+        raise AppError(ErrorCode.INVALID_INPUT, "that is not an agent id")
     if not source.is_file():
         raise AppError(ErrorCode.NOT_FOUND, f"no agent of yours named '{agent_id}'")
     trash_dir(home).mkdir(parents=True, exist_ok=True)
@@ -144,6 +151,8 @@ def move_to_trash(home: StudioloHome, agent_id: str) -> None:
 def restore_from_trash(home: StudioloHome, agent_id: str) -> None:
     """Bring a deleted agent back, unless a live one took its id."""
     source = trash_dir(home) / f"{agent_id}.yaml"
+    if not _inside(source, trash_dir(home)):
+        raise AppError(ErrorCode.INVALID_INPUT, "that is not an agent id")
     if not source.is_file():
         raise AppError(ErrorCode.NOT_FOUND, f"no deleted agent named '{agent_id}'")
     if agent_id in {r.id for r in [*system_agents(), *your_agents(home)]}:

@@ -57,7 +57,7 @@ def plain_failure(exc: Exception, secrets: tuple[str, ...] = ()) -> str:
     elif "connect" in type(exc).__name__.lower() or "connect" in str(exc).lower():
         text = "Could not reach the provider. Check the address and your connection."
     else:
-        text = f"The test call failed ({type(exc).__name__})."
+        text = f"The model call failed ({type(exc).__name__})."
     for secret in secrets:
         if secret:
             text = text.replace(secret, "[key hidden]")

@@ -36,6 +36,11 @@ _KEY_ENV_FALLBACK = {
 }
 _LOCAL_PLACEHOLDER_KEY = "not-needed"
 OLLAMA_DEFAULT_URL = "http://localhost:11434/v1"
+_warned_no_keychain = False
+
+
+def _env_hint(provider: str) -> str:
+    return f"set STUDIOLO_{provider.upper()}_API_KEY in the environment instead"
 
 
 @dataclass(frozen=True)
@@ -97,7 +102,10 @@ def store_api_key(provider: str, key: str) -> None:
     try:
         keyring.set_password(KEYRING_SERVICE, keyring_user(provider), key)
     except KeyringError as exc:
-        raise AppError(ErrorCode.MODEL_UNAVAILABLE, "the OS keychain refused the key") from exc
+        raise AppError(
+            ErrorCode.MODEL_UNAVAILABLE,
+            f"the OS keychain refused the key; {_env_hint(provider)}",
+        ) from exc
 
 
 def clear_api_key(provider: str) -> None:
@@ -107,7 +115,10 @@ def clear_api_key(provider: str) -> None:
     except PasswordDeleteError:
         return
     except KeyringError as exc:
-        raise AppError(ErrorCode.MODEL_UNAVAILABLE, "the OS keychain refused the change") from exc
+        raise AppError(
+            ErrorCode.MODEL_UNAVAILABLE,
+            f"the OS keychain refused the change; {_env_hint(provider)}",
+        ) from exc
 
 
 def find_api_key(provider: str, env: Mapping[str, str] | None = None) -> str | None:
@@ -116,7 +127,10 @@ def find_api_key(provider: str, env: Mapping[str, str] | None = None) -> str | N
     try:
         stored = keyring.get_password(KEYRING_SERVICE, keyring_user(provider))
     except KeyringError:  # no usable keychain backend (headless Linux): fall back to the env
-        log.warning("no OS keychain available; looking for the key in the environment")
+        global _warned_no_keychain
+        if not _warned_no_keychain:
+            _warned_no_keychain = True
+            log.warning("no OS keychain available; looking for keys in the environment")
         stored = None
     if stored:
         return stored

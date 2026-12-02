@@ -294,7 +294,8 @@ def test_a_failing_model_marks_the_run_failed(chat: TestClient, script: Script) 
     thread = new_thread(chat)
     chat.post(f"/api/chat/{thread}/stream", json=body_for("hi"))
     run = action(chat, "runs.list")["runs"][0]
-    assert run["status"] == "failed" and "provider exploded" in run["error"]
+    assert run["status"] == "failed" and "provider exploded" not in run["error"]
+    assert run["error"] == "The model call failed (RuntimeError)."
     detail = action(chat, "chat.threads.get", {"id": thread})
     assert [m["role"] for m in detail["messages"]] == ["user"]
 

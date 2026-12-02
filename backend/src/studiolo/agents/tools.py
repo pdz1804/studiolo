@@ -5,9 +5,10 @@ a write comes back as a pending approval (the tool tells the model it has NOT ha
 an executed change, and this module never passes `approved=True`.
 
 Authority attenuation (ADR 0007): the run carries a `tainted` flag. Once any tool result carries
-untrusted content, every later call is marked tainted (its approval row says so), and dangerous
-actions disappear from the tool list and are refused if called anyway. The flag is also handed to
-the chat thread so it outlives the run.
+untrusted content, every later call is marked tainted (its approval row says so). A tainted run
+keeps its write tools, but every agent write waits for the owner anyway; the DANGEROUS tools are
+hidden from the tool list and refused if called anyway. The flag is also handed to the chat thread
+so it outlives the run.
 """
 
 import asyncio
@@ -24,7 +25,7 @@ from pydantic_ai.tools import ToolDefinition
 from studiolo.contracts.agents import AgentSpec
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.permissions import Permission, Surface
-from studiolo.kernel import ActionRegistry, ActionSpec, CallerContext, Kernel, invoke
+from studiolo.kernel import ActionRegistry, ActionSpec, CallerContext, InvokeResult, Kernel, invoke
 
 log = logging.getLogger(__name__)
 MAX_RESULT_CHARS = 12_000
@@ -50,7 +51,8 @@ class RunDeps:
     spec: AgentSpec
     run_id: UUID
     tainted: bool = False
-    sources: list[Source] = field(default_factory=lambda: list[Source]())
+    # Citation number -> note. Seeded with the thread's earlier turns so [1] never changes meaning.
+    sources: dict[int, Source] = field(default_factory=lambda: dict[int, Source]())
     # Called once, from the tool thread, the first time untrusted content enters the run.
     on_taint: Callable[[], None] | None = None
     # Called with (kind, name, detail) for steps the event stream cannot see (approvals).
@@ -58,11 +60,12 @@ class RunDeps:
 
     def cite(self, note_id: str, title: str) -> int:
         """Give a note its citation number (1-based, in order of first appearance)."""
-        for index, source in enumerate(self.sources, start=1):
+        for number, source in self.sources.items():
             if source.note_id == note_id:
-                return index
-        self.sources.append(Source(note_id, title))
-        return len(self.sources)
+                return number
+        number = max(self.sources, default=0) + 1
+        self.sources[number] = Source(note_id, title)
+        return number
 
     def taint(self) -> None:
         """Mark the run as influenced by untrusted content (sticky)."""
@@ -126,12 +129,18 @@ def _make_tool(action: ActionSpec) -> Tool[RunDeps]:
             return json.dumps(
                 {"error": "refused: dangerous actions are off once untrusted content is involved"}
             )
-        caller = CallerContext(
-            surface=Surface.AGENT, actor=f"agent:{deps.spec.id}", tainted=deps.tainted,
-            run_id=deps.run_id,
-        )  # fmt: skip
+
+        def call() -> InvokeResult:
+            # Read the flag now, in the worker, not when the tool call began: a read that ran in
+            # the same step may have brought untrusted content in since.
+            caller = CallerContext(
+                surface=Surface.AGENT, actor=f"agent:{deps.spec.id}", tainted=deps.tainted,
+                run_id=deps.run_id,
+            )  # fmt: skip
+            return invoke(deps.kernel, action.name, kwargs, caller)
+
         try:
-            result = await asyncio.to_thread(invoke, deps.kernel, action.name, kwargs, caller)
+            result = await asyncio.to_thread(call)
         except AppError as exc:
             if exc.code is ErrorCode.INVALID_INPUT:
                 raise ModelRetry(exc.message) from exc
