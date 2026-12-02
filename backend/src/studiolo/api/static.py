@@ -45,12 +45,10 @@ def mount_spa(app: FastAPI, dist: Path, token: str) -> None:
             raise AppError(ErrorCode.NOT_FOUND, "no such API route")
         # Normalise first and refuse anything outside `root` before touching the filesystem, so a
         # crafted path (`../`, absolute, drive letter) is never even probed for existence.
-        full = os.path.realpath(os.path.join(root_str, path))
-        inside = path not in ("", "index.html") and full.startswith(root_prefix)
-        target = Path(full) if inside else None
-        if target is not None and target.is_file():
+        full = os.path.normpath(os.path.join(root_str, path))
+        if path not in ("", "index.html") and full.startswith(root_prefix) and os.path.isfile(full):
             cache = IMMUTABLE if path.startswith("assets/") else "no-cache"
-            return FileResponse(target, headers={"Cache-Control": cache})
+            return FileResponse(full, headers={"Cache-Control": cache})
         index = root / "index.html"
         if not index.is_file():
             raise AppError(ErrorCode.NOT_FOUND, "the frontend has not been built (pnpm build)")
