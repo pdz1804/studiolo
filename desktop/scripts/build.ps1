@@ -31,6 +31,14 @@ $revision = (git -C $Root rev-parse --short=12 HEAD).Trim()
 if ($LASTEXITCODE -ne 0 -or -not $revision) { throw "cannot read the git revision" }
 $env:STUDIOLO_REVISION = $revision
 
+if ($Release) {
+    # The overlay ships with placeholders; a release must carry the owner's real key and endpoint.
+    $overlay = Get-Content "$Desktop\src-tauri\tauri.release.conf.json" -Raw
+    if ($overlay -match "OWNER") {
+        throw "tauri.release.conf.json still has OWNER placeholders (updater pubkey / endpoint); see docs/desktop.md"
+    }
+}
+
 if (-not $SkipSidecar) {
     $sidecarArgs = @{}
     if ($SkipFrontend) { $sidecarArgs.SkipFrontend = $true }

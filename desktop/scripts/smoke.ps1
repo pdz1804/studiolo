@@ -101,6 +101,11 @@ try {
     Assert $authed "session token authenticates an API call"
     $unauth = try { (Invoke-Api $port "/api/actions/library.tags.list" @{} "POST" "{}").StatusCode } catch { [int]$_.Exception.Response.StatusCode }
     Assert ($unauth -eq 401) "the API refuses a call without the token (401)"
+    # The SPA's live event stream authenticates with the session cookie. The stream never ends, so
+    # curl stops it after 2 s; the status code is still reported.
+    $eventsWithCookie = & curl.exe -s -o NUL -w "%{http_code}" --max-time 2 -H "Cookie: studiolo_session=$token" "http://127.0.0.1:$port/api/events"
+    $eventsWithout = & curl.exe -s -o NUL -w "%{http_code}" --max-time 2 "http://127.0.0.1:$port/api/events"
+    Assert ($eventsWithCookie -eq "200" -and $eventsWithout -eq "401") "/api/events opens with the session cookie (200) and not without it (401)"
     $index = Invoke-Api $port "/"
     Assert (($index.Headers["Content-Security-Policy"] -join " ") -match "script-src 'self'") "index page carries the restrictive CSP header"
     $spaLoaded = Wait-Until {

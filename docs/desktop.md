@@ -29,6 +29,23 @@ admin) and the data stays in `%LOCALAPPDATA%\studiolo`, exactly as with `serve`.
 `%LOCALAPPDATA%\studiolo\logs\desktop-sidecar.log` (server output) and `desktop-shell.log`
 (startup failures, unexpected server exit).
 
+## Version pin and what it is not
+
+Before launch the shell checks `sidecar-manifest.json` (version, revision, protocol, SHA-256 of
+every file; links are refused). It is a consistency check that catches a stale, mismatched or
+half-updated sidecar. It is not tamper-proofing against someone who can already write to the
+install folder: they could rewrite the manifest too. Release signing (below) covers that.
+A failed check, including one caused by an interrupted update that left old and new files
+mixed, shows a plain "Reinstall Studiolo" message in the window and in
+`desktop-shell.log`; nothing is started, and the vault and database are untouched.
+
+`STUDIOLO_SIDECAR_EXE` (path to a `studiolo.exe`) overrides the bundled sidecar. It is used by
+`desktop:dev` and the smoke test; the folder holding that exe must still carry a matching
+manifest.
+
+Links in the app: an http(s) link to another site opens in the system browser; the window
+itself never leaves the app.
+
 ## Releasing and updating (owner steps)
 
 Nothing here can run without credentials that are not in the repo.
@@ -42,7 +59,8 @@ Nothing here can run without credentials that are not in the repo.
    `bundle.windows.certificateThumbprint` (or a signing command). Without it Windows SmartScreen
    warns on every install; it is separate from the updater signature.
 4. **Release build.** `pwsh desktop/scripts/build.ps1 -Release` builds with the updater feature and
-   signs the update artifact.
+   signs the update artifact. It refuses to run while `tauri.release.conf.json` still contains the
+   `OWNER` placeholders.
 5. **Manifest.** Each platform job writes a fragment with `update-manifest.mjs fragment`; one
    final job runs `update-manifest.mjs finalize --platforms ...` and uploads the merged
    `latest.json` with the assets. Finalize fails on a missing, duplicate, unexpected, mismatched

@@ -38,7 +38,7 @@ Invoke-Checked {
 $protocol = [int](Select-String -Path "$Root\desktop\src-tauri\src\release.rs" `
     -Pattern 'PROTOCOL:\s*u32\s*=\s*(\d+)').Matches[0].Groups[1].Value
 $revision = (git -C $Root rev-parse --short=12 HEAD).Trim()
-if ($LASTEXITCODE -ne 0 -or -not $revision) { $revision = "unknown" }
+if ($LASTEXITCODE -ne 0 -or -not $revision) { throw "cannot read the git revision; the sidecar must be pinned to one" }
 $tree = (Resolve-Path "$out\studiolo").Path
 $files = [ordered]@{}
 Get-ChildItem $tree -Recurse -File | Sort-Object FullName | ForEach-Object {

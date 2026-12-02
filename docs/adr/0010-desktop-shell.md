@@ -29,10 +29,18 @@ MSVC, Node 24, pnpm, uv.
   `backend/packaging/build.ps1`), one source revision and one protocol constant
   (`src-tauri/src/release.rs`). `sidecar-manifest.json` carries all three plus the SHA-256 of every
   file in the folder; before launching, the shell checks the identity and re-hashes the tree and
-  rejects changed, missing or extra files. `/api/health` must report the same version and the
-  backend must accept the session token that only it could have written.
+  rejects changed, missing, extra or linked (symlink, junction) files. `/api/health` must report
+  the same version and the backend must accept the session token that only it could have
+  written (three refusals in a row end the wait). This is a consistency check against stale,
+  mismatched or half-updated sidecars. It is not tamper-proofing: the manifest sits next to
+  the files, so an attacker who can already write to the user's install folder can rewrite
+  both. Authenticode and the updater signature are what protect against a swapped release.
 - **Single instance.** `tauri-plugin-single-instance` is registered first; a second launch exits
   and focuses the first window, before any backend starts.
+- **Links.** The window shows only the splash page and the sidecar origin. `target=_blank` and
+  `window.open` never create a window; an http(s) link to a non-local host is opened in the
+  system browser from Rust (so the webview needs no opener capability), and everything else
+  (`javascript:`, `file:`, `data:`, loopback hosts, embedded credentials) is dropped.
 - **CSP.** `serve --desktop` sends a restrictive `Content-Security-Policy` with the index page
   (self-hosted scripts, same-origin API and SSE, no objects or frames). Plain `serve` is unchanged.
 - **Updater.** `tauri-plugin-updater` behind the `updater` cargo feature plus a release config
@@ -41,6 +49,8 @@ MSVC, Node 24, pnpm, uv.
   duplicate, unexpected, mismatched or unsigned entries. The shell, SPA and the whole sidecar
   folder ship as one release.
 - Data stays in `%LOCALAPPDATA%\studiolo`, as with `serve`.
+- `STUDIOLO_SIDECAR_EXE` points the shell at another sidecar exe. It exists for development
+  and the smoke test; the folder next to it still has to pass the manifest check.
 
 ## Options considered
 | Criterion | Tauri 2 + sidecar | Electron + sidecar |

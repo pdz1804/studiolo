@@ -4,6 +4,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod external;
 mod job;
 mod release;
 mod sidecar;
@@ -16,7 +17,8 @@ use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use tauri::{AppHandle, Manager, RunEvent, Url};
+use tauri::webview::NewWindowResponse;
+use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder};
 
 use sidecar::Sidecar;
 
@@ -100,15 +102,54 @@ fn launch(app: &AppHandle) -> Result<Url, String> {
     Url::parse(&format!("http://127.0.0.1:{port}/")).map_err(|e| e.to_string())
 }
 
+/// Log the failure and show it on the splash page. The message travels in the page URL and the
+/// splash script reads it on load, so it cannot be lost to a page that has not finished loading
+/// (an `eval` into a half-loaded page would be).
 fn show_error(app: &AppHandle, message: &str) {
     log_shell_error(message);
     let Some(window) = app.get_webview_window("main") else {
         return;
     };
-    let text = serde_json::to_string(message).unwrap_or_else(|_| "\"startup failed\"".into());
-    let _ = window.eval(format!(
-        "{{const m=document.getElementById('msg');m.dataset.error='1';m.textContent={text};}}"
-    ));
+    let Ok(mut url) = window.url() else {
+        return;
+    };
+    url.query_pairs_mut().clear().append_pair("error", message);
+    let _ = window.navigate(url);
+}
+
+/// Top-level navigation guard: the window stays on the splash and the sidecar origin. A link to
+/// the wider web opens in the system browser instead; anything else is dropped.
+fn navigation_guard(url: &Url) -> bool {
+    if navigation_allowed(url) {
+        return true;
+    }
+    open_external(url);
+    false
+}
+
+fn open_external(url: &Url) {
+    if !external::browsable(url) {
+        log_shell_error(&format!("blocked a link: {}", url.scheme()));
+        return;
+    }
+    if let Err(error) = external::open_in_browser(url) {
+        log_shell_error(&format!("could not open a link: {error}"));
+    }
+}
+
+fn create_window(app: &tauri::App) -> tauri::Result<()> {
+    WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+        .title("Studiolo")
+        .inner_size(1280.0, 840.0)
+        .min_inner_size(900.0, 600.0)
+        .on_navigation(navigation_guard)
+        // target=_blank and window.open never create a webview window.
+        .on_new_window(|url, _features| {
+            open_external(&url);
+            NewWindowResponse::Deny
+        })
+        .build()?;
+    Ok(())
 }
 
 /// The shell and the server live and die together: if the server dies, so does the shell.
@@ -166,14 +207,8 @@ fn check_for_update(app: AppHandle) {
     });
 }
 
-fn nav_guard() -> tauri::plugin::TauriPlugin<tauri::Wry> {
-    tauri::plugin::Builder::<tauri::Wry>::new("nav-guard")
-        .on_navigation(|_webview, url| navigation_allowed(url))
-        .build()
-}
-
 fn main() {
-    let mut builder =
+    let builder =
         tauri::Builder::default().plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
@@ -181,16 +216,14 @@ fn main() {
             }
         }));
     #[cfg(feature = "updater")]
-    {
-        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
-    }
-    builder = builder.plugin(nav_guard());
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
 
     let app = builder
         .manage(Running(Mutex::new(None)))
         .setup(|app| {
             // Join the kill-on-close job before any child exists.
             job::init().map_err(|e| format!("job object: {e}"))?;
+            create_window(app)?;
             let handle = app.handle().clone();
             std::thread::spawn(move || start(handle));
             #[cfg(feature = "updater")]

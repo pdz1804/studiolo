@@ -20,6 +20,8 @@ _REPO_ROOT = Path(__file__).resolve().parents[4]
 IMMUTABLE = "public, max-age=31536000, immutable"
 # Sent with the index page by the desktop shell: only this origin's scripts, styles, API and
 # SSE may load or be contacted; no plugins, no framing, no foreign form targets or base URLs.
+# style-src keeps 'unsafe-inline' because React sets `style` attributes on elements; scripts stay
+# strictly self-hosted, which is what blocks injection.
 DESKTOP_CSP = (
     "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; "

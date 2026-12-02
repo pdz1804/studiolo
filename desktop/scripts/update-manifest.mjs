@@ -8,19 +8,26 @@
 //   node update-manifest.mjs finalize --version 0.1.0 --platforms windows-x86_64,linux-x86_64 \
 //        --dir fragments --out latest.json [--notes "text"]
 
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+// A minisign signature file is base64 text.
+const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
 /** Build one platform's fragment, validating each field. */
 export function makeFragment({ platform, version, url, signature }) {
   if (!platform) throw new Error("fragment: platform is required");
   if (!SEMVER.test(version ?? "")) throw new Error(`fragment: bad version ${version}`);
   if (!/^https:\/\//.test(url ?? "")) throw new Error(`fragment ${platform}: url must be https`);
-  if (!signature?.trim()) throw new Error(`fragment ${platform}: signature is empty (unsigned)`);
-  return { platform, version, url, signature: signature.trim() };
+  if (!url.includes(version)) {
+    throw new Error(`fragment ${platform}: url does not contain the release version ${version}`);
+  }
+  const sig = signature?.trim() ?? "";
+  if (!sig) throw new Error(`fragment ${platform}: signature is empty (unsigned)`);
+  if (!BASE64.test(sig)) throw new Error(`fragment ${platform}: signature is not base64`);
+  return { platform, version, url, signature: sig };
 }
 
 /** Merge fragments into the updater manifest; throws on any matrix violation. */
@@ -58,6 +65,13 @@ function readFragments(dir) {
     .map((name) => JSON.parse(readFileSync(join(dir, name), "utf8")));
 }
 
+/** Write to a temp file in the same folder, then rename: readers never see a partial file. */
+function writeAtomic(path, text) {
+  const temp = `${path}.${process.pid}.tmp`;
+  writeFileSync(temp, text);
+  renameSync(temp, path);
+}
+
 function parseArgs(argv) {
   const args = {};
   for (let i = 0; i < argv.length; i += 2) {
@@ -75,7 +89,7 @@ function main(argv) {
   if (command === "fragment") {
     const signature = readFileSync(args["signature-file"], "utf8");
     const fragment = makeFragment({ ...args, signature });
-    writeFileSync(args.out, `${JSON.stringify(fragment, null, 2)}\n`);
+    writeAtomic(args.out, `${JSON.stringify(fragment, null, 2)}\n`);
   } else if (command === "finalize") {
     const manifest = finalize({
       version: args.version,
@@ -83,7 +97,7 @@ function main(argv) {
       fragments: readFragments(args.dir),
       notes: args.notes ?? "",
     });
-    writeFileSync(args.out, `${JSON.stringify(manifest, null, 2)}\n`);
+    writeAtomic(args.out, `${JSON.stringify(manifest, null, 2)}\n`);
   } else {
     throw new Error("usage: update-manifest.mjs fragment|finalize ...");
   }

@@ -77,24 +77,36 @@ fn fetch_health(port: u16) -> Result<String, String> {
     parse_health_version(&http(port, &request)?)
 }
 
+/// Why the authenticated probe did not succeed.
+enum Probe {
+    /// The server is not ready yet (no token file, no connection, odd answer): keep trying.
+    NotYet(String),
+    /// The server answered 401/403: it is up but does not know our token.
+    Rejected(String),
+}
+
+/// Consecutive rejections after which the server on this port is declared not ours.
+const MAX_REJECTIONS: u32 = 3;
+
 /// Prove the server on `port` is the backend we started: it must accept the token that only it
 /// could have written to our data directory, on a route that requires authentication.
-fn authenticated_probe(port: u16, token_path: &Path) -> Result<(), String> {
-    let token = fs::read_to_string(token_path).map_err(|e| format!("no session token yet: {e}"))?;
+fn authenticated_probe(port: u16, token_path: &Path) -> Result<(), Probe> {
+    let token = fs::read_to_string(token_path)
+        .map_err(|e| Probe::NotYet(format!("no session token yet: {e}")))?;
     let request = format!(
         "POST /api/actions/library.tags.list HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\n\
          Authorization: Bearer {}\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\
          Connection: close\r\n\r\n{{}}",
         token.trim()
     );
-    let response = http(port, &request)?;
+    let response = http(port, &request).map_err(Probe::NotYet)?;
     let status = response.lines().next().unwrap_or_default();
     if status.contains(" 200") {
         Ok(())
+    } else if status.contains(" 401") || status.contains(" 403") {
+        Err(Probe::Rejected(status.to_owned()))
     } else {
-        Err(format!(
-            "The server on this port did not accept the session token ({status})."
-        ))
+        Err(Probe::NotYet(format!("unexpected answer ({status})")))
     }
 }
 
@@ -133,6 +145,7 @@ impl Sidecar {
     /// session token; fail if it dies, answers wrongly or time runs out.
     pub fn wait_ready(&mut self, app_version: &str, timeout: Duration) -> Result<(), String> {
         let deadline = Instant::now() + timeout;
+        let mut rejections = 0;
         loop {
             if let Some(status) = self.child.try_wait().map_err(|e| e.to_string())? {
                 return Err(format!(
@@ -141,11 +154,24 @@ impl Sidecar {
             }
             if let Ok(version) = fetch_health(self.port) {
                 check_version(&version, app_version)?;
-                // The token appears just after startup; keep trying until the deadline.
+                // The token appears just after startup; keep trying until the deadline, but give
+                // up early if the server keeps refusing it: that is not our backend.
                 match authenticated_probe(self.port, &self.token_path) {
                     Ok(()) => return Ok(()),
-                    Err(e) if Instant::now() >= deadline => return Err(e),
-                    Err(_) => {}
+                    Err(Probe::Rejected(status)) => {
+                        rejections += 1;
+                        if rejections >= MAX_REJECTIONS {
+                            return Err(format!(
+                                "The server on this port did not accept the session token ({status})."
+                            ));
+                        }
+                    }
+                    Err(Probe::NotYet(reason)) => {
+                        rejections = 0;
+                        if Instant::now() >= deadline {
+                            return Err(reason);
+                        }
+                    }
                 }
             }
             if Instant::now() >= deadline {

@@ -7,7 +7,7 @@ const frag = (platform, extra = {}) => ({
   platform,
   version: "0.1.0",
   url: `https://example.test/${platform}/Studiolo_0.1.0-setup`,
-  signature: `sig-${platform}`,
+  signature: Buffer.from(`sig-${platform}`).toString("base64"),
   ...extra,
 });
 const run = (fragments, platforms = ["windows-x86_64", "linux-x86_64"]) =>
@@ -16,7 +16,10 @@ const run = (fragments, platforms = ["windows-x86_64", "linux-x86_64"]) =>
 test("merges every platform into one manifest, in the declared order", () => {
   const manifest = run([frag("linux-x86_64"), frag("windows-x86_64")]);
   assert.deepEqual(Object.keys(manifest.platforms), ["windows-x86_64", "linux-x86_64"]);
-  assert.equal(manifest.platforms["windows-x86_64"].signature, "sig-windows-x86_64");
+  assert.equal(
+    manifest.platforms["windows-x86_64"].signature,
+    Buffer.from("sig-windows-x86_64").toString("base64"),
+  );
   assert.equal(manifest.version, "0.1.0");
 });
 
@@ -40,8 +43,23 @@ test("rejects an unexpected platform", () => {
 
 test("rejects a fragment from another release version", () => {
   assert.throws(
-    () => run([frag("windows-x86_64", { version: "0.0.9" }), frag("linux-x86_64")]),
+    () =>
+      run([
+        frag("windows-x86_64", { version: "0.0.9", url: "https://example.test/0.0.9/setup.exe" }),
+        frag("linux-x86_64"),
+      ]),
     /does not match release 0.1.0/,
+  );
+});
+
+test("rejects a url without the release version and a non-base64 signature", () => {
+  assert.throws(
+    () => makeFragment(frag("windows-x86_64", { url: "https://example.test/latest/setup.exe" })),
+    /release version/,
+  );
+  assert.throws(
+    () => makeFragment(frag("windows-x86_64", { signature: "not base64!" })),
+    /base64/,
   );
 });
 

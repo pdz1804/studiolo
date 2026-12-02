@@ -28,10 +28,30 @@ fn sha256_hex(path: &Path) -> io::Result<String> {
         .collect())
 }
 
+#[cfg(windows)]
+fn is_reparse_point(meta: &fs::Metadata) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+    meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+}
+
+#[cfg(not(windows))]
+fn is_reparse_point(_meta: &fs::Metadata) -> bool {
+    false
+}
+
 fn collect_files(root: &Path, dir: &Path, out: &mut Vec<(String, PathBuf)>) -> io::Result<()> {
     for entry in fs::read_dir(dir)? {
-        let path = entry?.path();
-        if path.is_dir() {
+        let entry = entry?;
+        let path = entry.path();
+        let file_type = entry.file_type()?;
+        // The bundle is plain files and folders. A symlink or junction could point anywhere, so it
+        // is refused rather than followed.
+        if file_type.is_symlink() || is_reparse_point(&entry.metadata()?) {
+            let name = path.strip_prefix(root).unwrap_or(&path).display();
+            return Err(io::Error::other(format!("{name} is a link")));
+        }
+        if file_type.is_dir() {
             collect_files(root, &path, out)?;
         } else {
             let rel = path.strip_prefix(root).map_err(io::Error::other)?;
@@ -156,6 +176,25 @@ mod tests {
         fs::remove_file(dir.join("extra.dll")).unwrap();
         fs::remove_file(dir.join("studiolo.exe")).unwrap();
         assert!(verify_tree(&dir).unwrap_err().contains("missing"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn junctions_are_refused() {
+        let dir = make_tree("junction", release::VERSION);
+        let target = std::env::temp_dir().join("studiolo-verify-junction-target");
+        let _ = fs::remove_dir_all(&target);
+        fs::create_dir_all(&target).unwrap();
+        let link = dir.join("_internal").join("linked");
+        let made = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(&link)
+            .arg(&target)
+            .output()
+            .unwrap();
+        assert!(made.status.success());
+        let err = verify_tree(&dir).unwrap_err();
+        assert!(err.contains("link") || err.contains("Cannot read"), "{err}");
     }
 
     #[test]

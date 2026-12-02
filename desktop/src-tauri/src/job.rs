@@ -68,10 +68,12 @@ mod imp {
             let mut more = Thread32First(snapshot, &mut entry).is_ok();
             while more {
                 if entry.th32OwnerProcessID == pid {
-                    let thread = OpenThread(THREAD_SUSPEND_RESUME, false, entry.th32ThreadID)
-                        .map_err(|e| e.to_string())?;
-                    resumed = ResumeThread(thread) != u32::MAX;
-                    let _ = CloseHandle(thread);
+                    // Close the snapshot on this error path too.
+                    if let Ok(thread) = OpenThread(THREAD_SUSPEND_RESUME, false, entry.th32ThreadID)
+                    {
+                        resumed = ResumeThread(thread) != u32::MAX;
+                        let _ = CloseHandle(thread);
+                    }
                     break;
                 }
                 more = Thread32Next(snapshot, &mut entry).is_ok();
