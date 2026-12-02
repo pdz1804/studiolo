@@ -15,6 +15,7 @@ import argparse
 import os
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 import uvicorn
@@ -27,7 +28,7 @@ from pydantic_ai.messages import (
     ToolReturnPart,
 )
 from pydantic_ai.models import Model
-from pydantic_ai.models.function import AgentInfo
+from pydantic_ai.models.function import AgentInfo, FunctionModel
 from tests.helpers import register_test_actions
 from tests.lib_helpers import draft_then_done, streaming_model
 from tests.memory_keyring import install_memory_keyring
@@ -48,6 +49,25 @@ WRITE_ARGS = {
     "title": "Agent note",
     "body": "Proposed by an agent.",
 }
+# A fixture page containing this text makes the scripted model fail once, so the browser test can
+# press Retry and watch the second attempt draft.
+FAIL_ONCE_MARKER = "FAIL-ONCE-MARKER"
+_failed_once = threading.Event()
+
+
+def model_that_fails_once_for_the_marked_page() -> FunctionModel:
+    """Draft like the default model, except the first request that sees the marker errors out."""
+    inner = draft_then_done()
+
+    def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        prompt = " ".join(str(getattr(p, "content", "")) for m in messages for p in m.parts)
+        if FAIL_ONCE_MARKER in prompt and not _failed_once.is_set():
+            _failed_once.set()
+            raise RuntimeError("scripted provider outage at api.internal.test")
+        assert inner.function is not None
+        return inner.function(messages, info)  # type: ignore[return-value]
+
+    return FunctionModel(respond)
 
 
 def require_temp_home() -> Path:
@@ -117,7 +137,7 @@ def main(argv: list[str] | None = None) -> None:
         static_dir=args.static_dir,
         registry=registry,
         fetcher=HttpFetcher(allow_private=True),
-        model_factory=draft_then_done,
+        model_factory=model_that_fails_once_for_the_marked_page,
         model_resolver=resolve,
     )
     uvicorn.run(app, host=LOOPBACK_HOST, port=args.port, log_level="warning")

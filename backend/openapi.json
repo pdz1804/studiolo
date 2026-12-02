@@ -775,6 +775,91 @@
         }
       }
     },
+    "/api/actions/capture.dismiss": {
+      "post": {
+        "tags": [
+          "capture"
+        ],
+        "summary": "capture.dismiss",
+        "description": "Hide a failed capture from To review; `capture.undismiss` brings it back.",
+        "operationId": "captureDismiss",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptureGetInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRequired"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/actions/capture.get": {
       "post": {
         "tags": [
@@ -783,6 +868,176 @@
         "summary": "capture.get",
         "description": "Where a capture stands: fetch state, the Distill run and its drafts.",
         "operationId": "captureGet",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptureGetInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRequired"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/actions/capture.list": {
+      "post": {
+        "tags": [
+          "capture"
+        ],
+        "summary": "capture.list",
+        "description": "List captures that did not work, or the ones the owner dismissed, newest first.",
+        "operationId": "captureList",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptureListInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureListOutput"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRequired"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/actions/capture.retry": {
+      "post": {
+        "tags": [
+          "capture"
+        ],
+        "summary": "capture.retry",
+        "description": "Re-queue a failed capture from the step that failed.\n\nA capture that is not failed\n(already retried, or done) is returned unchanged, so a double click does nothing twice.",
+        "operationId": "captureRetry",
         "requestBody": {
           "content": {
             "application/json": {
@@ -885,6 +1140,91 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CaptureSubmitOutput"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRequired"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/actions/capture.undismiss": {
+      "post": {
+        "tags": [
+          "capture"
+        ],
+        "summary": "capture.undismiss",
+        "description": "Bring a dismissed capture back into To review.",
+        "operationId": "captureUndismiss",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptureGetInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureStatus"
                 }
               }
             }
@@ -4204,7 +4544,7 @@
           "id"
         ],
         "title": "AgentIdInput",
-        "description": "Target one agent."
+        "description": "Target one agent. The id is a well-formed agent id, so it can never be a path."
       },
       "AgentRecord": {
         "properties": {
@@ -4295,6 +4635,7 @@
           },
           "profile": {
             "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,31}$",
             "title": "Profile",
             "default": "fast"
           },
@@ -4309,13 +4650,17 @@
               "type": "string"
             },
             "type": "array",
+            "maxItems": 64,
             "title": "Allowed Actions"
           },
           "skills": {
             "items": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 64,
+              "minLength": 1
             },
             "type": "array",
+            "maxItems": 64,
             "title": "Skills"
           }
         },
@@ -4723,6 +5068,44 @@
         "title": "CaptureGetInput",
         "description": "Target one capture."
       },
+      "CaptureListInput": {
+        "properties": {
+          "filter": {
+            "type": "string",
+            "enum": [
+              "failed",
+              "dismissed"
+            ],
+            "title": "Filter",
+            "default": "failed"
+          }
+        },
+        "type": "object",
+        "title": "CaptureListInput",
+        "description": "Which captures to list: those that failed, or the failed ones the owner dismissed."
+      },
+      "CaptureListOutput": {
+        "properties": {
+          "captures": {
+            "items": {
+              "$ref": "#/components/schemas/CaptureStatus"
+            },
+            "type": "array",
+            "title": "Captures"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "captures",
+          "total"
+        ],
+        "title": "CaptureListOutput",
+        "description": "Failed captures, newest failure first."
+      },
       "CaptureStatus": {
         "properties": {
           "snapshot_id": {
@@ -4777,6 +5160,53 @@
             ],
             "title": "Error"
           },
+          "failed_step": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "fetch",
+                  "extract",
+                  "distill",
+                  "waiting_for_model"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failed Step"
+          },
+          "failure_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Code"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
+          },
+          "failed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failed At"
+          },
+          "dismissed": {
+            "type": "boolean",
+            "title": "Dismissed"
+          },
           "untrusted": {
             "type": "boolean",
             "title": "Untrusted"
@@ -4825,6 +5255,11 @@
           "title",
           "status",
           "error",
+          "failed_step",
+          "failure_code",
+          "attempts",
+          "failed_at",
+          "dismissed",
           "untrusted",
           "run_id",
           "draft_ids",

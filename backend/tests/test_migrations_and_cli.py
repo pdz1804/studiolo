@@ -15,7 +15,7 @@ SECOND_MIGRATION = '''"""Adds a table, standing in for a future migration."""
 
 from alembic import op
 
-revision = "0009"
+revision = "0099"
 down_revision = "__HEAD__"
 branch_labels = None
 depends_on = None
@@ -46,11 +46,13 @@ def test_pending_migration_takes_a_backup_before_applying(tmp_path: Path) -> Non
 
     scripts = tmp_path / "migrations"
     shutil.copytree(MIGRATIONS_DIR, scripts, ignore=shutil.ignore_patterns("__pycache__"))
-    (scripts / "versions" / "0003_later.py").write_text(SECOND_MIGRATION, encoding="utf-8")
+    (scripts / "versions" / "0099_later.py").write_text(
+        SECOND_MIGRATION.replace("__HEAD__", head_revision()), encoding="utf-8"
+    )
 
     backup = migrate(db.engine, db.path, tmp_path / "backups", scripts)
 
-    assert current_revision(db.engine) == "0009"
+    assert current_revision(db.engine) == "0099"
     assert backup is not None and backup.parent == tmp_path / "backups"
     # The backup holds the database as it was BEFORE the migration ran.
     snap = sqlite3.connect(backup)
@@ -78,7 +80,8 @@ def test_failed_migration_raises_typed_error(tmp_path: Path) -> None:
     scripts = tmp_path / "migrations"
     shutil.copytree(MIGRATIONS_DIR, scripts, ignore=shutil.ignore_patterns("__pycache__"))
     broken = SECOND_MIGRATION.replace("CREATE TABLE added_later (x INTEGER)", "NOT VALID SQL")
-    (scripts / "versions" / "0003_later.py").write_text(broken, encoding="utf-8")
+    broken = broken.replace("__HEAD__", head_revision())
+    (scripts / "versions" / "0099_later.py").write_text(broken, encoding="utf-8")
     with pytest.raises(AppError) as err:
         migrate(db.engine, db.path, tmp_path / "backups", scripts)
     assert err.value.code is ErrorCode.MIGRATION_ERROR

@@ -369,7 +369,7 @@ BAD_MIGRATION = '''"""Creates a table, then fails."""
 
 from alembic import op
 
-revision = "0009"
+revision = "0099"
 down_revision = "__HEAD__"
 branch_labels = None
 depends_on = None
@@ -388,7 +388,9 @@ def _scripts_with(tmp_path: Path, source: str) -> Path:
 
     scripts = tmp_path / "migrations"
     shutil.copytree(MIGRATIONS_DIR, scripts, ignore=shutil.ignore_patterns("__pycache__"))
-    (scripts / "versions" / "0003_later.py").write_text(source, encoding="utf-8")
+    (scripts / "versions" / "0099_later.py").write_text(
+        source.replace("__HEAD__", head_revision()), encoding="utf-8"
+    )
     return scripts
 
 

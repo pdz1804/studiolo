@@ -19,7 +19,7 @@ export type AgentDeletedOutput = {
 /**
  * AgentIdInput
  *
- * Target one agent.
+ * Target one agent. The id is a well-formed agent id, so it can never be a path.
  */
 export type AgentIdInput = {
     /**
@@ -365,6 +365,34 @@ export type CaptureGetInput = {
 };
 
 /**
+ * CaptureListInput
+ *
+ * Which captures to list: those that failed, or the failed ones the owner dismissed.
+ */
+export type CaptureListInput = {
+    /**
+     * Filter
+     */
+    filter?: 'failed' | 'dismissed';
+};
+
+/**
+ * CaptureListOutput
+ *
+ * Failed captures, newest failure first.
+ */
+export type CaptureListOutput = {
+    /**
+     * Captures
+     */
+    captures: Array<CaptureStatus>;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
  * CaptureStatus
  *
  * Where a capture is: fetch, the Distill run, and the drafts it produced.
@@ -394,6 +422,26 @@ export type CaptureStatus = {
      * Error
      */
     error: string | null;
+    /**
+     * Failed Step
+     */
+    failed_step: 'fetch' | 'extract' | 'distill' | 'waiting_for_model' | null;
+    /**
+     * Failure Code
+     */
+    failure_code: string | null;
+    /**
+     * Attempts
+     */
+    attempts: number;
+    /**
+     * Failed At
+     */
+    failed_at: string | null;
+    /**
+     * Dismissed
+     */
+    dismissed: boolean;
     /**
      * Untrusted
      */
@@ -2368,6 +2416,47 @@ export type ApprovalsListResponses = {
 
 export type ApprovalsListResponse = ApprovalsListResponses[keyof ApprovalsListResponses];
 
+export type CaptureDismissData = {
+    body: CaptureGetInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/capture.dismiss';
+};
+
+export type CaptureDismissErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CaptureDismissError = CaptureDismissErrors[keyof CaptureDismissErrors];
+
+export type CaptureDismissResponses = {
+    /**
+     * Successful Response
+     */
+    200: CaptureStatus;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type CaptureDismissResponse = CaptureDismissResponses[keyof CaptureDismissResponses];
+
 export type CaptureGetData = {
     body: CaptureGetInput;
     path?: never;
@@ -2409,6 +2498,88 @@ export type CaptureGetResponses = {
 
 export type CaptureGetResponse = CaptureGetResponses[keyof CaptureGetResponses];
 
+export type CaptureListData = {
+    body: CaptureListInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/capture.list';
+};
+
+export type CaptureListErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CaptureListError = CaptureListErrors[keyof CaptureListErrors];
+
+export type CaptureListResponses = {
+    /**
+     * Successful Response
+     */
+    200: CaptureListOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type CaptureListResponse = CaptureListResponses[keyof CaptureListResponses];
+
+export type CaptureRetryData = {
+    body: CaptureGetInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/capture.retry';
+};
+
+export type CaptureRetryErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CaptureRetryError = CaptureRetryErrors[keyof CaptureRetryErrors];
+
+export type CaptureRetryResponses = {
+    /**
+     * Successful Response
+     */
+    200: CaptureStatus;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type CaptureRetryResponse = CaptureRetryResponses[keyof CaptureRetryResponses];
+
 export type CaptureSubmitData = {
     body: CaptureSubmitInput;
     path?: never;
@@ -2449,6 +2620,47 @@ export type CaptureSubmitResponses = {
 };
 
 export type CaptureSubmitResponse = CaptureSubmitResponses[keyof CaptureSubmitResponses];
+
+export type CaptureUndismissData = {
+    body: CaptureGetInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/capture.undismiss';
+};
+
+export type CaptureUndismissErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CaptureUndismissError = CaptureUndismissErrors[keyof CaptureUndismissErrors];
+
+export type CaptureUndismissResponses = {
+    /**
+     * Successful Response
+     */
+    200: CaptureStatus;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type CaptureUndismissResponse = CaptureUndismissResponses[keyof CaptureUndismissResponses];
 
 export type ChatThreadsCreateData = {
     body: ThreadCreateInput;

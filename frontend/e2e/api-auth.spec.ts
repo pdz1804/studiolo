@@ -7,7 +7,7 @@ test("an authenticated action works through the proxy", async ({ request }) => {
   const res = await request.post("/api/actions/system.info", { data: {} });
   expect(res.status()).toBe(200);
   const body = await res.json();
-  expect(body.schema_revision).toMatch(/^[0-9]{4}$/);
+  expect(body.schema_revision).toMatch(/^\d{4}$/); // the head moves with every migration
   expect(typeof body.vector_search).toBe("boolean");
 });
 

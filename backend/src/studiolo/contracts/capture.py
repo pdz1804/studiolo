@@ -6,6 +6,10 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 SnapshotStatus = Literal["queued", "fetching", "fetched", "failed"]
+# Where a failed capture stopped. `waiting_for_model` means the page was fetched but no drafting
+# model is set up yet.
+CaptureStep = Literal["fetch", "extract", "distill", "waiting_for_model"]
+ListFilter = Literal["failed", "dismissed"]
 MAX_URL = 2000
 
 
@@ -22,6 +26,12 @@ class CaptureSubmitOutput(BaseModel):
     status: SnapshotStatus
 
 
+class CaptureListInput(BaseModel):
+    """Which captures to list: those that failed, or the failed ones the owner dismissed."""
+
+    filter: ListFilter = "failed"
+
+
 class CaptureGetInput(BaseModel):
     """Target one capture."""
 
@@ -36,9 +46,21 @@ class CaptureStatus(BaseModel):
     final_url: str | None
     title: str | None
     status: SnapshotStatus
-    error: str | None
+    error: str | None  # the plain-language reason when failed; never a stack trace or a host
+    failed_step: CaptureStep | None
+    failure_code: str | None
+    attempts: int
+    failed_at: str | None
+    dismissed: bool
     untrusted: bool
     run_id: UUID | None
     draft_ids: list[UUID]
     created: str
     fetched_at: str | None
+
+
+class CaptureListOutput(BaseModel):
+    """Failed captures, newest failure first."""
+
+    captures: list[CaptureStatus]
+    total: int  # every match; nothing is cut off

@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { type TrackedCapture, useCaptures } from "./capture-context";
+import "./capture-strip.css";
 
 /** The topbar field: paste a link, press Capture. */
 export function CaptureForm() {

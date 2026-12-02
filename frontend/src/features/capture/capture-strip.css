@@ -1,0 +1,12 @@
+/* On a narrow screen the address, the state and the link wrap onto lines instead of overlapping. */
+.capture-strip .cs {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+.capture-strip .cs-url {
+  max-width: 100%;
+}
+.capture-strip .cs-state {
+  flex: 1 1 12ch;
+  min-width: min(12ch, 100%);
+}
