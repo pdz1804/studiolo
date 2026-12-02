@@ -13,14 +13,14 @@ export const NAV_ITEMS = [
     label: "Chat",
     blurb: "Talk to your agents.",
     group: "main",
-    ready: false,
+    ready: true,
   },
   {
     to: "/agents",
     label: "Agents & skills",
     blurb: "System and yours.",
     group: "main",
-    ready: false,
+    ready: true,
   },
   {
     to: "/trash",

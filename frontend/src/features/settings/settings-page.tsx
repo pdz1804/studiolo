@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/actions";
 import { toApiError } from "../../api/client";
 import { HealthStatus } from "../health/health-status";
+import { ProfilesPanel } from "./profiles-panel";
 
 /** Read-only for now: what this server is, where the vault is, and how search runs. */
 export function SettingsPage() {
@@ -10,9 +11,10 @@ export function SettingsPage() {
     <section className="plain-v" aria-label="Settings">
       <div className="view-h">
         <h1 className="view-title">Settings</h1>
-        <span className="muted">Model profiles and keys arrive in a later phase.</span>
+        <span className="muted">Model profiles, keys and this installation.</span>
       </div>
       <HealthStatus />
+      <ProfilesPanel />
       {info.isError && (
         <p className="err" role="alert">
           {toApiError(info.error).message}

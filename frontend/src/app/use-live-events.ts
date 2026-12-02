@@ -1,6 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { refreshAgents } from "../features/agents/queries";
+import { refreshThreads } from "../features/chat/queries";
 import { refreshLibrary } from "../features/library/queries";
+
+/** Agents, approvals, runs, profiles and chat threads all follow the same event stream. */
+const refreshAgentsAndChat = (client: Parameters<typeof refreshAgents>[0]) =>
+  Promise.all([refreshAgents(client), refreshThreads(client)]);
 
 // The backend sends named SSE frames (`event: <topic>`), so `onmessage` never fires: each topic
 // needs its own listener.
@@ -16,6 +22,17 @@ export const EVENT_TOPICS = [
   "collection.trashed",
   "collection.restored",
   "collection.purged",
+  "approval.requested",
+  "approval.decided",
+  "run.started",
+  "run.step",
+  "run.finished",
+  "chat.thread_changed",
+  "agent.saved",
+  "agent.deleted",
+  "profile.saved",
+  "profile.deleted",
+  "profile.key_changed",
 ] as const;
 
 export type LiveStatus = "live" | "reconnecting" | "stopped";
@@ -43,6 +60,7 @@ export function useLiveEvents(onEvent?: (topic: string) => void): LiveStatus {
     const source = new EventSource("/api/events");
     const refresh = (topic: string) => {
       void refreshLibrary(client);
+      void refreshAgentsAndChat(client);
       handler.current?.(topic);
     };
     source.onopen = () => {
@@ -61,6 +79,7 @@ export function useLiveEvents(onEvent?: (topic: string) => void): LiveStatus {
     if (status === "live") return;
     const timer = setInterval(() => {
       void refreshLibrary(client);
+      void refreshAgentsAndChat(client);
       handler.current?.("poll");
     }, FALLBACK_POLL_MS);
     return () => clearInterval(timer);

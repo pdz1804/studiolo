@@ -5,6 +5,202 @@ export type ClientOptions = {
 };
 
 /**
+ * AgentDeletedOutput
+ *
+ * An agent of Yours moved to the trash (Undo restores it).
+ */
+export type AgentDeletedOutput = {
+    /**
+     * Id
+     */
+    id: string;
+};
+
+/**
+ * AgentIdInput
+ *
+ * Target one agent.
+ */
+export type AgentIdInput = {
+    /**
+     * Id
+     */
+    id: string;
+};
+
+/**
+ * AgentRecord
+ *
+ * An agent as the catalogue shows it.
+ */
+export type AgentRecord = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Tier
+     */
+    tier: 'system' | 'yours';
+    spec: AgentSpec | null;
+    /**
+     * Error
+     */
+    error?: string | null;
+    /**
+     * Enabled
+     */
+    enabled?: boolean;
+    /**
+     * Unavailable Actions
+     */
+    unavailable_actions?: Array<string>;
+    /**
+     * Yaml Text
+     */
+    yaml_text?: string;
+};
+
+/**
+ * AgentSaveInput
+ *
+ * Create (`id` empty) or update one of Yours.
+ */
+export type AgentSaveInput = {
+    /**
+     * Id
+     */
+    id?: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Description
+     */
+    description?: string;
+    /**
+     * Profile
+     */
+    profile?: string;
+    /**
+     * Instructions
+     */
+    instructions: string;
+    /**
+     * Allowed Actions
+     */
+    allowed_actions?: Array<string>;
+    /**
+     * Skills
+     */
+    skills?: Array<string>;
+};
+
+/**
+ * AgentSetEnabledInput
+ *
+ * Turn an agent on or off.
+ */
+export type AgentSetEnabledInput = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+};
+
+/**
+ * AgentSetEnabledOutput
+ *
+ * The new state.
+ */
+export type AgentSetEnabledOutput = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+};
+
+/**
+ * AgentSpec
+ *
+ * What an agent is: instructions, a Model Profile name, and the actions it may call.
+ *
+ * This is the YAML document. It never names a raw model id (ADR 0003) and never holds a key.
+ */
+export type AgentSpec = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Description
+     */
+    description?: string;
+    /**
+     * Profile
+     */
+    profile?: string;
+    /**
+     * Instructions
+     */
+    instructions: string;
+    /**
+     * Allowed Actions
+     */
+    allowed_actions?: Array<string>;
+    /**
+     * Skills
+     */
+    skills?: Array<string>;
+    /**
+     * Chat
+     */
+    chat?: boolean;
+};
+
+/**
+ * AgentsListInput
+ *
+ * No filter.
+ */
+export type AgentsListInput = {
+    [key: string]: unknown;
+};
+
+/**
+ * AgentsListOutput
+ *
+ * Yours first, then System; plus Yours that were deleted and can come back.
+ */
+export type AgentsListOutput = {
+    /**
+     * Agents
+     */
+    agents: Array<AgentRecord>;
+    /**
+     * Trashed
+     */
+    trashed: Array<AgentRecord>;
+    /**
+     * Grantable
+     */
+    grantable: Array<GrantableAction>;
+};
+
+/**
  * ApprovalDecideInput
  *
  * The owner's decision on a pending approval.
@@ -249,6 +445,66 @@ export type CaptureSubmitOutput = {
 };
 
 /**
+ * ChatMessage
+ *
+ * One message on screen.
+ */
+export type ChatMessage = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Seq
+     */
+    seq: number;
+    /**
+     * Role
+     */
+    role: 'user' | 'assistant';
+    /**
+     * Text
+     */
+    text: string;
+    /**
+     * Agent Id
+     */
+    agent_id: string | null;
+    /**
+     * Run Id
+     */
+    run_id: string | null;
+    /**
+     * Sources
+     */
+    sources: Array<ChatSource>;
+    /**
+     * Created
+     */
+    created: string;
+};
+
+/**
+ * ChatSource
+ *
+ * A note an answer cited as [n].
+ */
+export type ChatSource = {
+    /**
+     * N
+     */
+    n: number;
+    /**
+     * Note Id
+     */
+    note_id: string;
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
  * CollectionCreateInput
  *
  * Create a collection; names are unique (case-insensitively) among live ones.
@@ -351,6 +607,26 @@ export type Empty = {
  * Stable machine-readable codes; clients may switch on these, never on messages.
  */
 export type ErrorCode = 'invalid_input' | 'unauthorized' | 'forbidden_origin' | 'surface_not_exposed' | 'tainted_context' | 'action_not_found' | 'not_found' | 'conflict' | 'idempotency_conflict' | 'approval_already_decided' | 'approval_stale' | 'invalid_path' | 'reindex_refused' | 'vault_error' | 'model_unavailable' | 'capture_rejected' | 'fetch_failed' | 'migration_error' | 'internal_error';
+
+/**
+ * GrantableAction
+ *
+ * One action the builder may offer.
+ */
+export type GrantableAction = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Permission
+     */
+    permission: 'read' | 'write' | 'dangerous';
+    /**
+     * Description
+     */
+    description: string;
+};
 
 /**
  * HTTPValidationError
@@ -728,6 +1004,195 @@ export type Problem = {
      */
     detail: string;
     code: ErrorCode;
+};
+
+/**
+ * ProfileDeleteOutput
+ *
+ * A profile was removed (a default one simply becomes unconfigured).
+ */
+export type ProfileDeleteOutput = {
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * ProfileKeyClearInput
+ *
+ * Remove a provider key from the OS keychain.
+ */
+export type ProfileKeyClearInput = {
+    /**
+     * Provider
+     */
+    provider: 'anthropic' | 'openai' | 'google' | 'ollama' | 'openai_compatible';
+};
+
+/**
+ * ProfileKeyInput
+ *
+ * Store a provider key in the OS keychain.
+ */
+export type ProfileKeyInput = {
+    /**
+     * Provider
+     */
+    provider: 'anthropic' | 'openai' | 'google' | 'ollama' | 'openai_compatible';
+    /**
+     * Key
+     */
+    key: string;
+};
+
+/**
+ * ProfileKeyOutput
+ *
+ * Whether a key now exists for the provider.
+ */
+export type ProfileKeyOutput = {
+    /**
+     * Provider
+     */
+    provider: 'anthropic' | 'openai' | 'google' | 'ollama' | 'openai_compatible';
+    /**
+     * Key Set
+     */
+    key_set: boolean;
+};
+
+/**
+ * ProfileNameInput
+ *
+ * Target one profile by name.
+ */
+export type ProfileNameInput = {
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * ProfileSaveInput
+ *
+ * Create or replace a profile. The key is set separately and goes to the OS keychain.
+ */
+export type ProfileSaveInput = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Provider
+     */
+    provider: 'anthropic' | 'openai' | 'google' | 'ollama' | 'openai_compatible';
+    /**
+     * Model
+     */
+    model: string;
+    /**
+     * Base Url
+     */
+    base_url?: string | null;
+    /**
+     * Temperature
+     */
+    temperature?: number | null;
+    /**
+     * Max Tokens
+     */
+    max_tokens?: number | null;
+};
+
+/**
+ * ProfileTestOutput
+ *
+ * Result of one cheap test call, in plain words.
+ */
+export type ProfileTestOutput = {
+    /**
+     * Ok
+     */
+    ok: boolean;
+    /**
+     * Message
+     */
+    message: string;
+    /**
+     * Latency Ms
+     */
+    latency_ms?: number | null;
+};
+
+/**
+ * ProfileView
+ *
+ * One profile as the UI sees it. `key_set` says a key exists; the key is never returned.
+ */
+export type ProfileView = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Provider
+     */
+    provider?: 'anthropic' | 'openai' | 'google' | 'ollama' | 'openai_compatible' | null;
+    /**
+     * Model
+     */
+    model?: string;
+    /**
+     * Base Url
+     */
+    base_url?: string | null;
+    /**
+     * Temperature
+     */
+    temperature?: number | null;
+    /**
+     * Max Tokens
+     */
+    max_tokens?: number | null;
+    /**
+     * Source
+     */
+    source?: 'database' | 'environment' | 'none';
+    /**
+     * Key Set
+     */
+    key_set?: boolean;
+    /**
+     * Needs Key
+     */
+    needs_key?: boolean;
+    /**
+     * Usable
+     */
+    usable?: boolean;
+};
+
+/**
+ * ProfilesListInput
+ *
+ * No filter.
+ */
+export type ProfilesListInput = {
+    [key: string]: unknown;
+};
+
+/**
+ * ProfilesListOutput
+ *
+ * Every profile: the three defaults first, then the owner's own.
+ */
+export type ProfilesListOutput = {
+    /**
+     * Profiles
+     */
+    profiles: Array<ProfileView>;
 };
 
 /**
@@ -1148,6 +1613,10 @@ export type SearchHit = {
      * Origin
      */
     origin: 'keyword' | 'vector' | 'both';
+    /**
+     * Tainted
+     */
+    tainted?: boolean;
 };
 
 /**
@@ -1297,6 +1766,124 @@ export type TagsListOutput = {
      * Tags
      */
     tags: Array<TagCount>;
+};
+
+/**
+ * ThreadCreateInput
+ *
+ * Start a thread with an agent.
+ */
+export type ThreadCreateInput = {
+    /**
+     * Agent Id
+     */
+    agent_id?: string;
+    /**
+     * Title
+     */
+    title?: string;
+};
+
+/**
+ * ThreadDetail
+ *
+ * A thread with every message.
+ */
+export type ThreadDetail = {
+    thread: ThreadRecord;
+    /**
+     * Messages
+     */
+    messages: Array<ChatMessage>;
+};
+
+/**
+ * ThreadIdInput
+ *
+ * Target one thread.
+ */
+export type ThreadIdInput = {
+    /**
+     * Id
+     */
+    id: string;
+};
+
+/**
+ * ThreadRecord
+ *
+ * A chat thread in the list.
+ */
+export type ThreadRecord = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Agent Id
+     */
+    agent_id: string;
+    /**
+     * Tainted
+     */
+    tainted: boolean;
+    /**
+     * Created
+     */
+    created: string;
+    /**
+     * Updated
+     */
+    updated: string;
+    /**
+     * Deleted At
+     */
+    deleted_at?: string | null;
+};
+
+/**
+ * ThreadRenameInput
+ *
+ * Rename a thread.
+ */
+export type ThreadRenameInput = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
+ * ThreadsListInput
+ *
+ * No filter.
+ */
+export type ThreadsListInput = {
+    [key: string]: unknown;
+};
+
+/**
+ * ThreadsListOutput
+ *
+ * Live threads (newest first) and deleted ones that can come back.
+ */
+export type ThreadsListOutput = {
+    /**
+     * Threads
+     */
+    threads: Array<ThreadRecord>;
+    /**
+     * Trashed
+     */
+    trashed: Array<ThreadRecord>;
 };
 
 /**
@@ -1452,6 +2039,252 @@ export type StreamEventsResponses = {
 };
 
 export type StreamEventsResponse = StreamEventsResponses[keyof StreamEventsResponses];
+
+export type AgentsDeleteData = {
+    body: AgentIdInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/agents.delete';
+};
+
+export type AgentsDeleteErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AgentsDeleteError = AgentsDeleteErrors[keyof AgentsDeleteErrors];
+
+export type AgentsDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: AgentDeletedOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type AgentsDeleteResponse = AgentsDeleteResponses[keyof AgentsDeleteResponses];
+
+export type AgentsDuplicateData = {
+    body: AgentIdInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/agents.duplicate';
+};
+
+export type AgentsDuplicateErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AgentsDuplicateError = AgentsDuplicateErrors[keyof AgentsDuplicateErrors];
+
+export type AgentsDuplicateResponses = {
+    /**
+     * Successful Response
+     */
+    200: AgentRecord;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type AgentsDuplicateResponse = AgentsDuplicateResponses[keyof AgentsDuplicateResponses];
+
+export type AgentsListData = {
+    body: AgentsListInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/agents.list';
+};
+
+export type AgentsListErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AgentsListError = AgentsListErrors[keyof AgentsListErrors];
+
+export type AgentsListResponses = {
+    /**
+     * Successful Response
+     */
+    200: AgentsListOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type AgentsListResponse = AgentsListResponses[keyof AgentsListResponses];
+
+export type AgentsRestoreData = {
+    body: AgentIdInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/agents.restore';
+};
+
+export type AgentsRestoreErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AgentsRestoreError = AgentsRestoreErrors[keyof AgentsRestoreErrors];
+
+export type AgentsRestoreResponses = {
+    /**
+     * Successful Response
+     */
+    200: AgentRecord;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type AgentsRestoreResponse = AgentsRestoreResponses[keyof AgentsRestoreResponses];
+
+export type AgentsSaveData = {
+    body: AgentSaveInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/agents.save';
+};
+
+export type AgentsSaveErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AgentsSaveError = AgentsSaveErrors[keyof AgentsSaveErrors];
+
+export type AgentsSaveResponses = {
+    /**
+     * Successful Response
+     */
+    200: AgentRecord;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type AgentsSaveResponse = AgentsSaveResponses[keyof AgentsSaveResponses];
+
+export type AgentsSetEnabledData = {
+    body: AgentSetEnabledInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/agents.set_enabled';
+};
+
+export type AgentsSetEnabledErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AgentsSetEnabledError = AgentsSetEnabledErrors[keyof AgentsSetEnabledErrors];
+
+export type AgentsSetEnabledResponses = {
+    /**
+     * Successful Response
+     */
+    200: AgentSetEnabledOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type AgentsSetEnabledResponse = AgentsSetEnabledResponses[keyof AgentsSetEnabledResponses];
 
 export type ApprovalsDecideData = {
     body: ApprovalDecideInput;
@@ -1616,6 +2449,252 @@ export type CaptureSubmitResponses = {
 };
 
 export type CaptureSubmitResponse = CaptureSubmitResponses[keyof CaptureSubmitResponses];
+
+export type ChatThreadsCreateData = {
+    body: ThreadCreateInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/chat.threads.create';
+};
+
+export type ChatThreadsCreateErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ChatThreadsCreateError = ChatThreadsCreateErrors[keyof ChatThreadsCreateErrors];
+
+export type ChatThreadsCreateResponses = {
+    /**
+     * Successful Response
+     */
+    200: ThreadRecord;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type ChatThreadsCreateResponse = ChatThreadsCreateResponses[keyof ChatThreadsCreateResponses];
+
+export type ChatThreadsDeleteData = {
+    body: ThreadIdInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/chat.threads.delete';
+};
+
+export type ChatThreadsDeleteErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ChatThreadsDeleteError = ChatThreadsDeleteErrors[keyof ChatThreadsDeleteErrors];
+
+export type ChatThreadsDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: ThreadRecord;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type ChatThreadsDeleteResponse = ChatThreadsDeleteResponses[keyof ChatThreadsDeleteResponses];
+
+export type ChatThreadsGetData = {
+    body: ThreadIdInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/chat.threads.get';
+};
+
+export type ChatThreadsGetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ChatThreadsGetError = ChatThreadsGetErrors[keyof ChatThreadsGetErrors];
+
+export type ChatThreadsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ThreadDetail;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type ChatThreadsGetResponse = ChatThreadsGetResponses[keyof ChatThreadsGetResponses];
+
+export type ChatThreadsListData = {
+    body: ThreadsListInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/chat.threads.list';
+};
+
+export type ChatThreadsListErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ChatThreadsListError = ChatThreadsListErrors[keyof ChatThreadsListErrors];
+
+export type ChatThreadsListResponses = {
+    /**
+     * Successful Response
+     */
+    200: ThreadsListOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type ChatThreadsListResponse = ChatThreadsListResponses[keyof ChatThreadsListResponses];
+
+export type ChatThreadsRenameData = {
+    body: ThreadRenameInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/chat.threads.rename';
+};
+
+export type ChatThreadsRenameErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ChatThreadsRenameError = ChatThreadsRenameErrors[keyof ChatThreadsRenameErrors];
+
+export type ChatThreadsRenameResponses = {
+    /**
+     * Successful Response
+     */
+    200: ThreadRecord;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type ChatThreadsRenameResponse = ChatThreadsRenameResponses[keyof ChatThreadsRenameResponses];
+
+export type ChatThreadsRestoreData = {
+    body: ThreadIdInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/chat.threads.restore';
+};
+
+export type ChatThreadsRestoreErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ChatThreadsRestoreError = ChatThreadsRestoreErrors[keyof ChatThreadsRestoreErrors];
+
+export type ChatThreadsRestoreResponses = {
+    /**
+     * Successful Response
+     */
+    200: ThreadRecord;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type ChatThreadsRestoreResponse = ChatThreadsRestoreResponses[keyof ChatThreadsRestoreResponses];
 
 export type LibraryCollectionsCreateData = {
     body: CollectionCreateInput;
@@ -2477,6 +3556,252 @@ export type LibraryTrashRestoreResponses = {
 };
 
 export type LibraryTrashRestoreResponse = LibraryTrashRestoreResponses[keyof LibraryTrashRestoreResponses];
+
+export type ProfilesDeleteData = {
+    body: ProfileNameInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/profiles.delete';
+};
+
+export type ProfilesDeleteErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ProfilesDeleteError = ProfilesDeleteErrors[keyof ProfilesDeleteErrors];
+
+export type ProfilesDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProfileDeleteOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type ProfilesDeleteResponse = ProfilesDeleteResponses[keyof ProfilesDeleteResponses];
+
+export type ProfilesKeyClearData = {
+    body: ProfileKeyClearInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/profiles.key.clear';
+};
+
+export type ProfilesKeyClearErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ProfilesKeyClearError = ProfilesKeyClearErrors[keyof ProfilesKeyClearErrors];
+
+export type ProfilesKeyClearResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProfileKeyOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type ProfilesKeyClearResponse = ProfilesKeyClearResponses[keyof ProfilesKeyClearResponses];
+
+export type ProfilesKeySetData = {
+    body: ProfileKeyInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/profiles.key.set';
+};
+
+export type ProfilesKeySetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ProfilesKeySetError = ProfilesKeySetErrors[keyof ProfilesKeySetErrors];
+
+export type ProfilesKeySetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProfileKeyOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type ProfilesKeySetResponse = ProfilesKeySetResponses[keyof ProfilesKeySetResponses];
+
+export type ProfilesListData = {
+    body: ProfilesListInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/profiles.list';
+};
+
+export type ProfilesListErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ProfilesListError = ProfilesListErrors[keyof ProfilesListErrors];
+
+export type ProfilesListResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProfilesListOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type ProfilesListResponse = ProfilesListResponses[keyof ProfilesListResponses];
+
+export type ProfilesSaveData = {
+    body: ProfileSaveInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/profiles.save';
+};
+
+export type ProfilesSaveErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ProfilesSaveError = ProfilesSaveErrors[keyof ProfilesSaveErrors];
+
+export type ProfilesSaveResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProfileView;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type ProfilesSaveResponse = ProfilesSaveResponses[keyof ProfilesSaveResponses];
+
+export type ProfilesTestData = {
+    body: ProfileNameInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/profiles.test';
+};
+
+export type ProfilesTestErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ProfilesTestError = ProfilesTestErrors[keyof ProfilesTestErrors];
+
+export type ProfilesTestResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProfileTestOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type ProfilesTestResponse = ProfilesTestResponses[keyof ProfilesTestResponses];
 
 export type RunsGetData = {
     body: RunsGetInput;

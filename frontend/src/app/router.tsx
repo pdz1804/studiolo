@@ -1,4 +1,6 @@
 import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
+import { AgentsPage, validateAgentsSearch } from "../features/agents/agents-page";
+import { ChatPage, validateChatSearch } from "../features/chat/chat-page";
 import { LibraryPage } from "../features/library/library-page";
 import { validateLibrarySearch } from "../features/library/library-search";
 import { SettingsPage } from "../features/settings/settings-page";
@@ -49,6 +51,19 @@ const settingsRoute = createRoute({
   component: SettingsPage,
 });
 
+const chatRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/chat",
+  validateSearch: validateChatSearch,
+  component: ChatPage,
+});
+const agentsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/agents",
+  validateSearch: validateAgentsSearch,
+  component: AgentsPage,
+});
+
 const laterRoutes = NAV_ITEMS.filter((item) => !item.ready).map((item) =>
   createRoute({
     getParentRoute: () => rootRoute,
@@ -62,6 +77,8 @@ const routeTree = rootRoute.addChildren([
   libraryRoute,
   trashRoute,
   settingsRoute,
+  chatRoute,
+  agentsRoute,
   ...laterRoutes,
 ]);
 
