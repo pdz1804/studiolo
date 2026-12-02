@@ -15,6 +15,7 @@ from studiolo.agents import register_agent_actions
 from studiolo.agents.profile_store import build_model
 from studiolo.agents.profiles import FAST
 from studiolo.api.actions import mount_actions
+from studiolo.api.chat import router as chat_router
 from studiolo.api.events import router as events_router
 from studiolo.api.health import router as health_router
 from studiolo.api.problems import install_problem_handlers
@@ -29,6 +30,7 @@ from studiolo.kernel import ActionRegistry, EmbeddingWorker, Kernel, register_sy
 from studiolo.modules.capture import register_capture_actions
 from studiolo.modules.capture.fetch import Fetcher, HttpFetcher
 from studiolo.modules.capture.pipeline import CapturePipeline, CaptureWorker, ModelFactory
+from studiolo.modules.chat import register_chat_actions
 from studiolo.modules.library import register_library_actions
 from studiolo.storage.embeddings import Embedder
 from studiolo.storage.paths import StudioloHome
@@ -46,6 +48,7 @@ def default_registry() -> ActionRegistry:
     register_library_actions(registry)
     register_capture_actions(registry)
     register_agent_actions(registry)
+    register_chat_actions(registry)
     return registry
 
 
@@ -109,6 +112,7 @@ def create_app(
     install_problem_handlers(app)
     app.include_router(health_router, prefix="/api")
     app.include_router(events_router, prefix="/api")
+    app.include_router(chat_router, prefix="/api")
     mount_actions(app, registry)
     if static_dir is not None:
         mount_spa(app, static_dir, token)  # last: real routes win over the SPA fallback

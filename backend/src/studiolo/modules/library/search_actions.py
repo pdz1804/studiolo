@@ -62,6 +62,7 @@ def register(registry: ActionRegistry) -> None:
             SearchHit(
                 note_id=found[nid].id, title=found[nid].title, path=found[nid].path,
                 snippet=found[nid].snippet, score=score, origin=origin,
+                tainted=found[nid].tainted,
             )
             for nid, score, origin in ranked
             if nid in found

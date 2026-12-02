@@ -64,6 +64,14 @@ def register_test_actions(registry: ActionRegistry) -> None:
         return CountOut(count=len(RUNS))
 
     @registry.action(
+        name="test.dangerous", input=Empty, output=CountOut,
+        permission=Permission.DANGEROUS, surfaces=frozenset({Surface.AGENT}),
+    )  # fmt: skip
+    def dangerous(_: ActionContext, __: Empty) -> CountOut:
+        """A dangerous action an agent may be granted (held back once untrusted content is in)."""
+        return CountOut(count=1)
+
+    @registry.action(
         name="test.agent_only", input=Empty, output=CountOut,
         permission=Permission.READ, surfaces=frozenset({Surface.AGENT}),
     )  # fmt: skip

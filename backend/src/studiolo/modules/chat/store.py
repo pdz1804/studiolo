@@ -1,0 +1,180 @@
+"""Chat threads and messages in SQLite. Each call is one short transaction."""
+
+from uuid import UUID
+
+from pydantic import TypeAdapter
+from pydantic_ai.messages import ModelMessage, ModelMessagesTypeAdapter
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from studiolo.contracts.chat import DEFAULT_TITLE, ChatMessage, ChatSource, ThreadRecord
+from studiolo.contracts.errors import AppError, ErrorCode
+from studiolo.contracts.ids import new_id, utc_now_iso
+from studiolo.kernel import Kernel
+from studiolo.storage.sqlutil import execute_dml
+
+TITLE_CHARS = 48
+_THREAD_COLUMNS = "id, title, agent_id, tainted, created, updated, deleted_at"
+_SOURCES = TypeAdapter(list[ChatSource])
+
+
+def _thread(row: tuple[object, ...]) -> ThreadRecord:
+    return ThreadRecord(
+        id=UUID(str(row[0])), title=str(row[1]), agent_id=str(row[2]), tainted=bool(row[3]),
+        created=str(row[4]), updated=str(row[5]),
+        deleted_at=None if row[6] is None else str(row[6]),
+    )  # fmt: skip
+
+
+def list_threads(session: Session, *, deleted: bool) -> list[ThreadRecord]:
+    """Live threads (or the deleted ones), most recently active first."""
+    clause = "IS NOT NULL" if deleted else "IS NULL"
+    rows = session.execute(
+        text(
+            f"SELECT {_THREAD_COLUMNS} FROM chat_threads WHERE deleted_at {clause} "
+            "ORDER BY updated DESC, id LIMIT 200"
+        )
+    ).all()
+    return [_thread(tuple(r)) for r in rows]
+
+
+def get_thread(session: Session, thread_id: UUID, *, live_only: bool = False) -> ThreadRecord:
+    """Fetch one thread; a deleted one counts as missing when `live_only`."""
+    row = session.execute(
+        text(f"SELECT {_THREAD_COLUMNS} FROM chat_threads WHERE id = :i"), {"i": str(thread_id)}
+    ).first()
+    if row is None or (live_only and row[6] is not None):
+        raise AppError(ErrorCode.NOT_FOUND, "chat thread not found")
+    return _thread(tuple(row))
+
+
+def create_thread(session: Session, agent_id: str, title: str) -> ThreadRecord:
+    """Insert an empty thread."""
+    now = utc_now_iso()
+    thread_id = new_id()
+    session.execute(
+        text(
+            "INSERT INTO chat_threads (id, title, agent_id, tainted, history_json, created, "
+            "updated) VALUES (:i, :t, :a, 0, '[]', :c, :c)"
+        ),
+        {"i": str(thread_id), "t": title, "a": agent_id, "c": now},
+    )
+    return get_thread(session, thread_id)
+
+
+def rename_thread(session: Session, thread_id: UUID, title: str) -> ThreadRecord:
+    """Change a live thread's title."""
+    done = execute_dml(
+        session,
+        "UPDATE chat_threads SET title = :t WHERE id = :i AND deleted_at IS NULL",
+        {"t": title.strip(), "i": str(thread_id)},
+    )
+    if done.rowcount != 1:
+        raise AppError(ErrorCode.NOT_FOUND, "chat thread not found")
+    return get_thread(session, thread_id)
+
+
+def set_deleted(session: Session, thread_id: UUID, *, deleted: bool) -> ThreadRecord:
+    """Move a thread to the trash, or bring it back."""
+    done = execute_dml(
+        session,
+        "UPDATE chat_threads SET deleted_at = :d WHERE id = :i AND (deleted_at IS NULL) = :live",
+        {"d": utc_now_iso() if deleted else None, "i": str(thread_id), "live": int(deleted)},
+    )
+    if done.rowcount != 1:
+        raise AppError(ErrorCode.NOT_FOUND, "chat thread not found")
+    return get_thread(session, thread_id)
+
+
+def messages(session: Session, thread_id: UUID) -> list[ChatMessage]:
+    """Every message of a thread, oldest first."""
+    rows = session.execute(
+        text(
+            "SELECT id, seq, role, text, agent_id, run_id, sources_json, created "
+            "FROM chat_messages WHERE thread_id = :t ORDER BY seq"
+        ),
+        {"t": str(thread_id)},
+    ).all()
+    return [
+        ChatMessage.model_validate(
+            {
+                "id": r[0], "seq": r[1], "role": r[2], "text": r[3], "agent_id": r[4],
+                "run_id": r[5], "sources": _SOURCES.validate_json(str(r[6])), "created": r[7],
+            }
+        )
+        for r in rows
+    ]  # fmt: skip
+
+
+def history(session: Session, thread_id: UUID) -> list[ModelMessage]:
+    """Load the model-facing message history of a thread."""
+    raw = session.execute(
+        text("SELECT history_json FROM chat_threads WHERE id = :i"), {"i": str(thread_id)}
+    ).scalar_one()
+    return ModelMessagesTypeAdapter.validate_json(str(raw))
+
+
+def add_message(
+    kernel: Kernel,
+    thread_id: UUID,
+    *,
+    role: str,
+    body: str,
+    agent_id: str | None = None,
+    run_id: UUID | None = None,
+    sources: list[ChatSource] | None = None,
+    new_history: list[ModelMessage] | None = None,
+    set_agent: bool = False,
+) -> None:
+    """Append a message (and optionally replace the model history) in one transaction."""
+    now = utc_now_iso()
+    with kernel.uow() as uow:
+        session = uow.session
+        seq = int(
+            session.execute(
+                text("SELECT COALESCE(MAX(seq), 0) + 1 FROM chat_messages WHERE thread_id = :t"),
+                {"t": str(thread_id)},
+            ).scalar_one()
+        )
+        session.execute(
+            text(
+                "INSERT INTO chat_messages (id, thread_id, seq, role, text, agent_id, run_id, "
+                "sources_json, created) VALUES (:i, :t, :s, :r, :x, :a, :u, :j, :c)"
+            ),
+            {"i": str(new_id()), "t": str(thread_id), "s": seq, "r": role, "x": body,
+             "a": agent_id, "u": None if run_id is None else str(run_id),
+             "j": _SOURCES.dump_json(sources or []).decode(), "c": now},
+        )  # fmt: skip
+        session.execute(
+            text("UPDATE chat_threads SET updated = :c WHERE id = :t"),
+            {"c": now, "t": str(thread_id)},
+        )
+        if role == "user":
+            # The first question names the thread, unless the owner already named it.
+            session.execute(
+                text("UPDATE chat_threads SET title = :n WHERE id = :t AND title = :d"),
+                {"n": body.strip().replace("\n", " ")[:TITLE_CHARS] or DEFAULT_TITLE,
+                 "t": str(thread_id), "d": DEFAULT_TITLE},
+            )  # fmt: skip
+            if set_agent and agent_id is not None:
+                session.execute(
+                    text("UPDATE chat_threads SET agent_id = :a WHERE id = :t"),
+                    {"a": agent_id, "t": str(thread_id)},
+                )
+        if new_history is not None:
+            session.execute(
+                text("UPDATE chat_threads SET history_json = :h WHERE id = :t"),
+                {
+                    "h": ModelMessagesTypeAdapter.dump_json(new_history).decode(),
+                    "t": str(thread_id),
+                },
+            )
+    kernel.bus.relay()
+
+
+def mark_tainted(kernel: Kernel, thread_id: UUID) -> None:
+    """Record that untrusted content entered this thread (sticky)."""
+    with kernel.uow() as uow:
+        uow.session.execute(
+            text("UPDATE chat_threads SET tainted = 1 WHERE id = :t"), {"t": str(thread_id)}
+        )

@@ -1,14 +1,15 @@
 """Helpers for the Library, capture and agent tests: action calls, a local site, scripted models."""
 
+import re
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, ClassVar
 
 from pydantic import BaseModel
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart, ToolReturnPart
-from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 
 from studiolo.contracts.permissions import Surface
 from studiolo.kernel import CallerContext, Kernel, invoke
@@ -112,3 +113,31 @@ def draft_then_done(title: str = "Học tiếng Việt ở Sài Gòn") -> Functi
         return ModelResponse(parts=[ToolCallPart("library_draft", args)])
 
     return scripted_model(respond)
+
+
+def streaming_model(
+    respond: Callable[[list[ModelMessage], AgentInfo], ModelResponse],
+) -> FunctionModel:
+    """A FunctionModel that streams `respond`'s answer word by word (text) or as tool calls.
+
+    Chat runs always use the streaming path, so scripted chat models must be streamable.
+    """
+
+    async def stream(
+        messages: list[ModelMessage], info: AgentInfo
+    ) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
+        response = respond(messages, info)
+        for index, part in enumerate(response.parts):
+            if isinstance(part, TextPart):
+                for chunk in re.findall(r"\S+\s*", part.content):
+                    yield chunk
+            elif isinstance(part, ToolCallPart):
+                yield {
+                    index: DeltaToolCall(
+                        name=part.tool_name,
+                        json_args=part.args_as_json_str(),
+                        tool_call_id=part.tool_call_id,
+                    )
+                }
+
+    return FunctionModel(respond, stream_function=stream)

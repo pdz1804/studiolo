@@ -4,6 +4,7 @@ Resolution is database, then environment, then nothing (ADR 0003). Keys are neve
 """
 
 from pydantic_ai.models import Model
+from pydantic_ai.settings import ModelSettings
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -12,6 +13,7 @@ from studiolo.agents.profiles import (
     ModelProfile,
     env_profile,
     find_api_key,
+    model_settings,
     resolve_model,
 )
 from studiolo.contracts.errors import AppError, ErrorCode
@@ -100,6 +102,15 @@ def list_views(session: Session) -> list[ProfileView]:
         found = resolve_profile(session, name)
         views.append(view_of(name, *(found if found else (None, "none"))))
     return views
+
+
+def settings_for(kernel: Kernel, name: str) -> ModelSettings | None:
+    """Return the sampling limits the profile asks for (None with an injected resolver)."""
+    if kernel.model_resolver is not None:
+        return None
+    with kernel.uow(write=False) as uow:
+        found = resolve_profile(uow.session, name)
+    return None if found is None else model_settings(found[0])
 
 
 def build_model(kernel: Kernel, name: str) -> Model:
