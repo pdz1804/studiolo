@@ -10,6 +10,7 @@ import logging
 import os
 import re
 import shutil
+import time
 from pathlib import Path
 from typing import cast
 
@@ -214,6 +215,18 @@ def _inside(path: Path, folder: Path) -> bool:
     return path.resolve().parent == folder.resolve()
 
 
+def _move(source: Path, target: Path) -> None:
+    """Rename a folder, retrying briefly: on Windows a list scan can hold it for a moment."""
+    for attempt in range(5):
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            if attempt == 4:
+                raise
+            time.sleep(0.05 * (attempt + 1))
+
+
 def move_to_trash(home: StudioloHome, skill_id: str) -> None:
     """Move one of Yours into the skill trash."""
     source = yours_dir(home) / skill_id
@@ -229,7 +242,7 @@ def move_to_trash(home: StudioloHome, skill_id: str) -> None:
         while f"{skill_id[:44]}-{n}" in used:
             n += 1
         target = trash_dir(home) / f"{skill_id[:44]}-{n}"
-    os.replace(source, target)
+    _move(source, target)
     if target.name != skill_id:
         _rename_in_file(target, target.name)
 
@@ -257,4 +270,4 @@ def restore_from_trash(home: StudioloHome, skill_id: str) -> None:
             ErrorCode.CONFLICT, f"a skill named '{skill_id}' exists now; rename it first"
         )
     yours_dir(home).mkdir(parents=True, exist_ok=True)
-    os.replace(source, yours_dir(home) / skill_id)
+    _move(source, yours_dir(home) / skill_id)

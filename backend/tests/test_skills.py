@@ -364,3 +364,23 @@ def test_copy_folder_is_told_not_to_follow_links(
     monkeypatch.setattr("shutil.copytree", spy)
     skills.copy_folder(tmp_path, tmp_path / "copy")
     assert seen.get("symlinks") is True
+
+
+def test_a_folder_move_briefly_held_by_a_scan_is_retried(
+    kernel: Kernel, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import os
+
+    write_skill(kernel.home, "held", grants=[])
+    real = os.replace
+    failures = {"left": 2}
+
+    def flaky(src: Any, dst: Any) -> None:
+        if failures["left"]:
+            failures["left"] -= 1
+            raise PermissionError("[WinError 5] Access is denied")
+        real(src, dst)
+
+    monkeypatch.setattr(os, "replace", flaky)
+    call(kernel, "skills.delete", {"id": "held"})
+    assert failures["left"] == 0 and [r.id for r in skills.trashed_skills(kernel.home)] == ["held"]

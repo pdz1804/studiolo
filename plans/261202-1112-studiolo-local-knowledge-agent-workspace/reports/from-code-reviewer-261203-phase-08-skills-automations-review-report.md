@@ -153,6 +153,7 @@ Design notes:
 - The claim now commits on its own, so an error after it can no longer roll the claim back; the attempt ends `failed` with "The run failed unexpectedly. The details are in the log."
 - There is no `skipped` run status (it would need a migration and an API change). An attempt for a switched-off or deleted automation ends as `failed` with "This automation was turned off." (or "...turned off, so the retry was cancelled."), and it does not overwrite the automation's `last_status`.
 - Trash collision: the second skill goes to `<name>-2` and its SKILL.md `name` is rewritten to match, so it stays a loadable skill.
+- Moving a skill folder to or from the trash retries briefly on PermissionError (a Windows list scan can hold the folder; this made one e2e run flaky). Test: 	est_a_folder_move_briefly_held_by_a_scan_is_retried.
 - Two symlink tests skip on machines that cannot create symlinks (this one); the monkeypatched variants cover the same code paths there.
 
 Known limits (out of scope by decision):
