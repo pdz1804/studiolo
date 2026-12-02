@@ -25,7 +25,7 @@ from studiolo.storage import note_versions
 from studiolo.storage.search import match_query
 
 HUMAN = frozenset({Surface.UI, Surface.CLI})
-READERS = frozenset({Surface.UI, Surface.CLI, Surface.AGENT})
+READERS = frozenset({Surface.UI, Surface.CLI, Surface.AGENT, Surface.MCP})
 # Whitelist: the sort key is interpolated into SQL, so it never comes from the request verbatim.
 _SORT_SQL = {
     "updated": "n.updated",
@@ -117,7 +117,7 @@ def register(registry: ActionRegistry) -> None:
 
     @registry.action(
         name="library.notes.create", input=NoteCreateInput, output=NoteDetail,
-        permission=Permission.WRITE, surfaces=HUMAN,
+        permission=Permission.WRITE, surfaces=HUMAN | {Surface.MCP},
     )  # fmt: skip
     def notes_create(ctx: ActionContext, data: NoteCreateInput) -> NoteDetail:
         """Write a new accepted note into the vault."""

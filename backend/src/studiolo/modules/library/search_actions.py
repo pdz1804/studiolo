@@ -18,7 +18,7 @@ from studiolo.modules.library import store
 from studiolo.storage.embeddings import fuse, vector_rank
 from studiolo.storage.search import search_notes
 
-READERS = frozenset({Surface.UI, Surface.CLI, Surface.AGENT})
+READERS = frozenset({Surface.UI, Surface.CLI, Surface.AGENT, Surface.MCP})
 log = logging.getLogger(__name__)
 # Each ranking is cut to this many candidates before fusion, so a hit is not lost to the limit.
 CANDIDATES = 50

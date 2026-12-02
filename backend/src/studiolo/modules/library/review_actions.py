@@ -71,7 +71,7 @@ def register(registry: ActionRegistry) -> None:
 
     @registry.action(
         name="library.draft", input=DraftInput, output=DraftOutput,
-        permission=Permission.WRITE, surfaces=frozenset({Surface.AGENT}), gated=False,
+        permission=Permission.WRITE, surfaces=frozenset({Surface.AGENT, Surface.MCP}), gated=False,
     )  # fmt: skip
     def draft(ctx: ActionContext, data: DraftInput) -> DraftOutput:
         """Propose a note for review. Nothing is written to the vault until the owner accepts."""

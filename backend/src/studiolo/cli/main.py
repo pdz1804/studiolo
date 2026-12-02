@@ -11,6 +11,7 @@ from studiolo.agents.profiles import PROVIDERS, store_api_key
 from studiolo.api import create_app
 from studiolo.api.app import default_registry
 from studiolo.api.static import default_static_dir
+from studiolo.cli.commands import approvals_app, mcp_command, note_app
 from studiolo.contracts.capture import CaptureSubmitOutput
 from studiolo.contracts.errors import AppError
 from studiolo.contracts.notes import ReindexReport
@@ -26,6 +27,10 @@ app = typer.Typer(help="Studiolo: local-first private study.", no_args_is_help=T
 
 # The server is a local tool: it only ever binds to loopback.
 LOOPBACK_HOST = "127.0.0.1"
+
+app.add_typer(note_app, name="note")
+app.add_typer(approvals_app, name="approvals")
+app.command("mcp")(mcp_command)
 
 
 @app.command()

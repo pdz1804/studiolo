@@ -17,6 +17,7 @@ dependencies = [
   "trafilatura>=2.4.0",
   "keyring>=25.7.0",
   "httpx>=0.29.0",
+  "mcp>=2.3.0",
 ]
 
 [project.scripts]
