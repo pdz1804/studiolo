@@ -1,6 +1,8 @@
+import { QueryClient } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { renderWithProviders, stubApi } from "../../test/api-stub";
+import { problem, renderWithProviders, stubApi } from "../../test/api-stub";
+import { refreshLibrary } from "./queries";
 import { RecallBar } from "./recall-bar";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -52,5 +54,28 @@ describe("RecallBar", () => {
     });
     renderWithProviders(<RecallBar noteId={NOTE} />);
     expect(await screen.findByText(/Next review 8 Dec 2026/)).toBeInTheDocument();
+  });
+
+  it("says so and offers Retry when the schedule cannot be read", async () => {
+    let fail = true;
+    stubApi({
+      "library.recall.get": () =>
+        fail
+          ? problem(500, "internal", "database is locked")
+          : { note_id: NOTE, due_on: "2026-12-08", interval_days: 6, reps: 2, ease: 2.5 },
+    });
+    renderWithProviders(<RecallBar noteId={NOTE} />);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Could not load the review schedule.");
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText(/Next review 8 Dec 2026/)).toBeInTheDocument();
+  });
+
+  it("is refreshed by the same refresh the live events trigger", async () => {
+    const client = new QueryClient();
+    client.setQueryData(["recall", NOTE], { due_on: "2026-12-08" });
+    await refreshLibrary(client);
+    expect(client.getQueryState(["recall", NOTE])?.isInvalidated).toBe(true);
   });
 });

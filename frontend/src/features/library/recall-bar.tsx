@@ -14,7 +14,7 @@ const GRADES = [
 
 /**
  * Spaced review for one note: when it is next due, and four buttons to say how well it was
- * remembered. Only the owner grades; an agent cannot know. Hidden if the schedule cannot be read.
+ * remembered. Only the owner grades; an agent cannot know. If the schedule cannot be read it says so and offers Retry.
  */
 export function RecallBar({ noteId }: { noteId: string }) {
   const client = useQueryClient();
@@ -29,6 +29,18 @@ export function RecallBar({ noteId }: { noteId: string }) {
     },
     onError: (e) => toast(toApiError(e).message),
   });
+  if (state.isError) {
+    return (
+      <section className="recall" aria-label="Spaced review">
+        <span className="err" role="alert">
+          Could not load the review schedule.
+        </span>
+        <button className="btn sm" type="button" onClick={() => void state.refetch()}>
+          Retry
+        </button>
+      </section>
+    );
+  }
   if (!state.data) return null;
   return (
     <section className="recall" aria-label="Spaced review">

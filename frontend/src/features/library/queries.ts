@@ -15,7 +15,7 @@ export const keys = {
 export function refreshLibrary(client: QueryClient): Promise<void> {
   return client.invalidateQueries({
     predicate: (query) =>
-      ["collections", "tags", "notes", "note", "review", "trash"].includes(
+      ["collections", "tags", "notes", "note", "review", "trash", "recall"].includes(
         String(query.queryKey[0]),
       ),
   });
