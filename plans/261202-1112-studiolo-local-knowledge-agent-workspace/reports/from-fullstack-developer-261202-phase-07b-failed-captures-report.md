@@ -39,3 +39,18 @@ Status: DONE_WITH_CONCERNS (edits outside the ownership list, listed below).
 - `capture.list` is ui/cli only, not agent-exposed.
 - Port 4173 is shared with other lanes' e2e runs; I waited for it rather than edit the config.
 - Did not flip phase-07 frontmatter.
+
+## Review fixes
+
+| Item | Fix |
+|---|---|
+| M1 | "Nothing to review" only when neither read errored. `useToReviewCount()` keeps the last known number (query data survives a failed refetch) and returns `null` (badge shows "?") when a read failed before any number was known. The Library rail takes `?? 0` (its prop is a number, not mine). |
+| M2 | `CaptureGroup` + `useFocusAfterAction`: after Retry / Dismiss / Bring back, focus goes to the primary button of the row that took its place (or the previous one), else the group heading (`tabIndex=-1`). The failed group stays rendered ("No failed captures.") once the owner has acted, so the heading exists. Buttons use `aria-disabled` instead of `disabled` so focus is not lost mid-request. e2e asserts focus on the heading; vitest asserts next-row then heading. |
+| M3 | Confirmed: `ui/toast.tsx` renders `role="status" aria-live="polite"`; all retry results, including "That capture was not waiting to be retried.", go through it. No second status node (it would break `getByRole("status")` in other specs). |
+| M4 | New `source_snapshots.distilling` claim (in migration 0003). `resume()` claims it conditionally (`status='fetched' AND distilling=0 AND no draft`) and releases in `finally`; `mark_fetched` takes the claim for the in-process path; `mark_failed` clears it; worker start clears leftovers before the sweep. Test: second claimant refused, resume makes no model call while claimed, works after release, no-op once a draft exists. |
+| M5 | `list_failed` is one query (draft ids via correlated `json_group_array`, shared with `get_status`); the 200 cap is gone; output has `total`; the count uses `total`. Test counts statements. |
+| L1 | `tls_failed`: "The site's secure connection could not be set up." (SSLError anywhere in the cause chain). Test. |
+| Browser | New e2e: fetch failure (`/flaky` answers 503 once) -> Retry -> full fetch again -> draft, focus on heading. |
+| Merge | `git merge main` was clean. Main did not yet contain the 7C kernel/api changes beyond `api/static.py`. OpenAPI regenerated; migration stays `0003` / down `0002`. |
+
+Gates after merge: `pnpm check` exit 0, `pnpm design-check` 0 anti-patterns, `pnpm e2e` 18 passed on 8785/8787/8788.
