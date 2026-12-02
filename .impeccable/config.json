@@ -16,10 +16,145 @@
         "rule": "design-system-font",
         "value": "*",
         "files": [
+          "concept/directions/studiolo-02-vs-07.html"
+        ],
+        "createdAt": "2026-12-02T09:18:42.686Z",
+        "reason": "Claude: standalone comparison document for the owner, not app UI governed by DESIGN.md"
+      },
+      {
+        "rule": "design-system-radius",
+        "value": "*",
+        "files": [
+          "concept/directions/studiolo-02-vs-07.html"
+        ],
+        "createdAt": "2026-12-02T09:18:42.769Z",
+        "reason": "Claude: standalone comparison document for the owner, not app UI governed by DESIGN.md"
+      },
+      {
+        "rule": "design-system-font-size",
+        "value": "*",
+        "files": [
+          "concept/directions/studiolo-02-vs-07.html"
+        ],
+        "createdAt": "2026-12-02T09:18:42.870Z",
+        "reason": "Claude: standalone comparison document for the owner, not app UI governed by DESIGN.md"
+      },
+      {
+        "rule": "design-system-color",
+        "value": "*",
+        "files": [
+          "concept/directions/studiolo-02-vs-07.html"
+        ],
+        "createdAt": "2026-12-02T09:18:42.963Z",
+        "reason": "Claude: standalone comparison document for the owner, not app UI governed by DESIGN.md"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
           "concept/v1-metro-rejected.html"
         ],
-        "createdAt": "2026-12-02T08:06:10.009Z",
+        "createdAt": "2026-12-02T09:40:00.000Z",
         "reason": "Claude: archived v1 concept the owner rejected, kept only as history"
+      },
+      {
+        "rule": "design-system-color",
+        "value": "*",
+        "files": [
+          "concept/v1-metro-rejected.html"
+        ],
+        "createdAt": "2026-12-02T09:40:00.000Z",
+        "reason": "Claude: archived v1 concept the owner rejected, kept only as history"
+      },
+      {
+        "rule": "design-system-radius",
+        "value": "*",
+        "files": [
+          "concept/v1-metro-rejected.html"
+        ],
+        "createdAt": "2026-12-02T09:40:00.000Z",
+        "reason": "Claude: archived v1 concept the owner rejected, kept only as history"
+      },
+      {
+        "rule": "design-system-font-size",
+        "value": "*",
+        "files": [
+          "concept/v1-metro-rejected.html"
+        ],
+        "createdAt": "2026-12-02T09:40:00.000Z",
+        "reason": "Claude: archived v1 concept the owner rejected, kept only as history"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          "concept/v2-living-preprint-superseded.html"
+        ],
+        "createdAt": "2026-12-02T09:40:00.000Z",
+        "reason": "Claude: archived Living Preprint concept, superseded by Vở Ô Li on 2026-12-02; kept only as history"
+      },
+      {
+        "rule": "design-system-color",
+        "value": "*",
+        "files": [
+          "concept/v2-living-preprint-superseded.html"
+        ],
+        "createdAt": "2026-12-02T09:40:00.000Z",
+        "reason": "Claude: archived Living Preprint concept, superseded by Vở Ô Li on 2026-12-02; kept only as history"
+      },
+      {
+        "rule": "design-system-radius",
+        "value": "*",
+        "files": [
+          "concept/v2-living-preprint-superseded.html"
+        ],
+        "createdAt": "2026-12-02T09:40:00.000Z",
+        "reason": "Claude: archived Living Preprint concept, superseded by Vở Ô Li on 2026-12-02; kept only as history"
+      },
+      {
+        "rule": "design-system-font-size",
+        "value": "*",
+        "files": [
+          "concept/v2-living-preprint-superseded.html"
+        ],
+        "createdAt": "2026-12-02T09:40:00.000Z",
+        "reason": "Claude: archived Living Preprint concept, superseded by Vở Ô Li on 2026-12-02; kept only as history"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "*",
+        "files": [
+          "concept/v3-espresso-atelier-not-chosen.html"
+        ],
+        "createdAt": "2026-12-02T09:40:00.000Z",
+        "reason": "Claude: archived 07 Espresso Atelier concept the owner did not choose; kept only as history"
+      },
+      {
+        "rule": "design-system-color",
+        "value": "*",
+        "files": [
+          "concept/v3-espresso-atelier-not-chosen.html"
+        ],
+        "createdAt": "2026-12-02T09:40:00.000Z",
+        "reason": "Claude: archived 07 Espresso Atelier concept the owner did not choose; kept only as history"
+      },
+      {
+        "rule": "design-system-radius",
+        "value": "*",
+        "files": [
+          "concept/v3-espresso-atelier-not-chosen.html"
+        ],
+        "createdAt": "2026-12-02T09:40:00.000Z",
+        "reason": "Claude: archived 07 Espresso Atelier concept the owner did not choose; kept only as history"
+      },
+      {
+        "rule": "design-system-font-size",
+        "value": "*",
+        "files": [
+          "concept/v3-espresso-atelier-not-chosen.html"
+        ],
+        "createdAt": "2026-12-02T09:40:00.000Z",
+        "reason": "Claude: archived 07 Espresso Atelier concept the owner did not choose; kept only as history"
       }
     ]
   }

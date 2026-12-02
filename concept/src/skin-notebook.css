@@ -1,0 +1,46 @@
+/* Direction 02 · Vở Ô Li Notebook.
+   Layout: the Vietnamese school notebook. Sky-blue cover is the sidebar; pages are ô-li grid paper with a red margin rule.
+   Mực tím (purple ink) is your hand: primary actions. The teacher's red pen marks only what needs you.
+   Light only: no dark theme, even when the OS asks for one. */
+:root{
+  --bg:#fdfdff; --surface:#ffffff; --surface-2:#f3f1fb; --ink:#1c1b2b; --muted:#585670; --line:#e3e0f1; --line-strong:#c9c4e3;
+  --accent:#5b3fc4; --on-accent:#ffffff; --accent-soft:#efeafd; --accent-ink:#4a2fb0; --link:#4a2fb0;
+  --danger:#c8102e; --on-danger:#ffffff; --danger-soft:#fdeaed; --warn:#8a5a00; --warn-soft:#fff5df; --ok:#1f7a45; --ok-soft:#e4f5ea;
+  --side-bg:#1f6fb8; --side-ink:#ffffff; --side-muted:#e4f0fb; --side-hover:rgba(255,255,255,.12); --side-active:#ffffff; --side-active-ink:#16579a; --side-line:rgba(255,255,255,.25);
+  --grid-line:rgba(109,91,208,.07); --grid-strong:rgba(109,91,208,.13); --margin:#e05168; --tt-head:#e8f2fb; --tt-ink:#16579a;
+  --sel:#ddd3ff; --focus:#5b3fc4; --id-ink:#585670;
+  --r:8px; --r-sm:6px; --lift:0 1px 0 rgba(28,27,43,.05); --panel-shadow:0 12px 40px -12px rgba(28,27,43,.28);
+  --f-ui:"Be Vietnam Pro", "Segoe UI", system-ui, sans-serif; --f-display:"Patrick Hand", "Be Vietnam Pro", cursive; --f-mono:"JetBrains Mono", ui-monospace, Consolas, monospace;
+  --brand-font:700 19px var(--f-ui); --title-font:400 40px/1.05 var(--f-display); --note-title-font:400 34px/1.15 var(--f-display); --panel-title-font:400 28px/1.2 var(--f-display); --h3-font:700 15px var(--f-ui);
+  --col-bg:#ffffff; --rail-active:var(--accent-soft); --rail-active-ink:var(--accent-ink);
+  color-scheme:light; /* Light only, by owner decision 2026-12-02: the app always reads as white ô-li paper. */
+}
+
+/* the page: ô-li grid with a red margin rule */
+.view{position:relative;background:
+  linear-gradient(to right, var(--grid-strong) 1px, transparent 1px) 0 0 / 24px 24px,
+  linear-gradient(to bottom, var(--grid-strong) 1px, transparent 1px) 0 0 / 24px 24px,
+  linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px) 0 0 / 6px 6px, var(--bg);
+}
+.view::before{content:"";position:absolute;top:0;bottom:0;left:0;width:3px;background:var(--margin);pointer-events:none}
+/* the cover: notebook name label */
+.brand{background:#ffffff;border-radius:10px;padding:10px 12px;margin:0 4px 14px;color:#1c1b2b;box-shadow:inset 0 0 0 2px #1f6fb8, inset 0 0 0 4px #ffffff, inset 0 0 0 5px #9cc5ea}
+.brand-mark{background:#1f6fb8;color:#ffffff;font-family:var(--f-display);font-size:20px}
+.brand-name{font:400 24px/1 var(--f-display);color:#16579a}
+.side-foot{font-family:var(--f-display);font-size:16px}
+/* teacher's red pen: only for what needs you */
+.review-btn .count,.rail-i .accent-n{background:var(--danger);color:var(--on-danger)}
+.prop-strip{background:var(--danger-soft);border-color:color-mix(in oklab,var(--danger) 40%,var(--line))}
+.prop-strip b,.card-flag{color:var(--danger)}
+.card-flag{background:var(--danger-soft)}
+.card.waiting{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
+.prop{border-color:var(--danger);background:var(--danger-soft)}
+/* timetable board: header row like the thời khoá biểu */
+.col-h{background:var(--tt-head);color:var(--tt-ink);border-bottom:2px solid var(--tt-ink);padding:8px 10px;border-radius:0;font-family:var(--f-display);font-size:20px;font-weight:400}
+.col-h .n{color:var(--tt-ink)}
+.col-body{padding:4px 0}
+.view-title,.note-title,.panel-h h2,.form-h{color:var(--accent-ink)}
+.note-row[aria-current="true"],.card[aria-current="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.tabs button[aria-selected="true"]{border-color:var(--accent)}
+.topbar{background:var(--surface)}
+.reader{background:var(--surface);box-shadow:inset 1px 0 0 var(--line)}

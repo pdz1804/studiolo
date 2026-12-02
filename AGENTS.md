@@ -88,7 +88,7 @@ concept/    design concepts (not shipped)
 
 ## Design
 
-UI work follows `PRODUCT.md`, `DESIGN.md` (written once the visual direction is chosen) and the impeccable skill in `.claude/skills/impeccable`. The impeccable design hook runs after UI edits; act on its findings. Run `npx impeccable detect <path>` before calling UI work done.
+UI work follows `PRODUCT.md`, `DESIGN.md` (direction: Vở Ô Li Notebook, light only; reference build `concept/studiolo-app.html`) and the impeccable skill in `.claude/skills/impeccable`. The impeccable design hook runs after UI edits; act on its findings. Run `npx impeccable detect <path>` before calling UI work done.
 
 ## Plans and status
 
@@ -97,4 +97,4 @@ UI work follows `PRODUCT.md`, `DESIGN.md` (written once the visual direction is 
   - `phase-NN-*.md`, each with frontmatter `status: pending | in-progress | completed`.
 - Update a phase's `status` in the same commit that finishes it.
 - `/plans-kanban` renders these files as a board, so stale frontmatter means a wrong board.
-- One `/cook` runs one phase. Report after each phase, then stop.
+- One `/cook` runs one phase. Report after each phase. The owner may authorize a self-paced loop over several phases; a "stop" always halts it.

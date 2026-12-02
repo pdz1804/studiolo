@@ -1,0 +1,43 @@
+<title>{{TITLE}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="{{FONTS}}">
+<style>
+{{BASE_CSS}}
+{{SKIN_CSS}}
+</style>
+<div class="app">
+  <aside class="side" aria-label="Studiolo">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">S</span><span class="brand-name">Studiolo</span></div>
+    <nav class="nav" aria-label="Sections">
+      <a href="#library" data-nav="library" data-act="go" data-v="library"><span class="nav-l">Library</span><span class="n"></span></a>
+      <a href="#board" data-nav="board" data-act="go" data-v="board"><span class="nav-l">Board</span><span class="n"></span></a>
+      <a href="#chat" data-nav="chat" data-act="go" data-v="chat"><span class="nav-l">Chat</span><span class="n"></span></a>
+      <a href="#agents" data-nav="agents" data-act="go" data-v="agents"><span class="nav-l">Agents &amp; skills</span><span class="n"></span></a>
+    </nav>
+    <nav class="nav nav-foot" aria-label="More">
+      <a href="#trash" data-nav="trash" data-act="go" data-v="trash"><span class="nav-l">Trash</span><span class="n"></span></a>
+      <a href="#settings" data-nav="settings" data-act="go" data-v="settings"><span class="nav-l">Settings</span></a>
+    </nav>
+    <p class="side-foot">Local · 127.0.0.1<br>Sample data</p>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <button type="button" class="search-btn" data-act="open-palette" aria-label="Search everything and run actions (Ctrl K)"><span>Search notes, tasks, agents…</span><span class="kbd">Ctrl K</span></button>
+      <form class="capture" id="capForm"><label class="sr" for="cap">Link to capture</label><input class="input" id="cap" type="url" placeholder="Paste a link to capture" autocomplete="off"><button class="btn" type="submit">Capture</button></form>
+      <button type="button" class="btn review-btn" data-act="go-review">To review <span class="count review-count">0</span></button>
+    </header>
+    <main id="view" class="view"></main>
+    <footer class="credit"><span>Studiolo · {{DIRECTION}} · all notes, tasks and runs are sample data</span><span>Phu Nguyen — HCMC, VN</span></footer>
+  </div>
+  <aside id="panel" class="panel" hidden aria-label="Details"></aside>
+</div>
+<dialog id="palette" class="palette" aria-label="Search and actions">
+  <label class="sr" for="pq">Search everything</label>
+  <input id="pq" class="input pal-in" type="search" placeholder="Search notes, tasks, agents, skills, chats, or type an action" autocomplete="off">
+  <ul id="pl" class="pal-list" role="listbox"></ul>
+  <p class="muted sm pal-foot">Enter opens the first result · Esc closes</p>
+</dialog>
+<div id="toast" class="toast" role="status" hidden></div>
+<script>
+{{SCRIPT}}
+</script>

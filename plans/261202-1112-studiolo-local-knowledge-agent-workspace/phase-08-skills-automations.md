@@ -1,12 +1,17 @@
 ---
 title: "Skills + Automations"
 status: pending
-priority: P2
+priority: P1
 ---
 
 # Phase 08 — Skills + Automations
 
-Build: SKILL.md loader (hot reload), skills tab, automations (cron/event/file triggers → agent run), bundled weekly-digest + spaced-review skills.
-Skill manifests grant allowed actions. Automations run only while the app is open; missed runs execute once on start.
+## Requirements
+- SKILL.md loader for System and Yours skills, with hot reload; a validated manifest grants each skill its allowed actions.
+- Skills tab with view / edit / duplicate / delete.
+- Automations: cron, app-event and file triggers start agent runs. They run only while the app is open; each missed run executes once on start; failures retry 3 times with backoff.
+- Bundled skills: weekly digest and spaced review.
 
-Validation: digest runs on a fake clock in tests; new skill folder visible without restart.
+## Validation
+- The digest runs on a fake clock in tests.
+- A new skill folder appears without a restart.

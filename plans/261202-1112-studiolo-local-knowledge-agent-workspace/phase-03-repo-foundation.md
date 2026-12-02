@@ -6,9 +6,30 @@ priority: P1
 
 # Phase 03 — Repo foundation
 
-Files: package.json, pnpm-workspace.yaml, turbo.json, biome.json, tsconfig.base.json, .husky/*, commitlint, .github/workflows/{ci,codeql}.yml, LICENSE (MIT), NOTICE, docs/{code-standards,system-architecture}.md, docs/adr/0001-0009.
+Context: AGENTS.md (layout, rules, standards), ADR 0002/0003, prd.md §6.3 and §8, DESIGN.md.
 
-Steps: scaffold apps/{server,web,cli} + packages/{kernel,storage,agent-runtime,contracts,ui,modules/*} empty with build+test; dependency-cruiser rule apps→modules→kernel→contracts, modules never import modules; hooks pre-commit/commit-msg/pre-push; CI all dimensions incl. `impeccable detect --sarif`.
+## Requirements
+- Two workspaces that build and test on Windows with no Docker: `backend/` (uv, Python 3.12) and `frontend/` (pnpm, Vite, React 19, TS strict).
+- Empty but wired packages only. No features (risk: over-scaffolding).
+- The dependency direction is enforced by a tool, not by review.
+- Hooks and CI cover every dimension in AGENTS.md.
 
-Validation: CI green on a PR; branch protection with required checks verified via gh api.
-Risk: over-scaffolding — empty packages only, no features.
+## Files
+- Root: `package.json` (task scripts), `lefthook.yml`, `commitlint.config.mjs`, `LICENSE` (MIT), `README.md`, `.editorconfig`.
+- `backend/`: `pyproject.toml` (ruff, pyright strict, pytest, coverage, import-linter), `src/studiolo/{kernel,storage,agents,api,mcp,cli,contracts,modules/{library,capture,board,chat,skills,automations}}`, app factory with `GET /api/health`, `tests/`.
+- `frontend/`: Vite + React 19 + TanStack Router/Query, biome, vitest, Playwright config, `src/{app,features,ui,api}`, `src/ui/tokens.css` from DESIGN.md, generated API client (`@hey-api/openapi-ts`).
+- `scripts/`: `export-openapi` and an OpenAPI drift check.
+- `.github/workflows/`: `ci.yml` (backend lint/types/tests+coverage, frontend lint/types/tests/build, OpenAPI drift, e2e, `impeccable detect`), `codeql.yml`, `dependency-review.yml`, `secret-scan.yml` (gitleaks).
+- `docs/code-standards.md`, `docs/system-architecture.md`.
+
+## Steps
+1. Scaffold backend with uv; import-linter contracts: layers `api|mcp|cli → modules → kernel|storage|agents → contracts`, and modules independent of each other.
+2. Scaffold frontend; tokens from DESIGN.md; a shell that calls `/api/health` through the generated client.
+3. Hooks with lefthook: pre-commit (ruff format/check + biome on staged), commit-msg (commitlint), pre-push (pyright, pytest, tsc, vitest).
+4. CI workflows that mirror the hooks plus build, e2e, OpenAPI drift, CodeQL, gitleaks and dependency review.
+5. Docs: code standards and system architecture (with a diagram rendered and checked in light).
+
+## Validation
+- Every hook and CI command passes locally: `pnpm check` (runs all of them).
+- import-linter fails on a deliberate module→module import (checked once, then reverted).
+- **Owner OK needed:** create the GitHub repo, push, and turn on branch protection with required checks (verified with `gh api`). Not done without the owner.

@@ -1,94 +1,140 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-02T15:10:00Z",
+  "generatedAt": "2026-12-02T17:00:00Z",
   "title": "Design System: Studiolo",
   "extensions": {
     "colorMeta": {
-      "paper": {"role": "neutral", "displayName": "Preprint Paper", "canonical": "#fbfbf8", "dark": "#131311", "tonalRamp": ["#121210", "#2b2b27", "#5b5b55", "#8c8b83", "#d6d5cc", "#f3f0e7", "#fbfbf8", "#ffffff"]},
-      "ink": {"role": "neutral", "displayName": "Ink", "canonical": "#121210", "dark": "#ecebe5", "tonalRamp": ["#121210", "#2b2b27", "#44443f", "#5b5b55", "#8c8b83", "#b4b3aa", "#d6d5cc", "#f3f0e7"]},
-      "rubric": {"role": "primary", "displayName": "Rubric Red", "canonical": "#a31515", "dark": "#ef8a7a", "tonalRamp": ["#3a0808", "#5e0d0d", "#821212", "#a31515", "#c24a3c", "#ef8a7a", "#f0d2cf", "#fbefec"]},
-      "cite": {"role": "secondary", "displayName": "Citation Blue", "canonical": "#2a5db0", "dark": "#93b4f2", "tonalRamp": ["#0e2347", "#163a73", "#1f4a8f", "#2a5db0", "#5b86cb", "#93b4f2", "#c4d6f7", "#e6eefb"]},
-      "ok": {"role": "tertiary", "displayName": "Confirm Green", "canonical": "#2a6a38", "dark": "#7cc48c", "tonalRamp": ["#0f2a16", "#1a4624", "#2a6a38", "#4a8a58", "#7cc48c", "#a8d8b3", "#d0ebd6", "#eef7f0"]}
+      "ink-purple": {"role": "primary", "displayName": "Ink Purple (mực tím)", "canonical": "#5b3fc4", "tonalRamp": ["#1d1442", "#2d1f6b", "#3d2a94", "#4a2fb0", "#5b3fc4", "#8a73dc", "#ddd3ff", "#efeafd"]},
+      "cover-blue": {"role": "secondary", "displayName": "Cover Blue", "canonical": "#1f6fb8", "tonalRamp": ["#0b2a47", "#103f6e", "#16579a", "#1f6fb8", "#4a90cc", "#9cc5ea", "#e8f2fb", "#f4f9fd"]},
+      "red-pen": {"role": "tertiary", "displayName": "Teacher's Red Pen", "canonical": "#c8102e", "tonalRamp": ["#3d0510", "#6b0a1c", "#9a0d25", "#c8102e", "#e05168", "#f19aa8", "#fdeaed", "#fff5f6"]},
+      "paper": {"role": "neutral", "displayName": "Grid Paper", "canonical": "#fdfdff", "tonalRamp": ["#1c1b2b", "#3a3850", "#585670", "#8c89a8", "#c9c4e3", "#e3e0f1", "#f3f1fb", "#fdfdff"]},
+      "ink": {"role": "neutral", "displayName": "Ink", "canonical": "#1c1b2b", "tonalRamp": ["#1c1b2b", "#2b2a40", "#3a3850", "#585670", "#8c89a8", "#c9c4e3", "#e3e0f1", "#f3f1fb"]}
     },
     "typographyMeta": {
-      "display": {"displayName": "Section title", "purpose": "One per view, section sign plus name."},
+      "display": {"displayName": "View title", "purpose": "Handwritten, once per view, deep purple."},
       "headline": {"displayName": "Note title", "purpose": "Reader heading."},
-      "title": {"displayName": "Card title", "purpose": "Cards and list titles."},
-      "body": {"displayName": "UI body", "purpose": "Tables and controls."},
-      "reading": {"displayName": "Reading", "purpose": "Notes and answers at 66-68ch."},
-      "label": {"displayName": "Mono label", "purpose": "IDs, tags, timings, keys, actions."}
+      "title": {"displayName": "Panel title", "purpose": "Detail panel and form titles."},
+      "column-head": {"displayName": "Timetable head", "purpose": "Board column headers."},
+      "heading": {"displayName": "Sub-heading", "purpose": "Headings inside notes and panels."},
+      "reading": {"displayName": "Reading", "purpose": "Note summary and chat answers."},
+      "body": {"displayName": "Body", "purpose": "UI text."},
+      "label": {"displayName": "Label", "purpose": "Buttons, field labels, tabs, flags."},
+      "mono": {"displayName": "Mono", "purpose": "IDs, tags, counts, kbd, timings."}
     },
     "shadows": [
-      {"name": "paper-lift", "value": "0 1px 0 var(--rule)", "purpose": "Bottom edge under cards and the picker. The only shadow in the system."}
+      {"name": "paper-lift", "value": "0 1px 0 rgba(28,27,43,.05)", "purpose": "1px bottom edge under cards and rows."},
+      {"name": "selected-ring", "value": "0 0 0 1px #5b3fc4", "purpose": "Selected card or note row, with a purple border."},
+      {"name": "waiting-ring", "value": "0 0 0 1px #c8102e", "purpose": "Waiting card, with a red-pen border."},
+      {"name": "panel-shadow", "value": "0 12px 40px -12px rgba(28,27,43,.28)", "purpose": "Floating layers only: detail panel, picker, palette."}
     ],
     "motion": [
       {"name": "switch-slide", "value": "transform .18s cubic-bezier(.2,.8,.2,1)", "purpose": "Switch knob."},
-      {"name": "press", "value": "translateY(1px)", "purpose": "Button active state."},
-      {"name": "caret-blink", "value": "1s steps(2) infinite", "purpose": "Streaming indicator, a drawn 2px rubric bar; removed under prefers-reduced-motion."}
+      {"name": "caret-blink", "value": "blink 1s steps(2) infinite", "purpose": "Streaming caret; removed under reduced motion."}
     ],
     "breakpoints": [
-      {"name": "notes-narrow", "value": "1520px"},
-      {"name": "notes-narrower", "value": "1240px"},
-      {"name": "stack", "value": "980px"}
+      {"name": "library-narrow", "value": "1180px"},
+      {"name": "stack", "value": "900px"}
     ]
   },
   "components": [
-    {"name": "Button", "kind": "button", "refersTo": "button", "description": "Default, ink, rubric and quiet variants; rubric only to approve a write.",
-     "html": "<div style=\"display:flex;gap:8px;flex-wrap:wrap\"><button class=\"ds-btn\">Deny</button><button class=\"ds-btn ds-ink\">Accept note</button><button class=\"ds-btn ds-rubric\">Approve move</button><button class=\"ds-btn ds-quiet\">Retry</button></div>",
-     "css": ".ds-btn{display:inline-flex;align-items:center;height:34px;padding:0 13px;border:1px solid #121210;border-radius:4px;background:#fbfbf8;color:#121210;font:600 14px 'Source Serif 4',Georgia,serif;cursor:pointer}.ds-btn:hover{background:#f3f0e7}.ds-btn:active{transform:translateY(1px)}.ds-btn:focus-visible{outline:2px solid #2a5db0;outline-offset:2px}.ds-ink{background:#121210;color:#fbfbf8}.ds-rubric{background:#a31515;border-color:#a31515;color:#fff}.ds-quiet{border-color:#d6d5cc;color:#5b5b55;font-weight:400}"},
-    {"name": "Task Card", "kind": "card", "refersTo": "card", "description": "Board card: mono rubric ID, title, tag row, citation.",
-     "html": "<article class=\"ds-card\" tabindex=\"0\"><div class=\"ds-id\">T-0117</div><p>Pin embedding model id in chunk schema</p><div class=\"ds-meta\"><span class=\"ds-tag ds-must\">must</span><span>Thu 4 Dec</span><span>cites <span class=\"ds-cite\">[1]</span></span></div></article>",
-     "css": ".ds-card{background:#fff;border:1px solid #d6d5cc;border-radius:4px;padding:14px;display:grid;gap:10px;box-shadow:0 1px 0 #d6d5cc;font-family:'Source Serif 4',Georgia,serif;color:#121210;max-width:260px}.ds-card:hover{border-color:#8c8b83}.ds-card:focus-visible{outline:2px solid #2a5db0;outline-offset:2px}.ds-id{color:#a31515;font:500 12.5px 'JetBrains Mono',monospace}.ds-card p{margin:0;font-size:17px;line-height:1.28;font-weight:600}.ds-meta{display:flex;gap:6px 10px;align-items:center;font-size:13.5px;color:#5b5b55;flex-wrap:wrap}.ds-cite{color:#2a5db0;font:600 12.5px 'JetBrains Mono',monospace}.ds-tag{border:1px solid #121210;border-radius:3px;padding:0 6px;font:500 12px/20px 'JetBrains Mono',monospace}.ds-must{background:#121210;color:#fbfbf8}"},
-    {"name": "Proposition", "kind": "custom", "refersTo": "proposition", "description": "The only boxed decision: small-caps Proposition n (pending), Approve and Deny.",
-     "html": "<div class=\"ds-prop\"><p><b>Proposition 1 (pending).</b> Board Keeper proposes moving T-0117 to Doing, since note <span class=\"ds-cite\">[1]</span> settles the open schema question.</p><div class=\"ds-row\"><button class=\"ds-pb ds-pr\">Approve move</button><button class=\"ds-pb\">Deny</button></div></div>",
-     "css": ".ds-prop{border:1.5px solid #121210;border-radius:2px;padding:14px 16px;background:#fff;font-family:'Source Serif 4',Georgia,serif;color:#121210;max-width:340px}.ds-prop p{margin:0 0 14px;font-style:italic;font-size:17px;line-height:1.45}.ds-prop b{font-style:normal;font-weight:700;font-variant:small-caps;letter-spacing:.02em}.ds-cite{color:#2a5db0;font:600 12.5px 'JetBrains Mono',monospace}.ds-row{display:flex;justify-content:space-between}.ds-pb{height:34px;padding:0 13px;border:1px solid #121210;border-radius:4px;background:#fbfbf8;font:600 14px 'Source Serif 4',serif;color:#121210;cursor:pointer}.ds-pr{background:#a31515;border-color:#a31515;color:#fff}.ds-pb:focus-visible{outline:2px solid #2a5db0;outline-offset:2px}"},
-    {"name": "Run Trace", "kind": "custom", "description": "Algorithm n. block with line numbers, status, mono action and timing.",
-     "html": "<div class=\"ds-alg\"><div class=\"ds-cap\"><b>Algorithm 1.</b> Librarian answers from the library</div><div class=\"ds-step\"><span class=\"ds-ln\">1</span><span style=\"color:#2a6a38\">ok</span><span><span class=\"ds-m\">library.search</span> <span class=\"ds-r\">read</span></span><span class=\"ds-r\">142 ms</span></div><div class=\"ds-step\"><span class=\"ds-ln\">2</span><span style=\"color:#a31515\">..</span><span><span class=\"ds-m\">board.move_task</span> <span class=\"ds-r\">write</span></span><span class=\"ds-r\" style=\"color:#a31515\">waiting</span></div></div>",
-     "css": ".ds-alg{border-top:1px solid #121210;border-bottom:1px solid #121210;padding:6px 0;font-family:'Source Serif 4',serif;color:#121210;max-width:340px}.ds-cap{font-size:14px;padding:4px 0 6px;border-bottom:1px solid #d6d5cc}.ds-step{display:grid;grid-template-columns:22px 20px 1fr auto;gap:8px;align-items:baseline;padding:8px 0;border-bottom:1px solid #d6d5cc;font-size:14px}.ds-step:last-child{border-bottom:0}.ds-ln{font:400 12px 'JetBrains Mono',monospace;color:#5b5b55;text-align:right}.ds-m{font:500 12.5px 'JetBrains Mono',monospace}.ds-r{font:400 12.5px 'JetBrains Mono',monospace;color:#5b5b55}"},
-    {"name": "Tag Vocabulary", "kind": "chip", "refersTo": "tag-must", "description": "must filled, should, could dotted, late rubric, blocked dashed, wait rubric fill, System and Yours.",
-     "html": "<div class=\"ds-tags\"><span class=\"ds-t ds-must\">must</span><span class=\"ds-t ds-should\">should</span><span class=\"ds-t ds-could\">could</span><span class=\"ds-t ds-late\">overdue Tue 2 Dec</span><span class=\"ds-t ds-blocked\">blocked</span><span class=\"ds-t ds-wait\">awaiting approval</span><span class=\"ds-t ds-sys\">System</span><span class=\"ds-t ds-yours\">Yours</span></div>",
-     "css": ".ds-tags{display:flex;gap:6px;flex-wrap:wrap}.ds-t{display:inline-flex;border:1px solid #121210;border-radius:3px;padding:0 6px;font:500 12px/20px 'JetBrains Mono',monospace;color:#121210}.ds-must{background:#121210;color:#fbfbf8}.ds-should{border-color:#d6d5cc;color:#5b5b55}.ds-could{border-color:#d6d5cc;border-style:dotted;color:#5b5b55}.ds-late{border-color:#a31515;color:#a31515}.ds-blocked{border-style:dashed;color:#5b5b55}.ds-wait{background:#a31515;border-color:#a31515;color:#fff}.ds-sys{border-color:#d6d5cc;color:#5b5b55}.ds-yours{border-color:#a31515;color:#a31515}"},
-    {"name": "Composer", "kind": "input", "refersTo": "composer", "description": "Input with @agent in rubric and /skill in citation blue.",
-     "html": "<div class=\"ds-comp\"><div class=\"ds-in\"><span class=\"ds-ag\">@Librarian</span> <span class=\"ds-sk\">/weekly-digest</span> what did I finish this week?</div><div class=\"ds-hint\"><span class=\"ds-k\">@</span> agent <span class=\"ds-k\">/</span> skill <em>Agents read freely. Writes wait for your approval.</em></div></div>",
-     "css": ".ds-comp{border:1px solid #121210;border-radius:5px;background:#fff;padding:10px 12px;display:grid;gap:9px;font-family:'Source Serif 4',serif;color:#121210;max-width:420px}.ds-in{font-size:16.5px}.ds-ag{font-weight:600;color:#a31515}.ds-sk{font-weight:600;color:#2a5db0}.ds-hint{display:flex;gap:7px;align-items:center;font-size:13px;color:#5b5b55;flex-wrap:wrap}.ds-k{font:500 12px 'JetBrains Mono',monospace;border:1px solid #d6d5cc;border-radius:3px;padding:0 5px}"},
-    {"name": "Table with caption", "kind": "custom", "description": "Table n. caption, ink rules top and bottom, mono cells.",
-     "html": "<table class=\"ds-tb\"><caption><b>Table 1.</b> Agents. Call any with <span class=\"ds-mm\">@name</span>.</caption><thead><tr><th>Agent</th><th>Kind</th><th>Profile</th></tr></thead><tbody><tr><td><b>@Paper Scout</b></td><td><span class=\"ds-y\">Yours</span></td><td class=\"ds-mm\">fast</td></tr><tr><td><b>@Librarian</b></td><td><span class=\"ds-s\">System</span></td><td class=\"ds-mm\">fast</td></tr></tbody></table>",
-     "css": ".ds-tb{border-collapse:collapse;width:100%;max-width:420px;font:15px 'Source Serif 4',serif;color:#121210}.ds-tb caption{text-align:left;font-size:14px;padding-bottom:8px}.ds-tb th{text-align:left;font:600 13px 'Source Serif 4',serif;color:#5b5b55;border-top:1.5px solid #121210;border-bottom:1px solid #121210;padding:8px 12px 8px 0}.ds-tb td{border-bottom:1px solid #d6d5cc;padding:10px 12px 10px 0}.ds-tb tr:last-child td{border-bottom:1.5px solid #121210}.ds-mm{font:500 12.5px 'JetBrains Mono',monospace}.ds-y,.ds-s{border:1px solid;border-radius:3px;padding:0 6px;font:500 12px/20px 'JetBrains Mono',monospace}.ds-y{border-color:#a31515;color:#a31515}.ds-s{border-color:#d6d5cc;color:#5b5b55}"}
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The user's own action in purple ink; one per view or panel.",
+      "html": "<button class=\"ds-btn-primary\">Approve</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;height:38px;padding:0 15px;border:1px solid #5b3fc4;border-radius:8px;background:#5b3fc4;color:#fff;font:600 14px 'Be Vietnam Pro',system-ui,sans-serif;cursor:pointer}.ds-btn-primary:hover{filter:brightness(1.06)}.ds-btn-primary:active{transform:translateY(1px)}.ds-btn-primary:focus-visible{outline:2px solid #5b3fc4;outline-offset:2px}"
+    },
+    {
+      "name": "Default Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Secondary action on leaf with a strong hairline.",
+      "html": "<button class=\"ds-btn\">Duplicate</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;height:38px;padding:0 15px;border:1px solid #c9c4e3;border-radius:8px;background:#fff;color:#1c1b2b;font:600 14px 'Be Vietnam Pro',system-ui,sans-serif;cursor:pointer}.ds-btn:hover{background:#f3f1fb}.ds-btn:focus-visible{outline:2px solid #5b3fc4;outline-offset:2px}"
+    },
+    {
+      "name": "Sidebar Nav",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "Cover-blue sidebar items; current is a white fill.",
+      "html": "<nav class=\"ds-nav\"><a href=\"#\">Library</a><a href=\"#\" aria-current=\"page\">Board</a><a href=\"#\">Chat</a></nav>",
+      "css": ".ds-nav{display:grid;gap:2px;width:208px;padding:12px;background:#1f6fb8;border-radius:8px}.ds-nav a{padding:9px 12px;border-radius:6px;color:#e4f0fb;text-decoration:none;font:500 15px 'Be Vietnam Pro',system-ui,sans-serif}.ds-nav a:hover{background:rgba(255,255,255,.12);color:#fff}.ds-nav a[aria-current=page]{background:#fff;color:#16579a;font-weight:600}.ds-nav a:focus-visible{outline:2px solid #fff;outline-offset:2px}"
+    },
+    {
+      "name": "Timetable Column Header",
+      "kind": "custom",
+      "refersTo": "column-header",
+      "description": "Board column head in the style of a thoi khoa bieu.",
+      "html": "<div class=\"ds-col-h\">Doing <span>3</span></div>",
+      "css": ".ds-col-h{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#e8f2fb;color:#16579a;border-bottom:2px solid #16579a;font:400 20px 'Patrick Hand','Be Vietnam Pro',cursive}.ds-col-h span{font:500 12.5px 'JetBrains Mono',monospace}"
+    },
+    {
+      "name": "Task Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Board card; selected gets a purple ring, waiting a red-pen ring.",
+      "html": "<div class=\"ds-card\"><span class=\"ds-id\">T-0117</span><b>Prepare the reading list</b><span class=\"ds-flag\">awaiting approval</span></div>",
+      "css": ".ds-card{display:grid;gap:8px;width:240px;padding:12px;background:#fff;border:1px solid #c8102e;box-shadow:0 0 0 1px #c8102e;border-radius:8px;font:15px 'Be Vietnam Pro',system-ui,sans-serif;color:#1c1b2b}.ds-card:hover{border-color:#c9c4e3}.ds-id{font:500 12.5px 'JetBrains Mono',monospace;color:#585670}.ds-card b{font-weight:650}.ds-flag{font:600 12.5px 'Be Vietnam Pro',sans-serif;color:#c8102e;background:#fdeaed;border-radius:6px;padding:3px 8px;justify-self:start}"
+    },
+    {
+      "name": "Proposition",
+      "kind": "custom",
+      "refersTo": "proposition",
+      "description": "Approval box for an agent write: red-washed, Approve in purple.",
+      "html": "<div class=\"ds-prop\"><p>The agent wants to move T-0117 to Doing.</p><div><button class=\"ds-p-yes\">Approve</button><button class=\"ds-p-no\">Deny</button></div></div>",
+      "css": ".ds-prop{display:grid;gap:10px;width:320px;padding:14px;border:1px solid #c8102e;border-radius:8px;background:#fdeaed;font:15px 'Be Vietnam Pro',system-ui,sans-serif;color:#1c1b2b}.ds-prop p{margin:0}.ds-prop div{display:flex;gap:8px}.ds-prop button{height:38px;padding:0 15px;border-radius:8px;font:600 14px 'Be Vietnam Pro',sans-serif;cursor:pointer}.ds-p-yes{background:#5b3fc4;color:#fff;border:1px solid #5b3fc4}.ds-p-no{background:#fff;color:#1c1b2b;border:1px solid #c9c4e3}.ds-prop button:focus-visible{outline:2px solid #5b3fc4;outline-offset:2px}"
+    },
+    {
+      "name": "Search Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "38px field with a strong hairline and purple focus ring.",
+      "html": "<input class=\"ds-input\" placeholder=\"Paste a link to capture\">",
+      "css": ".ds-input{height:38px;width:260px;padding:0 11px;border:1px solid #c9c4e3;border-radius:8px;background:#fff;color:#1c1b2b;font:15px 'Be Vietnam Pro',system-ui,sans-serif}.ds-input::placeholder{color:#585670}.ds-input:focus-visible{outline:2px solid #5b3fc4;outline-offset:2px}"
+    },
+    {
+      "name": "Tag",
+      "kind": "chip",
+      "refersTo": "tag",
+      "description": "Mono tag; must is ink-filled, yours is purple wash.",
+      "html": "<span class=\"ds-tag\">should</span> <span class=\"ds-tag ds-must\">must</span>",
+      "css": ".ds-tag{display:inline-flex;align-items:center;padding:1px 8px;border-radius:6px;background:#f3f1fb;color:#1c1b2b;font:500 12px/20px 'JetBrains Mono',monospace}.ds-must{background:#1c1b2b;color:#fdfdff}"
+    }
   ],
   "narrative": {
-    "northStar": "The Living Preprint",
-    "overview": "Studiolo reads like the papers its owner studies. Each view is a numbered section (§1 Library, §2 Board, §3 Chat, §4 Agents) with an italic Abstract line, and every answer, card and note points back to its sources through numbered citations and a References block. The ground is preprint paper with ink hairlines doing the work that fills, pills and shadows do in a SaaS app.\n\nDensity is that of a working desk: serif text at 15-17px, small mono for identifiers, timings and actions, columns separated by rules. Boxes are rare and meaningful: cards, the composer, and above all the Proposition block, the only boxed decision.",
+    "northStar": "Vở Ô Li (the school exercise book)",
+    "overview": "Studiolo is a Vietnamese school notebook you work in. The sky-blue cover is the sidebar; the pages are white ô-li grid paper with a red margin rule. Titles are handwritten (Patrick Hand), everything else is Be Vietnam Pro. Mực tím purple ink is your hand; the teacher's red pen marks only what needs you. Board columns borrow the timetable header. The system is light only by owner decision.",
     "keyCharacteristics": [
-      "Numbered sections and sub-sections as the only navigation grammar.",
-      "Serif for words, mono for machine things.",
-      "Rubric red for links, IDs, the one consequential action, and waiting.",
-      "Citation blue for [n] references and /skill tokens only.",
-      "Hairline ink rules under section heads; 1px paper lift is the only depth.",
-      "Light and dark are equals and share every rule."
+      "Sky-blue cover sidebar (232px) beside white grid paper.",
+      "Handwriting for titles and column heads, sans for UI, mono for IDs.",
+      "Purple ink is your action. Red pen is what needs you. Never swapped.",
+      "Flat paper: 1px hairlines and a 1px lift; one soft shadow for floating layers only.",
+      "Light only, tokens everywhere, Vietnamese diacritics always intact."
     ],
     "rules": [
-      {"name": "The Two-Hue Rule", "body": "Rubric means this is yours to act on or open; blue means this points at a source or names a skill. Never swap them and never add a third accent.", "section": "colors"},
-      {"name": "The Rare Red Rule", "body": "Filled rubric appears at most once per decision: the Approve button, the wait tag. Everything else red is text or a 1px line.", "section": "colors"},
-      {"name": "The Hand Split Rule", "body": "Anything a person wrote or reads is serif; anything a system produced or a person types as a command is mono.", "section": "typography"},
-      {"name": "The Small-Caps Verdict Rule", "body": "Small caps appear only on the word group Proposition n (state). They mark a decision, so nothing else uses them.", "section": "typography"},
-      {"name": "The Paper Lift Rule", "body": "No shadow is larger than 1px offset with zero blur. Floating layers earn separation by a full ink border (picker: 1.5px ink plus the 1px lift) or an inverted ink fill, never a soft shadow.", "section": "elevation"}
+      {"name": "The Red Pen Rule", "body": "Red appears only where the user must act or has been warned: review count, proposition, overdue, waiting card, delete, error. A decorative red is a defect.", "section": "colors"},
+      {"name": "The Own Hand Rule", "body": "Purple ink is what you do or have chosen. Never use it for system status, and never use red for a plain action.", "section": "colors"},
+      {"name": "The Grid Rule", "body": "The ô-li grid and margin rule live only on the .view page. Cards, panels and the sidebar are flat.", "section": "colors"},
+      {"name": "The Hand Split Rule", "body": "Handwriting only for titles and column heads; never for body, buttons or tags.", "section": "typography"},
+      {"name": "The Diacritics Rule", "body": "Every face in the stack must render full Vietnamese; check a string like \"Quản lý ghi chú\" on any new surface.", "section": "typography"},
+      {"name": "The Flat Paper Rule", "body": "Resting surfaces never carry more than the 1px lift. Only layers that float over the page get the soft shadow.", "section": "elevation"}
     ],
     "dos": [
-      "Do open every view with a \"§n Title\" display head and an italic \"Abstract.\" line.",
-      "Do give every agent claim, card and answer a numbered citation that resolves in a References block.",
-      "Do put every agent write behind a Proposition box with Approve and Deny, and make Approve the only filled-rubric button there.",
-      "Do list Yours before System in every picker and table.",
-      "Do render run traces as numbered Algorithm blocks with mono action, kind and timing.",
-      "Do keep all colors on tokens and test light and dark together; focus is always the 2px citation-blue ring.",
-      "Do keep a keyboard path for every drag (Alt + arrows) and write Vietnamese in serif with diacritics intact."
+      "Do use ink purple for the user's own actions and selections, one primary button per view or panel.",
+      "Do keep the teacher's red pen scarce: review count, propositions, overdue, waiting cards, destructive confirms, errors.",
+      "Do keep the app light only; tokens are the single source and `color-scheme` stays `light`.",
+      "Do set titles in Patrick Hand, everything else in Be Vietnam Pro, IDs in JetBrains Mono.",
+      "Do test Vietnamese strings with full diacritics on every new surface.",
+      "Do keep a keyboard path for every drag and a 2px purple focus ring everywhere."
     ],
     "donts": [
-      "Don't add shadows beyond the 1px paper lift, gradients, or emoji.",
-      "Don't add eyebrow kickers or small uppercase labels above headings; the section number is the only lead-in.",
-      "Don't introduce pills, avatars, sidebars or grey-on-grey SaaS chrome; the count badge and switch are square-cornered (2-3px).",
-      "Don't box anything other than cards, the composer, the review inbox and the Proposition.",
-      "Don't use small caps outside \"Proposition n\".",
-      "Don't use blue for anything but citations, /skill tokens and focus."
+      "Don't add a dark theme or dark tokens; the owner ruled it out.",
+      "Don't use red for plain actions or decoration, and don't use purple for system status.",
+      "Don't nest cards inside cards; propositions, cards and rows sit directly on the page or panel.",
+      "Don't add shadows beyond the 1px lift, except on floating layers (panel, picker, palette).",
+      "Don't put the grid or margin rule on cards, sidebar or panels.",
+      "Don't use handwriting for body text, buttons or tags."
     ]
   }
 }

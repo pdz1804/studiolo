@@ -1,276 +1,332 @@
 ---
 name: Studiolo
-description: A living preprint you can work in. Numbered sections, cited claims, boxed propositions for every agent write.
+description: A Vietnamese school notebook you can work in. Sky-blue cover sidebar, white o-li grid paper, purple ink for your hand, the teacher's red pen only for what needs you.
 colors:
-  paper: "#fbfbf8"
+  paper: "#fdfdff"
   leaf: "#ffffff"
-  tint: "#f3f0e7"
-  ink: "#121210"
-  mute: "#5b5b55"
-  rule: "#d6d5cc"
-  rubric: "#a31515"
-  rubric-soft: "#fbefec"
-  cite: "#2a5db0"
-  ok: "#2a6a38"
-  on-rubric: "#ffffff"
-  selection: "#f0d2cf"
-  paper-dark: "#131311"
-  leaf-dark: "#1b1b18"
-  tint-dark: "#22211d"
-  ink-dark: "#ecebe5"
-  mute-dark: "#a9a8a0"
-  rule-dark: "#34332e"
-  rubric-dark: "#ef8a7a"
-  rubric-soft-dark: "#2c1a17"
-  cite-dark: "#93b4f2"
-  ok-dark: "#7cc48c"
-  on-rubric-dark: "#160b09"
-  selection-dark: "#4a2a25"
+  leaf-tint: "#f3f1fb"
+  ink: "#1c1b2b"
+  muted-ink: "#585670"
+  rule: "#e3e0f1"
+  rule-strong: "#c9c4e3"
+  ink-purple: "#5b3fc4"
+  ink-purple-soft: "#efeafd"
+  ink-purple-deep: "#4a2fb0"
+  on-ink-purple: "#ffffff"
+  red-pen: "#c8102e"
+  red-pen-soft: "#fdeaed"
+  on-red-pen: "#ffffff"
+  highlighter: "#8a5a00"
+  highlighter-soft: "#fff5df"
+  tick-green: "#1f7a45"
+  tick-green-soft: "#e4f5ea"
+  cover-blue: "#1f6fb8"
+  cover-blue-deep: "#16579a"
+  cover-blue-soft: "#e8f2fb"
+  cover-label-rule: "#9cc5ea"
+  margin-rule: "#e05168"
+  selection: "#ddd3ff"
 typography:
   display:
-    fontFamily: "Source Serif 4, Georgia, Times New Roman, serif"
-    fontSize: "36px"
-    fontWeight: 700
-    lineHeight: 1
-    letterSpacing: "-0.02em"
+    fontFamily: "Patrick Hand, Be Vietnam Pro, cursive"
+    fontSize: "40px"
+    fontWeight: 400
+    lineHeight: 1.05
+    letterSpacing: "-0.01em"
   headline:
-    fontFamily: "Source Serif 4, Georgia, Times New Roman, serif"
-    fontSize: "27px"
-    fontWeight: 700
-    lineHeight: 1.2
+    fontFamily: "Patrick Hand, Be Vietnam Pro, cursive"
+    fontSize: "34px"
+    fontWeight: 400
+    lineHeight: 1.15
     letterSpacing: "-0.01em"
   title:
-    fontFamily: "Source Serif 4, Georgia, Times New Roman, serif"
-    fontSize: "17px"
-    fontWeight: 600
-    lineHeight: 1.28
+    fontFamily: "Patrick Hand, Be Vietnam Pro, cursive"
+    fontSize: "28px"
+    fontWeight: 400
+    lineHeight: 1.2
+  column-head:
+    fontFamily: "Patrick Hand, Be Vietnam Pro, cursive"
+    fontSize: "20px"
+    fontWeight: 400
+    lineHeight: 1.5
+  heading:
+    fontFamily: "Be Vietnam Pro, Segoe UI, system-ui, sans-serif"
+    fontSize: "15px"
+    fontWeight: 700
+    lineHeight: 1.5
+  reading:
+    fontFamily: "Be Vietnam Pro, Segoe UI, system-ui, sans-serif"
+    fontSize: "16.5px"
+    fontWeight: 400
+    lineHeight: 1.65
   body:
-    fontFamily: "Source Serif 4, Georgia, Times New Roman, serif"
+    fontFamily: "Be Vietnam Pro, Segoe UI, system-ui, sans-serif"
     fontSize: "15px"
     fontWeight: 400
-    lineHeight: 1.45
-  reading:
-    fontFamily: "Source Serif 4, Georgia, Times New Roman, serif"
-    fontSize: "16px"
-    fontWeight: 400
-    lineHeight: 1.6
+    lineHeight: 1.5
   label:
+    fontFamily: "Be Vietnam Pro, Segoe UI, system-ui, sans-serif"
+    fontSize: "13px"
+    fontWeight: 600
+    lineHeight: 1.5
+  button:
+    fontFamily: "Be Vietnam Pro, Segoe UI, system-ui, sans-serif"
+    fontSize: "14px"
+    fontWeight: 600
+    lineHeight: 1.5
+  mono:
     fontFamily: "JetBrains Mono, ui-monospace, Consolas, monospace"
     fontSize: "12.5px"
     fontWeight: 500
-    letterSpacing: "0em"
+    lineHeight: 1.5
 rounded:
-  xs: "2px"
-  sm: "3px"
-  md: "4px"
-  lg: "5px"
+  sm: "6px"
+  md: "8px"
+  cover: "10px"
 spacing:
   xs: "6px"
   sm: "10px"
   md: "16px"
   lg: "24px"
-  xl: "28px"
 components:
   button:
-    backgroundColor: "{colors.paper}"
+    backgroundColor: "{colors.leaf}"
     textColor: "{colors.ink}"
+    typography: "{typography.button}"
     rounded: "{rounded.md}"
-    padding: "0 13px"
-    height: "34px"
-  button-ink:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.paper}"
+    padding: "0 15px"
+    height: "38px"
+  button-primary:
+    backgroundColor: "{colors.ink-purple}"
+    textColor: "{colors.on-ink-purple}"
     rounded: "{rounded.md}"
-    height: "34px"
-  button-rubric:
-    backgroundColor: "{colors.rubric}"
-    textColor: "{colors.on-rubric}"
+    padding: "0 15px"
+    height: "38px"
+  button-danger:
+    backgroundColor: "{colors.red-pen}"
+    textColor: "{colors.on-red-pen}"
     rounded: "{rounded.md}"
-    height: "34px"
+    padding: "0 15px"
+    height: "38px"
+  nav-item:
+    backgroundColor: "{colors.cover-blue}"
+    textColor: "{colors.cover-blue-soft}"
+    rounded: "{rounded.sm}"
+    padding: "9px 12px"
+  nav-item-current:
+    backgroundColor: "{colors.leaf}"
+    textColor: "{colors.cover-blue-deep}"
+    rounded: "{rounded.sm}"
+    padding: "9px 12px"
+  brand-label:
+    backgroundColor: "{colors.leaf}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.cover}"
+    padding: "10px 12px"
+  column-header:
+    backgroundColor: "{colors.cover-blue-soft}"
+    textColor: "{colors.cover-blue-deep}"
+    typography: "{typography.column-head}"
+    padding: "8px 10px"
   card:
     backgroundColor: "{colors.leaf}"
     textColor: "{colors.ink}"
     rounded: "{rounded.md}"
-    padding: "14px"
-  card-selected:
-    backgroundColor: "{colors.rubric-soft}"
-    textColor: "{colors.ink}"
-  proposition:
+    padding: "12px"
+  note-row:
     backgroundColor: "{colors.leaf}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.xs}"
-    padding: "14px 16px"
+    rounded: "{rounded.md}"
+    padding: "12px 14px"
+  proposition:
+    backgroundColor: "{colors.red-pen-soft}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.md}"
+    padding: "14px"
+  tag:
+    backgroundColor: "{colors.leaf-tint}"
+    textColor: "{colors.ink}"
+    typography: "{typography.mono}"
+    rounded: "{rounded.sm}"
+    padding: "1px 8px"
   tag-must:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.paper}"
     rounded: "{rounded.sm}"
-    padding: "0 6px"
-  tag-wait:
-    backgroundColor: "{colors.rubric}"
-    textColor: "{colors.on-rubric}"
-    rounded: "{rounded.sm}"
-    padding: "0 6px"
+    padding: "1px 8px"
+  input:
+    backgroundColor: "{colors.leaf}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.md}"
+    padding: "0 11px"
+    height: "38px"
   composer:
     backgroundColor: "{colors.leaf}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.lg}"
+    rounded: "{rounded.md}"
     padding: "10px 12px"
+  toast:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.paper}"
+    rounded: "{rounded.md}"
+    padding: "8px 8px 8px 16px"
 ---
 
 # Design System: Studiolo
 
 ## Overview
 
-**Creative North Star: "The Living Preprint"**
+**Creative North Star: "Vở Ô Li" (the school exercise book)**
 
-Studiolo reads like the papers its owner studies. Each view is a numbered section (§1 Library, §2 Board, §3 Chat, §4 Agents), each carries an italic Abstract line, and every answer, card and note points back to its sources through numbered citations and a References block. The ground is preprint paper, warm off-white in light and near-black in dark, with ink hairlines doing the work that fills, pills and shadows do in a SaaS app.
+Studiolo is a Vietnamese school notebook you work in. The sky-blue cover is the sidebar, with a white name label ruled like the front of a vở. The pages are white ô-li grid paper (a 24px square grid with a faint 6px sub-grid) and a red margin rule down the left edge of every view. Titles are handwritten (Patrick Hand), as if copied onto the cover and the page head; everything you read or press is a clean sans (Be Vietnam Pro) that carries Vietnamese diacritics well.
 
-Density is that of a working desk: serif text at 15-17px, small mono for identifiers, timings and actions, and columns separated by rules instead of boxes. Boxes are rare and therefore meaningful: the cards on the Board, the composer, and above all the Proposition block, the only boxed decision in the system.
+Two pens carry all the meaning. Mực tím, the purple ink of a pupil's fountain pen, is your hand: the primary action, the selected item, the active tab, the caret. The teacher's red pen is reserved for what needs you: the review count, approval propositions, overdue, and waiting cards. Because red is scarce it stays loud. The board's column headers borrow the timetable (thời khoá biểu): a pale cover-blue strip with a heavy 2px bottom rule.
 
-The build confirms the direction contract with no divergence. The v1 metro build is a confirmed rejection ("simple, basic, AI slop"); the grey sidebar-and-pills category default is the anti-reference.
+The system is light only. The owner decided on 2026-12-02 that the app always reads as white paper; the stylesheet declares `color-scheme: light` and has no dark tokens.
 
 **Key Characteristics:**
-- Numbered sections and sub-sections as the only navigation grammar (§1-§4, 2.1-2.5).
-- Serif for words, mono for machine things; the split carries meaning.
-- Rubric red for links, IDs, the one primary-consequence action, and "waiting".
-- Citation blue for [n] references and `/skill` tokens only.
-- Hairline ink rules under section heads; 1px paper lift is the only depth.
-- Light and dark are equals; both are token-driven and share every rule.
+- Sky-blue cover sidebar (232px) beside white grid paper.
+- Handwriting for titles and column heads, sans for UI, mono for IDs.
+- Purple ink is your action. Red pen is what needs you. Never swapped.
+- Flat paper: 1px hairlines and a 1px lift; one soft shadow for floating layers only.
+- Light only, tokens everywhere, Vietnamese diacritics always intact.
 
 ## Colors
 
-A paper-and-ink palette with two functional hues, rubric red and citation blue, plus one confirmation green used only on log results.
+A paper-and-ink palette: blue cover, purple ink, red pen, with ok-green and highlighter-amber as small status notes.
 
 ### Primary
-- **Rubric Red** (#a31515 light, #ef8a7a dark): links, record IDs (T-0117, N-0042), the active tab underline, the selected card border, the count badge, the late and wait tags, `@agent` tokens, the switch when on, and the single consequential button (Approve move). Text on it is **On-Rubric** (#ffffff light, #160b09 dark).
-- **Rubric Wash** (#fbefec light, #2c1a17 dark): the selected card background only.
+- **Ink Purple (mực tím)** (#5b3fc4): primary buttons, selected card and note border, active tab underline, switch on, checkboxes, caret, focus ring, blockquote bar. White text on it.
+- **Ink Purple Deep** (#4a2fb0): view, note and panel titles, links, `@agent` tokens, the current rail row text.
+- **Ink Purple Wash** (#efeafd): active rail row, "Yours" tag, selected tag-filter chip.
 
 ### Secondary
-- **Citation Blue** (#2a5db0 light, #93b4f2 dark): citation marks [n], `/skill` tokens, and the focus ring.
+- **Cover Blue** (#1f6fb8): the sidebar only, plus the brand mark and the label's inner frame.
+- **Cover Blue Deep** (#16579a): current nav item text, brand name, timetable header text and rule.
+- **Cover Blue Wash** (#e8f2fb): board column headers.
+- **Cover Label Rule** (#9cc5ea): the outer ring of the cover label.
+
+### Tertiary
+- **Teacher's Red Pen** (#c8102e): review count, rail count badge, proposition strip and box border, waiting-card border, flags, overdue text, destructive button, error text. White text on it.
+- **Red Pen Wash** (#fdeaed): proposition fill, flags and the confirm-delete bar.
+- **Margin Rose** (#e05168): the 3px margin rule on every view, nothing else.
 
 ### Neutral
-- **Preprint Paper** (#fbfbf8 / #131311): page ground and the default button face.
-- **Leaf** (#ffffff / #1b1b18): raised surfaces: cards, the Proposition, composer, picker, review inbox.
-- **Tint** (#f3f0e7 / #22211d): hover, pressed segment, drop target, diff block, picker active row.
-- **Ink** (#121210 / #ecebe5): text, section rules, button borders, the filled must tag, the toast.
-- **Margin Grey** (#5b5b55 / #a9a8a0): secondary text, captions, mono timings.
-- **Hairline** (#d6d5cc / #34332e): row dividers, quiet borders, switch track.
-- **Confirm Green** (#2a6a38 / #7cc48c): check marks and "ok" log results only.
-- **Selection** (#f0d2cf / #4a2a25): text selection.
+- **Paper** (#fdfdff): page ground. **Leaf** (#ffffff): cards, rows, inputs, topbar, reader, composer, palette.
+- **Leaf Tint** (#f3f1fb): hover, system tags, your chat bubble, code blocks, picker active row.
+- **Ink** (#1c1b2b): text, must tag, toast. **Muted Ink** (#585670): secondary text and IDs.
+- **Rule** (#e3e0f1) and **Rule Strong** (#c9c4e3): hairlines and control borders.
+- **Highlighter** (#8a5a00 on #fff5df): draft tag and draft bar. **Tick Green** (#1f7a45 on #e4f5ea): ok tag.
+- **Selection** (#ddd3ff): text selection.
 
 ### Named Rules
-**The Two-Hue Rule.** Rubric means "this is yours to act on or open"; blue means "this points at a source or names a skill". Never swap them and never add a third accent.
+**The Red Pen Rule.** Red appears only where the user must act or has been warned: review count, proposition, overdue, waiting card, delete, error. A decorative red is a defect.
 
-**The Rare Red Rule.** Filled rubric appears at most once per decision: the Approve button, the wait tag. Everything else red is text or a 1px line.
+**The Own Hand Rule.** Purple ink is what you do or have chosen. Never use it for system status, and never use red for a plain action.
+
+**The Grid Rule.** The ô-li grid and margin rule live only on the `.view` page. Cards, panels and the sidebar are flat.
 
 ## Typography
 
-**Display / Body Font:** Source Serif 4 (with Georgia, Times New Roman, serif)
-**Label / Mono Font:** JetBrains Mono (with ui-monospace, Consolas, monospace)
+**Display Font:** Patrick Hand (with Be Vietnam Pro, cursive)
+**Body Font:** Be Vietnam Pro (with Segoe UI, system-ui, sans-serif)
+**Mono Font:** JetBrains Mono (with ui-monospace, Consolas, monospace)
 
-**Character:** The serif is a paper's body face, comfortable for reading notes in Vietnamese with full diacritics; the mono is the machine's handwriting, reserved for what a program wrote: IDs, actions, timings, keys, table-file paths. Tabular numerals are on globally.
+**Character:** Handwriting for the notebook voice, a friendly sans for work, mono for what a machine wrote. Tabular numerals are on globally.
 
 ### Hierarchy
-- **Display** (700, 36px, 1, -0.02em; 30px under 980px): the section title "§2 Board", once per view.
-- **Headline** (700, 27px, 1.2): the note title in the reader. Right-column heading is 20px/700.
-- **Title** (600, 17px, 1.28): card text, library list titles, the selected task title.
-- **Section head** (600, 16px) with a mono 12.5px rubric number: "2.3 Doing", over a 1px ink rule.
-- **Body** (400, 15px, 1.45): table cells, UI text. Reading text is 16px/1.6 at a measure of 66-68ch.
-- **Abstract** (italic 15.5px, mute) led by a bold upright 14px "Abstract." in ink.
-- **Label / mono** (500, 12-12.5px): IDs, tags, timings, kbd, actions. Table and form labels are 13-14px serif 600.
-- **Caption** (14px): "Table n." and "Algorithm n." with the word and number in bold.
+- **Display** (400, 40px, 1.05): the view title, once per view, in Ink Purple Deep.
+- **Headline** (400, 34px, 1.15): the note title in the reader.
+- **Title** (400, 28px, 1.2): detail-panel and form titles.
+- **Column head** (400, 20px): timetable column headers; brand name 24px, side footer 16px.
+- **Heading** (700, 15px): sub-headings inside notes and panels; the brand wordmark is 700 19px.
+- **Reading** (400, 16.5px, 1.65): note summary and chat answers at 62-72ch; list titles 15.5px/650.
+- **Body** (400, 15px, 1.5): UI text, table cells 14.5px.
+- **Button** (600, 14px): buttons, tabs, field text.
+- **Label** (600, 13px): field labels, card flags.
+- **Mono** (500, 12-12.5px): IDs, tags, counts, kbd, cites, timings.
 
 ### Named Rules
-**The Hand Split Rule.** Anything a person wrote or reads is serif; anything a system produced or a person types as a command is mono. A mono ID inside a serif sentence is correct; serif inside a log line is not.
+**The Hand Split Rule.** Handwriting only for titles and column heads; never for body, buttons or tags.
 
-**The Small-Caps Verdict Rule.** Small caps appear only on the word group "Proposition n (state)." They mark a decision, so nothing else uses them.
+**The Diacritics Rule.** Every face in the stack must render full Vietnamese; check a string like "Quản lý ghi chú" on any new surface.
 
 ## Layout
 
-A three-row shell: a top bar, a working area, a footer line. The working area is a section sheet plus a fixed right column (380px, narrowing to 350 at 1520px and 320 at 1240px) divided by an ink hairline. The Board is five equal columns (min 190px, 16px gap), each headed by a numbered sub-section; the Library is a 1 : 1.25 two-column split with a 28px gap; padding on sheets is 22px 24px.
+Two columns: a sticky 232px cover sidebar and a main column with a sticky topbar (search button 340px, capture field, "To review" with count), the page, and a credit footer. The Library is three panes (230px rail, list, reader at 72ch) and narrows the rail to 200px at 1180px. The Board is five columns (min 200px, 16px gap). Chat is a 260px thread list plus conversation. The detail panel is fixed at the right, 480px at most.
 
-The right column stacks its blocks with a 14px gap. On the Board it holds the Proposition, run trace and References; in the Library it is its own column for the selected note: its ID, a "Cited by." Algorithm-style list, then References, whose cite-label column is content-width (it fits `[S-0031]`) rather than fixed. The Board's keyboard hint ("Drag a card, or select it and press Alt + arrows") sits directly under the Board head.
+Below 900px the sidebar becomes a horizontal strip, the topbar wraps (search and capture take full rows), the library and chat stack to one column, and board columns become a horizontal scroll of 82vw cards with proximity snap.
 
-The top bar is 54px with a 1px ink bottom rule: brand mark, section tabs (mono § number plus label, rubric 2px underline when current), then search with `Ctrl K`, the Capture field, and Review with a count. The search button shows its text label from 1361px up; at 1360px and below it collapses to icon plus `Ctrl K`, and it always carries an aria-label.
-
-Below 980px the shell stacks: the right column drops under the sheet with a top ink rule, the Library collapses to one column, and review rows stack their actions left. On the Board the Proposition becomes a strip at the top of the board, columns become a horizontal scroll of 78vw cards (min 230px) with proximity scroll-snap and an italic cue "Swipe sideways for sections 2.2 to 2.5", and the capture field takes its own full-width row in the top bar (see Components).
-
-Spacing in use is 4-6px inside tags, 8-10px between controls, 12-16px between cards and columns, 20-28px between regions.
+Spacing in use: 6px between tags and rail items, 8-10px between controls and cards, 12-16px between regions, 22-28px page padding.
 
 ## Elevation & Depth
 
-Flat and ruled. Depth is carried by hairline rules, a paper-to-leaf tonal step, and a single 1px paper lift (`box-shadow: 0 1px 0 var(--rule)`) under cards and under the picker, which is a bottom edge, not a blur. No gradients. Pressed buttons shift 1px down.
+Flat paper. Depth is a 1px hairline plus a 1px lift (`0 1px 0 rgba(28,27,43,.05)`) under cards and rows. Selection and waiting use a 1px ring (border plus `0 0 0 1px`). Floating layers (detail panel, picker, palette) use one soft shadow (`0 12px 40px -12px rgba(28,27,43,.28)`); the toast is an inverted ink block with no shadow.
 
 ### Named Rules
-**The Paper Lift Rule.** No shadow is larger than 1px offset with zero blur. Floating layers earn separation by a full ink border (the picker: 1.5px ink plus the 1px lift) or an inverted ink fill (the toast), never a soft shadow.
+**The Flat Paper Rule.** Resting surfaces never carry more than the 1px lift. Only layers that float over the page get the soft shadow.
 
 ## Shapes
 
-Small, nearly square corners that echo a printed table: 2px for the Proposition, the Proposition strip, the picker, the count badge and the switch knob, 3px for tags, the brand mark and the switch track, 4px for buttons, cards, inputs and the review inbox, 5px for the composer only. There are no pills or circles. Borders are 1px (rule for quiet, ink for primary), 1.5px for the Proposition, the picker and the selected card, 1.5px double-weight rules at the top and bottom of tables. Dashed borders mean "not yet": empty states, blocked tags, the drop target.
+Gently rounded like a notebook sticker: 6px for tags, nav items, kbd, the switch and small controls; 8px for buttons, inputs, cards, rows, composer, palette and toast; 10px for the cover label only. Column headers are square so they read as a ruled table row. No pills; icon buttons are 30px squares with a 6px radius. Dashed borders mean "not yet" (could tag, drop column).
 
 ## Components
 
+### Sidebar nav
+Sky-blue cover with a white framed name label (blue brand mark, handwritten "Studiolo"). Items are 9px 12px, 6px radius, soft-white text; hover adds a 12% white wash; current is a white fill with Cover Blue Deep text at 600. Counts sit right in mono. Trash and Settings sit below a 25% white rule; a handwritten footer reads "Local · 127.0.0.1".
+
+### Topbar
+White strip with a bottom hairline: a search button (opens the palette, shows `Ctrl K`), a capture field joined to a Capture button, and "To review" with a red-pen count.
+
 ### Buttons
-- **Shape:** 4px radius, 34px tall, 1px ink border, 14px serif 600.
-- **Default:** paper face, ink text. **Hover:** tint fill. **Active:** 1px down. **Disabled:** 50% opacity.
-- **Ink:** ink fill, paper text, for the section's primary action (Review, Send, New agent, Accept note). Hover mixes 15% rubric into the ink.
-- **Rubric:** the decision to approve a write; one per Proposition.
-- **Quiet:** hairline border, mute text, weight 400; for Edit, Duplicate, Retry.
-- **Focus:** 2px citation-blue outline, 2px offset, on every interactive element.
+- **Default:** leaf, 1px rule-strong border, 38px, 14px/600. Hover: leaf tint. Active: 1px down.
+- **Primary:** Ink Purple fill, white text; one per view or panel. Hover brightens 6%.
+- **Ghost, Small (32px), Danger (red pen):** danger only for confirmed destructive actions.
+- **Focus:** 2px purple outline, 2px offset, on everything interactive.
 
-### Cards
-- **Style:** leaf fill, 1px hairline border, 4px radius, 14px padding, 10px internal gap, mono rubric ID, 17px/600 title, then a meta row of tag, date, and "cites [n]".
-- **Selected:** marked with `aria-current="true"` (also on Library note rows); 1.5px rubric border over rubric wash. **Hover:** border mixes toward ink. **Dragging:** 40% opacity. **Drop column:** tint fill and 1px dashed rubric outline.
-- **Keyboard:** focusable; Enter or Space selects, Alt + Left/Right moves between columns.
+### Library: rail, list, reader, tabs
+The rail is a transparent column of two-line rows; the pressed row takes the purple wash and deep-purple text, with a red-pen badge for counts that need you. The list holds note rows (leaf, hairline, 8px radius, mono ID and date, 15.5px/650 title, muted snippet); the current row gets a purple 1px ring. The reader is white with a left hairline, handwritten title, meta line, an action bar (Edit, Duplicate, Delete), then tabs: transparent buttons with a 2px purple underline when selected.
 
-### Section grammar and references
-- **Numbers:** top-level §1-§4; sub-sections 2.1-2.5 on the Board and 1.0-1.1 in the Library, set as mono rubric numerals before a 16px/600 head over an ink rule, with a mono count at the right. Reader headings use bare 1, 2, 3.
-- **Citations:** `[n]` in citation blue, mono 600, no underline until hover. The References block closes the right column (top ink rule, bold "References", a cite column of 26px, then a mono rubric ID plus the note title). In the reader, a source cite may be `[S-0031]`.
+### Board: columns and cards
+Five columns, each with a timetable header (cover-blue wash, 20px handwriting, 2px cover-blue-deep bottom rule, mono count). Cards are leaf, hairline, 8px, 12px padding: mono ID, 650 title, tags, muted meta. Selected: purple ring. Waiting: red-pen border and ring plus a red flag. Dragging is 45% opacity; the drop column gets a 2px dashed purple outline.
 
-### Proposition box (signature)
-The only boxed decision. Leaf fill, 1.5px ink border, 2px radius, 14px 16px padding. Italic 16.5px sentence led by bold small-caps "Proposition n (pending)." then the claim with a [n] citation. A row below holds Approve move (rubric) at left and Deny (default) at right, with the italic hint "Nothing changes until you decide." After a decision the label becomes "(approved)" or "(denied)", the text mutes, and the buttons are replaced by one hint line. At 980px and below a Strip variant (same border, radius and small caps, 10px 12px padding, 15px) replaces it at the top of the board with both buttons.
+### Detail panel
+Fixed right sheet, leaf, rule-strong left border, soft shadow, 22px 24px padding, close icon at top right. Handwritten deep-purple title, muted kicker line, a definition grid of fields, steps, comments, history, and the Edit / Duplicate / Delete action bar. Delete asks inline in a red-wash confirm bar.
 
-### Run trace (Algorithm n.)
-A caption "Algorithm n. Agent does X" between two ink rules. Each step is a four-column grid: right-aligned mono line number (22px), a 16px status icon (green check, rubric clock when waiting), mono action name with a mono mute read/write/stream word and a 13px mute detail line, then a mono timing. A waiting step prints "waiting" in rubric. The header reads "Run R-0312 1.9 s · 4 steps · 0 writes". A diff block under it is a tint panel with mono rows: mute struck-through "- 2.2 To do" then "+ 2.3 Doing".
+### Proposition and approval strip (signature)
+The only red-washed block. The box has a red-pen 1px border, red-pen wash, 14px padding, 8px radius, with Approve (primary purple) and Deny (default). The strip variant at the top of the board: red wash, 40% red border, bold red lead text. Nothing changes until the user decides.
 
-### Tags
-Small mono boxes, 12px/20px, 3px radius, 1px border. The vocabulary is fixed:
-- **must**: filled ink. **should**: hairline border, mute text. **could**: dotted hairline border, mute text.
-- **late**: rubric border and text, clock icon, "overdue Tue 2 Dec". **blocked**: dashed ink border, mute text, ban icon.
-- **wait**: filled rubric, pause icon, "awaiting approval".
-- **System**: hairline border, mute. **Yours**: rubric border and text.
+### Composer and pickers
+White 8px box with a contenteditable line (15.5px), a muted hint row and Send. Tokens are 600-weight: `@agent` in deep purple, `/skill` in link purple. Typing `@` or `/` opens a picker above the box (leaf, 8px, panel shadow, muted heading, mono kind at right, tint active row); arrows, Enter or Tab, and Escape drive it. The streaming caret is a 2px purple bar.
 
-### Composer
-A 5px-radius leaf box with a 1px ink border, a contenteditable line (16.5px, italic mute placeholder, rubric text caret), and a hint row with `@` agent, `/` skill, an italic note and Send. Inserted tokens are non-editable 600-weight text: `@agent` in rubric, `/skill` in citation blue. The streaming caret in chat is a drawn 2px-wide rubric bar, 1em tall, blinking in steps. Typing `@` or `/` opens a picker above it (1.5px ink border, 2px radius, 1px paper lift, no soft shadow): an italic 12.5px heading "Agents, yours first", options ordered Yours, then System, then Actions (`@new-agent`, `/new-skill`, which open the builder). Each option shows the token, a mono kind and profile, and a 13px description; the active row is tint. Arrow keys, Enter or Tab, and Escape drive it; an empty match offers the builder.
+### Palette
+A native dialog, 640px max, leaf, 8px, panel shadow, 35% black backdrop; search input, a listbox of results with tint on the active row, muted footer hint.
 
-### Tables
-Captions read "Table n." in bold plus a sentence, above the table. Header cells are 13px/600 mute with a 1.5px ink rule on top and a 1px ink rule below; rows are hairline separated; the last row closes with a 1.5px ink rule. Mono cells carry profiles, actions, file paths and times; a waiting last-run prints in rubric and an ok one in green.
+### Toast with Undo
+Ink block at bottom centre, paper text, 8px radius, a ghost Undo button inside; a status role, not a modal.
 
-### Navigation and inputs
-- **Section tabs:** mute until hover, ink with weight 600 and a rubric 2px underline when current. Agents-page tabs use the same underline and darken to ink on hover. Library note rows (`.paper`) underline their title on hover and turn it rubric when current. A note's ID sits in its italic byline beside the author, with no eyebrow above the title.
-- **Segmented control:** 32px buttons, hairline border; pressed has ink border and tint fill.
-- **Fields:** 1px ink border, 4px radius, leaf fill, 14px/600 label with 13px mute help; textareas are 13px mono. Checkboxes and the switch use rubric. The switch is a square-cornered 38x22 track (3px) with a 2px-radius knob, hairline when off, rubric when on. The count badge is a 2px-radius rubric block. The agent builder copies a source agent's profile, skills and grants into a new "(mine)" copy; names accept letters and marks from any language, plus numbers, spaces, dashes and parentheses; a name that collides with an existing agent shows an inline rubric error under the field (`aria-invalid`) and keeps focus there.
-- **Review rows:** a leaf inbox with an ink border; each row is a sentence, a mute sub line, and right-aligned actions; text that came from the web is italic rubric ("It came from the web, so any write it suggests will ask you.").
-- **Empty state:** dashed hairline box, italic mute text with one next action.
-- **Toast:** ink fill, paper text, 4px radius, centred at the bottom for 2.4 s.
+### Trash
+A plain view listing deleted items as rows with Restore and delete-forever actions; soft delete is undoable from the toast or from here.
+
+### Tags, inputs, states
+Mono 12px tags: must (ink fill), should (tint), could (dashed), draft (highlighter), web (red wash), ok (green wash), yours (purple wash). Fields are 38px with a rule-strong border; invalid takes a red border and a 13px red message. States: hover tint, focus 2px purple ring, disabled 50% opacity; empty states are left-aligned muted text with one next step. Reduced motion removes transitions and the caret blink.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** open every view with a "§n Title" display head and an italic "Abstract." line.
-- **Do** give every agent claim, card and answer a numbered citation that resolves in a References block.
-- **Do** put every agent write behind a Proposition box with Approve and Deny, and make Approve the only filled-rubric button there.
-- **Do** list Yours before System in every picker and table.
-- **Do** render run traces as numbered Algorithm blocks with mono action, kind and timing.
-- **Do** keep all colors on tokens and test light and dark together; focus is always the 2px citation-blue ring.
-- **Do** keep a keyboard path for every drag (Alt + arrows) and write Vietnamese in serif with diacritics intact.
+- **Do** use ink purple for the user's own actions and selections, one primary button per view or panel.
+- **Do** keep the teacher's red pen scarce: review count, propositions, overdue, waiting cards, destructive confirms, errors.
+- **Do** keep the app light only; tokens are the single source and `color-scheme` stays `light`.
+- **Do** set titles in Patrick Hand, everything else in Be Vietnam Pro, IDs in JetBrains Mono.
+- **Do** test Vietnamese strings with full diacritics on every new surface.
+- **Do** keep a keyboard path for every drag and a 2px purple focus ring everywhere.
 
 ### Don't:
-- **Don't** add shadows beyond the 1px paper lift, gradients, or emoji.
-- **Don't** add eyebrow kickers or small uppercase labels above headings; the section number is the only lead-in.
-- **Don't** introduce pills, avatars, sidebars or grey-on-grey SaaS chrome; the v1 metro build and the category default are confirmed rejections.
-- **Don't** box anything other than cards, the composer, the review inbox and the Proposition.
-- **Don't** use small caps outside "Proposition n".
-- **Don't** use blue for anything but citations, `/skill` tokens and focus.
+- **Don't** add a dark theme or dark tokens; the owner ruled it out.
+- **Don't** use red for plain actions or decoration, and don't use purple for system status.
+- **Don't** nest cards inside cards; propositions, cards and rows sit directly on the page or panel.
+- **Don't** add shadows beyond the 1px lift, except on floating layers (panel, picker, palette).
+- **Don't** put the grid or margin rule on cards, sidebar or panels.
+- **Don't** use handwriting for body text, buttons or tags.
 
-*Not canonized (defect the build carries, not a rule): some inline SVG icons and the builder error line are sized or colored with inline styles instead of tokens and classes. Future surfaces should follow the rules above, not this.*
+*Not canonized (defects the build carries, not rules): the brand label and mark use literal hex values in the skin instead of tokens, and the small muted `.panel-kicker` line above panel titles is a kicker the craft floor bans. Future surfaces should follow the rules above, not these.*
