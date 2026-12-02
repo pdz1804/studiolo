@@ -314,3 +314,73 @@ def test_dismissed_failure_returns_when_retried_and_fails_again(kernel: Kernel) 
     call(kernel, "capture.retry", {"snapshot_id": str(sid)})
     again = pipeline.process(sid)
     assert again.status == "failed" and not again.dismissed and again.attempts == 2
+
+
+# --- claim, one-query list, TLS ---------------------------------------------------------------
+
+
+def _no_draft_model():
+    return scripted_model(lambda _m, _n: ModelResponse(parts=[TextPart("no tool, sorry")]))
+
+
+def test_tls_failure_has_its_own_reason(kernel: Kernel) -> None:
+    import ssl
+
+    def bad_cert(request: httpx.Request) -> httpx.Response:
+        err = httpx.ConnectError("handshake failed", request=request)
+        err.__cause__ = ssl.SSLError("certificate verify failed")
+        raise err
+
+    status = _run(kernel, _site(bad_cert, [[PUBLIC_IP]]))
+    _failed(status, "fetch", "tls_failed")
+    assert status.error == "The site's secure connection could not be set up."
+
+
+def test_distill_step_is_claimed_so_it_never_runs_twice(kernel: Kernel) -> None:
+    from studiolo.modules.capture import snapshots
+
+    stuck = CapturePipeline(kernel, _site(_page, [[PUBLIC_IP]]), _no_draft_model)
+    sid = _submit(kernel)
+    assert stuck.process(sid).failure_code == "no_draft"
+    call(kernel, "capture.retry", {"snapshot_id": str(sid)})
+    with kernel.uow() as uow:
+        assert snapshots.claim_distill(uow.session, sid) is True  # the first worker
+    with kernel.uow() as uow:
+        assert snapshots.claim_distill(uow.session, sid) is False  # the second worker
+
+    calls = {"n": 0}
+
+    def counted():
+        calls["n"] += 1
+        return draft_then_done()
+
+    pipeline = CapturePipeline(kernel, _site(_page, [[PUBLIC_IP]]), counted)
+    pipeline.resume(sid)
+    assert calls["n"] == 0  # refused: someone else owns the step
+    with kernel.uow() as uow:
+        snapshots.release_distill(uow.session, sid)
+    pipeline.resume(sid)
+    assert calls["n"] == 1
+    assert len(call(kernel, "capture.get", {"snapshot_id": str(sid)}).draft_ids) == 1
+    pipeline.resume(sid)
+    assert calls["n"] == 1  # it has a draft now: nothing left to do
+
+
+def test_list_is_one_query_and_reports_every_failure(kernel: Kernel) -> None:
+    from sqlalchemy import event
+
+    pipeline = CapturePipeline(kernel, _site(lambda _r: httpx.Response(500), [[PUBLIC_IP]]))
+    for n in range(5):
+        pipeline.process(_submit(kernel, f"http://site.test/{n}"))
+    seen: list[str] = []
+
+    def record(_c, _cur, statement, *_a):
+        seen.append(statement)
+
+    event.listen(kernel.db.engine, "before_cursor_execute", record)
+    try:
+        out = call(kernel, "capture.list", {})
+    finally:
+        event.remove(kernel.db.engine, "before_cursor_execute", record)
+    assert out.total == len(out.captures) == 5
+    assert len([s for s in seen if "source_snapshots" in s]) == 1

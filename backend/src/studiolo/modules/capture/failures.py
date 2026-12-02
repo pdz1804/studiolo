@@ -21,6 +21,7 @@ _CATALOG: dict[str, tuple[CaptureStep, str]] = {
     "dns_failed": ("fetch", "The site's address could not be found."),
     "connection_refused": ("fetch", "The site refused the connection."),
     "timeout": ("fetch", "The site took too long to answer."),
+    "tls_failed": ("fetch", "The site's secure connection could not be set up."),
     "download_failed": ("fetch", "The download was interrupted before the page arrived."),
     "http_error": ("fetch", "The site answered with an error ({status}) instead of the page."),
     "bad_redirect": ("fetch", "The site sent a redirect Studiolo could not follow."),

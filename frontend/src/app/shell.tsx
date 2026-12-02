@@ -40,7 +40,7 @@ function Topbar({ onSearch }: { onSearch: () => void }) {
       </button>
       <CaptureForm />
       <Link to="/library" search={{ c: "review" }} className="btn review-btn">
-        To review <span className="count">{count}</span>
+        To review <span className="count">{count ?? "?"}</span>
       </Link>
     </header>
   );

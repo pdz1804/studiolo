@@ -8,8 +8,7 @@ const opts = { throwOnError: true } as const;
 
 /** Actions behind the "Captures that didn't work" group. */
 export const failedCaptureApi = {
-  list: (filter: "failed" | "dismissed") =>
-    actOk(() => captureList({ ...opts, body: { filter } })).then((out) => out.captures),
+  list: (filter: "failed" | "dismissed") => actOk(() => captureList({ ...opts, body: { filter } })),
   retry: (snapshot_id: string) => actOk(() => captureRetry({ ...opts, body: { snapshot_id } })),
   dismiss: (snapshot_id: string) => actOk(() => captureDismiss({ ...opts, body: { snapshot_id } })),
   undismiss: (snapshot_id: string) =>
@@ -27,11 +26,17 @@ export const useFailedCaptures = (filter: "failed" | "dismissed" = "failed", ena
     enabled,
   });
 
-/** What "To review" counts: drafts waiting for the owner plus captures that did not work. */
-export function useToReviewCount(): number {
+/**
+ * What "To review" counts: drafts waiting for the owner plus captures that did not work.
+ * A read that fails keeps its last known number (the query keeps its data); `null` means a read
+ * failed before any number was known, so the badge must say "?" instead of a false 0.
+ */
+export function useToReviewCount(): number | null {
   const drafts = useReviewItems();
   const failed = useFailedCaptures("failed");
-  return (drafts.data?.items.length ?? 0) + (failed.data?.length ?? 0);
+  const unknown = (q: { isError: boolean; data: unknown }) => q.isError && q.data === undefined;
+  if (unknown(drafts) || unknown(failed)) return null;
+  return (drafts.data?.items.length ?? 0) + (failed.data?.total ?? 0);
 }
 
 export type StepName = NonNullable<CaptureStatus["failed_step"]>;

@@ -190,6 +190,10 @@ export type CaptureListOutput = {
      * Captures
      */
     captures: Array<CaptureStatus>;
+    /**
+     * Total
+     */
+    total: number;
 };
 
 /**

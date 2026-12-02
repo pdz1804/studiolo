@@ -8,6 +8,7 @@ there is no setting or environment switch for it.
 
 import ipaddress
 import socket
+import ssl
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -103,6 +104,18 @@ def _check_deadline(deadline: float) -> None:
         )
 
 
+def _is_tls_error(exc: BaseException) -> bool:
+    """Return whether a connect error is a TLS handshake or certificate problem."""
+    seen: BaseException | None = exc
+    for _ in range(6):
+        if seen is None:
+            return False
+        if isinstance(seen, ssl.SSLError):
+            return True
+        seen = seen.__cause__ or seen.__context__
+    return "SSL" in str(exc).upper() or "CERTIFICATE" in str(exc).upper()
+
+
 class HttpFetcher:
     """The production fetcher."""
 
@@ -169,6 +182,10 @@ class HttpFetcher:
                             continue
                         return self._read(url, current, response, deadline)
                 except httpx.ConnectError as exc:
+                    if _is_tls_error(exc):
+                        raise CaptureFailureError(
+                            ErrorCode.FETCH_FAILED, "the TLS handshake failed", "tls_failed"
+                        ) from exc
                     raise CaptureFailureError(
                         ErrorCode.FETCH_FAILED, "the connection was refused", "connection_refused"
                     ) from exc

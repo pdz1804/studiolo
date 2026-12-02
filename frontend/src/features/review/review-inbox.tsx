@@ -7,7 +7,7 @@ import { Markdown } from "../../ui/markdown";
 import { Tag } from "../../ui/tag";
 import { useToast } from "../../ui/toast";
 import { refreshLibrary, useCollections, useReviewItems } from "../library/queries";
-import { FailedCaptureList } from "./failed-captures";
+import { CaptureGroup } from "./failed-captures";
 import { useFailedCaptures } from "./failed-captures-data";
 
 type Props = {
@@ -165,10 +165,14 @@ export function ReviewInbox({ selected, onSelect, onOpenNote }: Props) {
   const [showDismissed, setShowDismissed] = useState(false);
   const dismissed = useFailedCaptures("dismissed", showDismissed);
   const items = review.data?.items ?? [];
-  const failures = failed.data ?? [];
+  const failures = failed.data?.captures ?? [];
+  // Set once the owner has acted on a failure, so its group (and heading) stays to receive focus.
+  const [keepFailedGroup, setKeepFailedGroup] = useState(false);
   const current = items.find((i) => i.id === selected);
   const loading = review.isPending || failed.isPending;
-  const nothing = !loading && items.length === 0 && failures.length === 0;
+  // An error is never "nothing": a failed read must not look like an empty inbox.
+  const nothing =
+    !loading && !review.isError && !failed.isError && items.length === 0 && failures.length === 0;
 
   return (
     <>
@@ -235,13 +239,15 @@ export function ReviewInbox({ selected, onSelect, onOpenNote }: Props) {
             )}
           </section>
         )}
-        {failures.length > 0 && (
-          <section className="review-group" aria-labelledby="failed-h">
-            <h2 className="review-group-h" id="failed-h">
-              Captures that didn't work <span className="count">{failures.length}</span>
-            </h2>
-            <FailedCaptureList captures={failures} label="Captures that didn't work" />
-          </section>
+        {(failures.length > 0 || keepFailedGroup) && (
+          <div onClickCapture={() => setKeepFailedGroup(true)}>
+            <CaptureGroup
+              id="failed"
+              title="Captures that didn't work"
+              captures={failures}
+              empty="No failed captures."
+            />
+          </div>
         )}
         {!loading && (
           <button
@@ -254,16 +260,13 @@ export function ReviewInbox({ selected, onSelect, onOpenNote }: Props) {
           </button>
         )}
         {showDismissed && (
-          <section className="review-group" aria-labelledby="dismissed-h">
-            <h2 className="review-group-h" id="dismissed-h">
-              Dismissed captures
-            </h2>
-            {(dismissed.data ?? []).length === 0 ? (
-              <p className="muted sm">Nothing dismissed.</p>
-            ) : (
-              <FailedCaptureList captures={dismissed.data ?? []} label="Dismissed captures" />
-            )}
-          </section>
+          <CaptureGroup
+            id="dismissed"
+            title="Dismissed captures"
+            captures={dismissed.data?.captures ?? []}
+            empty="Nothing dismissed."
+            showCount={false}
+          />
         )}
       </section>
       <section className="reader" aria-label="Draft">

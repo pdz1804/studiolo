@@ -35,12 +35,14 @@ test("a capture the app refuses lands in 'Captures that didn't work', and Dismis
   const dismiss = row.getByRole("button", { name: /^Dismiss failed capture/ });
   await dismiss.focus();
   await page.keyboard.press("Enter");
-  await expect(group).toHaveCount(0);
+  // The row is gone and focus moved to the group heading (nothing is left to land on).
+  await expect(row).toHaveCount(0);
+  await expect(group.getByRole("heading", { level: 2 })).toBeFocused();
   await expect(toReview).toContainText("0");
 
   // Undo is in the toast and brings the row back.
   await page.locator(".toast").getByRole("button", { name: "Undo", exact: true }).click();
-  await expect(page.getByRole("region", { name: /Captures that didn't work/ })).toBeVisible();
+  await expect(row).toBeVisible();
   await expect(toReview).toContainText("1");
 
   // Dismiss again and find it under "Show dismissed", where it can be brought back.

@@ -63,3 +63,4 @@ class CaptureListOutput(BaseModel):
     """Failed captures, newest failure first."""
 
     captures: list[CaptureStatus]
+    total: int  # every match; nothing is cut off

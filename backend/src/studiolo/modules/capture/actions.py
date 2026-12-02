@@ -52,7 +52,7 @@ def register_capture_actions(registry: ActionRegistry) -> None:
     def list_failed(ctx: ActionContext, data: CaptureListInput) -> CaptureListOutput:
         """List captures that did not work, or the ones the owner dismissed, newest first."""
         found = snapshots.list_failed(ctx.session, dismissed=data.filter == "dismissed")
-        return CaptureListOutput(captures=found)
+        return CaptureListOutput(captures=found, total=len(found))
 
     @registry.action(
         name="capture.retry", input=CaptureGetInput, output=CaptureStatus,

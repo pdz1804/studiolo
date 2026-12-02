@@ -24,7 +24,7 @@ export function LibraryPage() {
   const inReview = search.c === "review";
   return (
     <div className="lib">
-      <CollectionsRail search={search} reviewCount={reviewCount} onChange={change} />
+      <CollectionsRail search={search} reviewCount={reviewCount ?? 0} onChange={change} />
       {inReview ? (
         <ReviewInbox
           selected={search.note}

@@ -3270,11 +3270,16 @@
             },
             "type": "array",
             "title": "Captures"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
           }
         },
         "type": "object",
         "required": [
-          "captures"
+          "captures",
+          "total"
         ],
         "title": "CaptureListOutput",
         "description": "Failed captures, newest failure first."

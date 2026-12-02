@@ -20,6 +20,8 @@ STATEMENTS = [
     "ALTER TABLE source_snapshots ADD COLUMN failed_at TEXT",
     "ALTER TABLE source_snapshots ADD COLUMN attempts INTEGER NOT NULL DEFAULT 1",
     "ALTER TABLE source_snapshots ADD COLUMN dismissed_at TEXT",
+    # 1 while one worker owns the Distill step for this page (see snapshots.claim_distill).
+    "ALTER TABLE source_snapshots ADD COLUMN distilling INTEGER NOT NULL DEFAULT 0",
     "UPDATE source_snapshots SET failed_step = 'fetch', failure_code = 'unknown', "
     "failed_at = created, error = 'Studiolo did not record why this capture failed.' "
     "WHERE status = 'failed'",

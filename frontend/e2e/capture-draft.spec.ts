@@ -71,13 +71,42 @@ test("a failed draft step shows in To review and Retry turns it into a draft", a
   await expect(page.locator(".toast", { hasText: "Trying again (attempt 2)" })).toBeVisible();
 
   // The second attempt succeeds: the failure leaves the group and a draft appears.
-  await expect(page.getByRole("region", { name: /Captures that didn't work/ })).toHaveCount(0, {
-    timeout: 30_000,
-  });
+  await expect(row).toHaveCount(0, { timeout: 30_000 });
   await expect(
     page.getByRole("region", { name: /Drafts to check/ }).getByRole("button", {
       name: /Học tiếng Việt ở Sài Gòn/,
     }),
   ).toBeVisible({ timeout: 30_000 });
   await expect(strip).toContainText(FAIL_ONCE_TITLE, { timeout: 30_000 });
+});
+
+test("a failed fetch shows in To review and Retry fetches the page again", async ({ page }) => {
+  // The fixture answers 503 the first time and the article after that.
+  const url = `http://127.0.0.1:${process.env.STUDIOLO_FIXTURE_PORT}/flaky`;
+  await page.goto("/library");
+  await page.getByLabel("Link to capture").fill(url);
+  await page.getByRole("button", { name: "Capture", exact: true }).click();
+  const strip = page.getByRole("list", { name: "Captures in progress" });
+  await expect(strip.getByTestId("capture-state").first()).toContainText("failed", {
+    timeout: 30_000,
+  });
+
+  await page
+    .getByRole("banner")
+    .getByRole("link", { name: /^To review/ })
+    .click();
+  const group = page.getByRole("region", { name: /Captures that didn't work/ });
+  const row = group.getByRole("listitem");
+  await expect(row.getByText("Could not fetch")).toBeVisible();
+  await expect(row.getByText(/answered with an error \(503\)/)).toBeVisible();
+
+  await row.getByRole("button", { name: /^Retry capture of/ }).click();
+  await expect(page.locator(".toast", { hasText: "Trying again (attempt 2)" })).toBeVisible();
+  await expect(row).toHaveCount(0, { timeout: 30_000 });
+  await expect(group.getByRole("heading", { level: 2 })).toBeFocused();
+  await expect(
+    page.getByRole("region", { name: /Drafts to check/ }).getByRole("button", {
+      name: /Học tiếng Việt ở Sài Gòn/,
+    }),
+  ).toBeVisible({ timeout: 30_000 });
 });

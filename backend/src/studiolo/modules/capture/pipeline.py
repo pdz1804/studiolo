@@ -106,21 +106,38 @@ class CapturePipeline:
             )
             enqueue(uow.session, "capture.fetched", {"snapshot_id": str(snapshot_id)})
         self._kernel.bus.relay()
-        self._distill(
-            snapshot_id,
-            DistillSource(snapshot_id, page.final_url, page_text.title, page_text.text),
-        )
+        try:  # mark_fetched took the Distill claim in the same transaction
+            self._distill(
+                snapshot_id,
+                DistillSource(snapshot_id, page.final_url, page_text.title, page_text.text),
+            )
+        finally:
+            self._release(snapshot_id)
         return self._status(snapshot_id)
 
     def resume(self, snapshot_id: UUID, unfinished_run: UUID | None = None) -> None:
-        """Re-run the Distiller for a page that was fetched but never distilled."""
-        with self._kernel.uow(write=False) as uow:
-            _, final_url, title, content = snapshots.load_content(uow.session, snapshot_id)
-        if unfinished_run is not None:
-            run_store.finish_run(
-                self._kernel, unfinished_run, RunStatus.FAILED, error="interrupted by a restart"
-            )
-        self._distill(snapshot_id, DistillSource(snapshot_id, final_url, title, content))
+        """Re-run the Distiller for a page that was fetched but never distilled.
+
+        The step is claimed first, so a retry and the start-up sweep (or two retries) can never
+        run the Distiller twice for one page.
+        """
+        with self._kernel.uow() as uow:
+            if not snapshots.claim_distill(uow.session, snapshot_id):
+                return
+        try:
+            with self._kernel.uow(write=False) as uow:
+                _, final_url, title, content = snapshots.load_content(uow.session, snapshot_id)
+            if unfinished_run is not None:
+                run_store.finish_run(
+                    self._kernel, unfinished_run, RunStatus.FAILED, error="interrupted by a restart"
+                )
+            self._distill(snapshot_id, DistillSource(snapshot_id, final_url, title, content))
+        finally:
+            self._release(snapshot_id)
+
+    def _release(self, snapshot_id: UUID) -> None:
+        with self._kernel.uow() as uow:
+            snapshots.release_distill(uow.session, snapshot_id)
 
     def _distill(self, snapshot_id: UUID, source: DistillSource) -> None:
         try:
@@ -181,6 +198,7 @@ class CaptureWorker:
         """Subscribe to new captures and queue everything already waiting."""
         self._unsubscribe = self._kernel.bus.subscribe(self._on_event)
         with self._kernel.uow() as uow:
+            snapshots.release_all_distill_claims(uow.session)  # no worker is alive yet
             waiting = snapshots.requeue_stale(uow.session)
             stuck = snapshots.stuck_after_fetch(uow.session)
         for snapshot_id in waiting:

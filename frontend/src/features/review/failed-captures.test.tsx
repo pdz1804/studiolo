@@ -1,8 +1,8 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { renderWithProviders, stubApi } from "../../test/api-stub";
+import { problem, renderWithProviders, stubApi } from "../../test/api-stub";
 import { CaptureProvider } from "../capture/capture-context";
-import { safeHref } from "./failed-captures-data";
+import { safeHref, useToReviewCount } from "./failed-captures-data";
 import { ReviewInbox } from "./review-inbox";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -175,5 +175,54 @@ describe("failed capture actions", () => {
     renderInbox();
     fireEvent.click(await screen.findByRole("button", { name: "Show dismissed" }));
     expect(await screen.findByRole("button", { name: /Bring back failed capture/ })).toBeVisible();
+  });
+});
+
+function Count() {
+  const count = useToReviewCount();
+  return <p data-testid="count">{count === null ? "?" : count}</p>;
+}
+
+describe("errors and focus", () => {
+  it("never says nothing to review when a read failed, and the count says unknown", async () => {
+    stubApi({
+      "library.review.list": () => ({ items: [] }),
+      "capture.list": () => problem(500, "internal_error", "capture list broke"),
+    });
+    renderWithProviders(
+      <CaptureProvider>
+        <Count />
+        <ReviewInbox selected={undefined} onSelect={() => undefined} onOpenNote={() => undefined} />
+      </CaptureProvider>,
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("capture list broke");
+    expect(screen.queryByText("Nothing to review.")).toBeNull();
+    expect(screen.getByTestId("count")).toHaveTextContent("?");
+  });
+
+  it("moves focus to the next row after Dismiss, then to the heading when none are left", async () => {
+    let rows = [failedCapture({ snapshot_id: "a" }), failedCapture({ snapshot_id: "b" })];
+    stubApi({
+      "library.review.list": () => ({ items: [] }),
+      "capture.list": () => ({ captures: rows, total: rows.length }),
+      "capture.dismiss": (body) => {
+        const id = (body as { snapshot_id: string }).snapshot_id;
+        rows = rows.filter((r) => r.snapshot_id !== id);
+        return failedCapture({ snapshot_id: id, dismissed: true });
+      },
+    });
+    renderInbox();
+    const first = (await screen.findAllByRole("button", { name: /Dismiss failed capture/ }))[0];
+    fireEvent.click(first as HTMLElement);
+    await waitFor(() =>
+      expect(screen.getAllByRole("button", { name: /^Retry capture/ })).toHaveLength(1),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /^Retry capture/ })).toHaveFocus(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Dismiss failed capture/ }));
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: /Captures that didn't work/ })).toHaveFocus(),
+    );
   });
 });
