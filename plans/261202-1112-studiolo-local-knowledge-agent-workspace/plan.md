@@ -12,7 +12,7 @@ created: 2026-12-02
 # Studiolo plan
 
 Repo: this folder lives in the studiolo repo (`plans/`), versioned with the code. Phase frontmatter is the status source for /plans-kanban.
-PRD artifact: https://claude.ai/artifact/JdAwjt6ZNedEd2o2Jz9uK2 (source `artifacts/studiolo-prd.html`). Codex review: `reports/codex-prd-review-261202-studiolo-report.md` (REVISE → applied).
+PRD: [PRD source](artifacts/studiolo-prd.html). Codex review: `reports/codex-prd-review-261202-studiolo-report.md` (REVISE → applied).
 Rule: one `/cook` per wave. On 2026-12-02 the owner authorized running all remaining waves in a self-paced `/loop`: after each wave, update this table and the phase frontmatter, commit, push (hooks on, never `--no-verify`), and report back. A "stop" from the owner halts the loop. On 2026-12-02 22:22 the owner asked for speed: independent lanes run in parallel in git worktrees, each merged only after its own review and green gates.
 Design: 02 Vở Ô Li Notebook, light only (`DESIGN.md`, `concept/studiolo-app.html`).
 
