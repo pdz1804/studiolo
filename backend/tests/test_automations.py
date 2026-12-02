@@ -343,6 +343,41 @@ def test_agent_writes_from_an_automation_wait_for_approval(
     assert call(kernel, "board.tasks.list", {}).total == 1
 
 
+def test_a_spaced_review_that_reads_a_web_note_asks_with_the_untrusted_warning(
+    kernel: Kernel, sched: AutomationScheduler, clock: FakeClock
+) -> None:
+    web = call(kernel, "library.notes.create", {"title": "From the web", "body": "Captured"})
+    with kernel.uow() as uow:
+        uow.session.execute(text("UPDATE notes SET tainted = 1 WHERE id = :i"), {"i": str(web.id)})
+
+    def respond(messages: list[ModelMessage], _n: int) -> ModelResponse:
+        returned = {
+            p.tool_name
+            for m in messages
+            for p in getattr(m, "parts", [])
+            if isinstance(p, ToolReturnPart)
+        }
+        if "library_recall_due" not in returned:
+            return ModelResponse(parts=[ToolCallPart("library_recall_due", {})])
+        if "board_tasks_create" not in returned:
+            return ModelResponse(parts=[ToolCallPart("board_tasks_create", {"title": "Review"})])
+        return ModelResponse(parts=[TextPart("Waiting.")])
+
+    kernel.model_resolver = lambda _name: scripted_model(respond)
+    make(kernel, name="Morning review", cron="0 8 * * *", agent_id="review-coach",
+         skill="spaced-review")  # fmt: skip
+    clock.advance(days=1)
+    sched.tick()
+    with kernel.uow(write=False) as uow:
+        flags = [
+            bool(r[0])
+            for r in uow.session.execute(
+                text("SELECT tainted FROM approvals WHERE action = 'board.tasks.create'")
+            )
+        ]
+    assert flags == [True]
+
+
 def test_a_skill_never_widens_what_an_automation_agent_may_do(kernel: Kernel) -> None:
     # digest-clerk is not granted board.tasks.create or library.recall.due, though spaced-review
     # asks for both: the run gets no tools at all rather than more than the agent owns.

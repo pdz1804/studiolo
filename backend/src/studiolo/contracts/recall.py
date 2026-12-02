@@ -24,6 +24,8 @@ class RecallItem(BaseModel):
     # 0 for a note that was never graded.
     reps: int
     snippet: str
+    # True for a note that came from the web: an agent that reads it is marked tainted.
+    tainted: bool = False
 
 
 class RecallDueOutput(BaseModel):

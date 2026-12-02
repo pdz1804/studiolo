@@ -1,7 +1,8 @@
 """Spaced review: `library.recall.due` (agents may read it), `.get` and `.grade` (owner only).
 
 The schedule is a simple SM-2: a grade maps to a quality, the interval grows (1 day, 6 days, then
-interval x ease) and a lapse starts over. Dates come from the kernel clock, so tests use a fake one.
+interval x ease) and a lapse starts over (the ease is kept). Dates come from the kernel clock, so
+tests use a fake one.
 Only the owner grades: an agent cannot know how well the owner remembered a note.
 """
 
@@ -36,10 +37,10 @@ def next_schedule(
 ) -> tuple[int, int, float, date]:
     """SM-2 step: returns (reps, interval_days, ease, due_on) after one grade."""
     quality = QUALITY[grade]
-    ease = max(MIN_EASE, ease + 0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02))
-    if quality < 3:
+    if quality < 3:  # a lapse restarts the intervals; as in SM-2 the ease is left alone
         reps, interval = 0, 1
     else:
+        ease = max(MIN_EASE, ease + 0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02))
         reps += 1
         interval = 1 if reps == 1 else 6 if reps == 2 else max(1, round(interval * ease))
     return reps, interval, ease, today + timedelta(days=interval)
@@ -92,7 +93,7 @@ def register(registry: ActionRegistry) -> None:
         rows = ctx.session.execute(
             text(
                 "SELECT n.id, n.title, COALESCE(r.due_on, :today), COALESCE(r.reps, 0), "
-                f"COALESCE(substr(c.text, 1, 160), '') {base} "
+                f"COALESCE(substr(c.text, 1, 160), ''), n.tainted {base} "
                 "ORDER BY (r.note_id IS NULL), COALESCE(r.due_on, n.created), n.id LIMIT :n"
             ),
             {"today": today, "n": data.limit},
@@ -100,7 +101,7 @@ def register(registry: ActionRegistry) -> None:
         items = [
             RecallItem(
                 note_id=UUID(str(r[0])), title=str(r[1]), due_on=str(r[2]), reps=int(r[3]),
-                snippet=str(r[4]),
+                snippet=str(r[4]), tainted=bool(r[5]),
             )
             for r in rows
         ]  # fmt: skip

@@ -23,10 +23,13 @@ def test_sm2_intervals_grow_and_a_lapse_starts_over() -> None:
     reps, interval, ease, due = next_schedule("easy", reps, interval, ease, today)
     assert reps == 4 and interval > 15 and ease > 2.5
     reps, interval, ease2, due = next_schedule("forgot", reps, interval, ease, today)
-    assert (reps, interval, due) == (0, 1, date(2026, 12, 2)) and ease2 < ease
+    assert (reps, interval, due) == (0, 1, date(2026, 12, 2))
+    assert ease2 == ease  # a lapse restarts the intervals but leaves the ease as it was
+    _, _, hard_ease, _ = next_schedule("hard", 3, 15, 2.5, today)
+    assert hard_ease < 2.5  # only a pass moves the ease, and a hard pass lowers it
     low = 1.3
     for _ in range(10):
-        _, _, low, _ = next_schedule("forgot", 0, 1, low, today)
+        _, _, low, _ = next_schedule("hard", 3, 15, low, today)
     assert low == pytest.approx(1.3)  # never below the floor
 
 
@@ -54,6 +57,18 @@ def test_due_list_follows_the_clock(kernel: Kernel) -> None:
     assert (
         call(kernel, "library.recall.due", {}).total == 0
     )  # Alpha is due on the 8th; Beta is gone
+
+
+def test_a_web_captured_note_stays_tainted_in_the_due_list(kernel: Kernel) -> None:
+    from sqlalchemy import text
+
+    clean = call(kernel, "library.notes.create", {"title": "Clean", "body": "Typed by hand"})
+    web = call(kernel, "library.notes.create", {"title": "From the web", "body": "Captured text"})
+    with kernel.uow() as uow:
+        uow.session.execute(text("UPDATE notes SET tainted = 1 WHERE id = :i"), {"i": str(web.id)})
+    items = {i.title: i for i in call(kernel, "library.recall.due", {}).items}
+    assert items["From the web"].tainted is True
+    assert items["Clean"].tainted is False and clean.id
 
 
 def test_grading_an_unknown_note_is_not_found(kernel: Kernel) -> None:
