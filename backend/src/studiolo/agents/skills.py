@@ -53,20 +53,27 @@ def split_skill_md(text: str) -> tuple[dict[str, object], str]:
     ].strip()
 
 
-def render_skill_md(manifest: SkillManifest, body: str) -> str:
-    """Render a SKILL.md document from a manifest and a body."""
+def render_skill_md(
+    manifest: SkillManifest, body: str, extra: dict[str, object] | None = None
+) -> str:
+    """Render a SKILL.md document; `extra` keeps frontmatter fields the app does not know."""
     front: str = yaml.safe_dump(  # pyright: ignore[reportUnknownMemberType]  # stubs are loose
-        manifest.model_dump(), sort_keys=False, allow_unicode=True, width=100
+        {**(extra or {}), **manifest.model_dump()}, sort_keys=False, allow_unicode=True, width=100
     )
     return f"---\n{front}---\n\n{body.strip()}\n"
 
 
 def _resources(folder: Path) -> list[str]:
     found: list[str] = []
-    for path in sorted(folder.rglob("*")):
-        if path.is_file() and path.name != SKILL_FILE and len(found) < MAX_RESOURCES:
-            found.append(path.relative_to(folder).as_posix())
-    return found
+    for current, dirs, files in os.walk(folder, followlinks=False):
+        dirs[:] = sorted(d for d in dirs if not (Path(current) / d).is_symlink())
+        for name in sorted(files):
+            path = Path(current) / name
+            if path.is_symlink() or (path.parent == folder and name == SKILL_FILE):
+                continue
+            if len(found) < MAX_RESOURCES:
+                found.append(path.relative_to(folder).as_posix())
+    return sorted(found)
 
 
 def _why(exc: Exception) -> str:
@@ -81,6 +88,8 @@ def _read(folder: Path, tier: Tier) -> SkillRecord | None:
     skill_id = folder.name
     path = folder / SKILL_FILE
     try:
+        if path.is_symlink():
+            raise ValueError("SKILL.md is a link; links are never followed")
         if path.stat().st_size > MAX_FILE_BYTES:
             raise ValueError("SKILL.md is larger than 64 KB")
         text = path.read_text(encoding="utf-8")
@@ -104,7 +113,11 @@ def _read(folder: Path, tier: Tier) -> SkillRecord | None:
 def _load_dir(directory: Path, tier: Tier) -> list[SkillRecord]:
     if not directory.is_dir():
         return []
-    found = (_read(p, tier) for p in sorted(directory.iterdir()) if (p / SKILL_FILE).is_file())
+    found = (
+        _read(p, tier)
+        for p in sorted(directory.iterdir())
+        if not p.is_symlink() and (p / SKILL_FILE).is_file()
+    )
     return [record for record in found if record is not None]
 
 
@@ -171,13 +184,24 @@ def write_yours(home: StudioloHome, manifest: SkillManifest, body: str) -> None:
     folder = yours_dir(home) / manifest.name
     folder.mkdir(parents=True, exist_ok=True)
     temp = folder / f".{SKILL_FILE}.tmp"
-    temp.write_text(render_skill_md(manifest, body), encoding="utf-8")
+    temp.write_text(render_skill_md(manifest, body, _existing_front(folder)), encoding="utf-8")
     os.replace(temp, folder / SKILL_FILE)
+
+
+def _existing_front(folder: Path) -> dict[str, object]:
+    """Read the frontmatter already on disk, so a rewrite keeps the fields the app ignores."""
+    path = folder / SKILL_FILE
+    try:
+        if path.is_symlink():
+            return {}
+        return split_skill_md(path.read_text(encoding="utf-8"))[0]
+    except (OSError, ValueError, yaml.YAMLError):
+        return {}
 
 
 def copy_folder(source: Path, target: Path) -> None:
     """Copy a whole skill folder (resources included) to a new name."""
-    shutil.copytree(source, target)
+    shutil.copytree(source, target, symlinks=True)  # a link is copied as a link, never followed
 
 
 def folder_of(home: StudioloHome, record: SkillRecord) -> Path:
@@ -198,7 +222,27 @@ def move_to_trash(home: StudioloHome, skill_id: str) -> None:
     if not source.is_dir():
         raise AppError(ErrorCode.NOT_FOUND, f"no skill of yours named '{skill_id}'")
     trash_dir(home).mkdir(parents=True, exist_ok=True)
-    os.replace(source, trash_dir(home) / skill_id)
+    target = trash_dir(home) / skill_id
+    if target.exists() or target.is_symlink():  # the name is already in the trash: take a free one
+        used = {p.name for p in trash_dir(home).iterdir()}
+        n = 2
+        while f"{skill_id[:44]}-{n}" in used:
+            n += 1
+        target = trash_dir(home) / f"{skill_id[:44]}-{n}"
+    os.replace(source, target)
+    if target.name != skill_id:
+        _rename_in_file(target, target.name)
+
+
+def _rename_in_file(folder: Path, name: str) -> None:
+    """Make the skill file name itself after its folder (a broken file is left as it is)."""
+    path = folder / SKILL_FILE
+    try:
+        front, body = split_skill_md(path.read_text(encoding="utf-8"))
+        manifest = SkillManifest.model_validate({**front, "name": name})
+    except (OSError, ValueError, yaml.YAMLError, ValidationError):
+        return
+    path.write_text(render_skill_md(manifest, body, front), encoding="utf-8")
 
 
 def restore_from_trash(home: StudioloHome, skill_id: str) -> None:

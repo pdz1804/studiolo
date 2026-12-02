@@ -265,3 +265,102 @@ def test_slash_skill_with_an_unknown_name_is_a_plain_error(chat: TestClient) -> 
               ]},
     )  # fmt: skip
     assert res.status_code == 404 and "no skill named" in res.json()["detail"]
+
+
+def _link(link: Path, target: Path) -> None:
+    try:
+        link.symlink_to(target, target_is_directory=target.is_dir())
+    except (OSError, NotImplementedError):
+        pytest.skip("this machine cannot create symlinks")
+
+
+def test_symlinked_skill_files_and_folders_are_not_followed(kernel: Kernel, tmp_path: Path) -> None:
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    real = write_skill(kernel.home, "real-one", grants=[])
+    (outside / "SKILL.md").write_text((real / "SKILL.md").read_text("utf-8"), encoding="utf-8")
+    (outside / "secret.txt").write_text("secret", encoding="utf-8")
+    base = skills.yours_dir(kernel.home)
+    _link(base / "linked-folder", outside)  # a whole skill folder that is a link
+    file_link = base / "linked-file"
+    file_link.mkdir()
+    _link(file_link / "SKILL.md", outside / "SKILL.md")  # a SKILL.md that is a link
+    _link(real / "leak.txt", outside / "secret.txt")  # a resource that is a link
+    by_id = {r.id: r for r in skills.your_skills(kernel.home)}
+    assert "linked-folder" not in by_id
+    assert by_id["linked-file"].manifest is None and "link" in (by_id["linked-file"].error or "")
+    assert by_id["real-one"].resources == []
+
+
+def test_a_copied_skill_never_follows_links(kernel: Kernel, tmp_path: Path) -> None:
+    outside = tmp_path / "outside.txt"
+    outside.write_text("secret", encoding="utf-8")
+    folder = write_skill(kernel.home, "with-link", grants=[])
+    _link(folder / "leak.txt", outside)
+    copy = call(kernel, "skills.duplicate", {"id": "with-link"})
+    copied = skills.yours_dir(kernel.home) / copy.id / "leak.txt"
+    assert copied.is_symlink()  # copied as a link, never as the outside file's content
+
+
+def test_deleting_a_skill_whose_name_is_already_in_the_trash_gets_a_free_name(
+    kernel: Kernel,
+) -> None:
+    first = call(kernel, "skills.save", {"name": "Notes", "description": "d", "body": "one"})
+    call(kernel, "skills.delete", {"id": first.id})
+    again = call(kernel, "skills.save", {"name": "Notes", "description": "d", "body": "two"})
+    assert again.id == "notes-2"  # the trashed name is taken
+    # A hand-made folder that reuses a name already in the trash must not raise either.
+    write_skill(kernel.home, "notes", grants=[], body="three")
+    call(kernel, "skills.delete", {"id": "notes"})
+    trashed = {r.id: r for r in call(kernel, "skills.list").trashed}
+    assert len(trashed) == 2 and all(r.manifest is not None for r in trashed.values())
+
+
+def test_hand_added_frontmatter_survives_an_edit_and_a_copy(kernel: Kernel) -> None:
+    folder = skills.yours_dir(kernel.home) / "licensed"
+    folder.mkdir(parents=True)
+    (folder / "SKILL.md").write_text(
+        "---\nname: licensed\ndescription: Old.\nlicense: MIT\nmetadata:\n  author: me\n"
+        "allowed_actions: []\n---\n\nBody.\n",
+        encoding="utf-8",
+    )
+    call(kernel, "skills.save", {"id": "licensed", "name": "licensed", "description": "New.",
+                                 "body": "Body 2."})  # fmt: skip
+    text = (folder / "SKILL.md").read_text("utf-8")
+    assert "description: New." in text and "license: MIT" in text and "author: me" in text
+    copy = call(kernel, "skills.duplicate", {"id": "licensed"})
+    copied = (skills.yours_dir(kernel.home) / copy.id / "SKILL.md").read_text("utf-8")
+    assert "license: MIT" in copied and f"name: {copy.id}" in copied
+
+
+def test_link_checks_are_applied_even_where_symlinks_cannot_be_made(
+    kernel: Kernel, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = write_skill(kernel.home, "pretend-link", grants=[])
+    write_skill(kernel.home, "pretend-folder", grants=[])
+    (folder / "extra.txt").write_text("x", encoding="utf-8")
+    real = Path.is_symlink
+
+    def fake(self: Path) -> bool:
+        return self.name in {"pretend-folder", "extra.txt"} or (
+            self.name == "SKILL.md" and self.parent.name == "pretend-link"
+        )
+
+    monkeypatch.setattr(Path, "is_symlink", fake)
+    by_id = {r.id: r for r in skills.your_skills(kernel.home)}
+    monkeypatch.setattr(Path, "is_symlink", real)
+    assert "pretend-folder" not in by_id
+    assert by_id["pretend-link"].manifest is None and "link" in (by_id["pretend-link"].error or "")
+
+
+def test_copy_folder_is_told_not_to_follow_links(
+    kernel: Kernel, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    seen: dict[str, Any] = {}
+
+    def spy(src: Path, dst: Path, **kwargs: Any) -> None:
+        seen.update(kwargs)
+
+    monkeypatch.setattr("shutil.copytree", spy)
+    skills.copy_folder(tmp_path, tmp_path / "copy")
+    assert seen.get("symlinks") is True
