@@ -52,3 +52,41 @@ Branch `worktree-agent-abd5b51423a151dfb` (origin/main merged in, 7C included). 
 - The sibling lane shares the session scratchpad: a script of mine was overwritten once by a same-named file, so use unique names.
 
 Status: DONE_WITH_CONCERNS
+
+## Review fixes
+
+Every item from the code review is closed, each with a test (`backend/tests/test_review_fixes_runtime.py`, `test_chat_runtime.py`, and vitest files beside the code).
+
+| Item | What changed |
+|---|---|
+| H1 | Agent ids are validated as ids in every agent action input; `move_to_trash` and `restore_from_trash` also assert the resolved path sits directly in the agents or trash folder. `agents.restore {"id": "../../x"}` is refused and moves nothing. |
+| H2 | `RunDeps.sources` is a number-to-note map seeded from the thread's saved sources, so [1] keeps its meaning on a follow-up turn. |
+| H3 | A switched-off Distiller skips the run. The capture fails with step `distill`, code `distiller_off` and a plain reason; the page text stays stored and Retry resumes drafting once the owner turns it on. |
+| H4 | `CapturePipeline`'s default model comes from the profile store (`build_model`), so `studiolo capture` honours Settings. |
+| M1 | Chat errors become one plain sentence (`plain_failure`) in the SSE error frame and `runs.error`; the raw error is only logged. The fallback wording is now "The model call failed (X)." |
+| M2 | A second stream on a thread with a running chat run is a CONFLICT. The check and the insert share one write transaction; a run older than 10 minutes counts as a crash leftover and does not block. |
+| M3 | The tool adapter reads `deps.tainted` in the worker, right before `invoke`. |
+| M4 | The `tools.py` comment now says tainted runs keep write tools, every agent write waits for approval, and DANGEROUS tools are hidden. |
+| M5 | `agents.save` strips and validates name, instructions and skills in the input model, checks the profile against the id pattern and the known profile names, and turns a late `ValidationError` into INVALID_INPUT. |
+| M6 | The message log is `aria-live="off"` with `aria-busy` while streaming; the existing status line announces "Answer finished." once, on the end of a turn. |
+| M7 | `pairAnswers` pairs stored answers with on-screen messages by message id (streamed ones take the unmatched stored answers in order). A failed turn drops its partial bubble; a stopped answer stays, is marked "not saved" and is skipped when pairing. |
+| L1 | The missing-keychain warning is logged once; store and clear errors name `STUDIOLO_<PROVIDER>_API_KEY`. |
+| L2 | The run log already clips every step detail to 2000 characters; a test now pins it. |
+| L3 | If saving the user message fails, the run row is finished as failed. |
+| L4 | A saved answer lists only the notes it cites with [n]. |
+| L5 | "Remove the key" follows the provider selected in the form. |
+| L6 | A hint says the key is sent to the base URL typed. |
+| Gap: palette | Ctrl K offers New chat (starts a Librarian chat), Open Chat and Open Agents. |
+| Gap: Trash | The Trash page lists trashed notes, collections, chats and agents with Restore (`features/trash/trash-rows.ts` holds the union: a module adds its list, its restore call and a label). Chats and agents have no delete-forever action, so that button is hidden for them. |
+
+Merge with `origin/main` (7B failed captures):
+
+- Conflicts were limited to tests (`e2e_server.py` now combines the fail-once drafting model with the profile resolver, migration test revisions take `0099`), `api-auth.spec.ts` and the generated API client, which was regenerated.
+- Migration chain: main now has `0003_capture_failures` and this lane's `0005_settings` also pointed at `0002`, which made two heads. `0005` now follows `0003` so the history has one head and the gates pass. This is a deviation from "leave 0005 as is"; the controller still relinks `0005` to the board migration `0004` at merge.
+- The existing missing-key capture test now expects the Settings message, because the profile store is the default.
+- Not touched: the agents page, so `screens-07a/agents-list-390.png` is not retaken.
+- A stray, uncommitted Board-lane edit to `DESIGN.md` and `docs/system-architecture.md` was found in this worktree before the merge. It was set aside as a patch outside the repo, not committed here.
+
+Gates (from the worktree root, e2e on ports 8775, 8777, 8778 and preview 4175): `pnpm check` passed (ruff, pyright strict, import-linter, 308 pytest at 93% coverage, biome, tsc, 89 vitest, build, openapi drift); `pnpm design-check` exit 0 (4 advisory notes, all in the concept file); `pnpm e2e` 22 passed.
+
+Status: DONE
