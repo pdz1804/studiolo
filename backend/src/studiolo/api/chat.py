@@ -21,7 +21,8 @@ async def stream_chat(
     thread_id: UUID,
     request: Request,
     agent: Annotated[str | None, Query(max_length=48)] = None,
+    skill: Annotated[str | None, Query(max_length=48)] = None,
 ) -> Response:
     """Run the thread's agent (or the `@agent` the owner picked) and stream the answer."""
     kernel: Kernel = request.app.state.kernel
-    return await chat_response(request, kernel, thread_id, agent)
+    return await chat_response(request, kernel, thread_id, agent, skill)

@@ -1,0 +1,228 @@
+"""Automation rows and their run history (plain SQL; every function takes an open session)."""
+
+from datetime import datetime
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from studiolo.contracts.automations import AutomationRecord, AutomationRun
+from studiolo.contracts.errors import AppError, ErrorCode
+from studiolo.contracts.ids import new_id
+from studiolo.storage.sqlutil import execute_dml
+
+LIVE = ("queued", "running", "retrying")
+_AUTO = (
+    "id, name, enabled, kind, cron, topic, watch_path, agent_id, skill, prompt, next_run_at, "
+    "last_run_at, last_status, last_error, deleted_at, created, updated"
+)
+_RUN = (
+    "id, automation_id, trigger_text, status, attempt, run_id, created_at, started_at, "
+    "finished_at, retry_at, error, summary"
+)
+
+
+def stamp(moment: datetime) -> str:
+    """Format a clock reading as stored (ISO with offset, second precision)."""
+    return moment.isoformat(timespec="seconds")
+
+
+def _opt(value: object) -> str | None:
+    return None if value is None else str(value)
+
+
+def _automation(row: tuple[object, ...]) -> AutomationRecord:
+    return AutomationRecord(
+        id=UUID(str(row[0])), name=str(row[1]), enabled=bool(row[2]),
+        kind=str(row[3]),  # pyright: ignore[reportArgumentType]  # the CHECK constraint guards it
+        cron=_opt(row[4]), topic=_opt(row[5]), watch_path=_opt(row[6]), agent_id=str(row[7]),
+        skill=_opt(row[8]), prompt=str(row[9]), next_run_at=_opt(row[10]),
+        last_run_at=_opt(row[11]),
+        last_status=_opt(row[12]),  # pyright: ignore[reportArgumentType]
+        last_error=_opt(row[13]), deleted_at=_opt(row[14]), created=str(row[15]),
+        updated=str(row[16]),
+    )  # fmt: skip
+
+
+def _run(row: tuple[object, ...]) -> AutomationRun:
+    return AutomationRun(
+        id=UUID(str(row[0])), automation_id=UUID(str(row[1])), trigger_text=str(row[2]),
+        status=str(row[3]),  # pyright: ignore[reportArgumentType]
+        attempt=int(str(row[4])), run_id=None if row[5] is None else UUID(str(row[5])),
+        created_at=str(row[6]), started_at=_opt(row[7]), finished_at=_opt(row[8]),
+        retry_at=_opt(row[9]), error=_opt(row[10]), summary=_opt(row[11]),
+    )  # fmt: skip
+
+
+def list_automations(session: Session, *, deleted: bool) -> list[AutomationRecord]:
+    """Live (or trashed) automations, newest first."""
+    clause = "IS NOT NULL" if deleted else "IS NULL"
+    rows = session.execute(
+        text(f"SELECT {_AUTO} FROM automations WHERE deleted_at {clause} ORDER BY created DESC, id")
+    ).all()
+    return [_automation(tuple(r)) for r in rows]
+
+
+def get_automation(session: Session, automation_id: UUID) -> AutomationRecord:
+    """One automation (trashed ones included), or NOT_FOUND."""
+    row = session.execute(
+        text(f"SELECT {_AUTO} FROM automations WHERE id = :i"), {"i": str(automation_id)}
+    ).first()
+    if row is None:
+        raise AppError(ErrorCode.NOT_FOUND, "automation not found")
+    return _automation(tuple(row))
+
+
+def get_live(session: Session, automation_id: UUID) -> AutomationRecord:
+    """One automation that is not in the Trash, or NOT_FOUND."""
+    record = get_automation(session, automation_id)
+    if record.deleted_at is not None:
+        raise AppError(ErrorCode.NOT_FOUND, "automation not found")
+    return record
+
+
+def new_automation_id() -> UUID:
+    """Mint an automation id."""
+    return new_id()
+
+
+def list_runs(session: Session, automation_id: UUID, limit: int) -> list[AutomationRun]:
+    """List the attempts of one automation, newest first."""
+    rows = session.execute(
+        text(
+            f"SELECT {_RUN} FROM automation_runs WHERE automation_id = :a "
+            "ORDER BY created_at DESC, rowid DESC LIMIT :n"
+        ),
+        {"a": str(automation_id), "n": limit},
+    ).all()
+    return [_run(tuple(r)) for r in rows]
+
+
+def get_run(session: Session, run_id: UUID) -> AutomationRun:
+    """One attempt, or NOT_FOUND."""
+    row = session.execute(
+        text(f"SELECT {_RUN} FROM automation_runs WHERE id = :i"), {"i": str(run_id)}
+    ).first()
+    if row is None:
+        raise AppError(ErrorCode.NOT_FOUND, "automation run not found")
+    return _run(tuple(row))
+
+
+def has_live_run(session: Session, automation_id: UUID) -> bool:
+    """Whether an attempt is queued, running or waiting to retry."""
+    marks = ",".join(f"'{s}'" for s in LIVE)
+    row = session.execute(
+        text(f"SELECT 1 FROM automation_runs WHERE automation_id = :a AND status IN ({marks})"),
+        {"a": str(automation_id)},
+    ).first()
+    return row is not None
+
+
+def create_run(session: Session, automation_id: UUID, trigger_text: str, now: datetime) -> UUID:
+    """Queue one attempt."""
+    run_id = new_id()
+    session.execute(
+        text(
+            "INSERT INTO automation_runs (id, automation_id, trigger_text, status, attempt, "
+            "created_at) VALUES (:i, :a, :t, 'queued', 1, :c)"
+        ),
+        {"i": str(run_id), "a": str(automation_id), "t": trigger_text[:600], "c": stamp(now)},
+    )
+    return run_id
+
+
+def claim_run(session: Session, run_id: UUID, now: datetime) -> bool:
+    """Move a queued attempt to running; False when someone else already took it."""
+    result = execute_dml(
+        session,
+        "UPDATE automation_runs SET status = 'running', started_at = :s "
+        "WHERE id = :i AND status = 'queued'",
+        {"s": stamp(now), "i": str(run_id)},
+    )
+    return result.rowcount == 1
+
+
+def due_retries(session: Session, now: datetime) -> list[UUID]:
+    """Move attempts whose backoff is over back to queued; each is returned exactly once."""
+    rows = session.execute(
+        text("SELECT id, retry_at FROM automation_runs WHERE status = 'retrying'")
+    ).all()
+    ready = [UUID(str(r[0])) for r in rows if datetime.fromisoformat(str(r[1])) <= now]
+    for run_id in ready:
+        session.execute(
+            text("UPDATE automation_runs SET status = 'queued', retry_at = NULL WHERE id = :i"),
+            {"i": str(run_id)},
+        )
+    return ready
+
+
+def set_linked_run(session: Session, run_id: UUID, agent_run_id: UUID) -> None:
+    """Remember which agent run an attempt is using."""
+    session.execute(
+        text("UPDATE automation_runs SET run_id = :r WHERE id = :i"),
+        {"r": str(agent_run_id), "i": str(run_id)},
+    )
+
+
+def finish_run(
+    session: Session,
+    run_id: UUID,
+    status: str,
+    now: datetime,
+    *,
+    error: str | None = None,
+    summary: str | None = None,
+    agent_run_id: UUID | None = None,
+) -> None:
+    """Close an attempt as succeeded or failed."""
+    session.execute(
+        text(
+            "UPDATE automation_runs SET status = :s, finished_at = :f, error = :e, "
+            "summary = :m, run_id = COALESCE(:r, run_id) WHERE id = :i"
+        ),
+        {"s": status, "f": stamp(now), "e": error, "m": summary,
+         "r": None if agent_run_id is None else str(agent_run_id), "i": str(run_id)},
+    )  # fmt: skip
+
+
+def schedule_retry(
+    session: Session,
+    run_id: UUID,
+    attempt: int,
+    retry_at: datetime,
+    error: str,
+    agent_run_id: UUID | None,
+) -> None:
+    """Park a failed attempt until its backoff ends; `attempt` is the number of the NEXT try."""
+    session.execute(
+        text(
+            "UPDATE automation_runs SET status = 'retrying', attempt = :a, retry_at = :t, "
+            "error = :e, run_id = COALESCE(:r, run_id) WHERE id = :i"
+        ),
+        {"a": attempt, "t": stamp(retry_at), "e": error,
+         "r": None if agent_run_id is None else str(agent_run_id), "i": str(run_id)},
+    )  # fmt: skip
+
+
+def record_outcome(
+    session: Session, automation_id: UUID, now: datetime, status: str, error: str | None
+) -> None:
+    """Copy the latest outcome onto the automation, for the list view."""
+    session.execute(
+        text(
+            "UPDATE automations SET last_run_at = :t, last_status = :s, last_error = :e "
+            "WHERE id = :i"
+        ),
+        {"t": stamp(now), "s": status, "e": error, "i": str(automation_id)},
+    )
+
+
+def fail_stale(session: Session, now: datetime) -> int:
+    """Close attempts a previous process left 'running': they can never finish."""
+    result = execute_dml(
+        session,
+        "UPDATE automation_runs SET status = 'failed', finished_at = :f, "
+        "error = 'Studiolo was closed while this was running.' WHERE status = 'running'",
+        {"f": stamp(now)},
+    )
+    return int(result.rowcount)

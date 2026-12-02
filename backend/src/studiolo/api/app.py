@@ -27,12 +27,16 @@ from studiolo.api.security import (
 )
 from studiolo.api.static import mount_spa
 from studiolo.kernel import ActionRegistry, EmbeddingWorker, Kernel, register_system_actions
+from studiolo.kernel.kernel import Clock
+from studiolo.modules.automations import register_automation_actions
+from studiolo.modules.automations.scheduler import AutomationScheduler
 from studiolo.modules.board import register_board_actions
 from studiolo.modules.capture import register_capture_actions
 from studiolo.modules.capture.fetch import Fetcher, HttpFetcher
 from studiolo.modules.capture.pipeline import CapturePipeline, CaptureWorker, ModelFactory
 from studiolo.modules.chat import register_chat_actions
 from studiolo.modules.library import register_library_actions
+from studiolo.modules.skills import register_skill_actions
 from studiolo.storage.embeddings import Embedder
 from studiolo.storage.paths import StudioloHome
 
@@ -51,6 +55,8 @@ def default_registry() -> ActionRegistry:
     register_capture_actions(registry)
     register_agent_actions(registry)
     register_chat_actions(registry)
+    register_skill_actions(registry)
+    register_automation_actions(registry)
     return registry
 
 
@@ -65,6 +71,7 @@ def create_app(
     model_factory: ModelFactory | None = None,
     embedder: Embedder | None = None,
     model_resolver: Callable[[str], Model] | None = None,
+    clock: Clock | None = None,
 ) -> FastAPI:
     """Build the application. Routes come from the registry; the database opens on startup.
 
@@ -73,7 +80,8 @@ def create_app(
     `static_dir` (the built frontend) turns on single-origin serving with cookie auth. `fetcher`,
     `model_factory` and `embedder` default to the real network fetcher, the keychain-backed `fast`
     profile and the env-configured embedder; tests inject scripted ones. `model_resolver` maps a
-    Model Profile name to a model (the e2e server scripts it); the default reads Settings.
+    Model Profile name to a model (the e2e server scripts it); the default reads Settings. `clock`
+    replaces the local clock for schedules and review dates (tests).
     """
     registry = registry or default_registry()
     origin_ports = ui_ports_from_env() if ui_ports is None else tuple(ui_ports)
@@ -82,7 +90,7 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         data_home = StudioloHome.resolve(home)
-        kernel = Kernel(data_home, registry, embedder)
+        kernel = Kernel(data_home, registry, embedder, clock)
         write_token_file(data_home.token_path, token)
         app.state.kernel = kernel
         kernel.model_resolver = model_resolver
@@ -94,9 +102,12 @@ def create_app(
         worker.start()
         embedding = EmbeddingWorker(kernel)  # fills vectors after commit, off the write lock
         embedding.start()
+        scheduler = AutomationScheduler(kernel)  # runs only while the app is open
+        scheduler.start()
         try:
             yield
         finally:
+            scheduler.stop()
             embedding.stop()
             worker.stop()
             kernel.close()
