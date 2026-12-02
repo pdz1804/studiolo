@@ -1,6 +1,6 @@
 ---
 title: "Skills + Automations"
-status: in-review
+status: completed
 priority: P1
 ---
 
