@@ -23,9 +23,9 @@ Everything the build can do is done; what is left needs the owner's credentials 
 - **Installer.** `pnpm desktop:build` on `211db62` (all phases 1-8) built `Studiolo_0.1.0_x64-setup.exe` (44.6 MB, per-user NSIS).
 - **Smoke.** `desktop/scripts/smoke.ps1`: 24/24 PASS on 2026-12-03. API through the sidecar; token, cookie and CSP; single instance; closing or force-killing the shell ends the backend (Job Object); a backend crash closes the shell; a tampered or wrong-revision sidecar is refused with a clear message and never started; uninstall removes the app.
 - **Update manifest.** `desktop/scripts/update-manifest.mjs` merges per-platform entries (tested). A release build refuses placeholder updater keys.
+- **Release signing (2026-12-03).** Updater key generated; private key and password in CI secrets (and with the owner), public key and the `pdz1804/studiolo` Releases endpoint in `tauri.release.conf.json`. A local `build.ps1 -Release` produced the `.sig`, and its key id matches the pubkey. `.github/workflows/release.yml` (manual run: build + smoke + `latest.json` as artifacts; `vX.Y.Z` tag: a draft release) passed its first run on a clean `windows-latest` runner: signed build, SMOKE PASSED, `latest.json` finalized. The build-only Desktop workflow passed too.
 
 ### Waiting on the owner (status `blocked` until done)
 
-1. **Updater key:** `pnpm --dir desktop exec tauri signer generate`, then put the key and its password in CI secrets and set the real update endpoint.
-2. **Authenticode certificate,** so Windows SmartScreen trusts the installer.
-3. **Fresh-machine install by someone other than the author,** using the steps in docs/desktop.md.
+1. **Authenticode certificate,** issued to the owner (identity check), so Windows SmartScreen trusts the installer. It plugs into `bundle.windows.certificateThumbprint` or `signCommand`.
+2. **Fresh-machine install by someone other than the author,** using the steps in docs/desktop.md. The clean CI runner covers install, launch, close and uninstall, but it has dev tools and WebView2, and nobody looked at it.
