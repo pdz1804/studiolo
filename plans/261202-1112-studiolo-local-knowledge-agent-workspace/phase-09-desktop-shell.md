@@ -27,5 +27,8 @@ Everything the build can do is done; what is left needs the owner's credentials 
 
 ### Waiting on the owner (status `blocked` until done)
 
-1. **Authenticode certificate,** issued to the owner (identity check), so Windows SmartScreen trusts the installer. It plugs into `bundle.windows.certificateThumbprint` or `signCommand`.
-2. **Fresh-machine install by someone other than the author,** using the steps in docs/desktop.md. The clean CI runner covers install, launch, close and uninstall, but it has dev tools and WebView2, and nobody looked at it.
+1. **Fresh-machine install by someone other than the author,** using the steps in docs/desktop.md. The clean CI runner covers install, launch, close and uninstall, but it has dev tools and WebView2, and nobody looked at it.
+
+### Optional, not blocking
+
+- **Authenticode certificate** (2026-12-04: made optional). Without it, Windows SmartScreen shows "Windows protected your PC" on install, and the user clicks More info → Run anyway once. Updates are unaffected (they use the updater signature). The free route is SignPath Foundation for open-source projects; it plugs into `bundle.windows.signCommand` in the release workflow.

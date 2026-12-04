@@ -48,7 +48,7 @@ itself never leaves the app.
 
 ## Releasing and updating
 
-The updater key and its public half are set up; Authenticode signing is not.
+The updater key and its public half are set up; Authenticode signing is optional and not done.
 
 1. **Updater key.** Generated with `tauri signer generate`. The private key and its password are in
    the CI secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` and in the
@@ -70,10 +70,11 @@ The updater key and its public half are set up; Authenticode signing is not.
    job runs `update-manifest.mjs finalize --platforms ...` into the one `latest.json`. Finalize fails
    on a missing, duplicate, unexpected, mismatched or unsigned platform. Only Windows is built
    today, so the platform list is `windows-x86_64`.
-5. **Windows code signing (owner, not done).** Needs an Authenticode certificate issued to the owner
-   (identity check, paid or via an open-source signing programme), then
-   `bundle.windows.certificateThumbprint` or `bundle.windows.signCommand`. Without it Windows
-   SmartScreen warns on every install; it is separate from the updater signature.
+5. **Windows code signing (optional, not done).** Needs an Authenticode certificate issued to the
+   owner (identity check; free for open-source projects through SignPath Foundation, or a paid
+   certificate), then `bundle.windows.certificateThumbprint` or `bundle.windows.signCommand`.
+   Without it SmartScreen shows "Windows protected your PC" on install and the user clicks
+   More info → Run anyway once. It is separate from the updater signature: updates work either way.
 6. **Fresh-machine check.** The release workflow's smoke test runs on a fresh GitHub Windows runner
    (but one with dev tools and WebView2). Still to do once: install on a clean Windows profile as
    someone other than the author and confirm launch, close and uninstall.
