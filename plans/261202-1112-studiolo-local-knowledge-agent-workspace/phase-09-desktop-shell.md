@@ -1,6 +1,6 @@
 ---
 title: "Desktop shell"
-status: completed
+status: in-progress
 priority: P1
 ---
 
@@ -17,7 +17,21 @@ priority: P1
 
 ## Result
 
-Done. v0.1.0 is published and installs from the release page. Authenticode signing stays optional.
+v0.1.0 is published and installs, but testing the installed app (2026-12-09) found Chat and Capture broken in it (see below). v0.1.1 fixes them. Authenticode signing stays optional.
+
+### v0.1.0 feature test in the installed app (2026-12-09)
+
+| Area | Result |
+|---|---|
+| Library: note create/edit/history, collection, tags, search, Ctrl K, review rating, duplicate, delete + Undo, Trash restore | Works |
+| Board: add, keyboard move, mouse drag, checklist, link a note, comment, List view | Works |
+| Your own agent (saved to `vault/.studiolo/agents/`) | Works |
+| **Chat** | **Broken**: New chat needs the system Librarian, which the build did not bundle (`no agent named 'librarian'`) |
+| **Capture** | **Broken for every link**: trafilatura's `settings.cfg` was not bundled (`No option 'max_file_size'`) |
+| System agents and skills (Librarian, Distiller, Digest Clerk, spaced review, weekly digest) | **Missing** for the same reason as Chat |
+| Answers from a model, capture distillation | Not tested: no model profile is set up on this PC |
+
+Why it shipped: the 41 e2e tests run against the source backend, and the smoke test checked only plumbing (health, token, CSP, SPA load). Nothing exercised a feature through the frozen sidecar. Fix: `studiolo.spec` bundles `studiolo/system` and trafilatura's data. `studiolo doctor` now checks system agents and skills, the page reader and time zones, and smoke runs it on the built sidecar and opens a chat.
 
 - **Decision.** Tauri 2 around a pinned PyInstaller sidecar, picked by Codex gpt-6.1-sol ([ADR 0010](../../docs/adr/0010-desktop-shell.md)). Setup, layout and release steps: [docs/desktop.md](../../docs/desktop.md).
 - **Installer.** `pnpm desktop:build` on `211db62` (all phases 1-8) built `Studiolo_0.1.0_x64-setup.exe` (44.6 MB, per-user NSIS).

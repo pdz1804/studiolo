@@ -1,7 +1,7 @@
 ---
 title: "Studiolo - local-first knowledge, tasks and agent workspace"
 description: "PRD, impeccable UI design, then 7 build waves for a local app where learning notes, a kanban board and extensible agents share one Action Registry."
-status: completed
+status: in-progress
 priority: P1
 tags: [product, prd, design, agents, local-first, python, react]
 blockedBy: []
@@ -28,7 +28,7 @@ Design: 02 Vở Ô Li Notebook, light only (`DESIGN.md`, `concept/studiolo-app.h
 | 6 | [Board](./phase-06-board.md) | Completed |
 | 7 | [Agent runtime + Chat + MCP](./phase-07-agent-runtime-chat-mcp.md) | Completed |
 | 8 | [Skills + Automations](./phase-08-skills-automations.md) | Completed |
-| 9 | [Desktop shell](./phase-09-desktop-shell.md) | Completed (v0.1.0 published; code-signing cert optional) |
+| 9 | [Desktop shell](./phase-09-desktop-shell.md) | In progress (v0.1.0 ships without system agents and page-reader data; v0.1.1 fixes it) |
 
 ## Exit criteria
 
