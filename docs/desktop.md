@@ -65,7 +65,8 @@ The updater key and its public half are set up; Authenticode signing is optional
    - Pushing a tag `vX.Y.Z` (it must match the app version) does the same and creates a **draft**
      release. Publishing the draft is what offers the update to installed apps.
    - Both refuse to build without release notes for the version, `docs/releases/vX.Y.Z.md`
-     ([shape](releases/README.md)). The file becomes the release text and the updater's notes.
+     ([shape](releases/README.md)). The file becomes the release text and the `notes` in
+     `latest.json`.
    - Version bump checklist: `backend/pyproject.toml`, `backend/src/studiolo/__init__.py`, the
      three `package.json` files, `desktop/src-tauri/Cargo.toml` and `tauri.conf.json`; then
      `uv lock`, the `studiolo-desktop` entry in `Cargo.lock`, `pnpm export-openapi`, and the notes.
@@ -93,4 +94,17 @@ the vault and database stay.
 ## Not covered yet
 
 macOS and Linux shells (no Job Object equivalent; the sidecar exits when its stdin closes),
-Authenticode signing, and an end-to-end update from one published release to the next.
+Authenticode signing, and showing release notes in the app (it updates silently at launch).
+
+## Updates
+
+At launch the shell checks the endpoint, and when a newer signed release is published it downloads
+and installs it without asking. The installer copies files over the old install, so the hook
+`desktop/src-tauri/windows/installer-hooks.nsh` first empties the `sidecar` folder. It runs before
+Tauri's "app is running" check, so it waits up to 15 s for the old server to exit and leaves the
+folder alone if it is still running (installing over an open app). Without the hook,
+files only the old version had stay behind and the manifest check refuses the folder. That is what
+happened to v0.1.0 → v0.1.1 on 2026-12-09, the first real update; v0.1.2 adds the hook. Smoke step
+7 installs over an install with a leftover file and requires the app to start. The update check
+runs even when the server is refused, so an install broken this way repairs itself with the next
+release.

@@ -66,8 +66,8 @@ concept/    design concepts (not shipped)
 8. **No secrets in the repo.** Keys live in the OS keychain.
 9. **Every release has release notes.** The change that bumps the version also adds `docs/releases/v<version>.md` in the shape `docs/releases/README.md` gives, written for the people who use the app.
    - `pnpm check:release-notes` enforces it in `pnpm check`, pre-push, CI and the release workflow.
-   - The file becomes the GitHub release text and the notes the in-app updater shows.
-10. **Test a release in the built app, not only in source.** Before tagging, build the sidecar and use a feature through it (`studiolo doctor` on the built sidecar must pass, and smoke must pass), because tests against the source tree cannot see files the build left out.
+   - The file becomes the GitHub release text and the `notes` field of `latest.json`. The app updates silently at launch and does not show them yet, so the release page is where people read them.
+10. **Test a release in the built app, not only in source.** Before tagging, build the sidecar and use a feature through it (`studiolo doctor` on the built sidecar must pass, and smoke must pass), because tests against the source tree cannot see files the build left out. After publishing, update an installed copy through the real updater and retest the main screens in it.
 
 ## Code standards (summary; full text in `docs/code-standards.md` from phase 3)
 

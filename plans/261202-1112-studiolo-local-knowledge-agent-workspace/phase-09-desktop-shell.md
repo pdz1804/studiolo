@@ -17,7 +17,7 @@ priority: P1
 
 ## Result
 
-v0.1.0 is published and installs, but testing the installed app (2026-12-09) found Chat and Capture broken in it (see below). v0.1.1 fixes them. Authenticode signing stays optional.
+v0.1.0 is published and installs, but testing the installed app (2026-12-09) found Chat and Capture broken in it (see below). v0.1.1 fixes them. The first real update (v0.1.0 → v0.1.1) left old files behind and the app refused to start until reinstalled; v0.1.2 fixes the installer. Authenticode signing stays optional.
 
 ### v0.1.0 feature test in the installed app (2026-12-09)
 
@@ -38,6 +38,21 @@ Why it shipped: the 41 e2e tests run against the source backend, and the smoke t
 - **Smoke.** `desktop/scripts/smoke.ps1`: 24/24 PASS on 2026-12-03. API through the sidecar; token, cookie and CSP; single instance; closing or force-killing the shell ends the backend (Job Object); a backend crash closes the shell; a tampered or wrong-revision sidecar is refused with a clear message and never started; uninstall removes the app.
 - **Update manifest.** `desktop/scripts/update-manifest.mjs` merges per-platform entries (tested). A release build refuses placeholder updater keys.
 - **Release signing (2026-12-03).** Updater key generated; private key and password in CI secrets (and with the owner), public key and the `pdz1804/studiolo` Releases endpoint in `tauri.release.conf.json`. A local `build.ps1 -Release` produced the `.sig`, and its key id matches the pubkey. `.github/workflows/release.yml` (manual run: build + smoke + `latest.json` as artifacts; `vX.Y.Z` tag: a draft release) passed its first run on a clean `windows-latest` runner: signed build, SMOKE PASSED, `latest.json` finalized. The build-only Desktop workflow passed too.
+
+### First real update, v0.1.0 → v0.1.1 (2026-12-09)
+
+v0.1.1 was published (smoke 35/35 PASS on the clean runner, with the new doctor, Librarian and chat checks). The installed app was closed and reopened; its updater fetched and installed v0.1.1 in about 90 s with no prompt.
+
+| Check | Result |
+|---|---|
+| Updater found, downloaded and installed v0.1.1; shell relaunched | Works |
+| Server start after the update | **Refused**: `_internal/frontend_dist/assets/index-BgEZMuyy.js` (a v0.1.0 asset) was still there, and the manifest check rejects unexpected files |
+| Data (vault, database, backups) | Untouched |
+| Repair | Removed `sidecar\` and ran the v0.1.1 installer silently: health 0.1.1, doctor all ok, migration 0007→0008 with its backup |
+
+Cause: NSIS copies new files over the old install and never deletes, so a file only the old version had survives. Fix for v0.1.2: an installer hook (`desktop/src-tauri/windows/installer-hooks.nsh`) empties `sidecar\` before copying, and smoke step 7 installs over an install holding a leftover file and requires the app to start. The update check runs even when the server is refused, so v0.1.0 → v0.1.1 installs that hit this repair themselves on the v0.1.2 update. The v0.1.1 release notes now list it as a known problem.
+
+v0.1.1 retest in the repaired install: Agents & skills lists the 5 system agents and 2 skills; New chat opens and sending says a model must be set up (expected, no model on this PC); Capture reads the page and waits for a drafting model; the automation "Every Sunday at 20:00" with @digest-clerk saves with next run 13 Dec 2026 20:00, and Run now retries for want of a model; Ctrl K closes with one Esc; Duplicate names the new note; the notes search box is 293 px wide at 1280 px; board cards kept their columns.
 
 ### Installed from the published release (2026-12-09)
 

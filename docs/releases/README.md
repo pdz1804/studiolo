@@ -5,7 +5,8 @@ Every release has notes here, one file per version: `v<version>.md`, matching th
 
 `pnpm check:release-notes` (also in `pnpm check`, the pre-push hook, CI and the release workflow)
 fails when the current version has no notes. The release workflow uses the file as the text of the
-GitHub release and as the `notes` the in-app updater shows.
+GitHub release and as the `notes` field of `latest.json`. The app updates itself silently at
+launch and does not show the notes yet, so the release page is where people read them.
 
 Shape, written for people who use the app rather than for developers:
 
