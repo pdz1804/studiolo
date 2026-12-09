@@ -17,7 +17,10 @@ function snapshot() {
   return new Map(
     files.map((file) => [
       relative(ROOT, file),
-      createHash("sha256").update(readFileSync(file)).digest("hex"),
+      // Hash with LF line endings: a Windows checkout (autocrlf) holds CRLF copies of LF files.
+      createHash("sha256")
+        .update(readFileSync(file, "utf8").replaceAll("\r\n", "\n"))
+        .digest("hex"),
     ]),
   );
 }
