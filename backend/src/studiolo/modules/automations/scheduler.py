@@ -12,6 +12,9 @@ ext_run_at` has passed runs ONCE and moves to its next slot after now,
   first tick after start).
 - A failed attempt is retried up to 3 times (4 attempts in all) with exponential backoff.
 - One attempt per automation at a time; a trigger that arrives while one is live is skipped.
+- An event caused by an automation's own agent run (directly or through a chain) never starts a run
+  that is already in that chain, nor one more than `MAX_CHAIN_DEPTH` runs deep; it is recorded as a
+  failed attempt with the reason.
 - Agent writes go through the approval gate like any agent write; this module never approves.
 """
 
@@ -38,12 +41,14 @@ from studiolo.contracts.automations import EVENT_TOPICS, AutomationRecord
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.runs import RunStatus
 from studiolo.kernel import Event, Kernel
+from studiolo.kernel.context import CAUSED_BY_RUN
 from studiolo.modules.automations import filewatch, store
 from studiolo.modules.automations.cron import parse_cron
 from studiolo.storage.outbox import enqueue
 
 log = logging.getLogger(__name__)
 MAX_RETRIES = 3
+MAX_CHAIN_DEPTH = 3  # an event-triggered run may follow at most this many earlier runs
 RETRY_BASE_SECONDS = 30
 RETRY_FACTOR = 4  # 30 s, 2 min, 8 min
 TICK_SECONDS = 5.0
@@ -81,6 +86,22 @@ def next_cron_run(expression: str, now: datetime) -> datetime:
         found = wall.replace(tzinfo=zone)  # fold=0: the first pass of a repeated time
         if found.astimezone(UTC) > now.astimezone(UTC):  # same-zone `>` would ignore the fold
             return found
+
+
+def _loop_reason(auto: AutomationRecord, chain: list[str], names: dict[str, str]) -> str | None:
+    """Why an event-triggered run must not start, or None when it may."""
+    path = " -> ".join(f"'{names.get(a, a)}'" for a in chain)
+    if str(auto.id) in chain:
+        return (
+            f"Not started: '{auto.name}' already ran earlier in this chain of event-triggered "
+            f"runs ({path}), so running it again would loop."
+        )
+    if len(chain) > MAX_CHAIN_DEPTH:
+        return (
+            f"Not started: this chain of event-triggered runs is already {len(chain)} automations "
+            f"long ({path}). The limit is {MAX_CHAIN_DEPTH + 1}."
+        )
+    return None
 
 
 class AutomationScheduler:
@@ -220,15 +241,22 @@ class AutomationScheduler:
         now = self._kernel.clock()
         queued: list[UUID] = []
         detail = json.dumps(event.payload, ensure_ascii=False)[:400]
+        trigger = f"event {event.topic}: {detail}"
+        cause = event.payload.get(CAUSED_BY_RUN)
         with self._kernel.uow() as uow:
-            for auto in store.list_automations(uow.session, deleted=False):
+            autos = store.list_automations(uow.session, deleted=False)
+            names = {str(a.id): a.name for a in autos}
+            chain = store.causing_chain(uow.session, UUID(str(cause))) if cause else []
+            for auto in autos:
                 if not (auto.enabled and auto.kind == "event" and auto.topic == event.topic):
+                    continue
+                reason = _loop_reason(auto, chain, names)
+                if reason is not None:
+                    store.record_refused(uow.session, auto.id, trigger, now, chain, reason)
                     continue
                 if store.has_live_run(uow.session, auto.id):
                     continue
-                queued.append(
-                    store.create_run(uow.session, auto.id, f"event {event.topic}: {detail}", now)
-                )
+                queued.append(store.create_run(uow.session, auto.id, trigger, now, chain))
         for run_id in queued:
             self._submit(run_id)
         return queued

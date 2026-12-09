@@ -89,6 +89,7 @@ def register_system_actions(registry: ActionRegistry) -> None:
         )
         held = CallerContext(
             surface=surface, actor=record.actor, tainted=record.tainted, idempotency_key=key,
+            run_id=approvals.run_of(ctx.session, record.id),
         )  # fmt: skip
         result = run_in_uow(ctx.kernel, ctx.uow, spec, parsed, held, approved=True)
         assert result.output is not None  # approved=True never returns an approval

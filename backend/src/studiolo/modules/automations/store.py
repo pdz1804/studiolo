@@ -1,5 +1,6 @@
 """Automation rows and their run history (plain SQL; every function takes an open session)."""
 
+import json
 from datetime import datetime
 from uuid import UUID
 
@@ -118,17 +119,72 @@ def has_live_run(session: Session, automation_id: UUID) -> bool:
     return row is not None
 
 
-def create_run(session: Session, automation_id: UUID, trigger_text: str, now: datetime) -> UUID:
-    """Queue one attempt."""
+def create_run(
+    session: Session,
+    automation_id: UUID,
+    trigger_text: str,
+    now: datetime,
+    causation: list[str] | None = None,
+) -> UUID:
+    """Queue one attempt; `causation` lists the automations whose runs led to it (oldest first)."""
     run_id = new_id()
     session.execute(
         text(
             "INSERT INTO automation_runs (id, automation_id, trigger_text, status, attempt, "
-            "created_at) VALUES (:i, :a, :t, 'queued', 1, :c)"
+            "created_at, causation) VALUES (:i, :a, :t, 'queued', 1, :c, :w)"
         ),
-        {"i": str(run_id), "a": str(automation_id), "t": trigger_text[:600], "c": stamp(now)},
-    )
+        {"i": str(run_id), "a": str(automation_id), "t": trigger_text[:600], "c": stamp(now),
+         "w": json.dumps(causation or [])},
+    )  # fmt: skip
     return run_id
+
+
+def record_refused(
+    session: Session,
+    automation_id: UUID,
+    trigger_text: str,
+    now: datetime,
+    causation: list[str],
+    reason: str,
+) -> UUID:
+    """Write down a trigger that was refused: a finished, failed attempt that never started."""
+    run_id = create_run(session, automation_id, trigger_text, now, causation)
+    session.execute(
+        text(
+            "UPDATE automation_runs SET status = 'failed', finished_at = :t, error = :e "
+            "WHERE id = :i"
+        ),
+        {"t": stamp(now), "e": reason, "i": str(run_id)},
+    )
+    record_outcome(session, automation_id, now, "failed", reason)
+    return run_id
+
+
+def causing_chain(session: Session, agent_run_id: UUID) -> list[str]:
+    """Return the automations that led to `agent_run_id`, oldest first, ending with its own.
+
+    Empty when the agent run did not belong to an automation (a chat, or the owner).
+    """
+    row = session.execute(
+        text(
+            "SELECT automation_id, causation FROM automation_runs WHERE run_id = :r "
+            "ORDER BY created_at DESC, rowid DESC LIMIT 1"
+        ),
+        {"r": str(agent_run_id)},
+    ).first()
+    if row is None:  # the attempt has not recorded its agent run yet: find it by its subject
+        row = session.execute(
+            text(
+                "SELECT a.automation_id, a.causation FROM automation_runs a "
+                "JOIN runs r ON r.subject = a.automation_id AND r.trigger = 'automation' "
+                "WHERE r.id = :r AND a.status IN ('running', 'retrying') "
+                "ORDER BY a.created_at DESC, a.rowid DESC LIMIT 1"
+            ),
+            {"r": str(agent_run_id)},
+        ).first()
+    if row is None:
+        return []
+    return [*json.loads(str(row[1])), str(row[0])]
 
 
 def claim_run(session: Session, run_id: UUID, now: datetime) -> bool:

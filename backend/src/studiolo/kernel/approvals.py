@@ -21,6 +21,7 @@ _COLUMNS = (
     "id, action, action_version, input_json, surface, actor, tainted, idempotency_key, "
     "status, created_at, decided_at, decided_by, reason, result_json"
 )
+_INSERT_COLUMNS = f"{_COLUMNS}, run_id"
 
 
 def needs_approval(spec: ActionSpec, caller: CallerContext) -> bool:
@@ -47,13 +48,14 @@ def create_pending(
     approval_id = new_id()
     session.execute(
         text(
-            f"INSERT INTO approvals ({_COLUMNS}) VALUES (:id, :a, :v, :inp, :s, :actor, :t, :k, "
-            "'pending', :c, NULL, NULL, NULL, NULL)"
+            f"INSERT INTO approvals ({_INSERT_COLUMNS}) VALUES (:id, :a, :v, :inp, :s, :actor, "
+            ":t, :k, 'pending', :c, NULL, NULL, NULL, NULL, :run)"
         ),
         {
             "id": str(approval_id), "a": spec.name, "v": spec.version,
             "inp": parsed.model_dump_json(), "s": caller.surface.value, "actor": caller.actor,
             "t": int(caller.tainted), "k": key, "c": utc_now_iso(),
+            "run": None if caller.run_id is None else str(caller.run_id),
         },
     )  # fmt: skip
     enqueue(session, "approval.requested", {"approval_id": str(approval_id), "action": spec.name})
@@ -77,6 +79,14 @@ def load(session: Session, approval_id: UUID) -> tuple[ApprovalRecord, str | Non
     if row is None:
         raise AppError(ErrorCode.NOT_FOUND, "approval not found")
     return _record(row), row[7]
+
+
+def run_of(session: Session, approval_id: UUID) -> UUID | None:
+    """Return the agent run that asked for this approval, if one did."""
+    row = session.execute(
+        text("SELECT run_id FROM approvals WHERE id = :i"), {"i": str(approval_id)}
+    ).first()
+    return None if row is None or row[0] is None else UUID(str(row[0]))
 
 
 def list_records(

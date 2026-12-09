@@ -768,3 +768,87 @@ def test_the_scheduler_only_exists_inside_the_app(kernel: Kernel) -> None:
     assert (
         listing is not None and json.loads(listing.model_dump_json())["scheduler_running"] is False
     )
+
+
+# ---- event chains ----------------------------------------------------------------------------
+
+
+def _listener(kernel: Kernel, topic: str, name: str) -> Any:
+    return make(
+        kernel, name=name, kind="event", cron=None, topic=topic, skill=None, prompt="x",
+        agent_id="librarian",
+    )  # fmt: skip
+
+
+def _agent_run(kernel: Kernel, automation_id: UUID) -> str:
+    """The agent run behind an automation's latest attempt."""
+    attempt = runs_of(kernel, automation_id)[0]
+    assert attempt.run_id is not None
+    return str(attempt.run_id)
+
+
+def test_an_event_that_loops_back_to_an_automation_is_stopped_and_recorded(
+    kernel: Kernel, sched: AutomationScheduler
+) -> None:
+    kernel.model_resolver = lambda _name: say()
+    first = _listener(kernel, "task.created", "First")
+    second = _listener(kernel, "task.moved", "Second")
+    _publish(kernel, "task.created", {"id": "1"})
+    assert [r.status for r in runs_of(kernel, first.id)] == ["succeeded"]
+    _publish(kernel, "task.moved", {"id": "1", "caused_by_run": _agent_run(kernel, first.id)})
+    assert [r.status for r in runs_of(kernel, second.id)] == ["succeeded"]
+    _publish(kernel, "task.created", {"id": "2", "caused_by_run": _agent_run(kernel, second.id)})
+    attempts = runs_of(kernel, first.id)
+    assert [r.status for r in attempts] == ["failed", "succeeded"]  # newest first
+    refused = attempts[0]
+    assert refused.run_id is None and refused.started_at is None
+    assert refused.error is not None and "would loop" in refused.error
+    assert "'First' -> 'Second'" in refused.error
+    assert auto(kernel, first.id).last_error == refused.error
+
+
+def test_a_long_chain_of_event_runs_is_stopped_at_the_depth_limit(
+    kernel: Kernel, sched: AutomationScheduler
+) -> None:
+    kernel.model_resolver = lambda _name: say()
+    topics = ["capture.fetched", "capture.failed", "review.accepted", "task.created", "task.moved"]
+    chain = [_listener(kernel, topic, f"Link {n}") for n, topic in enumerate(topics)]
+    _publish(kernel, topics[0], {})
+    for before, after, topic in zip(chain, chain[1:], topics[1:], strict=False):
+        _publish(kernel, topic, {"caused_by_run": _agent_run(kernel, before.id)})
+        last = runs_of(kernel, after.id)[0]
+        if after is not chain[-1]:
+            assert last.status == "succeeded"
+    stopped = runs_of(kernel, chain[-1].id)
+    assert len(stopped) == 1 and stopped[0].status == "failed"
+    assert stopped[0].error is not None and "limit is 4" in stopped[0].error
+    assert stopped[0].run_id is None
+
+
+def test_an_event_from_something_that_is_not_an_automation_still_runs(
+    kernel: Kernel, sched: AutomationScheduler
+) -> None:
+    kernel.model_resolver = lambda _name: say()
+    saved = _listener(kernel, "task.created", "Plain")
+    _publish(kernel, "task.created", {"id": "1", "caused_by_run": str(UUID(int=7))})
+    _publish(kernel, "task.created", {"id": "2"})
+    assert [r.status for r in runs_of(kernel, saved.id)] == ["succeeded", "succeeded"]
+
+
+def test_an_approved_agent_write_still_points_back_at_the_run_that_asked(kernel: Kernel) -> None:
+    run_id = UUID(int=42)
+    asker = CallerContext(surface=Surface.AGENT, actor="agent:librarian", run_id=run_id)
+    held = invoke(kernel, "board.tasks.create", {"title": "From an agent"}, asker)
+    assert held.approval is not None
+    before = kernel.bus.latest_id()
+    call(
+        kernel,
+        "approvals.decide",
+        {"approval_id": held.approval.approval_id, "decision": "approve"},
+    )
+    created = [e for e in kernel.bus.fetch_after(before) if e.topic == "task.created"]
+    assert [e.payload["caused_by_run"] for e in created] == [str(run_id)]
+    mine = call(kernel, "board.tasks.create", {"title": "By hand"})  # the owner's own write
+    assert mine.title == "By hand"
+    own = [e for e in kernel.bus.fetch_after(before) if e.topic == "task.created"][-1]
+    assert "caused_by_run" not in own.payload
