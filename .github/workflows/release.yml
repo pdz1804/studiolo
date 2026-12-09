@@ -24,10 +24,10 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: pnpm
@@ -74,7 +74,7 @@ jobs:
             --version $env:VERSION --url $url --signature-file "$($exe.FullName).sig" `
             --out release-out/fragments/windows-x86_64.json
           if ($LASTEXITCODE -ne 0) { throw "fragment failed" }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: studiolo-release-windows
           path: release-out/
@@ -87,8 +87,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
       - uses: actions/download-artifact@v4
@@ -102,7 +102,7 @@ jobs:
           node desktop/scripts/update-manifest.mjs finalize --version "$VERSION" \
             --platforms windows-x86_64 --dir release-out/fragments --out release-out/latest.json
           cat release-out/latest.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: studiolo-latest-json
           path: release-out/latest.json
