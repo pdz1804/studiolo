@@ -1105,3 +1105,76 @@ textarea.editor {
   border-bottom: 1px solid var(--line);
   font-size: 14px;
 }
+
+.reader-back {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .nav {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  .nav a {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+
+/* phone: the Library is two screens, the list first and a note on its own */
+@media (max-width: 640px) {
+  .nav a {
+    min-height: 44px;
+    padding: 0 10px;
+  }
+  .nav-foot {
+    flex-wrap: nowrap;
+  }
+  .brand {
+    margin: 0 4px 0 0;
+  }
+  .rail {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 12px 12px;
+  }
+  .rail-h,
+  .rail-form,
+  .rail > p {
+    flex: 1 1 100%;
+  }
+  .rail-h.sub {
+    margin-top: 6px;
+  }
+  .rail-row {
+    flex: 0 0 auto;
+  }
+  .rail-i {
+    width: auto;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+  }
+  .rail-i[aria-pressed="true"] {
+    border-color: var(--accent);
+  }
+  .tagcloud {
+    flex: 1 1 100%;
+    padding: 0 8px;
+  }
+  .reader-back {
+    display: inline-flex;
+    min-height: 44px;
+    margin: -8px 0 8px -10px;
+    padding: 0 12px 0 8px;
+    color: var(--link);
+  }
+
+  .lib[data-screen="list"] .reader,
+  .lib[data-screen="reader"] .rail,
+  .lib[data-screen="reader"] .list-pane {
+    display: none;
+  }
+}

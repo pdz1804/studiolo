@@ -1,5 +1,5 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { useToReviewCount } from "../review/failed-captures-data";
 import { ReviewInbox } from "../review/review-inbox";
 import { CollectionsRail } from "./collections-rail";
@@ -22,8 +22,14 @@ export function LibraryPage() {
   );
 
   const inReview = search.c === "review";
+  // On a phone the list and the reader are two screens; the URL (`note`) says which one is showing.
+  const screen = search.note ? "reader" : "list";
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll back to the top whenever the screen changes
+  useEffect(() => {
+    if (window.matchMedia?.("(max-width: 640px)").matches) window.scrollTo?.(0, 0);
+  }, [screen]);
   return (
-    <div className="lib">
+    <div className="lib" data-screen={screen}>
       <CollectionsRail search={search} reviewCount={reviewCount ?? 0} onChange={change} />
       {inReview ? (
         <ReviewInbox

@@ -7,6 +7,7 @@ import { Markdown } from "../../ui/markdown";
 import { Tag } from "../../ui/tag";
 import { useToast } from "../../ui/toast";
 import { refreshLibrary, useCollections, useReviewItems } from "../library/queries";
+import { ReaderBack } from "../library/reader-back";
 import { CaptureGroup } from "./failed-captures";
 import { useFailedCaptures } from "./failed-captures-data";
 
@@ -270,6 +271,7 @@ export function ReviewInbox({ selected, onSelect, onOpenNote }: Props) {
         )}
       </section>
       <section className="reader" aria-label="Draft">
+        <ReaderBack to="drafts" onBack={() => onSelect(undefined)} />
         {current ? (
           <ReviewDetail
             key={current.id}

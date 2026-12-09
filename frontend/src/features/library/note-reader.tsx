@@ -13,6 +13,7 @@ import { NoteDetails } from "./note-details";
 import { NoteEditor } from "./note-editor";
 import { NoteHistory } from "./note-history";
 import { keys, refreshLibrary, useCollections, useNote } from "./queries";
+import { ReaderBack } from "./reader-back";
 import { RecallBar } from "./recall-bar";
 
 type Props = {
@@ -168,6 +169,12 @@ export function NoteReader({ search, onChange }: Props) {
   const readerRef = useRevealOnNarrow(id);
   const creating = id === "new";
   const query = useNote(creating ? undefined : id);
+  const back = (
+    <ReaderBack
+      to="notes"
+      onBack={() => onChange({ note: undefined, tab: undefined, edit: undefined })}
+    />
+  );
 
   if (!id) {
     return (
@@ -183,6 +190,7 @@ export function NoteReader({ search, onChange }: Props) {
   if (creating) {
     return (
       <section className="reader" aria-label="Note" ref={readerRef}>
+        {back}
         <NoteEditor
           defaultCollection={
             search.c && !["all", "review", "unfiled"].includes(search.c) ? search.c : undefined
@@ -198,6 +206,7 @@ export function NoteReader({ search, onChange }: Props) {
 
   return (
     <section className="reader" aria-label="Note" ref={readerRef}>
+      {back}
       {query.isPending && <p className="muted">Loading note</p>}
       {query.isError && (
         <div className="empty" role="alert">
