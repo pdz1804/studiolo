@@ -34,7 +34,7 @@ test("collection, note, edit, search, delete, undo, trash restore", async ({ pag
   await page.getByLabel("Note, in Markdown").fill("Đại học Bách Khoa dạy **mạng nơ-ron**.");
   await page.getByRole("button", { name: "Save" }).click();
 
-  const reader = page.getByRole("region", { name: "Note" });
+  const reader = page.getByRole("region", { name: "Note", exact: true });
   await expect(reader.getByRole("heading", { name: title, level: 2 })).toBeVisible();
   await expect(reader.locator("strong", { hasText: "mạng nơ-ron" })).toBeVisible();
   const list = page.getByRole("region", { name: "Notes" });
@@ -136,7 +136,7 @@ test("a stale edit shows the conflict message and reloads the newest version", a
   await expect(page.getByRole("alert")).toContainText("changed since you opened it");
   await page.getByRole("button", { name: "Reload latest" }).click();
   await expect(
-    page.getByRole("region", { name: "Note" }).getByText("changed elsewhere"),
+    page.getByRole("region", { name: "Note", exact: true }).getByText("changed elsewhere"),
   ).toBeVisible();
 });
 
@@ -154,7 +154,7 @@ test("keyboard: after Delete focus moves to the next note and Ctrl+Z undoes it",
     await expect(page.getByRole("heading", { name: title, level: 2 })).toBeVisible();
   }
   const list = page.getByRole("region", { name: "Notes" });
-  const reader = page.getByRole("region", { name: "Note" });
+  const reader = page.getByRole("region", { name: "Note", exact: true });
   await page.getByRole("searchbox", { name: "Search notes" }).fill(id);
   // wait for the debounced filter to apply, so the neighbour is a note of this test
   await expect(list.locator(".note-row")).toHaveCount(2);

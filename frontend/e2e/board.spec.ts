@@ -227,7 +227,7 @@ test("task panel: edit, checklist, comment, linked note, duplicate, delete and u
   await expect(panel.getByRole("link", { name: new RegExp(noteTitle) })).toBeVisible();
   await panel.getByRole("link", { name: new RegExp(noteTitle) }).click();
   await expect(page).toHaveURL(/\/library\?.*note=/);
-  const reader = page.getByRole("region", { name: "Note" });
+  const reader = page.getByRole("region", { name: "Note", exact: true });
   await reader.getByRole("tab", { name: "Details" }).click();
   await expect(reader.getByRole("link", { name: new RegExp(edited) })).toBeVisible();
   await reader.getByRole("link", { name: new RegExp(edited) }).click();
