@@ -1,6 +1,6 @@
 ---
 title: "Desktop shell"
-status: in-progress
+status: completed
 priority: P1
 ---
 
@@ -38,6 +38,20 @@ Why it shipped: the 41 e2e tests run against the source backend, and the smoke t
 - **Smoke.** `desktop/scripts/smoke.ps1`: 24/24 PASS on 2026-12-03. API through the sidecar; token, cookie and CSP; single instance; closing or force-killing the shell ends the backend (Job Object); a backend crash closes the shell; a tampered or wrong-revision sidecar is refused with a clear message and never started; uninstall removes the app.
 - **Update manifest.** `desktop/scripts/update-manifest.mjs` merges per-platform entries (tested). A release build refuses placeholder updater keys.
 - **Release signing (2026-12-03).** Updater key generated; private key and password in CI secrets (and with the owner), public key and the `pdz1804/studiolo` Releases endpoint in `tauri.release.conf.json`. A local `build.ps1 -Release` produced the `.sig`, and its key id matches the pubkey. `.github/workflows/release.yml` (manual run: build + smoke + `latest.json` as artifacts; `vX.Y.Z` tag: a draft release) passed its first run on a clean `windows-latest` runner: signed build, SMOKE PASSED, `latest.json` finalized. The build-only Desktop workflow passed too.
+
+### v0.1.2: an update repairs a broken install by itself (2026-12-09)
+
+Release smoke 38/38 PASS on the clean runner, including the three new update checks. Before publishing, a leftover file was planted in the installed app's `sidecar\_internal\frontend_dist\assets` to recreate the v0.1.1 failure. Then the app was opened from the Start menu.
+
+| Check | Result |
+|---|---|
+| Launch with the leftover file | Refused with "Reinstall Studiolo", as v0.1.1 was |
+| Updater runs anyway, installs v0.1.2 | Works, silent, 95 s |
+| After the update | Leftover gone; server starts; health 0.1.2; doctor all ok (vault 3 notes, index 3, migrations 0008) |
+| Library, Ctrl K (one Esc), Board + List, Agents & skills (5 system + 1 own), New chat, Capture (waits for a model), Automations, Settings (API ok v0.1.2) | Works |
+| Clean-up | All test items moved to Trash (3 notes, 1 collection, 2 tasks, 2 chats, 1 agent, 1 automation); 3 failed captures dismissed. Nothing deleted for good |
+
+Phase 9 is complete: the published app installs, updates itself (including out of a broken state), and its features work through the frozen server. Model answers and capture drafts stay untested on this PC (no model key). Authenticode signing stays optional.
 
 ### First real update, v0.1.0 → v0.1.1 (2026-12-09)
 
