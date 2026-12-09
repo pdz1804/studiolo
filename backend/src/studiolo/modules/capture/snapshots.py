@@ -12,23 +12,37 @@ from sqlalchemy.orm import Session
 from studiolo.contracts.capture import CaptureStatus, CaptureStep
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.ids import new_id, utc_now_iso
+from studiolo.kernel.context import CAUSED_BY_RUN
 from studiolo.modules.capture.failures import Failure
 from studiolo.storage.sqlutil import execute_dml
 
 STALE_FETCH_MINUTES = 15  # a `fetching` row older than this belonged to a crashed worker
 
 
-def create_queued(session: Session, url: str) -> UUID:
-    """Insert a queued snapshot. `untrusted` is always 1: nothing promotes it later."""
+def create_queued(session: Session, url: str, caused_by_run: UUID | None = None) -> UUID:
+    """Insert a queued snapshot. `untrusted` is always 1: nothing promotes it later.
+
+    `caused_by_run` is the agent run that asked for the capture, so the events the pipeline
+    emits later can name it.
+    """
     snapshot_id = new_id()
     session.execute(
         text(
-            "INSERT INTO source_snapshots (id, url, status, untrusted, created) "
-            "VALUES (:i, :u, 'queued', 1, :c)"
+            "INSERT INTO source_snapshots (id, url, status, untrusted, created, caused_by_run) "
+            "VALUES (:i, :u, 'queued', 1, :c, :r)"
         ),
-        {"i": str(snapshot_id), "u": url.strip(), "c": utc_now_iso()},
-    )
+        {"i": str(snapshot_id), "u": url.strip(), "c": utc_now_iso(),
+         "r": None if caused_by_run is None else str(caused_by_run)},
+    )  # fmt: skip
     return snapshot_id
+
+
+def cause_of(session: Session, snapshot_id: UUID) -> dict[str, object]:
+    """Return the `caused_by_run` payload entry for this capture (empty when no run asked)."""
+    value = session.execute(
+        text("SELECT caused_by_run FROM source_snapshots WHERE id = :i"), {"i": str(snapshot_id)}
+    ).scalar()
+    return {} if value is None else {CAUSED_BY_RUN: str(value)}
 
 
 def claim(session: Session, snapshot_id: UUID) -> bool:

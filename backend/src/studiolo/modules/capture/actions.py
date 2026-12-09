@@ -33,7 +33,7 @@ def register_capture_actions(registry: ActionRegistry) -> None:
         # Fails fast on file://, javascript: and malformed URLs. Addresses (private, loopback) are
         # judged by the fetcher, the only place that can allow loopback (tests inject it).
         check_url_syntax(data.url)
-        snapshot_id = snapshots.create_queued(ctx.session, data.url)
+        snapshot_id = snapshots.create_queued(ctx.session, data.url, ctx.caller.run_id)
         ctx.emit(QUEUED_TOPIC, {"snapshot_id": str(snapshot_id)})
         return CaptureSubmitOutput(snapshot_id=snapshot_id, status="queued")
 

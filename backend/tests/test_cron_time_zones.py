@@ -31,7 +31,7 @@ def test_a_time_skipped_by_spring_forward_fires_once_after_the_gap(
     assert _utc(first) == expected_utc
     assert first.utcoffset() is not None
     after_gap = next_cron_run(slot, first)  # the next day, not the same instant again
-    assert after_gap.date().day == first.date().day + 1
+    assert (after_gap.date() - first.date()).days == 1
     assert (after_gap.hour, after_gap.minute) == (2, 30)
 
 

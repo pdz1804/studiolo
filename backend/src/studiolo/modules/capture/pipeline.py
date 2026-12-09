@@ -63,6 +63,7 @@ class CapturePipeline:
                     "step": failure.step,
                     "code": failure.code,
                     "reason": failure.reason,
+                    **snapshots.cause_of(uow.session, snapshot_id),
                 },
             )
         self._kernel.bus.relay()
@@ -106,7 +107,11 @@ class CapturePipeline:
                 attribution=page_text.attribution,
                 content=page_text.text,
             )
-            enqueue(uow.session, "capture.fetched", {"snapshot_id": str(snapshot_id)})
+            enqueue(
+                uow.session,
+                "capture.fetched",
+                {"snapshot_id": str(snapshot_id), **snapshots.cause_of(uow.session, snapshot_id)},
+            )
         self._kernel.bus.relay()
         try:  # mark_fetched took the Distill claim in the same transaction
             self._distill(

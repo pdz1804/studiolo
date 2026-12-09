@@ -147,7 +147,10 @@ def record_refused(
     causation: list[str],
     reason: str,
 ) -> UUID:
-    """Write down a trigger that was refused: a finished, failed attempt that never started."""
+    """Write down a trigger that was refused: a finished, failed attempt that never started.
+
+    The automation's own last outcome is left alone: nothing ran. The refusal shows in its history.
+    """
     run_id = create_run(session, automation_id, trigger_text, now, causation)
     session.execute(
         text(
@@ -156,7 +159,6 @@ def record_refused(
         ),
         {"t": stamp(now), "e": reason, "i": str(run_id)},
     )
-    record_outcome(session, automation_id, now, "failed", reason)
     return run_id
 
 

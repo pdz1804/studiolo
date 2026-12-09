@@ -804,7 +804,7 @@ def test_an_event_that_loops_back_to_an_automation_is_stopped_and_recorded(
     assert refused.run_id is None and refused.started_at is None
     assert refused.error is not None and "would loop" in refused.error
     assert "'First' -> 'Second'" in refused.error
-    assert auto(kernel, first.id).last_error == refused.error
+    assert auto(kernel, first.id).last_status == "succeeded"  # nothing ran, so no new outcome
 
 
 def test_a_long_chain_of_event_runs_is_stopped_at_the_depth_limit(
@@ -852,3 +852,27 @@ def test_an_approved_agent_write_still_points_back_at_the_run_that_asked(kernel:
     assert mine.title == "By hand"
     own = [e for e in kernel.bus.fetch_after(before) if e.topic == "task.created"][-1]
     assert "caused_by_run" not in own.payload
+
+
+def test_a_capture_an_automation_asked_for_cannot_wake_that_automation_again(
+    kernel: Kernel, sched: AutomationScheduler
+) -> None:
+    from tests.lib_helpers import draft_then_done
+    from tests.test_capture_failures import PUBLIC_IP, URL, _page, _site
+
+    from studiolo.modules.capture.pipeline import CapturePipeline
+
+    kernel.model_resolver = lambda _name: say()
+    watcher = _listener(kernel, "capture.fetched", "Watcher")
+    _publish(kernel, "capture.fetched", {"snapshot_id": "earlier"})
+    assert [r.status for r in runs_of(kernel, watcher.id)] == ["succeeded"]
+    asker = CallerContext(
+        surface=Surface.UI, actor="agent:librarian", run_id=UUID(_agent_run(kernel, watcher.id))
+    )
+    queued = invoke(kernel, "capture.submit", {"url": URL}, asker)
+    assert queued.output is not None
+    pipeline = CapturePipeline(kernel, _site(_page, [[PUBLIC_IP]]), draft_then_done)
+    pipeline.process(queued.output.snapshot_id)  # type: ignore[attr-defined]
+    attempts = runs_of(kernel, watcher.id)
+    assert [r.status for r in attempts] == ["failed", "succeeded"]
+    assert attempts[0].error is not None and "would loop" in attempts[0].error
