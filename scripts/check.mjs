@@ -15,6 +15,7 @@ const STEPS = [
   ["vitest", ...frontend("test")],
   ["vite build", ...frontend("build")],
   ["openapi drift", "node", ["scripts/check-openapi-drift.mjs"]],
+  ["release notes", "node", ["scripts/check-release-notes.mjs"]],
 ];
 
 for (const [label, command, args] of STEPS) {

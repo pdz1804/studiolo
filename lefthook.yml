@@ -31,3 +31,5 @@ pre-push:
       run: pnpm --dir frontend typecheck
     - name: vitest
       run: pnpm --dir frontend test
+    - name: release notes
+      run: node scripts/check-release-notes.mjs

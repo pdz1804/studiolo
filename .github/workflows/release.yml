@@ -4,6 +4,8 @@ name: Release
 # - Manual run: builds, smoke-tests and keeps the files as a workflow artifact. Nothing is published.
 # - Tag push (v1.2.3): the same, then a DRAFT GitHub release with the installer, its signature and
 #   latest.json. The owner publishes the draft; only then do installed apps see the update.
+# - Both refuse to build without docs/releases/v<version>.md; it becomes the release text and the
+#   notes in latest.json.
 on:
   push:
     tags: ["v*.*.*"]
@@ -51,6 +53,8 @@ jobs:
             throw "tag $env:REF_NAME does not match the app version $version"
           }
           "version=$version" >> $env:GITHUB_OUTPUT
+      - name: Release notes exist for this version
+        run: node scripts/check-release-notes.mjs
       - name: Build the signed installer
         shell: pwsh
         env:
@@ -100,7 +104,8 @@ jobs:
           VERSION: ${{ needs.windows.outputs.version }}
         run: |
           node desktop/scripts/update-manifest.mjs finalize --version "$VERSION" \
-            --platforms windows-x86_64 --dir release-out/fragments --out release-out/latest.json
+            --platforms windows-x86_64 --dir release-out/fragments --out release-out/latest.json \
+            --notes "$(cat "docs/releases/v$VERSION.md")"
           cat release-out/latest.json
       - uses: actions/upload-artifact@v7
         with:
@@ -114,5 +119,5 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           gh release create "$TAG" --draft --verify-tag --title "Studiolo $TAG" \
-            --notes "Windows installer. Publish this draft to offer it to installed apps." \
+            --notes-file "docs/releases/$TAG.md" \
             release-out/*-setup.exe release-out/*-setup.exe.sig release-out/latest.json

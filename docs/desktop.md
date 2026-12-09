@@ -64,6 +64,11 @@ The updater key and its public half are set up; Authenticode signing is optional
      artifacts. Nothing is published.
    - Pushing a tag `vX.Y.Z` (it must match the app version) does the same and creates a **draft**
      release. Publishing the draft is what offers the update to installed apps.
+   - Both refuse to build without release notes for the version, `docs/releases/vX.Y.Z.md`
+     ([shape](releases/README.md)). The file becomes the release text and the updater's notes.
+   - Version bump checklist: `backend/pyproject.toml`, `backend/src/studiolo/__init__.py`, the
+     three `package.json` files, `desktop/src-tauri/Cargo.toml` and `tauri.conf.json`; then
+     `uv lock`, the `studiolo-desktop` entry in `Cargo.lock`, `pnpm export-openapi`, and the notes.
    - Locally: `pwsh desktop/scripts/build.ps1 -Release` with the two variables above set. It
      refuses to run while the overlay still has `OWNER` placeholders.
 4. **Manifest.** The platform job writes a fragment with `update-manifest.mjs fragment`; the final
