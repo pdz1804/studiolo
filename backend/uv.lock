@@ -1537,6 +1537,7 @@ dependencies = [
     { name = "sqlalchemy" },
     { name = "trafilatura" },
     { name = "typer" },
+    { name = "tzlocal" },
     { name = "uvicorn" },
 ]
 
@@ -1575,6 +1576,7 @@ requires-dist = [
     { name = "sqlite-vec", marker = "extra == 'vector'", specifier = ">=0.1.9" },
     { name = "trafilatura", specifier = ">=2.4.0" },
     { name = "typer", specifier = ">=0.12" },
+    { name = "tzlocal", specifier = ">=5.4" },
     { name = "uvicorn", specifier = ">=0.32" },
 ]
 provides-extras = ["vector", "embeddings"]

@@ -22,7 +22,7 @@ import logging
 import threading
 from collections.abc import Callable
 from concurrent.futures import Executor, ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 from uuid import UUID
 
 from pydantic_ai.models import Model
@@ -56,10 +56,31 @@ def backoff(retry_number: int) -> timedelta:
     return timedelta(seconds=RETRY_BASE_SECONDS * RETRY_FACTOR ** (retry_number - 1))
 
 
+def _exists(wall: datetime, zone: tzinfo) -> bool:
+    """Whether this wall-clock time happens in `zone` (a spring-forward gap skips some)."""
+    aware = wall.replace(tzinfo=zone)
+    return aware.astimezone(UTC).astimezone(zone).replace(tzinfo=None) == wall
+
+
 def next_cron_run(expression: str, now: datetime) -> datetime:
-    """Return the next slot after `now`, in now's own time zone."""
-    naive = parse_cron(expression).next_after(now.replace(tzinfo=None))
-    return naive.replace(tzinfo=now.tzinfo)
+    """Return the next slot after `now`, in now's own time zone and with that zone's DST rules.
+
+    Slots are wall-clock times. A time the clocks skip (spring forward) fires once, at the first
+    minute that exists after the gap. A time that happens twice (fall back) fires once, on its
+    first pass.
+    """
+    cron = parse_cron(expression)
+    zone = now.tzinfo
+    if zone is None:
+        return cron.next_after(now)
+    cursor = now.replace(tzinfo=None)
+    while True:
+        wall = cursor = cron.next_after(cursor)
+        while not _exists(wall, zone):
+            wall += timedelta(minutes=1)
+        found = wall.replace(tzinfo=zone)  # fold=0: the first pass of a repeated time
+        if found.astimezone(UTC) > now.astimezone(UTC):  # same-zone `>` would ignore the fold
+            return found
 
 
 class AutomationScheduler:

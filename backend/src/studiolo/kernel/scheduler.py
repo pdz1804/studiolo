@@ -4,10 +4,12 @@ from datetime import UTC, datetime
 from typing import Protocol
 from uuid import UUID
 
+from tzlocal import get_localzone
+
 
 def local_now() -> datetime:
-    """Return the current time, timezone-aware, in the machine's local zone."""
-    return datetime.now(UTC).astimezone()
+    """Return the current time in the machine's local IANA zone, so daylight saving applies."""
+    return datetime.now(UTC).astimezone(get_localzone())
 
 
 class Scheduler(Protocol):
