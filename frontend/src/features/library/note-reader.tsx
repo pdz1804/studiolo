@@ -72,7 +72,7 @@ function NoteView({ note, search, onChange }: { note: NoteDetail } & Props) {
     onSuccess: async (copy) => {
       await refreshLibrary(client);
       onChange({ note: copy.id, tab: undefined });
-      toast(`Duplicated as ${copy.id}`);
+      toast(`Duplicated as "${copy.title}"`);
     },
     onError: (e) => toast(toApiError(e).message),
   });

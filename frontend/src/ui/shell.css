@@ -563,10 +563,19 @@ textarea.editor {
   display: grid;
   gap: 10px;
 }
+/* Search and sort share a row when the list is wide enough; otherwise sort drops below, so the
+   search box never shrinks until its placeholder is cut off. */
 .list-tools {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 176px;
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+}
+.list-tools > input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.list-tools > select {
+  flex: 0 0 176px;
 }
 .note-list {
   list-style: none;
@@ -1076,9 +1085,11 @@ textarea.editor {
     border: 0;
     padding: 2px 0;
   }
-  .field.two,
-  .list-tools {
+  .field.two {
     grid-template-columns: 1fr;
+  }
+  .list-tools > select {
+    flex: 1 1 100%;
   }
   .credit {
     padding: 10px 16px;

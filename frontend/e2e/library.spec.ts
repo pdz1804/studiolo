@@ -107,6 +107,15 @@ test("Ctrl K finds a note and opens it", async ({ page }) => {
   await expect(page.getByRole("heading", { name: title, level: 2 })).toBeVisible();
 });
 
+test("one Esc closes Ctrl K even with text typed", async ({ page }) => {
+  await page.goto("/library");
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Search and actions" });
+  await palette.getByRole("combobox").fill("anything");
+  await page.keyboard.press("Escape");
+  await expect(palette).toBeHidden();
+});
+
 test("a stale edit shows the conflict message and reloads the newest version", async ({
   page,
   request,

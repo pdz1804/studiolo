@@ -167,6 +167,11 @@ export function Palette({ open, onClose }: Props) {
     } else if (event.key === "Enter") {
       event.preventDefault();
       entries[active]?.run();
+    } else if (event.key === "Escape") {
+      // A search box clears itself on Esc and swallows the key, so the dialog would stay open
+      // until a second Esc. One Esc closes, as the hint says.
+      event.preventDefault();
+      onClose();
     }
   }
 

@@ -284,6 +284,15 @@ export function Kanban({
         screenReaderInstructions: {
           draggable: "Use Alt with the arrow keys to move this card.",
         },
+        // The board announces the drop itself, with the position. These replace the library's
+        // defaults, which read out raw ids ("Draggable item 1f3a… was dropped over col:review").
+        announcements: {
+          onDragStart: ({ active }) =>
+            `Picked up ${tasks.find((t) => t.id === active.id)?.ref ?? "the card"}.`,
+          onDragOver: () => undefined,
+          onDragEnd: () => undefined,
+          onDragCancel: () => "Move cancelled.",
+        },
       }}
       onDragStart={(event) => {
         setFrozen(tasks);
