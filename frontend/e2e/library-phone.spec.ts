@@ -41,6 +41,9 @@ test("the list comes first, a note opens on its own screen, Back returns to the 
   const title = `Điện thoại ${id}`;
   await page.goto("/library");
   await expectNoHorizontalScroll(page);
+  // the collections rail is one compact row, so notes start inside the first screenful
+  const rail = await page.getByRole("navigation", { name: "Collections" }).boundingBox();
+  expect(rail?.height ?? 999).toBeLessThanOrEqual(80);
 
   await page.getByRole("button", { name: "New note" }).click();
   await page.getByLabel("Title").fill(title);
@@ -58,7 +61,10 @@ test("the list comes first, a note opens on its own screen, Back returns to the 
   await reader.getByRole("button", { name: "Back to notes" }).click();
   await expect(page).not.toHaveURL(/note=/);
   await expect(reader).toBeHidden();
-  await expect(list.getByRole("button", { name: new RegExp(title) })).toBeVisible();
+  const row = list.getByRole("button", { name: new RegExp(title) });
+  await expect(row).toBeVisible();
+  const top = (await row.boundingBox())?.y ?? Number.POSITIVE_INFINITY;
+  expect(top).toBeLessThan(844);
   await expectNoHorizontalScroll(page);
 
   // tapping a note opens it, and the browser's own Back button returns to the list too

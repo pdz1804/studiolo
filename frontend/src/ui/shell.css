@@ -1133,36 +1133,50 @@ textarea.editor {
   .brand {
     margin: 0 4px 0 0;
   }
+  /* the rail becomes one scrolling row of controls, so the notes start near the top */
   .rail {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
-    padding: 10px 12px 12px;
+    padding: 8px 12px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+  .rail > *,
+  .rail-row {
+    flex: none;
   }
   .rail-h,
-  .rail-form,
-  .rail > p {
-    flex: 1 1 100%;
-  }
   .rail-h.sub {
-    margin-top: 6px;
+    display: contents;
   }
-  .rail-row {
-    flex: 0 0 auto;
+  .rail-h > span,
+  .tagcloud > p {
+    display: none;
+  }
+  .rail-form {
+    flex: 0 0 calc(100vw - 48px);
+  }
+  .rail .btn.sm {
+    min-height: 44px;
   }
   .rail-i {
+    flex: none;
     width: auto;
     min-height: 44px;
     padding: 0 12px;
     border: 1px solid var(--line);
+    white-space: nowrap;
   }
   .rail-i[aria-pressed="true"] {
     border-color: var(--accent);
   }
   .tagcloud {
-    flex: 1 1 100%;
-    padding: 0 8px;
+    display: contents;
+  }
+  .tagbtn {
+    flex: none;
+    min-height: 44px;
   }
   .reader-back {
     display: inline-flex;
