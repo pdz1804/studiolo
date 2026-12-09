@@ -4,7 +4,9 @@ installer into a throwaway folder (with a space and a non-ASCII letter in the pa
 app at a throwaway data directory, and checks:
 
   1. launch: the sidecar is the shell's child, /api/health answers through it, the session token
-     works, the index page carries the CSP header and the SPA loads in WebView2
+     works, the index page carries the CSP header and the SPA loads in WebView2; `studiolo doctor`
+     finds the bundled data files (system agents and skills, page reader, time zones), the
+     Librarian is listed and a chat opens
   2. double launch: a second launch starts no second backend
   3. shell close: the sidecar exits and cleaned up after itself (token file removed)
   4. forced kill of the shell: the sidecar dies with it (Job Object)
@@ -123,6 +125,16 @@ try {
     Assert $spaLoaded "WebView2 loaded the SPA bundle from the sidecar origin (asset request logged)"
     $webview = @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -match 'dev.studiolo.app' })
     Assert ($webview.Count -gt 0) "WebView2 host processes belong to the app"
+    # Data files the features read at run time are only there if the build bundled them.
+    $doctorOut = & $sidecarExe.FullName doctor 2>&1 | Out-String
+    Assert ($LASTEXITCODE -eq 0) "studiolo doctor passes on the bundled sidecar"
+    foreach ($check in "system agents", "system skills", "page reader", "time zones") {
+        Assert ($doctorOut -match "\[  ok\] ${check}:") "doctor: $check ok"
+    }
+    $agents = (Invoke-Api $port "/api/actions/agents.list" @{ Authorization = "Bearer $token" } "POST" "{}").Content | ConvertFrom-Json
+    Assert (@($agents.agents | Where-Object { $_.tier -eq "system" -and $_.id -eq "librarian" }).Count -eq 1) "the system Librarian agent is listed"
+    $thread = try { (Invoke-Api $port "/api/actions/chat.threads.create" @{ Authorization = "Bearer $token" } "POST" "{}").StatusCode } catch { [int]$_.Exception.Response.StatusCode }
+    Assert ($thread -eq 200) "a new chat opens (chat.threads.create 200)"
 
     # --- 2. double launch --------------------------------------------------------------------
     $second = Start-Shell $shellExe.FullName

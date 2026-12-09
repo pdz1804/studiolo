@@ -13,6 +13,7 @@ from studiolo.agents.profiles import PROVIDERS, store_api_key
 from studiolo.api import create_app
 from studiolo.api.app import default_registry
 from studiolo.api.static import DESKTOP_CSP, default_static_dir
+from studiolo.cli.bundle_checks import run_bundle_checks
 from studiolo.cli.commands import approvals_app, mcp_command, note_app
 from studiolo.contracts.capture import CaptureSubmitOutput
 from studiolo.contracts.errors import AppError
@@ -112,8 +113,8 @@ def reindex(
 
 @app.command()
 def doctor() -> None:
-    """Check the database, migrations, vault and vector-search support."""
-    checks = run_checks(StudioloHome.resolve())
+    """Check the installed files, database, migrations, vault and vector-search support."""
+    checks = run_bundle_checks() + run_checks(StudioloHome.resolve())
     for check in checks:
         typer.echo(f"[{check.level:>4}] {check.name}: {check.detail}")
     if any(check.level == "fail" for check in checks):

@@ -4,6 +4,7 @@ import shutil
 import sqlite3
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
 from studiolo.cli.main import app
@@ -124,6 +125,23 @@ def test_cli_without_a_database(isolated_home: Path) -> None:
     assert runner.invoke(app, ["backup"]).exit_code == 1
     doctor = runner.invoke(app, ["doctor"])
     assert doctor.exit_code == 0 and "no database yet" in doctor.output
+
+
+def test_doctor_checks_the_files_features_read_at_run_time(isolated_home: Path) -> None:
+    doctor = CliRunner().invoke(app, ["doctor"])
+    assert doctor.exit_code == 0
+    for name in ("system agents", "system skills", "page reader", "time zones"):
+        assert f"[  ok] {name}:" in doctor.output
+
+
+def test_doctor_fails_when_system_agents_are_missing(
+    isolated_home: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # A desktop build that forgot to bundle the system folder looks exactly like this.
+    monkeypatch.setattr("studiolo.agents.specs.SYSTEM_DIR", tmp_path / "absent")
+    doctor = CliRunner().invoke(app, ["doctor"])
+    assert doctor.exit_code == 1
+    assert "[fail] system agents: missing librarian, distiller" in doctor.output
 
 
 def test_doctor_fails_on_outdated_schema(isolated_home: Path) -> None:

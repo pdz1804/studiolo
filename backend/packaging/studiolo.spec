@@ -19,9 +19,13 @@ hiddenimports = (
 datas = [
     (str(FRONTEND_BUILD), "frontend_dist"),
     (str(BACKEND / "src" / "studiolo" / "storage" / "migrations"), "studiolo/storage/migrations"),
+    # System agents and skills are read from disk next to the code: Chat and Capture need them.
+    (str(BACKEND / "src" / "studiolo" / "system"), "studiolo/system"),
     # Libraries read their own version/entry points through importlib.metadata at import time.
     *copy_metadata("studiolo", recursive=True),
     *collect_data_files("genai_prices"),
+    *collect_data_files("trafilatura"),  # settings.cfg: the page reader fails without it
+    # `studiolo doctor` (run by smoke.ps1 on the built sidecar) fails if any of these is missing.
 ]
 
 a = Analysis(  # noqa: F821
