@@ -26,6 +26,14 @@ if (-not $Installer) {
 }
 if (-not $Installer -or -not (Test-Path $Installer)) { throw "no installer found; run pnpm desktop:build" }
 
+# The installer is per user, so a test install shares the uninstall entry, the shortcuts and the
+# remembered install folder with a real one, and the test's own uninstall would remove them.
+$uninstallKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Studiolo"
+if (Test-Path $uninstallKey) {
+    throw "Studiolo is installed for this user in $((Get-ItemProperty $uninstallKey).InstallLocation). Run the smoke test as a user without it."
+}
+$rememberedDirKey = "HKCU:\Software\studiolo\Studiolo"
+
 $work = Join-Path ([IO.Path]::GetTempPath()) "studiolo smoke Ünï $(Get-Random)"
 $installDir = Join-Path $work "app"
 $dataDir = Join-Path $work "data"
@@ -200,6 +208,11 @@ finally {
     Stop-Leftovers
     Remove-Item Env:STUDIOLO_HOME, Env:STUDIOLO_SIDECAR_EXE -ErrorAction SilentlyContinue
     Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+    # A silent uninstall keeps the remembered install folder, and the next real install would reuse
+    # the deleted throwaway folder.
+    if ((Test-Path $rememberedDirKey) -and ((Get-Item $rememberedDirKey).GetValue("") -like "$work*")) {
+        Remove-Item $rememberedDirKey -Force
+    }
 }
 
 if ($script:failures -gt 0) { Write-Host "SMOKE FAILED: $($script:failures) assertion(s)"; exit 1 }
