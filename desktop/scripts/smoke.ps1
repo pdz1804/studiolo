@@ -12,7 +12,8 @@ app at a throwaway data directory, and checks:
   4. forced kill of the shell: the sidecar dies with it (Job Object)
   5. backend crash: killing the sidecar makes the shell exit
   6. stale sidecar: a tampered file, and a wrong revision, are refused and nothing is started
-  7. uninstall
+  7. update: installing over the install removes files only the old version had, and it starts
+  8. uninstall
 
 Usage: pwsh desktop/scripts/smoke.ps1 [-Installer path\to\Studiolo_x_setup.exe]
 Exit code 0 only if every assertion passed.
@@ -206,7 +207,24 @@ try {
         Remove-Item Env:STUDIOLO_SIDECAR_EXE
     }
 
-    # --- 7. uninstall ------------------------------------------------------------------------
+    # --- 7. update over an existing install --------------------------------------------------
+    # An update installs over the previous version. A file only that version had (an old hashed
+    # asset) must not survive, or the manifest check refuses the folder and the app never starts.
+    $leftover = Join-Path $sidecarExe.DirectoryName "_internal\frontend_dist\assets\from-the-previous-version.js"
+    Set-Content $leftover "old"
+    $update = Start-Process -FilePath $Installer -ArgumentList "/S", "/D=$installDir" -PassThru -Wait
+    Assert ($update.ExitCode -eq 0) "installing over the existing install (an update) succeeds"
+    Assert (-not (Test-Path $leftover)) "the update leaves no file from the previous version"
+    $shell = Start-Shell $shellExe.FullName
+    $sidecar = $null
+    $found = Wait-Until { $script:sidecar = (Get-Sidecars $shell.Id | Select-Object -First 1); $null -ne $script:sidecar } 30
+    $updatedUp = $found -and (Wait-Until { try { (Invoke-Api (Get-Port $sidecar) "/api/health").StatusCode -eq 200 } catch { $false } } 60)
+    Assert $updatedUp "the app starts after the update"
+    Stop-Process -Id $shell.Id -Force -ErrorAction SilentlyContinue
+    [void]$shell.WaitForExit(10000)
+    Stop-Leftovers
+
+    # --- 8. uninstall ------------------------------------------------------------------------
     $uninstaller = Get-ChildItem $installDir -Filter "uninstall*.exe" | Select-Object -First 1
     if ($uninstaller) {
         Start-Process -FilePath $uninstaller.FullName -ArgumentList "/S" -Wait | Out-Null
