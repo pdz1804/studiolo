@@ -13,6 +13,7 @@ The data dir must be a throwaway under the OS temp dir; anything else is refused
 
 import argparse
 import os
+import re
 import sys
 import tempfile
 import threading
@@ -52,10 +53,22 @@ WRITE_ARGS = {
     "title": "Agent note",
     "body": "Proposed by an agent.",
 }
-# A fixture page containing this text makes the scripted model fail once, so the browser test can
-# press Retry and watch the second attempt draft.
-FAIL_ONCE_MARKER = "FAIL-ONCE-MARKER"
-_failed_once = threading.Event()
+# A fixture page containing "FAIL-ONCE-MARKER:<key>" makes the scripted model fail the first time it
+# sees that key, so the browser test can press Retry and watch the second attempt draft. The key is
+# per test attempt, so a CI retry of the test fails and then succeeds again instead of inheriting
+# the state a previous attempt left on this server.
+FAIL_ONCE_MARKER = re.compile(r"FAIL-ONCE-MARKER:(\w+)")
+_failed_keys: set[str] = set()
+_failed_keys_lock = threading.Lock()
+
+
+def _first_failure_for(key: str) -> bool:
+    """True exactly once per key: the caller is the request that has to fail."""
+    with _failed_keys_lock:
+        if key in _failed_keys:
+            return False
+        _failed_keys.add(key)
+        return True
 
 
 def model_that_fails_once_for_the_marked_page() -> FunctionModel:
@@ -64,8 +77,8 @@ def model_that_fails_once_for_the_marked_page() -> FunctionModel:
 
     def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         prompt = " ".join(str(getattr(p, "content", "")) for m in messages for p in m.parts)
-        if FAIL_ONCE_MARKER in prompt and not _failed_once.is_set():
-            _failed_once.set()
+        marked = FAIL_ONCE_MARKER.search(prompt)
+        if marked and _first_failure_for(marked.group(1)):
             raise RuntimeError("scripted provider outage at api.internal.test")
         assert inner.function is not None
         return inner.function(messages, info)  # type: ignore[return-value]

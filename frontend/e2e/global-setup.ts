@@ -16,34 +16,42 @@ những câu đùa quen thuộc giữa người mua và người bán.</p></arti
 
 /** Same kind of page, but the scripted model fails the first time it reads it (see e2e_server.py). */
 export const FAIL_ONCE_TITLE = "Cà phê phin buổi sáng";
-const FAIL_ONCE_HTML = FIXTURE_HTML.replaceAll(FIXTURE_TITLE, FAIL_ONCE_TITLE).replace(
-  "</article>",
-  "<p>Ghi chú của người biên tập: FAIL-ONCE-MARKER được đặt ở đây cho bài kiểm tra tự động.</p></article>",
-);
+const failOnceHtml = (key: string) =>
+  FIXTURE_HTML.replaceAll(FIXTURE_TITLE, FAIL_ONCE_TITLE).replace(
+    "</article>",
+    `<p>Ghi chú của người biên tập: FAIL-ONCE-MARKER:${key} được đặt ở đây cho bài kiểm tra tự động.</p></article>`,
+  );
 
 /**
- * Serves the fixture page on loopback for the whole run. Only the test-only e2e backend is allowed to
- * fetch it: the real app refuses loopback addresses, which another test relies on.
+ * Serves the fixture pages on loopback for the whole run. Only the test-only e2e backend is allowed to
+ * fetch them: the real app refuses loopback addresses, which another test relies on.
+ *
+ * `/flaky?key=K` answers 503 the first time it is asked for key K and the article afterwards, and
+ * `/fail-once?key=K` makes the scripted model fail the first draft for key K. A test passes a key that
+ * is unique per attempt, so a CI retry sees fail-then-succeed again instead of the state left behind.
  */
-let flakyHits = 0; // /flaky fails its first request, then serves the article
+const flakyHits = new Map<string, number>();
 
 export default async function globalSetup(): Promise<() => Promise<void>> {
   const port = Number(process.env.STUDIOLO_FIXTURE_PORT);
   const server: Server = createServer((request, response) => {
-    if (request.url === "/article") {
+    const url = new URL(request.url ?? "/", "http://fixture.local");
+    const key = url.searchParams.get("key") ?? "";
+    if (url.pathname === "/article") {
       response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       response.end(FIXTURE_HTML);
-    } else if (request.url === "/flaky") {
-      flakyHits += 1;
-      if (flakyHits === 1) {
+    } else if (url.pathname === "/flaky") {
+      const hits = (flakyHits.get(key) ?? 0) + 1;
+      flakyHits.set(key, hits);
+      if (hits === 1) {
         response.writeHead(503).end();
       } else {
         response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
         response.end(FIXTURE_HTML);
       }
-    } else if (request.url === "/fail-once") {
+    } else if (url.pathname === "/fail-once") {
       response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      response.end(FAIL_ONCE_HTML);
+      response.end(failOnceHtml(key.replace(/\W/g, "")));
     } else {
       response.writeHead(404).end();
     }

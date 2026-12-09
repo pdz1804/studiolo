@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type TestInfo, test } from "@playwright/test";
 import { FAIL_ONCE_TITLE, FIXTURE_TITLE } from "./global-setup";
 
 // Runs only in the `capture-e2e` project: the test-only backend may fetch the loopback fixture page
@@ -9,6 +9,12 @@ import { FAIL_ONCE_TITLE, FIXTURE_TITLE } from "./global-setup";
 test.describe.configure({ mode: "serial" });
 
 const DRAFT_TITLE = "Học tiếng Việt ở Sài Gòn";
+
+/** A fixture URL whose first request fails, unique per attempt so a CI retry fails first too. */
+function failingFixtureUrl(path: "fail-once" | "flaky", testInfo: TestInfo) {
+  const key = `${testInfo.workerIndex}x${testInfo.repeatEachIndex}x${testInfo.retry}x${Math.random().toString(36).slice(2, 8)}`;
+  return `http://127.0.0.1:${process.env.STUDIOLO_FIXTURE_PORT}/${path}?key=${key}`;
+}
 
 /** What the server holds right now: pending drafts (and those with the scripted title) + failures. */
 async function reviewState(page: Page) {
@@ -86,8 +92,10 @@ test("capture a page, watch it become a draft, accept it into the Library", asyn
   ).toBeVisible();
 });
 
-test("a failed draft step shows in To review and Retry turns it into a draft", async ({ page }) => {
-  const url = `http://127.0.0.1:${process.env.STUDIOLO_FIXTURE_PORT}/fail-once`;
+test("a failed draft step shows in To review and Retry turns it into a draft", async ({
+  page,
+}, testInfo) => {
+  const url = failingFixtureUrl("fail-once", testInfo);
   await page.goto("/library");
   await page.getByLabel("Link to capture").fill(url);
   await page.getByRole("button", { name: "Capture" }).click();
@@ -116,9 +124,11 @@ test("a failed draft step shows in To review and Retry turns it into a draft", a
   await expect(strip).toContainText(FAIL_ONCE_TITLE, { timeout: 30_000 });
 });
 
-test("a failed fetch shows in To review and Retry fetches the page again", async ({ page }) => {
-  // The fixture answers 503 the first time and the article after that.
-  const url = `http://127.0.0.1:${process.env.STUDIOLO_FIXTURE_PORT}/flaky`;
+test("a failed fetch shows in To review and Retry fetches the page again", async ({
+  page,
+}, testInfo) => {
+  // The fixture answers 503 the first time for this attempt's key and the article after that.
+  const url = failingFixtureUrl("flaky", testInfo);
   await page.goto("/library");
   await page.getByLabel("Link to capture").fill(url);
   await page.getByRole("button", { name: "Capture", exact: true }).click();
