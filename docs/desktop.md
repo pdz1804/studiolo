@@ -75,9 +75,15 @@ The updater key and its public half are set up; Authenticode signing is optional
    certificate), then `bundle.windows.certificateThumbprint` or `bundle.windows.signCommand`.
    Without it SmartScreen shows "Windows protected your PC" on install and the user clicks
    More info → Run anyway once. It is separate from the updater signature: updates work either way.
-6. **Fresh-machine check.** The release workflow's smoke test runs on a fresh GitHub Windows runner
-   (but one with dev tools and WebView2). Still to do once: install on a clean Windows profile as
-   someone other than the author and confirm launch, close and uninstall.
+6. **Install check.** The release workflow's smoke test runs on a fresh GitHub Windows runner (but
+   one with dev tools and WebView2). v0.1.0 was also installed from the published release on the
+   owner's PC: launch and close confirmed, left installed. The smoke test refuses to run for a
+   user who has Studiolo installed, because its own uninstall would remove that install's
+   shortcuts and uninstall entry. Run it on CI or as another Windows user.
+
+The default install folder `%LOCALAPPDATA%\Studiolo` is also the data folder (Windows paths ignore
+case). The uninstaller removes only its own files and deletes the folder only when it is empty, so
+the vault and database stay.
 
 ## Not covered yet
 
