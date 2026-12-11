@@ -1,10 +1,12 @@
 """Finding tools by meaning: the guides, the index, the per-message choice and the local model."""
 
+import asyncio
 import hashlib
 import math
 import re
 import time
 import zlib
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -152,6 +154,50 @@ def test_hidden_tools_are_found_during_the_answer(
     ask(chat, new_thread(chat, "studiolo"), "zzz")
     assert "board_comments_add" not in seen[0]
     assert "board_comments_add" in seen[1]
+
+
+def test_searching_tools_never_blocks_the_other_chats(
+    chat: TestClient, script: Script, words: WordModel, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    use(chat, words)
+    on_loop: list[bool] = []
+    original = words.embed
+
+    def embed(texts: list[str]) -> list[list[float]]:
+        try:
+            asyncio.get_running_loop()
+            on_loop.append(True)
+        except RuntimeError:
+            on_loop.append(False)
+        return original(texts)
+
+    monkeypatch.setattr(words, "embed", embed)
+    script.model = spy([], ("search_tools", {"queries": ["comment"]}))
+    ask(chat, new_thread(chat, "studiolo"), "hello")
+    assert on_loop == [False, False]  # once to pick, once to search
+
+
+def test_a_failing_search_offers_every_tool(
+    chat: TestClient, script: Script, words: WordModel, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    use(chat, words)
+    monkeypatch.setattr(tool_picker, "PICKS", 0)
+    monkeypatch.setattr(tool_picker, "SHOW_ALL", 0)
+    monkeypatch.setattr(tool_picker, "ALWAYS", ())
+    seen: list[set[str]] = []
+
+    def function(_messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        seen.append({t.name for t in info.function_tools})
+        if len(seen) == 1:
+            words.broken = True
+            return ModelResponse(parts=[ToolCallPart("search_tools", {"queries": ["anything"]})])
+        return ModelResponse(parts=[TextPart("ok")])
+
+    script.model = streaming_model(function)
+    ask(chat, new_thread(chat, "studiolo"), "hello")
+    everything = {t.replace(".", "_") for t in load_guides() if not t.startswith("skill:")}
+    assert len(everything - seen[0]) > 10
+    assert seen[1] >= everything
 
 
 @pytest.mark.parametrize("model", [WordModel(ready=False), WordModel(broken=True)])
@@ -313,8 +359,35 @@ def test_a_failed_download_never_reaches_the_owner(
     deadline = time.monotonic() + 5
     while not caplog.records and time.monotonic() < deadline:
         time.sleep(0.01)
-    worker.stop()
     assert "try again later" in caplog.text
+
+
+def test_an_endless_download_is_cut_off(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    pinned(monkeypatch, b"weights")
+    (tmp_path / "model.onnx.1.part").write_bytes(b"left over")
+    blocks: list[int] = []
+
+    def endless() -> Iterator[bytes]:
+        for n in range(1000):
+            blocks.append(n)
+            yield b"x" * (1 << 20)
+
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, content=endless()))
+    with pytest.raises(ValueError, match="published hash"):
+        download(tmp_path, transport=transport)
+    assert len(blocks) < 5 and list(tmp_path.iterdir()) == []
+
+
+def test_a_damaged_model_is_refused_and_fetched_again_later(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pinned(monkeypatch, b"weights")
+    (tmp_path / "model.onnx").write_bytes(b"w3ights")  # same size, other content
+    model = LocalEmbedder(tmp_path)
+    assert model.ready()
+    with pytest.raises(ValueError, match="published hash"):
+        model.embed(["hello"])
+    assert not model.ready()
 
 
 def test_an_idle_model_gives_its_memory_back(

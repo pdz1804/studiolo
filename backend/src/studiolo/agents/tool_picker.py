@@ -7,6 +7,7 @@ what to call, and can look for anything that was left out with `search_tools`.
 Every failure opens up instead of closing: without the local model the agent sees all its tools.
 """
 
+import asyncio
 import functools
 import logging
 import re
@@ -152,7 +153,7 @@ async def _hide_the_rest(
     return [d if d.name in shown else replace(d, defer_loading=True) for d in defs]
 
 
-def _find_more(
+async def _find_more(
     ctx: RunContext[RunDeps], queries: Sequence[str], tools: Sequence[ToolDefinition]
 ) -> list[str]:
     """Search the hidden tools by meaning. Only tools this run may use are ever offered to it."""
@@ -160,7 +161,8 @@ def _find_more(
     try:
         vectors = {tool_name(i): v for i, v in load_index().vectors.items()}
         candidates = {n: vectors[n] for n in available if n in vectors}
-        asked = ctx.deps.kernel.local_model.embed(list(queries))
+        # Loading the model takes a second; on the event loop it would freeze every other chat.
+        asked = await asyncio.to_thread(ctx.deps.kernel.local_model.embed, list(queries))
         return rank(np.asarray(asked, dtype=np.float32), candidates)[:FOUND_PER_SEARCH]
     except Exception:
         log.exception("could not search the tools; offering all of them")
@@ -173,7 +175,10 @@ def capabilities(granted: Sequence[str]) -> list[AbstractCapability[RunDeps]]:
         return []
     return [
         PrepareTools(_hide_the_rest),
-        ToolSearch(strategy=_find_more, tool_description=SEARCH_DESCRIPTION),
+        # `_find_more` limits itself; the framework's own limit of 10 would cut its fallback.
+        ToolSearch(
+            strategy=_find_more, tool_description=SEARCH_DESCRIPTION, max_results=len(granted)
+        ),
     ]
 
 

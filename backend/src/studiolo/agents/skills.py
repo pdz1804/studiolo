@@ -10,7 +10,6 @@ import logging
 import os
 import re
 import shutil
-import time
 from pathlib import Path
 from typing import cast
 
@@ -22,6 +21,7 @@ from studiolo.contracts.agents import Tier
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.skills import SkillManifest, SkillRecord
 from studiolo.storage.paths import StudioloHome
+from studiolo.storage.uow import replace_file
 
 log = logging.getLogger(__name__)
 SYSTEM_DIR = Path(__file__).resolve().parent.parent / "system" / "skills"
@@ -186,7 +186,7 @@ def write_yours(home: StudioloHome, manifest: SkillManifest, body: str) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     temp = folder / f".{SKILL_FILE}.tmp"
     temp.write_text(render_skill_md(manifest, body, _existing_front(folder)), encoding="utf-8")
-    os.replace(temp, folder / SKILL_FILE)
+    replace_file(temp, folder / SKILL_FILE)
 
 
 def _existing_front(folder: Path) -> dict[str, object]:
@@ -215,18 +215,6 @@ def _inside(path: Path, folder: Path) -> bool:
     return path.resolve().parent == folder.resolve()
 
 
-def _move(source: Path, target: Path) -> None:
-    """Rename a folder, retrying briefly: on Windows a list scan can hold it for a moment."""
-    for attempt in range(5):
-        try:
-            os.replace(source, target)
-            return
-        except PermissionError:
-            if attempt == 4:
-                raise
-            time.sleep(0.05 * (attempt + 1))
-
-
 def move_to_trash(home: StudioloHome, skill_id: str) -> None:
     """Move one of Yours into the skill trash."""
     source = yours_dir(home) / skill_id
@@ -242,7 +230,7 @@ def move_to_trash(home: StudioloHome, skill_id: str) -> None:
         while f"{skill_id[:44]}-{n}" in used:
             n += 1
         target = trash_dir(home) / f"{skill_id[:44]}-{n}"
-    _move(source, target)
+    replace_file(source, target)
     if target.name != skill_id:
         _rename_in_file(target, target.name)
 
@@ -270,4 +258,4 @@ def restore_from_trash(home: StudioloHome, skill_id: str) -> None:
             ErrorCode.CONFLICT, f"a skill named '{skill_id}' exists now; rename it first"
         )
     yours_dir(home).mkdir(parents=True, exist_ok=True)
-    _move(source, yours_dir(home) / skill_id)
+    replace_file(source, yours_dir(home) / skill_id)

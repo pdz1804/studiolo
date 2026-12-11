@@ -65,6 +65,9 @@ def serve(
     desktop: Annotated[
         bool, typer.Option(help="Desktop sidecar: shut down when stdin closes (parent gone).")
     ] = False,
+    model_download: Annotated[
+        bool, typer.Option(help="Fetch the small model that finds tools (about 120 MB, once).")
+    ] = True,
 ) -> None:
     """Run the API server on 127.0.0.1 only."""
     static_dir = default_static_dir()
@@ -75,8 +78,8 @@ def serve(
         static_dir=static_dir,
         content_security_policy=DESKTOP_CSP if desktop else None,
     )
-    downloader = ModelDownloader(model_dir(StudioloHome.resolve()))
-    downloader.start()  # in the background: chat works without the model until it is there
+    if model_download:  # in the background: chat works without the model until it is there
+        ModelDownloader(model_dir(StudioloHome.resolve())).start()
     if not desktop:
         uvicorn.run(application, host=LOOPBACK_HOST, port=port)
         return

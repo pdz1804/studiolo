@@ -78,7 +78,11 @@ def register(registry: ActionRegistry) -> None:
         permission=Permission.READ, surfaces=frozenset({Surface.AGENT}),
     )  # fmt: skip
     def skills_open(ctx: ActionContext, data: SkillIdInput) -> SkillOpenOutput:
-        """Read one skill's instructions, to follow them in this run."""
+        """Read one skill's instructions, to follow them in this run.
+
+        Any usable skill may be read, not only the ones that were offered: skills are written by the
+        owner or shipped with the app, never by outside content, and reading one grants no tool.
+        """
         record = skills.usable(ctx.kernel.home, data.id)
         return SkillOpenOutput(id=record.id, instructions=record.body)
 

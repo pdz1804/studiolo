@@ -4,6 +4,7 @@ The app ships without it (it would add about 120 MB to every update) and fetches
 data folder. Nothing may depend on it being there: callers check `ready()` and fall back.
 """
 
+import contextlib
 import hashlib
 import importlib
 import logging
@@ -60,7 +61,7 @@ def model_dir(home: StudioloHome) -> Path:
 
 
 def is_ready(folder: Path) -> bool:
-    """Whether every file is there in full (hashes were checked when they were downloaded)."""
+    """Whether every file is there in full. Cheap: the hashes are checked when it is loaded."""
     for file in FILES:
         path = folder / file.name
         if not path.is_file() or path.stat().st_size != file.size:
@@ -68,34 +69,37 @@ def is_ready(folder: Path) -> bool:
     return True
 
 
-def _fetch(client: httpx.Client, file: ModelFile, folder: Path, stop: threading.Event) -> None:
-    temp = folder / f"{file.name}.part"
+def _fetch(client: httpx.Client, file: ModelFile, folder: Path) -> None:
+    # One name per process: the app and a command line may both be downloading.
+    temp = folder / f"{file.name}.{os.getpid()}.part"
     digest = hashlib.sha256()
+    size = 0
     with client.stream("GET", f"{_BASE_URL}/{file.remote}") as response:
         response.raise_for_status()
         with temp.open("wb") as out:
             for block in response.iter_bytes(1 << 20):
-                if stop.is_set():
-                    raise InterruptedError("the app is closing")
+                size += len(block)
+                if size > file.size:
+                    break  # not our file; the hash check below refuses it
                 digest.update(block)
                 out.write(block)
-    if digest.hexdigest() != file.sha256:
+    if size > file.size or digest.hexdigest() != file.sha256:
         temp.unlink(missing_ok=True)
         raise ValueError(f"{file.name} does not match its published hash")
     os.replace(temp, folder / file.name)
 
 
-def download(
-    folder: Path, stop: threading.Event | None = None, transport: httpx.BaseTransport | None = None
-) -> None:
+def download(folder: Path, transport: httpx.BaseTransport | None = None) -> None:
     """Fetch the missing files. A file only gets its real name after its hash matched."""
     folder.mkdir(parents=True, exist_ok=True)
-    stop = stop or threading.Event()
+    for left_over in folder.glob("*.part"):  # from a run that was cut off
+        with contextlib.suppress(OSError):  # another process is still writing it
+            left_over.unlink()
     with httpx.Client(follow_redirects=True, timeout=60.0, transport=transport) as client:
         for file in FILES:
             path = folder / file.name
             if not path.is_file() or path.stat().st_size != file.size:
-                _fetch(client, file, folder, stop)
+                _fetch(client, file, folder)
 
 
 class LocalModel(Embedder, Protocol):
@@ -135,7 +139,18 @@ class LocalEmbedder:
         """Whether the model is in memory right now."""
         return self._loaded is not None
 
+    def _verify(self) -> None:
+        """Refuse a damaged or swapped file, and remove it so the next start fetches it again."""
+        for file in FILES:
+            path = self.folder / file.name
+            with path.open("rb") as stream:
+                found = hashlib.file_digest(stream, "sha256").hexdigest()
+            if found != file.sha256:
+                path.unlink(missing_ok=True)
+                raise ValueError(f"{file.name} does not match its published hash")
+
     def _load(self) -> tuple[Any, Any]:
+        self._verify()
         ort: Any = importlib.import_module("onnxruntime")
         tokenizers: Any = importlib.import_module("tokenizers")
         tokenizer = tokenizers.Tokenizer.from_file(str(self.folder / "tokenizer.json"))
@@ -187,12 +202,14 @@ class LocalEmbedder:
 
 
 class ModelDownloader:
-    """Fetches the model in the background once, so the first chat never waits for it."""
+    """Fetches the model in the background once, so the first chat never waits for it.
+
+    The thread ends with the app; the next start removes what it left and tries again.
+    """
 
     def __init__(self, folder: Path) -> None:
         """Nothing starts until `start`."""
         self._folder = folder
-        self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, name="model-download", daemon=True)
 
     def start(self) -> None:
@@ -200,15 +217,9 @@ class ModelDownloader:
         if not is_ready(self._folder):
             self._thread.start()
 
-    def stop(self) -> None:
-        """Ask a running download to end; the next start of the app tries again."""
-        self._stop.set()
-
     def _run(self) -> None:
         try:
-            download(self._folder, self._stop)
+            download(self._folder)
             log.info("the local model is installed in %s", self._folder)
-        except InterruptedError:
-            pass
         except Exception as exc:  # offline, blocked or full disk: chat works without the model
             log.warning("the local model could not be downloaded, will try again later: %s", exc)
