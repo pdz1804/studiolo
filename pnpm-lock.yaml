@@ -22,8 +22,8 @@ importers:
         specifier: ^21.3.0
         version: 21.3.0
       impeccable:
-        specifier: 4.12.1
-        version: 4.12.1
+        specifier: 4.13.5
+        version: 4.13.5
       lefthook:
         specifier: ^2.2.4
         version: 2.2.4
@@ -368,32 +368,32 @@ packages:
   '@hey-api/types@0.1.4':
     resolution: {integrity: sha512-thWfawrDIP7wSI9ioT13I5soaaqB5vAPIiZmgD8PbeEVKNrkonc0N/Sjj97ezl7oQgusZmaNphGdMKipPO6IBg==}
 
-  '@impeccable/cli-darwin-arm64@0.1.33':
-    resolution: {integrity: sha512-CBYAY8nq4XU1bYHXawKU1hWR11kFIJ96qi+eTjn1ITXlMoAQeE6eTxyaJTiyAIYglUG7MqMYpq/6e9VkEg6cHg==}
+  '@impeccable/cli-darwin-arm64@0.1.39':
+    resolution: {integrity: sha512-RMl9W7PUG0oqXIgbjqXcGE8PBgaNquQS2QFf79ec3gU2NZSg3Q+IIXmFx2iIwlk8CL0GuAffN9DCN5FoEkFnwQ==}
     cpu: [arm64]
     os: [darwin]
     hasBin: true
 
-  '@impeccable/cli-darwin-x64@0.1.33':
-    resolution: {integrity: sha512-kMdH5JzaZ0dTEcLX5a/kJEGLYRAAgA5WuIVoaNzp6db7291Uq6idMbqyYPNa2wcrt8/APKi+RCajQ114NZ5boQ==}
+  '@impeccable/cli-darwin-x64@0.1.39':
+    resolution: {integrity: sha512-nmnDyf07rtkYIoVKWTdOELAxkZO65Vcdgq/esZt2FVwMhgHyejzN58Y5Zclf5i7oT1Y5bzX+C4zdoIyWkWGzww==}
     cpu: [x64]
     os: [darwin]
     hasBin: true
 
-  '@impeccable/cli-linux-arm64@0.1.33':
-    resolution: {integrity: sha512-IbeURHjw147+h6sk4obaPFevPiLu5Gsao0ArUaRTMucVO96rYr3RHOXbZxVPCKGjC72bDMHZK/t3Ds4XVTiKrw==}
+  '@impeccable/cli-linux-arm64@0.1.39':
+    resolution: {integrity: sha512-cLNYskvhi8sxvS0KOd3aHq5luSjr3j4wQRDKSXbHFlWYZHD2LE72YzeOggp8htdttOb97Kj45XUgqCLl6cKLow==}
     cpu: [arm64]
     os: [linux]
     hasBin: true
 
-  '@impeccable/cli-linux-x64@0.1.33':
-    resolution: {integrity: sha512-naVTxD6aLMffkxyn+M/BU+Z83shOWMYyN+VOVYG8pNtVUDOWXB9l4nNI1lrmbAMaygPlzs6Od/9C4jO3swodmQ==}
+  '@impeccable/cli-linux-x64@0.1.39':
+    resolution: {integrity: sha512-ARcF8N5z8jtUnJtP3Ce/EJDH+GwBRp25jEywbD/t07bbzB1+/cEYv+WDiWkLMab2Nq9PItob/N+uY+fNFSK61Q==}
     cpu: [x64]
     os: [linux]
     hasBin: true
 
-  '@impeccable/cli-windows-x64@0.1.33':
-    resolution: {integrity: sha512-ZjeFT28HfV+SdiYLe9N516fFEeGuGa4zHZ0bzQig6vwpR2SUavkxLpqKqDVgNUwLQie00aloduJfq9ikyxOxeA==}
+  '@impeccable/cli-windows-x64@0.1.39':
+    resolution: {integrity: sha512-Tf9DkaWXoumfJDJqBtUtiCo2gXrvNaMJ2Km87HblIhHLIOK162Gq+DPEDg5gok5RKY/RgAcYLGG0l504XECyfw==}
     cpu: [x64]
     os: [win32]
     hasBin: true
@@ -928,8 +928,8 @@ packages:
     resolution: {integrity: sha512-UikN5yr7xsCDAq87Or5or0PAlD3HJJOKVzM05az588WnpDJ4Ux7a2A53Qi6gofGg2/EtvF/H4hCi/TXfCW4Y6w==}
     engines: {node: ^22.13.0 || >=24.0.0}
 
-  impeccable@4.12.1:
-    resolution: {integrity: sha512-Rd0fy4locaKqQwfTvBHWSCyu+uQu4QJS48Ukhhx7VIYO3KZqbQCHBqvnbm05Fdk7YkyOS+5ZWQyfWlCQe85/Xw==}
+  impeccable@4.13.5:
+    resolution: {integrity: sha512-ce2ow2g0sKz1T5xoTEDMDbRjbAuvAVBAproeub85x57jZXw25Sjhq17cRR/mAy/sDziAGZbs9/ErqHN7BR4fKg==}
     engines: {node: '>=18.19.0'}
     hasBin: true
 
@@ -1854,19 +1854,19 @@ snapshots:
 
   '@hey-api/types@0.1.4': {}
 
-  '@impeccable/cli-darwin-arm64@0.1.33':
+  '@impeccable/cli-darwin-arm64@0.1.39':
     optional: true
 
-  '@impeccable/cli-darwin-x64@0.1.33':
+  '@impeccable/cli-darwin-x64@0.1.39':
     optional: true
 
-  '@impeccable/cli-linux-arm64@0.1.33':
+  '@impeccable/cli-linux-arm64@0.1.39':
     optional: true
 
-  '@impeccable/cli-linux-x64@0.1.33':
+  '@impeccable/cli-linux-x64@0.1.39':
     optional: true
 
-  '@impeccable/cli-windows-x64@0.1.33':
+  '@impeccable/cli-windows-x64@0.1.39':
     optional: true
 
   '@jridgewell/resolve-uri@3.1.3': {}
@@ -2276,13 +2276,13 @@ snapshots:
     transitivePeerDependencies:
       - '@noble/hashes'
 
-  impeccable@4.12.1:
+  impeccable@4.13.5:
     optionalDependencies:
-      '@impeccable/cli-darwin-arm64': 0.1.33
-      '@impeccable/cli-darwin-x64': 0.1.33
-      '@impeccable/cli-linux-arm64': 0.1.33
-      '@impeccable/cli-linux-x64': 0.1.33
-      '@impeccable/cli-windows-x64': 0.1.33
+      '@impeccable/cli-darwin-arm64': 0.1.39
+      '@impeccable/cli-darwin-x64': 0.1.39
+      '@impeccable/cli-linux-arm64': 0.1.39
+      '@impeccable/cli-linux-x64': 0.1.39
+      '@impeccable/cli-windows-x64': 0.1.39
 
   import-fresh@3.3.1:
     dependencies:
