@@ -7,6 +7,12 @@ from pydantic_ai import Agent
 from pydantic_ai.exceptions import ModelHTTPError, UserError
 
 from studiolo.agents import profile_store
+from studiolo.agents.model_catalog import (
+    catalog_failure,
+    fetch_models,
+    key_was_rejected,
+    needs_key_first,
+)
 from studiolo.agents.profiles import (
     clear_api_key,
     find_api_key,
@@ -21,6 +27,8 @@ from studiolo.contracts.profiles import (
     ProfileKeyClearInput,
     ProfileKeyInput,
     ProfileKeyOutput,
+    ProfileModelsInput,
+    ProfileModelsOutput,
     ProfileNameInput,
     ProfileSaveInput,
     ProfilesListInput,
@@ -118,6 +126,29 @@ def register_profile_actions(registry: ActionRegistry) -> None:
         return ProfileKeyOutput(
             provider=data.provider, key_set=find_api_key(data.provider) is not None
         )
+
+    @registry.action(
+        name="profiles.models.list", input=ProfileModelsInput, output=ProfileModelsOutput,
+        permission=Permission.READ, surfaces=HUMAN,
+    )  # fmt: skip
+    def profiles_models_list(ctx: ActionContext, data: ProfileModelsInput) -> ProfileModelsOutput:
+        """List the models a provider offers, with a typed key or the saved one (never stored)."""
+        saved = find_api_key(data.provider)
+        key = (data.key or "").strip() or saved
+        key_set = saved is not None
+        if needs_key_first(data.provider, key, data.base_url):
+            return ProfileModelsOutput(models=[], key_set=key_set)
+        fetch = ctx.kernel.model_catalog or fetch_models
+        try:
+            models = fetch(data.provider, key, data.base_url)
+        except Exception as exc:  # any provider failure becomes a sentence, never a stack trace
+            return ProfileModelsOutput(
+                models=[],
+                key_set=key_set,
+                message=catalog_failure(data.provider, exc),
+                key_rejected=key_was_rejected(data.provider, exc),
+            )
+        return ProfileModelsOutput(models=models, key_set=key_set)
 
     @registry.action(
         name="profiles.test", input=ProfileNameInput, output=ProfileTestOutput,

@@ -10,6 +10,7 @@ import type {
   NoteCreateInput,
   NotesListInput,
   NoteUpdateInput,
+  ProfileModelsInput,
   ProfileSaveInput,
   RecallGradeInput,
   ReviewAcceptInput,
@@ -88,6 +89,7 @@ import {
   profilesKeyClear,
   profilesKeySet,
   profilesList,
+  profilesModelsList,
   profilesSave,
   profilesTest,
   runsGet,
@@ -221,6 +223,7 @@ export const api = {
     actOk(() => profilesKeySet({ ...opts, body: { provider, key } })),
   clearKey: (provider: ProfileSaveInput["provider"]) =>
     actOk(() => profilesKeyClear({ ...opts, body: { provider } })),
+  providerModels: (body: ProfileModelsInput) => actOk(() => profilesModelsList({ ...opts, body })),
   testProfile: (name: string) => actOk(() => profilesTest({ ...opts, body: { name } })),
 
   agents: () => actOk(() => agentsList({ ...opts, body: {} })),

@@ -1,3 +1,3 @@
 """Studiolo: a local-first private study (Library + Board + agents)."""
 
-__version__ = "0.1.2"
+__version__ = "0.1.3"

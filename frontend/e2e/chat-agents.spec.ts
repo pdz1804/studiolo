@@ -35,8 +35,9 @@ test("set a model profile in Settings, with the key kept out of the page", async
   await profiles.getByRole("button", { name: "Set up" }).first().click();
   const form = page.getByRole("form", { name: "Edit the fast profile" });
   await form.getByLabel("Provider").selectOption("openai");
-  await form.getByLabel("Model id").fill("gpt-e2e");
   await form.getByLabel(/^API key/).fill(KEY);
+  await form.getByRole("button", { name: "Load models" }).click();
+  await form.getByLabel("Model", { exact: true }).selectOption("gpt-e2e");
   await form.getByRole("button", { name: "Save profile" }).click();
 
   await expect(
