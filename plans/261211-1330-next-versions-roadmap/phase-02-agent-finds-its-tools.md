@@ -1,6 +1,6 @@
 ---
 title: "v0.2: the assistant finds its own tools, and a check proves it"
-status: pending
+status: in-progress
 priority: P1
 ---
 
@@ -69,13 +69,36 @@ The second check is needed because a right tool can still give a wrong result. I
 | All tools, found by keyword search | 7 of 10 | 37,735 |
 | All tools visible, plus a skill list | 9 of 10 | 58,380 |
 
-The new design must beat 9 of 10, or at least match it with fewer tokens. If it doesn't, show the owner before shipping.
+The new design must beat 9 of 10, or at least match it with fewer tokens. If it doesn't, a Codex worker decides what to change. Don't stop to ask the owner.
 
 Questions: What should I revise today? / Mình còn việc gì chưa làm? / Remind me to read the Raft paper by Friday / Mình đang có ghi chú về những chủ đề nào? / Chuyển việc học exam BIO-210 sang Doing / Do any of my tasks use the SQLite note? / Viết giúp mình bản tổng kết tuần này / Keep this for later: FastAPI is built on Starlette / Which note should I read before doing the WAL task? / Chào bạn!
 
 ## Embedding model: local
 
 Local MiniLM, because the check must test the same model the app uses. It is free, works offline and works with every provider. Cost: about 220 MB more to download. OpenAI's small model needs no download, but needs an OpenAI key and internet on every message, and a key in CI. The owner can overrule this.
+
+## Measured on 2026-12-11, before building
+
+| Check | Result |
+|---|---|
+| Model file to ship: official 8-bit `onnx/model_quint8_avx2.onnx`, revision `e8f8c211` | 113 MB plus a 9 MB tokenizer; hashes match |
+| Same 40 questions, best 8 plus 4 always on | 40 of 40, same as the larger file |
+| Time | First load 1.2 s, then about 9 ms per question |
+| Memory | About 430 MB while loaded, 66 MB after unloading |
+| Hiding tools per message with `PrepareTools`, then finding one through `ToolSearch` | Works in a small test |
+
+## Decisions
+
+- Download the model once into the data folder, pinned and hash checked, not inside the installer. Every update downloads the whole installer, so bundling would add about 120 MB to each one.
+- Chat never depends on the model. If it is missing, show every granted tool.
+- Load on first use and unload when idle.
+- Use `onnxruntime` and `tokenizers` directly, not `fastembed`.
+- The question reaches the chat code after the agent is built, so pick the tools in a per-step hook that reads the question from the run state.
+- Give the framework's `search_tools` its own description: it finds abilities, it does not search notes.
+- Guides live in `system/tools.yaml`. Example questions go only into the index, never into the prompt.
+- The stale check compares fingerprints, not vectors, because results differ slightly between processors.
+- New agent tools: `board.tasks.update` and `skills.open`.
+- Two blind question sets: one for tuning, one sealed for the final score.
 
 ## Check before building
 

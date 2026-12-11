@@ -19,6 +19,9 @@ dependencies = [
   "httpx>=0.29.0",
   "mcp>=2.3.0",
   "tzlocal>=5.4",
+  "onnxruntime>=1.20",
+  "tokenizers>=0.20",
+  "numpy>=2",
 ]
 
 [project.scripts]

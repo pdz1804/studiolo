@@ -19,8 +19,8 @@ created: 2026-12-11
 
 | Phase | Name | Status |
 |---|---|---|
-| 1 | [v0.1.4: Fix what is broken now](./phase-01-fixes.md) | In progress |
-| 2 | [v0.2: The assistant finds its own tools, and a check proves it](./phase-02-agent-finds-its-tools.md) | Pending |
+| 1 | [v0.1.4: Fix what is broken now](./phase-01-fixes.md) | Done: released and retested 2026-12-11 |
+| 2 | [v0.2: The assistant finds its own tools, and a check proves it](./phase-02-agent-finds-its-tools.md) | In progress |
 | 3 | [v0.3: A chat that shows its work](./phase-03-new-chat.md) | Pending |
 | 4 | [v0.4: Files in chat, and memory](./phase-04-files-and-memory.md) | Pending |
 | 5 | [v0.5: Settings that cover the whole app](./phase-05-settings.md) | Pending |
@@ -43,7 +43,7 @@ Order: phases 1 and 2 need no design, so they come first. Phase 2 comes before 3
 
 Stop rule: if phase 6 ships and fewer than 5 notes a week are accepted for two weeks, find out why before building phase 7.
 
-Every version ships with release notes and a retest of the installed app. Pause for the owner between versions.
+Every version ships with release notes and a retest of the installed app. The owner asked on 2026-12-11 to build all versions without pausing: each one is released, tested in the installed app and correct before the next starts.
 
 ## Where each request went
 

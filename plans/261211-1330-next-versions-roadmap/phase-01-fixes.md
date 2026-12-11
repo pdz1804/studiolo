@@ -1,6 +1,6 @@
 ---
 title: "v0.1.4: fix what is broken now"
-status: in-progress
+status: completed
 priority: P1
 ---
 
