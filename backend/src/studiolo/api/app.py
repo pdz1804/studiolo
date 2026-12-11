@@ -27,7 +27,7 @@ from studiolo.api.security import (
 )
 from studiolo.api.static import mount_spa
 from studiolo.kernel import ActionRegistry, EmbeddingWorker, Kernel, register_system_actions
-from studiolo.kernel.kernel import Clock
+from studiolo.kernel.kernel import Clock, ModelCatalog
 from studiolo.modules.automations import register_automation_actions
 from studiolo.modules.automations.scheduler import AutomationScheduler
 from studiolo.modules.board import register_board_actions
@@ -71,6 +71,7 @@ def create_app(
     model_factory: ModelFactory | None = None,
     embedder: Embedder | None = None,
     model_resolver: Callable[[str], Model] | None = None,
+    model_catalog: ModelCatalog | None = None,
     content_security_policy: str | None = None,
     clock: Clock | None = None,
 ) -> FastAPI:
@@ -82,6 +83,7 @@ def create_app(
     `model_factory` and `embedder` default to the real network fetcher, the keychain-backed `fast`
     profile and the env-configured embedder; tests inject scripted ones. `model_resolver` maps a
     Model Profile name to a model (the e2e server scripts it); the default reads Settings.
+    `model_catalog` lists a provider's models (scripted there too); the default asks the provider.
     `content_security_policy` is added to the served index page (the desktop shell sets it; plain
     `serve` does not). `clock` replaces the local clock for schedules and review dates (tests).
     """
@@ -96,6 +98,7 @@ def create_app(
         write_token_file(data_home.token_path, token)
         app.state.kernel = kernel
         kernel.model_resolver = model_resolver
+        kernel.model_catalog = model_catalog
         pipeline = CapturePipeline(
             kernel, fetcher or HttpFetcher(), model_factory or (lambda: build_model(kernel, FAST))
         )

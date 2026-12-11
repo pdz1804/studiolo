@@ -84,7 +84,7 @@ Adding a feature means adding a module that registers actions. The UI, agents, M
 
 ## Model Profiles, agents and the tool adapter
 
-- **Profiles** (`agents/profile_store.py`, table `model_profiles`): `fast`, `deep`, `offline` and the owner's own. Resolution is database, then `STUDIOLO_<NAME>_*` environment, then nothing. Keys live only in the OS keychain (one entry per provider) and are never in the database, events, logs or API output.
+- **Profiles** (`agents/profile_store.py`, table `model_profiles`): `fast`, `deep`, `offline` and the owner's own. Resolution is database, then `STUDIOLO_<NAME>_*` environment, then nothing. Keys live only in the OS keychain (one entry per provider) and are never in the database, events, logs or API output. `profiles.models.list` (`agents/model_catalog.py`, UI and CLI only) asks the provider which chat models it offers, with the saved key or one typed but not saved yet; it stores nothing.
 - **Agents** (`agents/specs.py`): System specs ship in `system/agents/*.yaml` (read-only); Yours are YAML files in `vault/.studiolo/agents`, deleted ones move to `agents-trash`. Specs name a profile, never a model id.
 - **Tool adapter** (`agents/tools.py`): registry actions on the `agent` surface the spec grants become tools that call `invoke`. A write comes back as a pending approval and the tool says it has NOT happened; the adapter never passes `approved=True`. Once any tool result carries untrusted content (`tainted`), the run, and then the thread, is tainted: later calls carry the flag and dangerous actions are hidden and refused.
 

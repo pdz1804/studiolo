@@ -11,6 +11,16 @@ DEFAULT_PROFILES = ("fast", "deep", "offline")
 _NAME = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
 
 
+def _clean_base_url(value: str | None) -> str | None:
+    """Trim a base URL; blank means "the provider's own address"."""
+    cleaned = (value or "").strip()
+    if not cleaned:
+        return None
+    if not cleaned.startswith(("http://", "https://")):
+        raise ValueError("the base URL must start with http:// or https://")
+    return cleaned
+
+
 class ProfileView(BaseModel):
     """One profile as the UI sees it. `key_set` says a key exists; the key is never returned."""
 
@@ -66,12 +76,43 @@ class ProfileSaveInput(BaseModel):
     @field_validator("base_url")
     @classmethod
     def _url_clean(cls, value: str | None) -> str | None:
-        cleaned = (value or "").strip()
-        if not cleaned:
-            return None
-        if not cleaned.startswith(("http://", "https://")):
-            raise ValueError("the base URL must start with http:// or https://")
-        return cleaned
+        return _clean_base_url(value)
+
+
+class CatalogModel(BaseModel):
+    """One model a provider offers: the id to save and a name to show."""
+
+    id: str
+    label: str
+
+
+class ProfileModelsInput(BaseModel):
+    """Ask a provider which models it offers.
+
+    `key` is a key the owner has typed but not saved yet: it is used for this one call and never
+    stored. Without it the saved key is used.
+    """
+
+    provider: Provider
+    base_url: str | None = Field(default=None, max_length=500)
+    key: str | None = Field(default=None, max_length=2000, repr=False)
+
+    @field_validator("base_url")
+    @classmethod
+    def _url_clean(cls, value: str | None) -> str | None:
+        return _clean_base_url(value)
+
+
+class ProfileModelsOutput(BaseModel):
+    """The provider's chat models, or in plain words why there is no list."""
+
+    models: list[CatalogModel]
+    # Whether a key is already saved for this provider (the key itself is never returned).
+    key_set: bool
+    # Set when the list could not be loaded. No saved or typed key is not a failure.
+    message: str | None = None
+    # The provider refused the key, so saving it would only replace a key that may still work.
+    key_rejected: bool = False
 
 
 class ProfileNameInput(BaseModel):

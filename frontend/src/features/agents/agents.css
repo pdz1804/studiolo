@@ -131,6 +131,34 @@
   font: var(--panel-title-font);
   color: var(--accent-ink);
 }
+.model-pick {
+  display: flex;
+  gap: 8px;
+}
+.model-pick .input {
+  flex: 1;
+  min-width: 0;
+}
+.model-pick .input:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.more-options summary {
+  width: fit-content;
+  cursor: pointer;
+  font-size: 13.5px;
+  color: var(--muted);
+  padding: 4px 0;
+}
+.more-options summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.more-options-body {
+  display: grid;
+  gap: 14px;
+  padding-top: 10px;
+}
 .agent-yaml {
   margin: 0;
   padding: 10px 12px;

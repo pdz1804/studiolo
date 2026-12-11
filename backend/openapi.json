@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Studiolo",
-    "version": "0.1.2"
+    "version": "0.1.3"
   },
   "paths": {
     "/api/health": {
@@ -6340,6 +6340,91 @@
         }
       }
     },
+    "/api/actions/profiles.models.list": {
+      "post": {
+        "tags": [
+          "profiles"
+        ],
+        "summary": "profiles.models.list",
+        "description": "List the models a provider offers, with a typed key or the saved one (never stored).\n\nThe saved key goes only to an address the owner has saved: trying out a new one must not\nhand it over before they press Save.",
+        "operationId": "profilesModelsList",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileModelsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileModelsOutput"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRequired"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/actions/profiles.save": {
       "post": {
         "tags": [
@@ -8673,6 +8758,25 @@
         "title": "CaptureSubmitOutput",
         "description": "The queued capture; progress arrives as events and through `capture.get`."
       },
+      "CatalogModel": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "CatalogModel",
+        "description": "One model a provider offers: the id to save and a name to show."
+      },
       "ChatMessage": {
         "properties": {
           "id": {
@@ -9939,6 +10043,89 @@
         ],
         "title": "ProfileKeyOutput",
         "description": "Whether a key now exists for the provider."
+      },
+      "ProfileModelsInput": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "anthropic",
+              "openai",
+              "google",
+              "ollama",
+              "openai_compatible"
+            ],
+            "title": "Provider"
+          },
+          "base_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider"
+        ],
+        "title": "ProfileModelsInput",
+        "description": "Ask a provider which models it offers.\n\n`key` is a key the owner has typed but not saved yet: it is used for this one call and never\nstored. Without it the saved key is used."
+      },
+      "ProfileModelsOutput": {
+        "properties": {
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogModel"
+            },
+            "type": "array",
+            "title": "Models"
+          },
+          "key_set": {
+            "type": "boolean",
+            "title": "Key Set"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "key_rejected": {
+            "type": "boolean",
+            "title": "Key Rejected",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "models",
+          "key_set"
+        ],
+        "title": "ProfileModelsOutput",
+        "description": "The provider's chat models, or in plain words why there is no list."
       },
       "ProfileNameInput": {
         "properties": {

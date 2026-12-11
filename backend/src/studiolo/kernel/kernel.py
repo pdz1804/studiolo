@@ -6,6 +6,7 @@ from datetime import datetime
 
 from pydantic_ai.models import Model
 
+from studiolo.contracts.profiles import CatalogModel
 from studiolo.kernel.events import EventBus
 from studiolo.kernel.registry import ActionRegistry
 from studiolo.kernel.scheduler import Scheduler, local_now
@@ -17,6 +18,7 @@ from studiolo.storage.uow import UnitOfWork, unit_of_work
 from studiolo.storage.vault import VaultService
 
 Clock = Callable[[], datetime]
+ModelCatalog = Callable[[str, str | None, str | None], list[CatalogModel]]
 
 
 class Kernel:
@@ -47,6 +49,8 @@ class Kernel:
         self.bus.prune()
         # Set by the app: turns a Model Profile name into a model. None means "use the real one".
         self.model_resolver: Callable[[str], Model] | None = None
+        # Lists a provider's models (provider, key, base URL). None means "ask the real provider".
+        self.model_catalog: ModelCatalog | None = None
         # The injected clock: schedules, review dates and "today" in prompts all read it.
         self.clock: Clock = clock or local_now
         # Set by the running app (None in the CLI/MCP): starts automations in the background.

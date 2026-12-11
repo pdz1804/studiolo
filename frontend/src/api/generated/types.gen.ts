@@ -767,6 +767,22 @@ export type CaptureSubmitOutput = {
 };
 
 /**
+ * CatalogModel
+ *
+ * One model a provider offers: the id to save and a name to show.
+ */
+export type CatalogModel = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Label
+     */
+    label: string;
+};
+
+/**
  * ChatMessage
  *
  * One message on screen.
@@ -1568,6 +1584,53 @@ export type ProfileKeyOutput = {
      * Key Set
      */
     key_set: boolean;
+};
+
+/**
+ * ProfileModelsInput
+ *
+ * Ask a provider which models it offers.
+ *
+ * `key` is a key the owner has typed but not saved yet: it is used for this one call and never
+ * stored. Without it the saved key is used.
+ */
+export type ProfileModelsInput = {
+    /**
+     * Provider
+     */
+    provider: 'anthropic' | 'openai' | 'google' | 'ollama' | 'openai_compatible';
+    /**
+     * Base Url
+     */
+    base_url?: string | null;
+    /**
+     * Key
+     */
+    key?: string | null;
+};
+
+/**
+ * ProfileModelsOutput
+ *
+ * The provider's chat models, or in plain words why there is no list.
+ */
+export type ProfileModelsOutput = {
+    /**
+     * Models
+     */
+    models: Array<CatalogModel>;
+    /**
+     * Key Set
+     */
+    key_set: boolean;
+    /**
+     * Message
+     */
+    message?: string | null;
+    /**
+     * Key Rejected
+     */
+    key_rejected?: boolean;
 };
 
 /**
@@ -6247,6 +6310,47 @@ export type ProfilesListResponses = {
 };
 
 export type ProfilesListResponse = ProfilesListResponses[keyof ProfilesListResponses];
+
+export type ProfilesModelsListData = {
+    body: ProfileModelsInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/profiles.models.list';
+};
+
+export type ProfilesModelsListErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ProfilesModelsListError = ProfilesModelsListErrors[keyof ProfilesModelsListErrors];
+
+export type ProfilesModelsListResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProfileModelsOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type ProfilesModelsListResponse = ProfilesModelsListResponses[keyof ProfilesModelsListResponses];
 
 export type ProfilesSaveData = {
     body: ProfileSaveInput;

@@ -38,6 +38,7 @@ from studiolo.agents.profile_store import resolve_profile
 from studiolo.api import create_app
 from studiolo.api.app import default_registry
 from studiolo.contracts.errors import AppError, ErrorCode
+from studiolo.contracts.profiles import CatalogModel
 from studiolo.modules.capture.fetch import HttpFetcher
 from studiolo.storage.paths import HOME_ENV
 
@@ -126,6 +127,11 @@ def scripted_chat_model() -> Model:
     return streaming_model(respond, delay=WORD_DELAY_SECONDS)
 
 
+def scripted_catalog(_provider: str, _key: str | None, _base_url: str | None) -> list[CatalogModel]:
+    """Stand in for a provider's model list, so no browser test calls a real provider."""
+    return [CatalogModel(id="gpt-e2e", label="gpt-e2e"), CatalogModel(id="gpt-b", label="gpt-b")]
+
+
 def main(argv: list[str] | None = None) -> None:
     """Parse arguments and serve on loopback."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -157,6 +163,7 @@ def main(argv: list[str] | None = None) -> None:
         fetcher=HttpFetcher(allow_private=True),
         model_factory=model_that_fails_once_for_the_marked_page,
         model_resolver=resolve,
+        model_catalog=scripted_catalog,
     )
     uvicorn.run(app, host=LOOPBACK_HOST, port=args.port, log_level="warning")
 

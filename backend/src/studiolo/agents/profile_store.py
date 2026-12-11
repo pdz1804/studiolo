@@ -104,6 +104,13 @@ def list_views(session: Session) -> list[ProfileView]:
     return views
 
 
+def is_saved_address(session: Session, provider: str, base_url: str | None) -> bool:
+    """Whether the owner already sends this provider's key here (None is its own address)."""
+    return base_url is None or any(
+        v.provider == provider and v.base_url == base_url for v in list_views(session)
+    )
+
+
 def settings_for(kernel: Kernel, name: str) -> ModelSettings | None:
     """Return the sampling limits the profile asks for (None with an injected resolver)."""
     if kernel.model_resolver is not None:

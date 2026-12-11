@@ -34,7 +34,7 @@ _KEY_ENV_FALLBACK = {
     "anthropic": "ANTHROPIC_API_KEY",
     "google": "GOOGLE_API_KEY",
 }
-_LOCAL_PLACEHOLDER_KEY = "not-needed"
+LOCAL_PLACEHOLDER_KEY = "not-needed"
 OLLAMA_DEFAULT_URL = "http://localhost:11434/v1"
 _warned_no_keychain = False
 
@@ -162,7 +162,7 @@ def resolve_model(profile: ModelProfile, env: Mapping[str, str] | None = None) -
     """Build the pydantic-ai model for a profile, or raise MODEL_UNAVAILABLE without a key."""
     key = find_api_key(profile.provider, env)
     if key is None and (profile.base_url is not None or profile.provider in KEYLESS):
-        key = _LOCAL_PLACEHOLDER_KEY
+        key = LOCAL_PLACEHOLDER_KEY
     if key is None:
         raise AppError(
             ErrorCode.MODEL_UNAVAILABLE,
