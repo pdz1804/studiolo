@@ -1,0 +1,165 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-11T08:02:53.848Z"
+ },
+ "title": "Studiolo next version: chat and settings",
+ "launch": {
+  "view": "canvas",
+  "page": "chat"
+ },
+ "pages": [
+  {
+   "id": "chat",
+   "name": "Chat"
+  },
+  {
+   "id": "settings",
+   "name": "Settings"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1060,
+   "title": "Chat with the workspace (click it)",
+   "page": "chat",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ChatWorking.dc.html": {
+   "x": 0,
+   "y": 1420,
+   "w": 720,
+   "h": 560,
+   "title": "While it is working",
+   "page": "chat"
+  },
+  "ChatDetails.dc.html": {
+   "x": 800,
+   "y": 1420,
+   "w": 720,
+   "h": 460,
+   "title": "Tool details open",
+   "page": "chat"
+  },
+  "ChatAsk.dc.html": {
+   "x": 1600,
+   "y": 1420,
+   "w": 720,
+   "h": 600,
+   "title": "Asking you, and waiting for your OK",
+   "page": "chat"
+  },
+  "ChatFiles.dc.html": {
+   "x": 0,
+   "y": 2140,
+   "w": 720,
+   "h": 560,
+   "title": "Attaching files",
+   "page": "chat"
+  },
+  "StepsOptionB.dc.html": {
+   "x": 800,
+   "y": 2140,
+   "w": 720,
+   "h": 560,
+   "title": "Option B: steps as one quiet line",
+   "page": "chat"
+  },
+  "SettingsAppearance.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "Appearance (click it)",
+   "page": "settings",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "SettingsModels.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "Models",
+   "page": "settings",
+   "expand": "fill"
+  },
+  "SettingsMemory.dc.html": {
+   "x": 0,
+   "y": 1120,
+   "w": 1440,
+   "h": 1000,
+   "title": "Memory",
+   "page": "settings",
+   "expand": "fill"
+  },
+  "SettingsUsage.dc.html": {
+   "x": 1520,
+   "y": 1120,
+   "w": 1440,
+   "h": 1000,
+   "title": "Usage and storage",
+   "page": "settings",
+   "expand": "fill"
+  },
+  "SettingsAgents.dc.html": {
+   "x": 0,
+   "y": 2240,
+   "w": 1440,
+   "h": 1000,
+   "title": "Agents and tools",
+   "page": "settings",
+   "expand": "fill"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "ChatWorking.dc.html",
+  "ChatDetails.dc.html",
+  "ChatAsk.dc.html",
+  "ChatFiles.dc.html",
+  "StepsOptionB.dc.html",
+  "SettingsAppearance.dc.html",
+  "SettingsModels.dc.html",
+  "SettingsMemory.dc.html",
+  "SettingsUsage.dc.html",
+  "SettingsAgents.dc.html"
+ ],
+ "notes": {
+  "close": {
+   "x": 0,
+   "y": 1180,
+   "text": "Close-ups of the chat",
+   "kind": "title1",
+   "maxW": 2320,
+   "page": "chat"
+  },
+  "n1": {
+   "x": 1520,
+   "y": 0,
+   "w": 300,
+   "text": "Try it: answer the question, approve the change, press View details, and hide or show both side panels.",
+   "page": "chat"
+  },
+  "n2": {
+   "x": 1600,
+   "y": 2140,
+   "w": 300,
+   "text": "The big screen shows option A: a box you can open, with every step. This is option B.",
+   "page": "chat"
+  },
+  "n3": {
+   "x": 1520,
+   "y": 2240,
+   "w": 300,
+   "text": "All numbers on these screens are examples. The real app shows your own.",
+   "page": "settings"
+  }
+ },
+ "designSystems": []
+}
