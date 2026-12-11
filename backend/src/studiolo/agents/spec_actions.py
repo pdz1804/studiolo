@@ -5,6 +5,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from studiolo.agents import profile_store, specs
+from studiolo.agents.tools import granted_actions
 from studiolo.contracts.agents import (
     AgentDeletedOutput,
     AgentIdInput,
@@ -48,12 +49,18 @@ def _decorate(ctx: ActionContext, records: list[AgentRecord]) -> list[AgentRecor
     available = agent_surface_names(ctx.kernel.registry)
     out: list[AgentRecord] = []
     for record in records:
-        missing = (
-            [a for a in record.spec.allowed_actions if a not in available] if record.spec else []
-        )
+        spec = record.spec
+        if spec is not None:  # the catalogue spells `*` out, so the owner sees what it covers
+            grants = granted_actions(ctx.kernel.registry, spec)
+            spec = spec.model_copy(update={"allowed_actions": grants})
+        missing = [a for a in spec.allowed_actions if a not in available] if spec else []
         out.append(
             record.model_copy(
-                update={"enabled": enabled.get(record.id, True), "unavailable_actions": missing}
+                update={
+                    "spec": spec,
+                    "enabled": enabled.get(record.id, True),
+                    "unavailable_actions": missing,
+                }
             )
         )
     return out
@@ -149,7 +156,10 @@ def register_spec_actions(registry: ActionRegistry) -> None:
             raise AppError(ErrorCode.CONFLICT, "this agent file is broken and cannot be copied")
         name = f"{source.spec.name} copy"
         new_id = specs.free_id(home, specs.slugify(name))
-        copy = source.spec.model_copy(update={"id": new_id, "name": name, "chat": True})
+        grants = granted_actions(ctx.kernel.registry, source.spec)
+        copy = source.spec.model_copy(
+            update={"id": new_id, "name": name, "chat": True, "allowed_actions": grants}
+        )
         specs.write_yours(home, copy)
         ctx.emit("agent.saved", {"agent_id": new_id})
         return _decorate(ctx, [specs.find(home, new_id)])[0]

@@ -16,16 +16,20 @@ import json
 import logging
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 from uuid import UUID
 
 from pydantic_ai import ModelRetry, RunContext, Tool
 from pydantic_ai.tools import ToolDefinition
 
-from studiolo.contracts.agents import AgentSpec
+from studiolo.agents.tool_guides import load_guides
+from studiolo.contracts.agents import EVERY_ACTION, AgentSpec
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.permissions import Permission, Surface
 from studiolo.kernel import ActionRegistry, ActionSpec, CallerContext, InvokeResult, Kernel, invoke
+
+if TYPE_CHECKING:
+    from studiolo.agents.tool_picker import Picks
 
 log = logging.getLogger(__name__)
 MAX_RESULT_CHARS = 12_000
@@ -57,6 +61,10 @@ class RunDeps:
     on_taint: Callable[[], None] | None = None
     # Called with (kind, name, detail) for steps the event stream cannot see (approvals).
     on_step: Callable[[str, str | None, str | None], None] | None = None
+    # Skills this run may open by itself (id -> description).
+    skills: dict[str, str] = field(default_factory=lambda: dict[str, str]())
+    # The tools and skills this message starts with; None shows every granted tool.
+    picks: "Picks | None" = None
 
     def cite(self, note_id: str, title: str) -> int:
         """Give a note its citation number (1-based, in order of first appearance)."""
@@ -164,7 +172,8 @@ def _make_tool(action: ActionSpec) -> Tool[RunDeps]:
             return None
         return tool_def
 
-    description = action.description or action.name
+    guide = load_guides().get(action.name)
+    description = guide.for_model() if guide else action.description or action.name
     if action.permission is not Permission.READ:
         description += " (Needs the owner's approval; it is not done until they approve.)"
     tool = cast(
@@ -181,6 +190,13 @@ def _make_tool(action: ActionSpec) -> Tool[RunDeps]:
     return tool
 
 
+def granted_actions(registry: ActionRegistry, spec: AgentSpec) -> list[str]:
+    """Return the action names a spec grants, with `*` spelled out as every agent action."""
+    if EVERY_ACTION in spec.allowed_actions:
+        return [a.name for a in registry.for_surface(Surface.AGENT)]
+    return spec.allowed_actions
+
+
 def build_tools(
     registry: ActionRegistry, spec: AgentSpec, only: Collection[str] | None = None
 ) -> tuple[list[Tool[RunDeps]], list[str]]:
@@ -191,7 +207,7 @@ def build_tools(
     tools: list[Tool[RunDeps]] = []
     skipped: list[str] = []
     exposed = {s.name: s for s in registry.for_surface(Surface.AGENT)}
-    for name in spec.allowed_actions:
+    for name in granted_actions(registry, spec):
         if only is not None and name not in only:
             continue
         action = exposed.get(name)

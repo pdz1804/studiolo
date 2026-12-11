@@ -1,7 +1,7 @@
 {
   "name": "studiolo",
   "private": true,
-  "version": "0.1.4",
+  "version": "0.2.0",
   "license": "MIT",
   "packageManager": "pnpm@11.5.2",
   "engines": {
@@ -17,6 +17,9 @@
     "desktop:build": "pwsh -NoProfile -File desktop/scripts/build.ps1",
     "export-openapi": "node scripts/export-openapi.mjs",
     "check:openapi-drift": "node scripts/check-openapi-drift.mjs",
+    "tools:index": "uv run --directory backend python evals/tool_check.py index",
+    "tools:check": "uv run --directory backend python evals/tool_check.py check",
+    "answers:check": "uv run --directory backend python evals/answer_check.py",
     "check:release-notes": "node scripts/check-release-notes.mjs",
     "prepare": "lefthook install"
   },

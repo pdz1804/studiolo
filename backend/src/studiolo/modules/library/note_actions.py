@@ -36,6 +36,12 @@ _SORT_SQL = {
 }
 
 
+NO_MATCH_HINT = (
+    "No note contains these words. It may be written in another language or with other words: "
+    "call library_notes_list again without q and choose the note by its title."
+)
+
+
 def list_notes(ctx: ActionContext, data: NotesListInput) -> NotesListOutput:
     """Return a filtered, searched and sorted page of live notes."""
     where: list[str] = ["n.deleted_at IS NULL"]
@@ -54,7 +60,7 @@ def list_notes(ctx: ActionContext, data: NotesListInput) -> NotesListOutput:
     if data.q:
         expr = match_query(data.q)
         if expr is None:
-            return NotesListOutput(notes=[], total=0)
+            return NotesListOutput(notes=[], total=0, hint=NO_MATCH_HINT)
         where.append("n.id IN (SELECT note_id FROM notes_fts WHERE notes_fts MATCH :match)")
         params["match"] = expr
     clause = " AND ".join(where)
@@ -66,7 +72,8 @@ def list_notes(ctx: ActionContext, data: NotesListInput) -> NotesListOutput:
         {**params, "limit": data.limit, "offset": data.offset},
     ).all()
     found = store.summaries(ctx.session, [str(r[0]) for r in ids])
-    return NotesListOutput(notes=[found[str(r[0])] for r in ids], total=int(total or 0))
+    hint = NO_MATCH_HINT if data.q and not total else None
+    return NotesListOutput(notes=[found[str(r[0])] for r in ids], total=int(total or 0), hint=hint)
 
 
 def note_detail(

@@ -30,8 +30,9 @@ from starlette.responses import Response
 from studiolo.agents import run_store, specs
 from studiolo.agents.profile_actions import plain_failure
 from studiolo.agents.profile_store import build_model, settings_for
-from studiolo.agents.runtime import build_agent, compose
+from studiolo.agents.runtime import Composed, build_agent, compose
 from studiolo.agents.spec_actions import agent_enabled
+from studiolo.agents.tool_picker import pick_for_run
 from studiolo.agents.tools import RunDeps, Source
 from studiolo.contracts.agents import AgentSpec
 from studiolo.contracts.chat import ChatSource
@@ -65,6 +66,7 @@ class Prepared:
     settings: ModelSettings | None
     history: list[ModelMessage]
     deps: RunDeps
+    composed: Composed
     agent: Agent[RunDeps, str]
     run_id: UUID
     tainted: bool
@@ -110,6 +112,7 @@ def prepare(
         model_profile=spec.profile, exclusive=True,
     )  # fmt: skip
     deps = RunDeps(kernel=kernel, spec=spec, run_id=run_id, tainted=thread.tainted)
+    deps.skills = composed.open_skills
     deps.sources = {s.n: Source(s.note_id, s.title) for s in earlier}  # [1] keeps its meaning
     deps.on_taint = lambda: store.mark_tainted(kernel, thread_id)
 
@@ -122,7 +125,7 @@ def prepare(
     agent = build_agent(model, spec, composed)
     return Prepared(
         spec=spec, model=model, settings=settings_for(kernel, spec.profile), history=history,
-        deps=deps, agent=agent, run_id=run_id, tainted=thread.tainted,
+        deps=deps, composed=composed, agent=agent, run_id=run_id, tainted=thread.tainted,
     )  # fmt: skip
 
 
@@ -212,6 +215,11 @@ async def chat_response(
         log.exception("could not save the message of run %s", prepared.run_id)
         recorder.finish(RunStatus.FAILED, error="Your message could not be saved.")
         raise
+
+    prepared.deps.picks = await asyncio.to_thread(
+        pick_for_run, kernel, prepared.composed.granted, prepared.composed.open_skills, question,
+        prepared.history,
+    )  # fmt: skip
 
     async def on_complete(result: AgentRunResult[str]) -> None:
         used = cited_numbers(result.output)

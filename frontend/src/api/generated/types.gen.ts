@@ -1462,6 +1462,8 @@ export type NotesListInput = {
     status?: NoteStatus | null;
     /**
      * Q
+     *
+     * Words the note itself contains, in the language it was written in. If nothing matches, call again without q and pick the note by its title.
      */
     q?: string | null;
     /**
@@ -1496,6 +1498,10 @@ export type NotesListOutput = {
      * Total
      */
     total: number;
+    /**
+     * Hint
+     */
+    hint?: string | null;
 };
 
 /**
@@ -3002,6 +3008,9 @@ export type TaskUpdateInput = {
  * Filter the board. Results come back in board order: column, then `order_key`.
  */
 export type TasksListInput = {
+    /**
+     * One column. Leave out for the whole board: unfinished tasks are in inbox, todo, doing and blocked, so one column is never all of them.
+     */
     column?: Column | null;
     priority?: Priority | null;
     /**
@@ -3010,6 +3019,8 @@ export type TasksListInput = {
     owner?: string | null;
     /**
      * Q
+     *
+     * Words the task itself contains, in the language it was written in. If nothing matches, call again without q and pick the task by its meaning.
      */
     q?: string | null;
     /**
@@ -3032,6 +3043,10 @@ export type TasksListOutput = {
      * Total
      */
     total: number;
+    /**
+     * Hint
+     */
+    hint?: string | null;
 };
 
 /**

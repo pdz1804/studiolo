@@ -1,0 +1,379 @@
+# What each tool and skill is for. Every action on the agent surface and every built-in skill needs
+# an entry: `pnpm tools:check` fails without one.
+#   what, when, not_for: sent to the model as the tool's description (keep them short).
+#   vi, examples: only used to find the tool (they go into tool_index.json, never to the model).
+# After any change run `pnpm tools:index`, then `pnpm tools:check`.
+# Never copy a question from backend/evals into `examples`: that would make the check worthless.
+
+board.comments.add:
+  what: Write a comment on an existing task.
+  when: The owner wants to leave a remark, an update or an answer on a task that already exists.
+  not_for: Changing the task itself (board.tasks.update) or keeping knowledge (library.draft).
+  vi: Ghi bình luận, nhận xét, cập nhật tình hình vào một việc có sẵn trên bảng.
+  examples:
+    - add a comment to the keyboard task
+    - note on that card that I already paid
+    - leave a remark on the task saying the shop is closed
+    - bình luận vào việc mua bàn phím là đã đặt hàng
+    - ghi chú thêm trên thẻ việc đó
+    - them binh luan vao cong viec nay
+    - write on the visa card that the photos were rejected
+    - on the guitar job, say the strings arrived
+    - tell the moving task that the van is booked
+    - put a progress update under the thesis task
+    - "leave a message on the dentist card: they called back"
+    - để lại lời nhắn ở việc thuê nhà là chủ nhà chưa trả lời
+    - "cập nhật vào thẻ sửa xe: thợ hẹn chiều mai"
+    - ở việc xin visa, ghi là thiếu một tấm ảnh
+    - viet vao viec don nha la da xong mot nua
+    - "comment on task #12"
+    - "thêm một bình luận cho việc #31"
+    - nhắn vào phần bình luận của việc đi khám răng
+    - trả lời bình luận ở việc chuyển nhà
+
+board.tasks.create:
+  what: Add a new task to the Board, with an optional due date, priority, checklist and linked notes.
+  when: The owner wants to remember, plan or schedule something to do.
+  not_for: Something that is knowledge to keep (library.draft) or a task that already exists.
+  vi: Tạo việc mới, nhắc việc, thêm vào danh sách việc cần làm, lên kế hoạch các bước.
+  examples:
+    - remind me to call the bank tomorrow
+    - put reading the docs on my to-do list
+    - I need to renew my passport by Friday
+    - break this goal into small steps I can do
+    - thêm việc đi khám răng thứ bảy
+    - nhớ giúp mình gửi email cho thầy
+    - tao viec moi mua ve tau
+    - add a task to book flights to Hanoi
+    - create a task for watering the plants every Sunday
+    - "make a to-do: buy strings for the guitar"
+    - I have to hand in the biology report on the 12th
+    - don't let me forget mum's birthday present
+    - new task, fix the login bug before the demo
+    - thêm việc mua quà sinh nhật cho mẹ
+    - tạo một việc để đóng tiền điện trước ngày 10
+    - mình cần nộp báo cáo sinh học tuần sau, nhắc mình nhé
+    - "ghi vào danh sách: đặt vé máy bay đi Huế"
+    - them viec tuoi cay moi chu nhat
+
+board.tasks.for_note:
+  what: List the tasks that are linked to one note.
+  when: The owner starts from a note and asks which work uses it or depends on it.
+  not_for: Finding tasks by their own words (board.tasks.list).
+  vi: Xem những việc nào đang gắn với, liên kết tới hoặc dùng một ghi chú.
+  examples:
+    - which tasks use the Docker note
+    - is this note linked to any task
+    - what work depends on my note about networks
+    - việc nào đang dùng ghi chú Docker
+    - ghi chú này có gắn với việc nào không
+    - cong viec nao lien ket voi ghi chu nay
+    - does anything on my board rely on the recipe note
+    - which cards come from my history notes
+    - show the jobs attached to the visa checklist note
+    - có việc nào trên bảng liên kết với ghi chú công thức nấu ăn không
+    - ghi chú lịch sử này đang phục vụ cho công việc nào
+    - the cong viec nao gan voi ghi chu visa
+
+board.tasks.get:
+  what: Open one task with its description, checklist, linked notes, comments and history.
+  when: The owner asks about the details, progress or history of one task.
+  not_for: An overview of many tasks (board.tasks.list).
+  vi: Xem chi tiết một việc, mô tả, các bước con, bình luận, lịch sử, ai đã sửa.
+  examples:
+    - what is the Docker task about
+    - show the details of T-0012
+    - what is left on the checklist of that card
+    - who changed this task and when
+    - việc học Docker gồm những bước nào
+    - mở việc T-0012 cho mình xem
+    - chi tiet cua viec do
+    - open the visa card
+    - how far along is the moving task
+    - read me the comments on the thesis task
+    - what steps did I write for repairing the bike
+    - xem thẻ chuyển nhà còn bước nào chưa làm
+    - việc xin visa có ai bình luận gì không
+    - mo the sua xe ra xem
+
+board.tasks.list:
+  what: List tasks on the Board, filtered by column, priority, owner or words.
+  when: The owner asks what there is to do, what is urgent, late, blocked, in progress or finished.
+  not_for: The details of one task (board.tasks.get).
+  vi: Xem các việc đang có, việc gấp, việc trễ hạn, việc đang làm, việc bị chặn, việc đã xong.
+  examples:
+    - what do I have to do
+    - what is late
+    - what should I work on first
+    - show everything in progress
+    - which jobs have I finished
+    - việc nào gấp nhất
+    - hôm nay mình có việc gì
+    - con viec gi chua lam
+    - anything overdue this week
+    - what is blocked right now
+    - which chores are still open
+    - do I have anything about the visa on my board
+    - show only the high priority ones
+    - tuần này còn bao nhiêu việc chưa xong
+    - có việc nào đang bị kẹt không
+    - cho xem các việc ưu tiên cao
+    - liet ke viec da hoan thanh
+
+board.tasks.move:
+  what: Move a task to another column (inbox, next, doing, blocked, done).
+  when: The owner starts, pauses, blocks or finishes a task.
+  not_for: Changing its date, priority or text (board.tasks.update).
+  vi: Chuyển việc sang cột khác, đánh dấu đã xong, bắt đầu làm, đang bị chặn, để làm tiếp theo.
+  examples:
+    - I'm done with the Docker task
+    - start the Docker task
+    - mark it as blocked
+    - put that card in next
+    - mình làm xong việc Docker rồi
+    - chuyển việc đó sang đang làm
+    - danh dau viec nay la hoan thanh
+    - the visa is sorted, close that card
+    - I finished repairing the bike
+    - I started on the thesis today
+    - the moving task is stuck, waiting for the landlord
+    - reopen the guitar task
+    - sửa xe xong rồi, đóng việc đó lại
+    - mình bắt đầu viết luận văn hôm nay
+    - việc thuê nhà đang kẹt, chờ chủ nhà
+    - dua viec xin visa ve cot can lam tiep
+
+board.tasks.update:
+  what: Change the title, description, due date or priority of an existing task.
+  when: >-
+    The owner wants to reschedule, rename, rewrite or reprioritise a task. Read the task first to
+    get its current version.
+  not_for: Moving it to another column (board.tasks.move) or commenting on it (board.comments.add).
+  vi: Sửa một việc có sẵn, dời hạn, đổi ngày, đổi độ ưu tiên, đổi tên, sửa mô tả.
+  examples:
+    - push the Docker task to next Monday
+    - make the keyboard task high priority
+    - rename that card to Buy a desk
+    - the deadline moved to the 20th
+    - dời hạn việc Docker sang tuần sau
+    - đổi độ ưu tiên của việc này thành cao
+    - sua ten cong viec thanh mua ban
+    - I need two more days for the biology report
+    - set the visa appointment task for 9 March
+    - the bike repair is not urgent any more
+    - add to the description that the shop closes at six
+    - call that task Pack the kitchen instead
+    - lùi việc nộp báo cáo lại hai ngày
+    - việc sửa xe không còn gấp nữa
+    - đặt hạn cho việc xin visa là ngày 9 tháng 3
+    - them vao mo ta la cua hang dong cua luc 6 gio
+    - remove the due date from the thesis task
+    - "change task #14 to low priority"
+    - "rewrite the description of task #9"
+    - bỏ hạn của việc học đàn
+    - "sửa phần mô tả của việc #22"
+    - "hạ độ ưu tiên của việc #17 xuống thấp"
+    - "đổi tên việc #40"
+
+library.collections.list:
+  what: List the collections (folders) notes are filed in, with how many notes each has.
+  when: The owner asks which folders or collections exist or how their notes are organised.
+  not_for: The notes themselves (library.notes.list) or topics (library.tags.list).
+  vi: Xem các bộ sưu tập, thư mục đang chứa ghi chú và số ghi chú trong mỗi bộ.
+  examples:
+    - show my collections
+    - which folders do I have
+    - how are my notes organised
+    - mình có những thư mục nào
+    - liệt kê các bộ sưu tập
+    - moi bo suu tap co bao nhieu ghi chu
+    - what groups have I put my notes into
+    - how many notes sit in each folder
+    - names of all my notebooks
+    - ghi chú của mình được chia thành những nhóm nào
+    - có bao nhiêu thư mục tất cả
+    - ten cac thu muc ghi chu
+
+library.draft:
+  what: >-
+    Save new text as a draft note. It waits in To review until the owner accepts it.
+  when: >-
+    The owner wants to keep, save or write down something, or asks for a note to be written. Save
+    exactly what they gave or asked for, nothing else.
+  not_for: Something to do later (board.tasks.create).
+  vi: Lưu nội dung mới thành ghi chú, ghi lại điều này, viết một ghi chú, giữ lại kiến thức.
+  examples:
+    - save this as a note
+    - "keep this for later: Docker needs WSL"
+    - write down what we just discussed
+    - turn this explanation into a note
+    - ghi lại điều này giúp mình
+    - viết một ghi chú về Docker
+    - luu y nay lai thanh ghi chu
+    - write a note about how photosynthesis works
+    - "add this recipe to my library: two eggs, sugar, milk"
+    - store this quote from the history book
+    - put what I learned about interest rates into my notes
+    - "note down: the chorus is in G major"
+    - "thêm công thức này vào thư viện: hai trứng, đường, sữa"
+    - viết lại kiến thức về quang hợp thành một ghi chú
+    - giữ lại câu trích dẫn này giúp mình
+    - soan ghi chu ve lai suat ngan hang
+
+library.notes.get:
+  what: Open one note in full, with its source, tags and linked tasks.
+  when: The owner names a note to read, or a search result is too short to answer from.
+  not_for: Finding notes by what they say (search.query).
+  vi: Mở và đọc toàn bộ một ghi chú cụ thể, xem nguồn của ghi chú.
+  examples:
+    - open the Docker note
+    - show me that whole note
+    - read my note about networks to me
+    - where did that note come from
+    - mở ghi chú Docker
+    - đọc toàn bộ ghi chú đó
+    - cho xem nguyen van ghi chu
+    - pull up the recipe I saved for banana bread
+    - let me read the full photosynthesis note
+    - display my packing list note word for word
+    - which website is the interest rate note from
+    - cho mình đọc lại nguyên bài ghi chú về quang hợp
+    - mở ghi chú công thức bánh chuối
+    - xem ghi chu danh sach do di bien
+
+library.notes.list:
+  what: Browse notes, newest first or filtered by collection, tag or title.
+  when: The owner wants to see which notes exist, recent ones, or all notes of one tag or folder.
+  not_for: Answering a question from what the notes say (search.query).
+  vi: Xem danh sách ghi chú, ghi chú mới nhất, ghi chú theo thẻ hoặc theo thư mục.
+  examples:
+    - list my recent notes
+    - notes I added this month
+    - show every note tagged docker
+    - what is in my Networking folder
+    - ghi chú mới thêm gần đây
+    - liệt kê ghi chú có thẻ docker
+    - cac ghi chu trong thu muc mang
+    - which notes did I save last week
+    - show the notes in the travel folder
+    - what did I write most recently
+    - everything filed under cooking
+    - tuần trước mình đã lưu những ghi chú nào
+    - các ghi chú trong thư mục du lịch
+    - xem những bài mình viết gần nhất
+    - ghi chu nao gan the nau an
+
+library.recall.due:
+  what: List the notes that are due for spaced review today.
+  when: The owner asks what to revise, review or refresh today, or what they are about to forget.
+  not_for: Tasks that are due (board.tasks.list).
+  vi: Xem hôm nay cần ôn lại ghi chú nào, bài nào đến hạn ôn, sắp quên gì.
+  examples:
+    - what should I review today
+    - which notes are due for revision
+    - what am I about to forget
+    - hôm nay cần ôn lại gì
+    - có bài nào đến hạn ôn không
+    - den luc on lai ghi chu nao
+    - is anything ready for me to revisit
+    - which flashcards come up today
+    - how many notes wait for revision
+    - what should I refresh before I lose it
+    - bao nhiêu ghi chú đang chờ ôn
+    - hôm nay có gì cần nhớ lại không
+    - bai nao sap quen can xem lai
+
+library.tags.list:
+  what: List the tags used on notes, with how many notes carry each.
+  when: The owner asks which topics, subjects or labels their notes cover.
+  not_for: The notes of one tag (library.notes.list).
+  vi: Xem các thẻ, chủ đề, lĩnh vực đang có trong ghi chú và thẻ nào dùng nhiều nhất.
+  examples:
+    - what topics do I study
+    - list my tags
+    - which subject do I write about most
+    - mình có ghi chú về những chủ đề nào
+    - thẻ nào được dùng nhiều nhất
+    - cac nhan dang co
+    - which labels have I used
+    - what areas do I know the most about
+    - show all keywords on my notes
+    - mình học về mảng nào nhiều nhất
+    - những nhãn nào đang được gắn cho ghi chú
+    - thong ke cac chu de minh hay ghi
+    - list every tag in use
+    - liệt kê mọi thẻ mình đã gắn
+    - có những thẻ nào trong thư viện
+
+search.query:
+  what: Search inside the notes and return the best matching parts.
+  when: >-
+    The owner asks something their notes may answer. Use a few telling words, not the whole
+    sentence.
+  not_for: Tasks (board.tasks.list) or listing notes without a question (library.notes.list).
+  vi: Tìm trong ghi chú để trả lời câu hỏi, giải thích, so sánh những gì đã lưu.
+  examples:
+    - what do my notes say about Docker
+    - find where I mentioned ports
+    - explain volumes using my notes
+    - how did I fix that error last time
+    - trong ghi chú có nói gì về Docker
+    - mình đã ghi gì về cách cấu hình mạng
+    - so sanh hai cach ma minh da luu
+    - how long should the bread bake, according to what I saved
+    - what was the visa fee again
+    - which chord comes after the bridge, I wrote it somewhere
+    - why did the treaty fail, based on my history notes
+    - what is the difference between the two budgets I recorded
+    - nướng bánh chuối bao nhiêu độ, mình có lưu rồi
+    - lệ phí visa là bao nhiêu nhỉ, mình từng ghi
+    - theo ghi chú thì vì sao hiệp ước thất bại
+    - minh luu cach tinh lai kep o dau
+
+skills.open:
+  what: Read the step-by-step instructions of one skill, then follow them.
+  when: A skill listed in your instructions fits what the owner asks for. Open it before you start.
+  not_for: Anything a single tool already does.
+  vi: Mở hướng dẫn từng bước của một kỹ năng.
+  examples: []
+
+skill:spaced-review:
+  what: Plan a review session from the notes that are due.
+  when: The owner wants a revision session planned or scheduled.
+  not_for: Only asking which notes are due (library.recall.due).
+  vi: Lên kế hoạch buổi ôn tập, tạo lịch ôn bài từ các ghi chú đến hạn.
+  examples:
+    - plan my revision
+    - set up a review session for me
+    - prepare questions so I can revise
+    - tạo buổi ôn tập cho mình
+    - lên kế hoạch ôn bài hôm nay
+    - sap xep mot buoi on tap
+    - turn the notes that are due into a study plan for tonight
+    - make a quiz session out of what I should revise
+    - organise a half-hour revision for me
+    - biến các ghi chú đến hạn thành buổi ôn tối nay
+    - soạn câu hỏi ôn tập từ những bài đến hạn
+    - xep cho minh nua tieng on bai
+    - set up fifteen minutes of revision from what is due, in a good order
+    - lên buổi ôn 15 phút từ các ghi chú đến hạn
+    - chia thứ tự và thời gian ôn cho các bài hôm nay
+
+skill:weekly-digest:
+  what: Summarise the week's new notes and finished tasks into one draft note.
+  when: The owner wants a summary, report or recap of their week.
+  not_for: Saving one thing they told you (library.draft).
+  vi: Viết bản tổng kết tuần, báo cáo tuần, tóm tắt những gì đã học và đã làm trong tuần.
+  examples:
+    - summarise this week
+    - write my weekly report
+    - what did I learn and finish in the last seven days
+    - viết bản tổng kết tuần này
+    - tuần này mình đã làm được gì
+    - bao cao tuan cua minh
+    - give me a recap of my week
+    - put together what I studied and completed since Monday
+    - draft this week's review of learning and work
+    - tóm tắt tuần vừa rồi giúp mình
+    - gom lại những gì mình đã học và làm xong từ thứ hai
+    - tong ket 7 ngay qua

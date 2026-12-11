@@ -33,6 +33,7 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 from tests.helpers import register_test_actions
 from tests.lib_helpers import draft_then_done, streaming_model
 from tests.memory_keyring import install_memory_keyring
+from tests.server_log import SCRIPTED_OUTAGE, watch_server_log
 
 from studiolo.agents.profile_store import resolve_profile
 from studiolo.api import create_app
@@ -48,6 +49,7 @@ WORD_DELAY_SECONDS = 0.25
 ANSWER = "Ownership means each value has exactly one owner [1]. Borrowing lends it out safely [1]."
 # A skill whose body holds this marker makes the scripted model say so (proves /skill arrived).
 SKILL_MARKER = "SKILL-E2E-MARKER"
+WRITER_BRIEF = "Save a note when asked."
 SKILL_ANSWER = "Skill followed: the instructions arrived with SKILL-E2E-MARKER inside."
 WRITE_ARGS = {
     "path": "notes/agent-wrote.md",
@@ -80,7 +82,7 @@ def model_that_fails_once_for_the_marked_page() -> FunctionModel:
         prompt = " ".join(str(getattr(p, "content", "")) for m in messages for p in m.parts)
         marked = FAIL_ONCE_MARKER.search(prompt)
         if marked and _first_failure_for(marked.group(1)):
-            raise RuntimeError("scripted provider outage at api.internal.test")
+            raise RuntimeError(f"{SCRIPTED_OUTAGE} at api.internal.test")
         assert inner.function is not None
         return inner.function(messages, info)  # type: ignore[return-value]
 
@@ -110,17 +112,19 @@ def scripted_chat_model() -> Model:
 
     def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         tools = {t.name for t in info.function_tools}
+        # The default assistant has every tool; only the agent the test builds is told to write.
+        writes = "test_write_note" in tools and WRITER_BRIEF in (info.instructions or "")
         if SKILL_MARKER in (info.instructions or ""):
             return ModelResponse(parts=[TextPart(SKILL_ANSWER)])
         if not tools:
             return ModelResponse(parts=[TextPart("ok")])  # the Settings "Test connection" call
         if _has_tool_result(messages):
-            if "test_write_note" in tools:
+            if writes:
                 return ModelResponse(
                     parts=[TextPart("I proposed a note. It is waiting for your approval.")]
                 )
             return ModelResponse(parts=[TextPart(ANSWER)])
-        if "test_write_note" in tools:
+        if writes:
             return ModelResponse(parts=[ToolCallPart("test_write_note", WRITE_ARGS)])
         return ModelResponse(parts=[ToolCallPart("search_query", {"q": "ownership"})])
 
@@ -139,6 +143,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--static-dir", type=Path, required=True)
     args = parser.parse_args(argv)
     home = require_temp_home()
+    watch_server_log()
     install_memory_keyring()
     registry = default_registry()
     register_test_actions(registry)

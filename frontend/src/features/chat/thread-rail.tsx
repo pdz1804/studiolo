@@ -178,7 +178,7 @@ export function ThreadRail({ selected, onSelect, newChatAgent }: Props) {
       )}
       {!threads.isPending && live.length === 0 && (
         <div className="empty">
-          <p>No chats yet. Press New chat and ask your library something.</p>
+          <p>No chats yet. Press New chat and ask about your notes or tasks.</p>
         </div>
       )}
       {trashed.length > 0 && (

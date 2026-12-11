@@ -19,6 +19,7 @@ from studiolo.agents import run_store
 from studiolo.agents.profile_actions import plain_failure
 from studiolo.agents.profile_store import settings_for
 from studiolo.agents.runtime import Composed, build_agent
+from studiolo.agents.tool_picker import pick_for_run
 from studiolo.agents.tools import RunDeps
 from studiolo.contracts.agents import AgentSpec
 from studiolo.contracts.runs import RunStatus
@@ -55,6 +56,10 @@ async def run_headless(
         kernel, trigger="automation", agent_id=spec.id, subject=subject, model_profile=spec.profile
     )
     deps = RunDeps(kernel=kernel, spec=spec, run_id=run_id, tainted=tainted)
+    deps.skills = composed.open_skills
+    deps.picks = await asyncio.to_thread(
+        pick_for_run, kernel, composed.granted, composed.open_skills, prompt
+    )
     approvals = 0
 
     def note_step(kind: str, name: str | None, detail: str | None) -> None:

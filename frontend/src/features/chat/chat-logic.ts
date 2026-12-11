@@ -1,5 +1,8 @@
 import type { AgentRecord, ChatMessage, ChatSource, SkillRecord } from "../../api/actions";
 
+/** The assistant a new chat starts with: it can use every tool. Others are picked with "@". */
+export const DEFAULT_AGENT = "studiolo";
+
 /** A piece of an answer: plain text, or a [n] that points at a note the answer was built from. */
 export type AnswerPart =
   | { kind: "text"; text: string }

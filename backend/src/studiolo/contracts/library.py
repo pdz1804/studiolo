@@ -92,7 +92,12 @@ class NotesListInput(BaseModel):
     unfiled: bool = False
     tag: str | None = None
     status: NoteStatus | None = None
-    q: str | None = Field(default=None, max_length=300)
+    q: str | None = Field(
+        default=None,
+        max_length=300,
+        description="Words the note itself contains, in the language it was written in. If nothing "
+        "matches, call again without q and pick the note by its title.",
+    )
     sort: Literal["updated", "created", "title"] = "updated"
     direction: Literal["asc", "desc"] = "desc"
     limit: int = Field(default=50, ge=1, le=200)
@@ -104,6 +109,8 @@ class NotesListOutput(BaseModel):
 
     notes: list[NoteSummary]
     total: int
+    # What to try next when the words matched nothing; assistants act on it, the screen ignores it.
+    hint: str | None = None
 
 
 class SnapshotSummary(BaseModel):

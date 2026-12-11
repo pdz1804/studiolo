@@ -141,7 +141,7 @@ def test_doctor_fails_when_system_agents_are_missing(
     monkeypatch.setattr("studiolo.agents.specs.SYSTEM_DIR", tmp_path / "absent")
     doctor = CliRunner().invoke(app, ["doctor"])
     assert doctor.exit_code == 1
-    assert "[fail] system agents: missing librarian, distiller" in doctor.output
+    assert "[fail] system agents: missing studiolo, distiller" in doctor.output
 
 
 def test_doctor_fails_on_outdated_schema(isolated_home: Path) -> None:

@@ -1,4 +1,6 @@
+import { existsSync, readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
+import { join } from "node:path";
 
 /** The page the capture e2e test asks the app to fetch. Plain article markup, Vietnamese text. */
 export const FIXTURE_TITLE = "Chợ Bến Thành lúc sáng sớm";
@@ -32,6 +34,15 @@ const failOnceHtml = (key: string) =>
  */
 const flakyHits = new Map<string, number>();
 
+/** Fails the run when a server logged an error no test caused, even if every screen looked right. */
+function failOnServerErrors(): void {
+  const homes = [process.env.STUDIOLO_E2E_HOME, process.env.STUDIOLO_E2E_CAPTURE_HOME];
+  const files = homes.map((home) => join(home ?? "", "server-errors.log")).filter(existsSync);
+  if (files.length === 0) return;
+  const errors = files.map((file) => readFileSync(file, "utf8")).join("\n");
+  throw new Error(`The server logged an error that no test causes on purpose:\n${errors}`);
+}
+
 export default async function globalSetup(): Promise<() => Promise<void>> {
   const port = Number(process.env.STUDIOLO_FIXTURE_PORT);
   const server: Server = createServer((request, response) => {
@@ -62,5 +73,6 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   });
   return async () => {
     await new Promise<void>((resolve) => server.close(() => resolve()));
+    failOnServerErrors();
   };
 }

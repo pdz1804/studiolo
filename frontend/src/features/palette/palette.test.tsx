@@ -23,14 +23,14 @@ describe("Palette chat and agent entries", () => {
     expect(await screen.findByText("Open Agents")).toBeInTheDocument();
   });
 
-  it("starts a chat with the Librarian when New chat is chosen", async () => {
+  it("starts a chat with the everyday assistant when New chat is chosen", async () => {
     const calls = stubApi(routes);
     const closed = vi.fn();
     renderWithProviders(<Palette open onClose={closed} />);
     fireEvent.click(await screen.findByRole("button", { name: /New chat/ }));
     await waitFor(() =>
       expect(calls.find((c) => c.action === "chat.threads.create")?.body).toEqual({
-        agent_id: "librarian",
+        agent_id: "studiolo",
       }),
     );
     expect(closed).toHaveBeenCalled();

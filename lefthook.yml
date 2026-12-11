@@ -27,6 +27,8 @@ pre-push:
       run: uv run --project backend --directory backend pyright
     - name: pytest
       run: uv run --project backend --directory backend pytest
+    - name: tool finder
+      run: uv run --project backend --directory backend python evals/tool_check.py check
     - name: tsc
       run: pnpm --dir frontend typecheck
     - name: vitest

@@ -6,7 +6,6 @@ back. A hand-edited file that does not parse is reported with its error and left
 """
 
 import logging
-import os
 import re
 import unicodedata
 from pathlib import Path
@@ -17,6 +16,7 @@ from pydantic import ValidationError
 from studiolo.contracts.agents import AgentRecord, AgentSpec, Tier
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.storage.paths import StudioloHome
+from studiolo.storage.uow import replace_file
 
 log = logging.getLogger(__name__)
 SYSTEM_DIR = Path(__file__).resolve().parent.parent / "system" / "agents"
@@ -79,7 +79,9 @@ def _why(exc: Exception) -> str:
 def _load_dir(directory: Path, tier: Tier) -> list[AgentRecord]:
     if not directory.is_dir():
         return []
-    return [_read(p, tier) for p in sorted(directory.glob("*.yaml"))]
+    found = [(p, _read(p, tier)) for p in sorted(directory.glob("*.yaml"))]
+    # A file that was moved away while the folder was read is gone, not broken.
+    return [record for path, record in found if record.spec is not None or path.exists()]
 
 
 def system_agents() -> list[AgentRecord]:
@@ -129,7 +131,7 @@ def write_yours(home: StudioloHome, spec: AgentSpec) -> None:
     target = directory / f"{spec.id}.yaml"
     temp = directory / f".{spec.id}.yaml.tmp"
     temp.write_text(to_yaml(spec), encoding="utf-8")
-    os.replace(temp, target)
+    replace_file(temp, target)
 
 
 def _inside(path: Path, folder: Path) -> bool:
@@ -145,7 +147,7 @@ def move_to_trash(home: StudioloHome, agent_id: str) -> None:
     if not source.is_file():
         raise AppError(ErrorCode.NOT_FOUND, f"no agent of yours named '{agent_id}'")
     trash_dir(home).mkdir(parents=True, exist_ok=True)
-    os.replace(source, trash_dir(home) / source.name)
+    replace_file(source, trash_dir(home) / source.name)
 
 
 def restore_from_trash(home: StudioloHome, agent_id: str) -> None:
@@ -160,4 +162,4 @@ def restore_from_trash(home: StudioloHome, agent_id: str) -> None:
             ErrorCode.CONFLICT, f"an agent named '{agent_id}' exists now; rename it first"
         )
     yours_dir(home).mkdir(parents=True, exist_ok=True)
-    os.replace(source, yours_dir(home) / source.name)
+    replace_file(source, yours_dir(home) / source.name)

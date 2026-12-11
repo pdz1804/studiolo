@@ -392,6 +392,9 @@ def test_agent_reads_freely_but_its_writes_wait_for_approval(kernel: Kernel) -> 
     held = invoke(kernel, "board.tasks.move", {"id": str(task.id), "column": "doing"}, AGENT)
     assert held.approval is not None and held.output is None
     assert call(kernel, "board.tasks.get", {"id": task.id}).column == "todo"  # nothing moved yet
+    edit = {"id": str(task.id), "expected_version": task.version, "title": "x"}
+    assert invoke(kernel, "board.tasks.update", edit, AGENT).approval is not None
+    assert call(kernel, "board.tasks.get", {"id": task.id}).title == "Pin the model"
     created = invoke(kernel, "board.tasks.create", {"title": "Agent idea"}, AGENT)
     assert created.approval is not None and len(board(kernel)) == 1
 
@@ -399,7 +402,6 @@ def test_agent_reads_freely_but_its_writes_wait_for_approval(kernel: Kernel) -> 
 def test_agent_cannot_reach_human_only_actions(kernel: Kernel) -> None:
     task = make(kernel, "Guarded")
     for name, payload in (
-        ("board.tasks.update", {"id": str(task.id), "expected_version": 1, "title": "x"}),
         ("board.tasks.delete", {"id": str(task.id)}),
         ("board.tasks.purge", {"id": str(task.id)}),
         ("board.tasks.duplicate", {"id": str(task.id)}),
@@ -413,7 +415,7 @@ def test_agent_cannot_reach_human_only_actions(kernel: Kernel) -> None:
     mcp = CallerContext(surface=Surface.MCP, actor="mcp:client")
     assert invoke(kernel, "board.tasks.list", {}, mcp).output is not None
     with pytest.raises(AppError) as hidden:
-        invoke(kernel, "board.tasks.update", {"id": str(task.id), "expected_version": 1}, mcp)
+        invoke(kernel, "board.tasks.delete", {"id": str(task.id)}, mcp)
     assert hidden.value.code is ErrorCode.SURFACE_NOT_EXPOSED
 
 

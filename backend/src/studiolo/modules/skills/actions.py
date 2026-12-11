@@ -9,6 +9,7 @@ from studiolo.contracts.skills import (
     SkillDeletedOutput,
     SkillIdInput,
     SkillManifest,
+    SkillOpenOutput,
     SkillRecord,
     SkillSaveInput,
     SkillsListInput,
@@ -71,6 +72,19 @@ def register(registry: ActionRegistry) -> None:
             trashed=_decorate(ctx, skills.trashed_skills(home)),
             grantable=grantable,
         )
+
+    @registry.action(
+        name="skills.open", input=SkillIdInput, output=SkillOpenOutput,
+        permission=Permission.READ, surfaces=frozenset({Surface.AGENT}),
+    )  # fmt: skip
+    def skills_open(ctx: ActionContext, data: SkillIdInput) -> SkillOpenOutput:
+        """Read one skill's instructions, to follow them in this run.
+
+        Any usable skill may be read, not only the ones that were offered: skills are written by the
+        owner or shipped with the app, never by outside content, and reading one grants no tool.
+        """
+        record = skills.usable(ctx.kernel.home, data.id)
+        return SkillOpenOutput(id=record.id, instructions=record.body)
 
     @registry.action(
         name="skills.save", input=SkillSaveInput, output=SkillRecord,

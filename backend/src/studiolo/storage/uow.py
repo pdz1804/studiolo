@@ -24,8 +24,8 @@ from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.storage.database import WRITE_OPTION
 
 log = logging.getLogger(__name__)
-REPLACE_TRIES = 5
-REPLACE_PAUSE_SECONDS = 0.05  # 5 tries, about 250 ms in total
+REPLACE_TRIES = 20
+REPLACE_PAUSE_SECONDS = 0.05  # about one second in total: a busy computer holds files longer
 
 
 def fsync_dir(path: Path) -> None:

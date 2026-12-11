@@ -15,11 +15,12 @@ hiddenimports = (
     + collect_submodules("keyring.backends")  # keyring picks a backend by entry point at runtime
     + collect_submodules("uvicorn")  # uvicorn imports its loops/protocols by string
     + collect_submodules("pydantic_ai.providers")
+    + ["numpy", "onnxruntime", "tokenizers"]  # the tool finder imports them by name
 )
 datas = [
     (str(FRONTEND_BUILD), "frontend_dist"),
     (str(BACKEND / "src" / "studiolo" / "storage" / "migrations"), "studiolo/storage/migrations"),
-    # System agents and skills are read from disk next to the code: Chat and Capture need them.
+    # System agents, skills, tool guides and the tool index are read from disk next to the code.
     (str(BACKEND / "src" / "studiolo" / "system"), "studiolo/system"),
     # Libraries read their own version/entry points through importlib.metadata at import time.
     *copy_metadata("studiolo", recursive=True),
@@ -33,7 +34,8 @@ a = Analysis(  # noqa: F821
     pathex=[str(BACKEND / "src")],
     datas=datas,
     hiddenimports=hiddenimports,
-    excludes=["tkinter", "pytest"],
+    # tokenizers only needs huggingface_hub to download, and the app has its own pinned download.
+    excludes=["tkinter", "pytest", "huggingface_hub", "hf_xet"],
 )
 pyz = PYZ(a.pure)  # noqa: F821
 exe = EXE(  # noqa: F821

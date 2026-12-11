@@ -126,7 +126,7 @@ export function Conversation({ detail, agents, starter, onStarterUsed }: Props) 
       >
         {chat.messages.length === 0 && (
           <div className="chat-hint">
-            <b>Ask your library.</b>
+            <b>Ask about your notes and tasks.</b>
             <p>
               The answer streams in as it is written, with the notes it used. Type @ to pick another
               agent, or / to use a skill.

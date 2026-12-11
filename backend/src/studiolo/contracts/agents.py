@@ -8,6 +8,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 _ID = re.compile(r"^[a-z][a-z0-9-]{0,47}$")
 _ACTION = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")
 Tier = Literal["system", "yours"]
+# Grants every action on the agent surface, including ones added later. Writes still ask first.
+EVERY_ACTION = "*"
 _ID_HINT = "use 1-48 lowercase letters, digits or dashes, starting with a letter"
 MAX_SKILLS = 64
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
@@ -37,7 +39,8 @@ class AgentSpec(BaseModel):
     description: str = Field(default="", max_length=500)
     profile: str = "fast"
     instructions: str = Field(min_length=1, max_length=20_000)
-    # Registry action names the agent may call. Writes still stop at the approval gate.
+    # Registry action names the agent may call, or "*" for all of them. Writes still stop at the
+    # approval gate.
     allowed_actions: list[str] = Field(default_factory=lambda: list[str](), max_length=64)
     skills: list[str] = Field(default_factory=lambda: list[str](), max_length=64)
     # False for agents that run on their own trigger (the Distiller) and are not chat partners.
@@ -51,7 +54,7 @@ class AgentSpec(BaseModel):
     @field_validator("allowed_actions")
     @classmethod
     def _actions_shape(cls, value: list[str]) -> list[str]:
-        bad = [a for a in value if not _ACTION.match(a)]
+        bad = [a for a in value if a != EVERY_ACTION and not _ACTION.match(a)]
         if bad:
             raise ValueError(f"not an action name: {', '.join(bad)}")
         return list(dict.fromkeys(value))
