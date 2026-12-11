@@ -50,6 +50,8 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
+  // A test that needs a second try is a problem to look at, not a pass.
+  failOnFlakyTests: !!process.env.CI,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: { trace: "retain-on-failure" },
   projects: [
@@ -66,7 +68,8 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `uv run --project ../backend studiolo serve --no-model-download --port ${BACKEND_PORT}`,
+      command: `uv run python -m tests.server_log serve --no-model-download --port ${BACKEND_PORT}`,
+      cwd: "../backend",
       url: `http://127.0.0.1:${BACKEND_PORT}/api/health`,
       reuseExistingServer: false,
       timeout: 60_000,

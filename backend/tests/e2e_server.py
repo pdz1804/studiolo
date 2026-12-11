@@ -33,6 +33,7 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 from tests.helpers import register_test_actions
 from tests.lib_helpers import draft_then_done, streaming_model
 from tests.memory_keyring import install_memory_keyring
+from tests.server_log import SCRIPTED_OUTAGE, watch_server_log
 
 from studiolo.agents.profile_store import resolve_profile
 from studiolo.api import create_app
@@ -81,7 +82,7 @@ def model_that_fails_once_for_the_marked_page() -> FunctionModel:
         prompt = " ".join(str(getattr(p, "content", "")) for m in messages for p in m.parts)
         marked = FAIL_ONCE_MARKER.search(prompt)
         if marked and _first_failure_for(marked.group(1)):
-            raise RuntimeError("scripted provider outage at api.internal.test")
+            raise RuntimeError(f"{SCRIPTED_OUTAGE} at api.internal.test")
         assert inner.function is not None
         return inner.function(messages, info)  # type: ignore[return-value]
 
@@ -142,6 +143,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--static-dir", type=Path, required=True)
     args = parser.parse_args(argv)
     home = require_temp_home()
+    watch_server_log()
     install_memory_keyring()
     registry = default_registry()
     register_test_actions(registry)

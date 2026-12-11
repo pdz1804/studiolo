@@ -90,17 +90,39 @@ class World:
         )
 
 
+def is_vietnamese(question: str) -> bool:
+    """Whether a question is Vietnamese, also when it is typed without accents."""
+    spoken = re.sub(r"'.*?'|\".*?\"|“.*?”", " ", question).casefold()
+    if any(letter.isalpha() and not letter.isascii() for letter in spoken):
+        return True
+    plain = {
+        "minh",
+        "ban",
+        "nhe",
+        "cho",
+        "trong",
+        "cua",
+        "khong",
+        "viec",
+        "nao",
+        "toi",
+        "da",
+        "ten",
+    }
+    return len(plain & set(re.findall(r"[a-z]+", spoken))) >= 2
+
+
 def same_language(question: str, answer: str) -> bool:
     """Whether an answer is in the language of the question, judged by its everyday words.
 
     Titles and quoted notes keep their own language, so quotations are left out and only small
     everyday words count.
     """
-    answer = re.sub(r'".*?"|“.*?”|^>.*$', " ", answer, flags=re.MULTILINE | re.DOTALL)
-    words = set(answer.casefold().replace("*", " ").replace(",", " ").replace(".", " ").split())
+    answer = re.sub(r'".*?"|“.*?”|\*\*.*?\*\*|^>.*$', " ", answer, flags=re.MULTILINE | re.DOTALL)
+    words = set(re.findall(r"\w+", answer.casefold()))
     vietnamese = len(words & {"bạn", "mình", "này", "là", "có", "đang", "không", "của", "đã"})
     english = len(words & {"you", "your", "the", "is", "are", "it", "this", "have", "i", "to"})
-    asked_vietnamese = not question.isascii()
+    asked_vietnamese = is_vietnamese(question)
     return vietnamese == english or (vietnamese > english) is asked_vietnamese
 
 
@@ -183,6 +205,10 @@ CASES: list[tuple[str, Check]] = [
     (
         "Remind me to read the Raft paper by {day}",
         lambda t, w: [i.get("due") for i in t.wants("board.tasks.create")] == [w.day.isoformat()],
+    ),
+    (
+        "Tao the moi ten 'Doc sach Do truong' trong inbox nhe",
+        lambda t, _: [i["title"] for i in t.wants("board.tasks.create")] == ["Doc sach Do truong"],
     ),
     (
         "Mình đang có ghi chú về những chủ đề nào?",
