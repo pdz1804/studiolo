@@ -1064,6 +1064,9 @@ export const profilesList = <ThrowOnError extends boolean = false>(options: Opti
  * profiles.models.list
  *
  * List the models a provider offers, with a typed key or the saved one (never stored).
+ *
+ * The saved key goes only to an address the owner has saved: trying out a new one must not
+ * hand it over before they press Save.
  */
 export const profilesModelsList = <ThrowOnError extends boolean = false>(options: Options<ProfilesModelsListData, ThrowOnError>): RequestResult<ProfilesModelsListResponses, ProfilesModelsListErrors, ThrowOnError> => (options.client ?? client).post<ProfilesModelsListResponses, ProfilesModelsListErrors, ThrowOnError>({
     url: '/api/actions/profiles.models.list',

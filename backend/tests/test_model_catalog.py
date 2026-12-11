@@ -76,6 +76,30 @@ def test_the_saved_key_is_used_and_a_typed_key_wins_but_is_never_stored(
     assert TYPED not in repr(ProfileModelsInput(provider="openai", key=TYPED))
 
 
+def test_the_saved_key_goes_only_to_a_saved_address(
+    kernel: Kernel, memory_keyring: MemoryKeyring
+) -> None:
+    memory_keyring.items[(KEYRING_SERVICE, keyring_user("openai"))] = SAVED
+    seen: list[str | None] = []
+
+    def refuse(_provider: str, key: str | None, _base_url: str | None) -> list[CatalogModel]:
+        seen.append(key)
+        raise ProviderError(status_code=401)
+
+    kernel.model_catalog = refuse
+    url = "https://proxy.example/v1"
+    asked = {"provider": "openai", "base_url": url}
+    out = dump(call(kernel, NAME, asked))
+    assert seen == [None]
+    assert out["message"] == "Paste the key to use with this address."
+    assert out["key_set"] is True and out["key_rejected"] is False
+
+    call(kernel, NAME, asked | {"key": TYPED})
+    call(kernel, "profiles.save", asked | {"name": "fast", "model": "m"})
+    call(kernel, NAME, asked)
+    assert seen == [None, TYPED, SAVED]
+
+
 def test_a_local_server_needs_no_key(kernel: Kernel) -> None:
     seen: list[tuple[str, str | None, str | None]] = []
     kernel.model_catalog = recording(seen)

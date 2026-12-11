@@ -132,21 +132,36 @@ def register_profile_actions(registry: ActionRegistry) -> None:
         permission=Permission.READ, surfaces=HUMAN,
     )  # fmt: skip
     def profiles_models_list(ctx: ActionContext, data: ProfileModelsInput) -> ProfileModelsOutput:
-        """List the models a provider offers, with a typed key or the saved one (never stored)."""
+        """List the models a provider offers, with a typed key or the saved one (never stored).
+
+        The saved key goes only to an address the owner has saved: trying out a new one must not
+        hand it over before they press Save.
+        """
         saved = find_api_key(data.provider)
-        key = (data.key or "").strip() or saved
         key_set = saved is not None
+        key = (data.key or "").strip() or None
+        withheld = False
+        if key is None and saved is not None:
+            with ctx.kernel.uow(write=False) as uow:
+                withheld = not profile_store.is_saved_address(
+                    uow.session, data.provider, data.base_url
+                )
+            key = None if withheld else saved
         if needs_key_first(data.provider, key, data.base_url):
             return ProfileModelsOutput(models=[], key_set=key_set)
         fetch = ctx.kernel.model_catalog or fetch_models
         try:
             models = fetch(data.provider, key, data.base_url)
         except Exception as exc:  # any provider failure becomes a sentence, never a stack trace
+            rejected = key_was_rejected(data.provider, exc)
+            message = catalog_failure(data.provider, exc)
+            if rejected and withheld:
+                message = "Paste the key to use with this address."
             return ProfileModelsOutput(
                 models=[],
                 key_set=key_set,
-                message=catalog_failure(data.provider, exc),
-                key_rejected=key_was_rejected(data.provider, exc),
+                message=message,
+                key_rejected=rejected and not withheld,
             )
         return ProfileModelsOutput(models=models, key_set=key_set)
 

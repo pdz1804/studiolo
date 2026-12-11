@@ -6346,7 +6346,7 @@
           "profiles"
         ],
         "summary": "profiles.models.list",
-        "description": "List the models a provider offers, with a typed key or the saved one (never stored).",
+        "description": "List the models a provider offers, with a typed key or the saved one (never stored).\n\nThe saved key goes only to an address the owner has saved: trying out a new one must not\nhand it over before they press Save.",
         "operationId": "profilesModelsList",
         "requestBody": {
           "content": {
