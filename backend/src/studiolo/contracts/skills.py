@@ -90,6 +90,13 @@ class SkillIdInput(BaseModel):
         return check_skill_name(value)
 
 
+class SkillOpenOutput(BaseModel):
+    """What an agent gets when it opens a skill."""
+
+    id: str
+    instructions: str
+
+
 class SkillSaveInput(BaseModel):
     """Create (`id` empty) or update one of Yours."""
 

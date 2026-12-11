@@ -183,7 +183,7 @@ export function Composer({ agents, skills, agentId, onAgentChange, onSend, onSto
         className="cinput"
         name="message"
         rows={2}
-        placeholder="Ask your library. Type @ for an agent, / for a skill"
+        placeholder="Ask about your notes and tasks. Type @ for an agent, / for a skill"
         aria-label="Message"
         role="combobox"
         aria-expanded={open && options.length > 0}

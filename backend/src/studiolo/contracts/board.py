@@ -120,10 +120,19 @@ class TaskDetail(TaskSummary):
 class TasksListInput(BaseModel):
     """Filter the board. Results come back in board order: column, then `order_key`."""
 
-    column: Column | None = None
+    column: Column | None = Field(
+        default=None,
+        description="One column. Leave out for the whole board: unfinished tasks are in inbox, "
+        "todo, doing and blocked, so one column is never all of them.",
+    )
     priority: Priority | None = None
     owner: str | None = Field(default=None, max_length=120)
-    q: str | None = Field(default=None, max_length=300)
+    q: str | None = Field(
+        default=None,
+        max_length=300,
+        description="Words the task itself contains, in the language it was written in. If nothing "
+        "matches, call again without q and pick the task by its meaning.",
+    )
     limit: int = Field(default=500, ge=1, le=1000)
 
 
@@ -132,6 +141,8 @@ class TasksListOutput(BaseModel):
 
     tasks: list[TaskSummary]
     total: int
+    # What to try next when the words matched nothing; assistants act on it, the screen ignores it.
+    hint: str | None = None
 
 
 class TaskForNoteInput(BaseModel):

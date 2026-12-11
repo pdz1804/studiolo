@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Studiolo",
-    "version": "0.1.4"
+    "version": "0.2.0"
   },
   "paths": {
     "/api/health": {
@@ -9851,7 +9851,8 @@
                 "type": "null"
               }
             ],
-            "title": "Q"
+            "title": "Q",
+            "description": "Words the note itself contains, in the language it was written in. If nothing matches, call again without q and pick the note by its title."
           },
           "sort": {
             "type": "string",
@@ -9902,6 +9903,17 @@
           "total": {
             "type": "integer",
             "title": "Total"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
           }
         },
         "type": "object",
@@ -12372,7 +12384,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "One column. Leave out for the whole board: unfinished tasks are in inbox, todo, doing and blocked, so one column is never all of them."
           },
           "priority": {
             "anyOf": [
@@ -12406,7 +12419,8 @@
                 "type": "null"
               }
             ],
-            "title": "Q"
+            "title": "Q",
+            "description": "Words the task itself contains, in the language it was written in. If nothing matches, call again without q and pick the task by its meaning."
           },
           "limit": {
             "type": "integer",
@@ -12432,6 +12446,17 @@
           "total": {
             "type": "integer",
             "title": "Total"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
           }
         },
         "type": "object",
@@ -12447,7 +12472,7 @@
           "agent_id": {
             "type": "string",
             "title": "Agent Id",
-            "default": "librarian"
+            "default": "studiolo"
           },
           "title": {
             "type": "string",

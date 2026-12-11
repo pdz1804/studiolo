@@ -5,6 +5,7 @@ import { api } from "../../api/actions";
 import { toApiError } from "../../api/client";
 import { shortId } from "../../ui/format";
 import { useToast } from "../../ui/toast";
+import { DEFAULT_AGENT } from "../chat/chat-logic";
 import { refreshThreads } from "../chat/queries";
 import { useCollections } from "../library/queries";
 
@@ -84,7 +85,7 @@ export function Palette({ open, onClose }: Props) {
       label: "New chat",
       sub: "Action",
       run: go(() => {
-        api.createThread("librarian").then(
+        api.createThread(DEFAULT_AGENT).then(
           async (thread) => {
             await refreshThreads(client);
             await navigate({ to: "/chat", search: { thread: thread.id } });

@@ -30,6 +30,7 @@ The repo is no longer docs-only: the phase 3 skeleton, the phase 4 kernel and th
 | [0009](docs/adr/0009-mit-license.md) | MIT from the first public commit, plus a third-party notices file | Accepted |
 | [0010](docs/adr/0010-desktop-shell.md) | Desktop shell: Tauri 2 around a pinned PyInstaller sidecar | Accepted |
 | [0011](docs/adr/0011-tick-driven-automation-scheduler.md) | A tick-driven in-process scheduler for automations, on an injected clock | Accepted |
+| [0012](docs/adr/0012-tools-found-by-meaning.md) | Tools are found by meaning on every message, with a small local model, and a 95% test guards it | Accepted |
 
 To add a decision, copy `docs/adr/0000-template.md` to the next number. Never edit an Accepted ADR to reverse it; write a new one that supersedes it.
 
@@ -57,6 +58,9 @@ concept/    design concepts (not shipped)
    - Nothing on the path may buffer.
    - A test proves the first frame arrives before the model finishes.
 4. **The model decides intent.** No regex or keyword routing of user intent. `@agent` and `/skill` only pick who or what starts.
+   - The tool finder only narrows what the model reads, by meaning, never by keywords. The model can always look for more.
+   - **A new agent tool or System skill** needs a guide in `system/tools.yaml`, at least five test questions in `backend/evals/tool_questions.json` written by someone who has not seen the guide, then `pnpm tools:index` and `pnpm tools:check` (95% or more, also in pre-push and CI).
+   - Before a release that touches agents, tools or instructions, run `pnpm answers:check`. It uses the real model and costs tokens.
 5. **Writes go through the approval gate.** Writes influenced by untrusted web content always ask the user.
 6. **Notes go to the vault only through the write service:**
    - a UUID in the frontmatter;

@@ -27,7 +27,7 @@ from studiolo.storage import note_index
 
 HUMAN = frozenset({Surface.UI, Surface.CLI})
 READERS = frozenset({Surface.UI, Surface.CLI, Surface.AGENT, Surface.MCP})
-# Agents may read the board and propose new cards and moves; every other write is for people.
+# Agents may read the board and propose new cards, edits and moves; the rest is for people.
 PROPOSERS = frozenset({Surface.UI, Surface.CLI, Surface.AGENT, Surface.MCP})
 _INSERT_TASK = (
     "INSERT INTO tasks (id, seq, title, description, col, priority, due, owner, order_key, "
@@ -55,6 +55,12 @@ def link_note(ctx: ActionContext, task_id: UUID, note_id: UUID) -> bool:
     return bool(result.rowcount)  # type: ignore[attr-defined]  # CursorResult at runtime
 
 
+NO_MATCH_HINT = (
+    "No task contains these words. It may be written in another language or with other words: "
+    "call board_tasks_list again without q and choose the task by its meaning."
+)
+
+
 def _matches(task: TaskSummary, query: str, description: str) -> bool:
     haystack = store.plain(f"{task.ref} {task.title} {description}")
     return all(word in haystack for word in store.plain(query).split())
@@ -76,7 +82,8 @@ def list_tasks(ctx: ActionContext, data: TasksListInput) -> TasksListOutput:
             for r in ctx.session.execute(text("SELECT id, description FROM tasks"))
         }
         found = [t for t in found if _matches(t, data.q, descriptions.get(str(t.id), ""))]
-    return TasksListOutput(tasks=found[: data.limit], total=len(found))
+    hint = NO_MATCH_HINT if data.q and not found else None
+    return TasksListOutput(tasks=found[: data.limit], total=len(found), hint=hint)
 
 
 def _create(ctx: ActionContext, data: TaskCreateInput) -> TaskDetail:
@@ -255,7 +262,7 @@ def register(registry: ActionRegistry) -> None:
 
     @registry.action(
         name="board.tasks.update", input=TaskUpdateInput, output=TaskDetail,
-        permission=Permission.WRITE, surfaces=HUMAN,
+        permission=Permission.WRITE, surfaces=PROPOSERS,
     )  # fmt: skip
     def tasks_update(ctx: ActionContext, data: TaskUpdateInput) -> TaskDetail:
         """Edit a task; refused with CONFLICT when `expected_version` is stale."""

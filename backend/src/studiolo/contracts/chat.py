@@ -57,7 +57,7 @@ class ThreadsListOutput(BaseModel):
 class ThreadCreateInput(BaseModel):
     """Start a thread with an agent."""
 
-    agent_id: str = "librarian"
+    agent_id: str = "studiolo"
     title: str = Field(default=DEFAULT_TITLE, min_length=1, max_length=120)
 
 

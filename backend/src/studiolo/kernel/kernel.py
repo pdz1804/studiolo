@@ -12,6 +12,7 @@ from studiolo.kernel.registry import ActionRegistry
 from studiolo.kernel.scheduler import Scheduler, local_now
 from studiolo.storage.database import Database
 from studiolo.storage.embeddings import Embedder, embedder_from_env
+from studiolo.storage.local_model import LocalEmbedder, LocalModel, model_dir
 from studiolo.storage.migrate import current_revision, migrate
 from studiolo.storage.paths import StudioloHome
 from studiolo.storage.uow import UnitOfWork, unit_of_work
@@ -40,6 +41,8 @@ class Kernel:
         self.home = home
         self.registry = registry
         self.embedder: Embedder | None = embedder or embedder_from_env()
+        # The small local model that finds tools by meaning; unused until its files are there.
+        self.local_model: LocalModel = LocalEmbedder(model_dir(home))
         self.db = Database(home.db_path)
         self.last_backup = migrate(self.db.engine, home.db_path, home.backups_dir)
         self.vault = VaultService(home.vault_dir)
@@ -68,5 +71,6 @@ class Kernel:
         return current_revision(self.db.engine)
 
     def close(self) -> None:
-        """Release database connections."""
+        """Release the local model and the database connections."""
+        self.local_model.unload()
         self.db.dispose()

@@ -3,6 +3,7 @@ import { useCallback } from "react";
 import { toApiError } from "../../api/client";
 import { useAgents } from "../agents/queries";
 import "./chat.css";
+import { DEFAULT_AGENT } from "./chat-logic";
 import { Conversation } from "./conversation";
 import { useThread } from "./queries";
 import { ThreadRail } from "./thread-rail";
@@ -33,7 +34,7 @@ export function ChatPage() {
 
   return (
     <div className="chat">
-      <ThreadRail selected={search.thread} onSelect={select} newChatAgent="librarian" />
+      <ThreadRail selected={search.thread} onSelect={select} newChatAgent={DEFAULT_AGENT} />
       <section className="convo" aria-label="Conversation">
         {!search.thread && (
           <div className="empty">

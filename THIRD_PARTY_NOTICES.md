@@ -22,3 +22,12 @@ Listed for transparency; licenses are read from each package's installed metadat
 | keyring | 25.7.0 | MIT | API keys in the OS keychain |
 | httpx | 0.29.0 | BSD-3-Clause | Safe page fetching |
 | fastembed (optional `embeddings` extra) | 0.9.1 | Apache-2.0 | Local embeddings for hybrid search |
+| onnxruntime | 1.32.0 | MIT | Runs the local model that finds tools |
+| tokenizers | 0.23.3 | Apache-2.0 | Text preparation for the local model |
+| numpy | 2.5.5 | BSD-3-Clause | Vector maths for the tool index |
+
+## Downloaded by the app (not in the repo or the installer)
+
+| Model | Revision | License | Source |
+|---|---|---|---|
+| paraphrase-multilingual-MiniLM-L12-v2 (8-bit ONNX) | `e8f8c211226b894fcb81acc59f3b34ba3efd5f42` | Apache-2.0 | https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 |

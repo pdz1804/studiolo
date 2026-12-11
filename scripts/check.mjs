@@ -10,6 +10,7 @@ const STEPS = [
   ["pyright (strict)", ...uv("pyright")],
   ["import-linter", ...uv("lint-imports")],
   ["pytest + coverage", ...uv("pytest")],
+  ["tool finder (95%)", ...uv("python", "evals/tool_check.py", "check")],
   ["biome check", "pnpm", ["lint"]],
   ["tsc --noEmit", ...frontend("typecheck")],
   ["vitest", ...frontend("test")],

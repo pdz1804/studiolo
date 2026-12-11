@@ -37,6 +37,25 @@ jobs:
       - run: uv run lint-imports
       - run: uv run pytest
 
+  tools:
+    name: tool finder (95% or more)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      STUDIOLO_MODEL_DIR: ${{ github.workspace }}/.model
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - uses: actions/cache@v6
+        with:
+          path: .model
+          key: local-model-${{ hashFiles('backend/src/studiolo/storage/local_model.py') }}
+      - run: uv sync --locked --directory backend
+      - run: uv run --directory backend python evals/tool_check.py check
+
   frontend:
     name: frontend (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -124,7 +143,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [backend, frontend, contract, e2e, design]
+    needs: [backend, tools, frontend, contract, e2e, design]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

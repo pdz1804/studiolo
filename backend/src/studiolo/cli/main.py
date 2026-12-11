@@ -24,6 +24,7 @@ from studiolo.kernel import CallerContext, Kernel, invoke
 from studiolo.modules.capture.fetch import HttpFetcher
 from studiolo.modules.capture.pipeline import CapturePipeline
 from studiolo.storage.doctor import run_checks
+from studiolo.storage.local_model import ModelDownloader, model_dir
 from studiolo.storage.migrate import backup_database
 from studiolo.storage.paths import StudioloHome
 
@@ -74,6 +75,8 @@ def serve(
         static_dir=static_dir,
         content_security_policy=DESKTOP_CSP if desktop else None,
     )
+    downloader = ModelDownloader(model_dir(StudioloHome.resolve()))
+    downloader.start()  # in the background: chat works without the model until it is there
     if not desktop:
         uvicorn.run(application, host=LOOPBACK_HOST, port=port)
         return
@@ -125,7 +128,7 @@ def reindex(
 @app.command()
 def doctor() -> None:
     """Check the installed files, database, migrations, vault and vector-search support."""
-    checks = run_bundle_checks() + run_checks(StudioloHome.resolve())
+    checks = run_bundle_checks(StudioloHome.resolve()) + run_checks(StudioloHome.resolve())
     for check in checks:
         typer.echo(f"[{check.level:>4}] {check.name}: {check.detail}")
     if any(check.level == "fail" for check in checks):
