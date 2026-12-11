@@ -63,7 +63,9 @@ test("the list comes first, a note opens on its own screen, Back returns to the 
   await expect(reader).toBeHidden();
   const row = list.getByRole("button", { name: new RegExp(title) });
   await expect(row).toBeVisible();
-  const top = (await row.boundingBox())?.y ?? Number.POSITIVE_INFINITY;
+  // the first row, not this test's own: tests running beside it add notes above
+  const firstRow = await list.getByRole("listitem").first().boundingBox();
+  const top = firstRow?.y ?? Number.POSITIVE_INFINITY;
   expect(top).toBeLessThan(844);
   await expectNoHorizontalScroll(page);
 

@@ -1,5 +1,6 @@
 """`studiolo` console script."""
 
+import io
 import json
 import sys
 import threading
@@ -34,6 +35,16 @@ LOOPBACK_HOST = "127.0.0.1"
 app.add_typer(note_app, name="note")
 app.add_typer(approvals_app, name="approvals")
 app.command("mcp")(mcp_command)
+
+
+@app.callback()
+def _utf8_pipes() -> None:
+    """Studiolo: local-first private study."""
+    # Windows gives a pipe the old system code page, which cannot hold Vietnamese. A real console
+    # already speaks Unicode, and programs that read our JSON expect UTF-8.
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper) and not stream.isatty():
+            stream.reconfigure(encoding="utf-8")
 
 
 def exit_when_stdin_closes(server: uvicorn.Server, stream: BinaryIO) -> None:

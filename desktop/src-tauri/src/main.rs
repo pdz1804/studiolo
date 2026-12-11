@@ -18,6 +18,8 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use tauri::webview::NewWindowResponse;
+#[cfg(feature = "updater")]
+use tauri::window::{ProgressBarState, ProgressBarStatus};
 use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder};
 
 use sidecar::Sidecar;
@@ -26,6 +28,7 @@ const READY_TIMEOUT: Duration = Duration::from_secs(60);
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
 /// Overrides the bundled sidecar location (development and the smoke test).
 const SIDECAR_EXE_ENV: &str = "STUDIOLO_SIDECAR_EXE";
+const WINDOW_TITLE: &str = "Studiolo";
 
 /// The one port the window may navigate to; 0 until the sidecar is up.
 static SERVER_PORT: AtomicU16 = AtomicU16::new(0);
@@ -163,7 +166,7 @@ fn create_window_with_retry(app: &tauri::App) -> tauri::Result<()> {
 
 fn create_window(app: &tauri::App) -> tauri::Result<()> {
     WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-        .title("Studiolo")
+        .title(WINDOW_TITLE)
         .inner_size(1280.0, 840.0)
         .min_inner_size(900.0, 600.0)
         .on_navigation(navigation_guard)
@@ -212,6 +215,74 @@ fn start(app: AppHandle) {
     }
 }
 
+/// How much of the update has arrived, as a whole percent; None when the server gave no size.
+#[cfg(any(feature = "updater", test))]
+fn percent_done(received: u64, total: Option<u64>) -> Option<u64> {
+    let total = total.filter(|size| *size > 0)?;
+    Some((received.saturating_mul(100) / total).min(100))
+}
+
+#[cfg(any(feature = "updater", test))]
+fn downloading_title(percent: Option<u64>) -> String {
+    match percent {
+        Some(done) => format!("{WINDOW_TITLE} - Downloading update, {done}%"),
+        None => format!("{WINDOW_TITLE} - Downloading update..."),
+    }
+}
+
+/// Show the state of an update in the title bar and on the taskbar button. The page has no bridge
+/// to the shell, so the shell uses the two places it owns. Failing to draw never stops an update.
+#[cfg(feature = "updater")]
+fn show_update_state(app: &AppHandle, title: &str, status: ProgressBarStatus, percent: u64) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let _ = window.set_title(title);
+    let _ = window.set_progress_bar(ProgressBarState {
+        status: Some(status),
+        progress: Some(percent),
+    });
+}
+
+/// Download with visible progress, then hand over to the installer, which restarts the app.
+#[cfg(feature = "updater")]
+async fn download_and_install(
+    app: &AppHandle,
+    update: tauri_plugin_updater::Update,
+) -> Result<(), tauri_plugin_updater::Error> {
+    let show = |percent: Option<u64>| {
+        let status = match percent {
+            Some(_) => ProgressBarStatus::Normal,
+            None => ProgressBarStatus::Indeterminate,
+        };
+        show_update_state(
+            app,
+            &downloading_title(percent),
+            status,
+            percent.unwrap_or(0),
+        );
+    };
+    show(None);
+    let mut received = 0;
+    let mut shown = None;
+    let installer = update
+        .download(
+            |chunk, total| {
+                received += chunk as u64;
+                let percent = percent_done(received, total);
+                if percent != shown {
+                    shown = percent;
+                    show(percent);
+                }
+            },
+            || {},
+        )
+        .await?;
+    let title = format!("{WINDOW_TITLE} - Installing update, the app will reopen");
+    show_update_state(app, &title, ProgressBarStatus::Indeterminate, 0);
+    update.install(installer)
+}
+
 /// Check for a signed update and install it. The shell is outside the job object, so the
 /// installer it starts survives the shell exiting.
 #[cfg(feature = "updater")]
@@ -220,12 +291,13 @@ fn check_for_update(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         let outcome: Result<(), tauri_plugin_updater::Error> = async {
             if let Some(update) = app.updater()?.check().await? {
-                update.download_and_install(|_, _| {}, || {}).await?;
+                download_and_install(&app, update).await?;
             }
             Ok(())
         }
         .await;
         if let Err(error) = outcome {
+            show_update_state(&app, WINDOW_TITLE, ProgressBarStatus::None, 0);
             log_shell_error(&format!("update check failed: {error}"));
         }
     });
@@ -275,6 +347,19 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn update_progress_is_a_percent_or_unknown() {
+        assert_eq!(percent_done(12, Some(48)), Some(25));
+        assert_eq!(percent_done(50, Some(48)), Some(100));
+        assert_eq!(percent_done(12, None), None);
+        assert_eq!(percent_done(12, Some(0)), None);
+        assert_eq!(
+            downloading_title(Some(25)),
+            "Studiolo - Downloading update, 25%"
+        );
+        assert_eq!(downloading_title(None), "Studiolo - Downloading update...");
+    }
 
     #[test]
     fn navigation_is_limited_to_splash_and_sidecar() {

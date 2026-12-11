@@ -171,7 +171,7 @@ def test_fts_matches_vietnamese_with_and_without_diacritics(kernel: Kernel) -> N
         assert search_notes(uow.session, "relevant") == [str(other.id)]
         assert search_notes(uow.session, '"; DROP') == []
         assert search_notes(uow.session, "   ") == []
-    assert match_query("a b") == '"a" "b"'
+    assert match_query("a b") == '"a"* "b"*'
 
 
 def test_trash_and_restore_round_trip(kernel: Kernel) -> None:

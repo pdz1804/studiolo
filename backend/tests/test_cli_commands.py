@@ -2,6 +2,7 @@
 
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -61,6 +62,27 @@ def test_note_add_reads_stdin_and_rejects_a_blank_title() -> None:
     shown = json.loads(run("note", "list", "--json").output)["notes"][0]
     assert shown["title"] == "Stdin"
     assert runner.invoke(app, ["note", "add", "--title", ""]).exit_code == 1
+
+
+def test_vietnamese_goes_through_pipes_as_utf8(isolated_home: Path) -> None:
+    """Windows opens pipes in the old system code page; forcing one here shows it anywhere."""
+
+    def piped(*args: str, stdin: str = "") -> str:
+        done = subprocess.run(
+            [sys.executable, "-c", "from studiolo.cli.main import app; app()", *args],
+            input=stdin.encode(),
+            capture_output=True,
+            env={**os.environ, HOME_ENV: str(isolated_home), "PYTHONIOENCODING": "cp1252"},
+            check=False,
+        )
+        assert done.returncode == 0, done.stderr.decode(errors="replace")
+        return done.stdout.decode("utf-8")
+
+    note = json.loads(
+        piped("note", "add", "--title", "Phở bò", "--body", "-", "--json", stdin="Nước dùng")
+    )
+    assert (note["title"], note["body"].strip()) == ("Phở bò", "Nước dùng")
+    assert json.loads(piped("note", "list", "--json"))["notes"][0]["title"] == "Phở bò"
 
 
 def test_approvals_list_approve_and_reject_a_held_mcp_write() -> None:

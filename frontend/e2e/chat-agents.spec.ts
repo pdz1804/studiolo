@@ -123,3 +123,24 @@ test("a deleted agent can be brought back with Undo", async ({ page }) => {
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByRole("button", { name: /@Note taker/ })).toBeVisible();
 });
+
+test("a long conversation scrolls in the messages only, never the page", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 840 });
+  await page.goto("/chat");
+  await page.getByRole("button", { name: "New chat" }).click();
+  const box = page.getByRole("combobox", { name: "Message" });
+  await box.fill(Array.from({ length: 60 }, (_, i) => `Line ${i + 1}`).join("\n"));
+  await box.press("Enter");
+  await expect(page.locator(".msg.agent .answer").last()).toContainText(ANSWER_END, {
+    timeout: 20_000,
+  });
+
+  const spare = (selector: string) =>
+    page.evaluate((css) => {
+      const el = document.querySelector(css) as HTMLElement;
+      return el.scrollHeight - el.clientHeight;
+    }, selector);
+  expect(await spare(".msgs")).toBeGreaterThan(200);
+  expect(await spare("html")).toBe(0);
+  expect(await spare(".view")).toBe(0);
+});
