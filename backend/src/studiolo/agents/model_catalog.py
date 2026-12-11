@@ -1,6 +1,7 @@
 """Which models a provider offers, so Settings can show a list instead of asking for a model id."""
 
 import logging
+import re
 
 from studiolo.agents.profiles import KEYLESS, LOCAL_PLACEHOLDER_KEY, OLLAMA_DEFAULT_URL
 from studiolo.contracts.profiles import CatalogModel
@@ -12,9 +13,12 @@ TIMEOUT_SECONDS = 10.0
 _NOT_FOR_CHAT = (
     "embedding", "moderation", "whisper", "tts", "transcribe", "audio", "realtime", "image",
     "dall-e", "sora", "babbage", "davinci", "-instruct", "robotics", "computer-use",
+    "-live", "-search",
 )  # fmt: skip
 # OpenAI serves these only through its Responses API; Studiolo calls Chat Completions.
 _OPENAI_RESPONSES_ONLY = ("codex", "deep-research", "-pro-")
+# A dated copy is frozen: "gpt-x-2026-01-31" or the older "gpt-x-0613".
+_DATED = re.compile(r"^(?P<name>.+?)-(?:\d{4}-\d{2}-\d{2}|\d{4})$")
 _GOOGLE_PREFIX = "models/"
 _GOOGLE_CHAT_ACTION = "generateContent"
 
@@ -59,6 +63,17 @@ def _google_models(key: str) -> list[CatalogModel]:
     return found
 
 
+def _dated_copies_last(models: list[CatalogModel]) -> list[CatalogModel]:
+    """Move a dated copy to the end when the same model is also offered without a date."""
+    offered = {m.id for m in models}
+
+    def is_copy(model: CatalogModel) -> bool:
+        dated = _DATED.match(model.id)
+        return dated is not None and dated["name"] in offered
+
+    return sorted(models, key=is_copy)  # a stable sort: each half keeps its order
+
+
 def _openai_models(provider: str, key: str, base_url: str | None) -> list[CatalogModel]:
     from openai import OpenAI
 
@@ -68,7 +83,8 @@ def _openai_models(provider: str, key: str, base_url: str | None) -> list[Catalo
         return [CatalogModel(id=m.id, label=m.id) for m in listed]
     # OpenAI returns no useful order, so put the newest first. Some proxies leave `created` out.
     newest_first = sorted(listed, key=lambda m: getattr(m, "created", None) or 0, reverse=True)
-    return [CatalogModel(id=m.id, label=m.id) for m in newest_first if _openai_can_chat(m.id)]
+    chat_models = [m for m in newest_first if _openai_can_chat(m.id)]
+    return _dated_copies_last([CatalogModel(id=m.id, label=m.id) for m in chat_models])
 
 
 def fetch_models(provider: str, key: str | None, base_url: str | None) -> list[CatalogModel]:

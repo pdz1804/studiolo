@@ -174,6 +174,24 @@ def test_openai_offers_only_chat_models_newest_first(monkeypatch: pytest.MonkeyP
     assert seen["api_key"] == TYPED and seen["timeout"] == model_catalog.TIMEOUT_SECONDS
 
 
+def test_openai_hides_voice_and_search_models_and_lists_dated_copies_last(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    newest_first = [
+        "gpt-live-1.1", "gpt-9-2026-04-23", "gpt-9", "gpt-9-mini-2026-03-17", "gpt-9-mini",
+        "gpt-8-search-api", "gpt-8-search-api-2025-10-14", "gpt-4o-2024-11-20", "gpt-4-0613",
+        "gpt-4", "o3",
+    ]  # fmt: skip
+    data = [SimpleNamespace(id=m, created=100 - i) for i, m in enumerate(newest_first)]
+    monkeypatch.setattr(
+        "openai.OpenAI", lambda **o: FakeClient(SimpleNamespace(data=data), {}, **o)
+    )
+    assert [m.id for m in fetch_models("openai", TYPED, None)] == [
+        "gpt-9", "gpt-9-mini", "gpt-4o-2024-11-20", "gpt-4", "o3",  # the 4o copy has no other name
+        "gpt-9-2026-04-23", "gpt-9-mini-2026-03-17", "gpt-4-0613",
+    ]  # fmt: skip
+
+
 def test_a_local_server_shows_everything_it_serves(monkeypatch: pytest.MonkeyPatch) -> None:
     data = [SimpleNamespace(id="qwen-codex"), SimpleNamespace(id="llama3.2")]
     seen: dict[str, object] = {}
