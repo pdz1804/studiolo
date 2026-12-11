@@ -11,7 +11,7 @@ No new design needed. Comes before the new chat, because v0.3 and v0.4 add tools
 | # | Rule | How |
 |---|---|---|
 | 1 | Every tool has its own id and a good description | Registry id, what it does, when to use it, when not to, and example questions in English and Vietnamese. The build fails if one is missing |
-| 2 | A small embedding model turns every tool into numbers, kept in a file | `backend/src/studiolo/agents/tool_index.json`, with model name, size and a fingerprint of each description (ADR 0008) |
+| 2 | A small embedding model turns every tool into numbers, kept in a file | `backend/src/studiolo/system/tool_index.json`, with model name, size and a fingerprint of each description (ADR 0008) |
 | 3 | On every message, first pick the tools, then start the assistant | Compare the question with the file, load the best matches plus a small always-on set |
 | 4 | New tool: rebuild the file, add test questions, rerun everything | One command, `pnpm tools:check`. CI fails if the file is out of date or a tool has fewer than 5 test questions |
 | 5 | The score must stay at 95% or more | Same check on this computer (before push) and in CI |
@@ -99,6 +99,21 @@ Local MiniLM, because the check must test the same model the app uses. It is fre
 - The stale check compares fingerprints, not vectors, because results differ slightly between processors.
 - New agent tools: `board.tasks.update` and `skills.open`.
 - Two blind question sets: one for tuning, one sealed for the final score.
+
+## Final result (2026-12-11)
+
+| Check | Result |
+|---|---|
+| Right tool loaded, 128 questions the author had not seen | 98.4% |
+| Right tool loaded, all 415 questions now kept in the repo | 98.6% |
+| Whole answer, 24 questions used while building | 24 of 24 |
+| Whole answer, 24 questions the author had not seen | 23 of 24 (the miss is fixed) |
+| Tokens per question compared with showing every tool | 18% fewer, with 16 tools |
+| Real build | 166 MB unpacked, was 84 MB |
+
+What made the difference, in order: example requests per tool, comparing with the three nearest examples instead of one, leaving out quoted text and everything after the first clause, accent-free copies of the Vietnamese examples, and two more tools that are always there (new task, new note).
+
+What only the whole-answer check found: answers from general knowledge without looking in the notes, one column read as the whole board, items written in the other language, and replies in the wrong language.
 
 ## Check before building
 

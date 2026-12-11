@@ -11,6 +11,7 @@ the right tool was within reach; this proves the assistant used it and the resul
 import json
 import logging
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -87,6 +88,20 @@ class World:
             drafts=[d for d in reviews if d["id"] not in drafts],
             tokens=(run.get("input_tokens", 0), run.get("output_tokens", 0)),
         )
+
+
+def same_language(question: str, answer: str) -> bool:
+    """Whether an answer is in the language of the question, judged by its everyday words.
+
+    Titles and quoted notes keep their own language, so quotations are left out and only small
+    everyday words count.
+    """
+    answer = re.sub(r'".*?"|“.*?”|^>.*$', " ", answer, flags=re.MULTILINE | re.DOTALL)
+    words = set(answer.casefold().replace("*", " ").replace(",", " ").replace(".", " ").split())
+    vietnamese = len(words & {"bạn", "mình", "này", "là", "có", "đang", "không", "của", "đã"})
+    english = len(words & {"you", "your", "the", "is", "are", "it", "this", "have", "i", "to"})
+    asked_vietnamese = not question.isascii()
+    return vietnamese == english or (vietnamese > english) is asked_vietnamese
 
 
 def build_world(client: Any) -> World:
@@ -226,6 +241,7 @@ def run_cases(client: Any) -> int:
         turn = world.ask(question)
         try:
             good = bool(turn.answer) and check(turn, world)
+            good = good and same_language(question, turn.answer)
         except (KeyError, IndexError, TypeError):
             good = False
         passed += good
