@@ -1,0 +1,18 @@
+{
+  "kind": "app",
+  "requiredChecks": [
+    "backend (ubuntu-latest)", "backend (windows-latest)",
+    "frontend (ubuntu-latest)", "frontend (windows-latest)",
+    "tool finder (95% or more)", "openapi drift", "e2e (playwright)", "design (impeccable detect)",
+    "analyze (python)", "analyze (javascript-typescript)", "gitleaks"
+  ],
+  "gateJob": "ci-ok",
+  "skippable": {
+    "audit": "runs only while the repo is private; dependency-review covers the public repo",
+    "windows installer": "runs only when the desktop shell or the sidecar build changes"
+  },
+  "knownLogLines": [],
+  "humanApproval": false,
+  "reviewBot": true,
+  "worktreeSafeIgnored": ["node_modules/", "dist/", "build/", ".venv/", "__pycache__/", "coverage/", ".pytest_cache/", ".ruff_cache/", "test-results/"]
+}

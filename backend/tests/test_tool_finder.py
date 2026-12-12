@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import math
 import re
+import threading
 import time
 import zlib
 from collections.abc import Iterator
@@ -428,3 +429,41 @@ def test_an_idle_model_gives_its_memory_back(
 def test_guides_refuse_unknown_fields() -> None:
     with pytest.raises(ValueError, match="extra"):
         ToolGuide.model_validate({**load_guides()["search.query"].model_dump(), "secret": 1})
+
+
+def test_a_second_download_leaves_a_running_one_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pinned(monkeypatch, b"weights")
+    folder = tmp_path / "model"
+    half_sent, go_on = threading.Event(), threading.Event()
+
+    def slow() -> Iterator[bytes]:
+        yield b"wei"
+        half_sent.set()
+        assert go_on.wait(10)
+        yield b"ghts"
+
+    first_result: list[bool] = []
+    first = threading.Thread(
+        target=lambda: first_result.append(
+            download(
+                folder, transport=httpx.MockTransport(lambda _: httpx.Response(200, content=slow()))
+            )
+        )
+    )
+    first.start()
+    assert half_sent.wait(10)
+    while not list(folder.glob("*.part")):
+        time.sleep(0.01)
+    in_progress = list(folder.glob("*.part"))
+
+    def must_not_fetch(_: httpx.Request) -> httpx.Response:
+        raise AssertionError("the second download fetched while the first was running")
+
+    assert download(folder, transport=httpx.MockTransport(must_not_fetch)) is False
+    assert list(folder.glob("*.part")) == in_progress
+    go_on.set()
+    first.join(10)
+    assert first_result == [True]
+    assert LocalEmbedder(folder).ready() and not list(folder.glob("*.part"))
