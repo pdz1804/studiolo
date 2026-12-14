@@ -30,7 +30,11 @@ test("a model profile is set up for the scripted model", async ({ page }) => {
   const profiles = page.getByRole("list", { name: "Model profiles" });
   await expect(profiles.getByText("fast")).toBeVisible();
   if (!(await profiles.textContent())?.includes("OpenAI")) {
-    await profiles.getByRole("button", { name: "Set up" }).first().click();
+    // Another spec may set up "fast" between that check and this click: use its own row's button.
+    const fastRow = profiles
+      .getByRole("listitem")
+      .filter({ has: page.getByText("fast", { exact: true }) });
+    await fastRow.getByRole("button", { name: /^(Set up|Edit)$/ }).click();
     const form = page.getByRole("form", { name: "Edit the fast profile" });
     await form.getByLabel("Provider").selectOption("openai");
     await form.getByLabel(/^API key/).fill(KEY);
