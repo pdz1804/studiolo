@@ -36,6 +36,7 @@ DIM = 384
 MAX_TOKENS = 128
 IDLE_SECONDS = 300.0  # the loaded model holds about 400 MB, so it is let go when nobody uses it
 WAIT_SECONDS = 5.0  # how often a downloader checks whether another process has finished
+LONG_WAIT_SECONDS = 600.0  # after this, say once that the other download is taking long
 _BASE_URL = f"https://huggingface.co/sentence-transformers/{MODEL_NAME}/resolve/{REVISION}"
 _PAD_ID = 1
 _BATCH = 16
@@ -267,7 +268,13 @@ class ModelDownloader:
         try:
             if not download(self._folder, self._transport):
                 log.info("another Studiolo is downloading the local model; waiting for it")
+                started = time.monotonic()
+                warned = False
                 while not download(self._folder, self._transport):
+                    if not warned and time.monotonic() - started > LONG_WAIT_SECONDS:
+                        # A hung process can hold the lock; the system frees it when it ends.
+                        warned = True
+                        log.warning("still waiting for another Studiolo to download the model")
                     time.sleep(WAIT_SECONDS)
             log.info("the local model is installed in %s", self._folder)
         except Exception as exc:  # offline, blocked or full disk: chat works without the model
