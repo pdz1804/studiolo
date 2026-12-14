@@ -30,9 +30,13 @@ test("set a model profile in Settings, with the key kept out of the page", async
   await page.goto("/settings");
   const profiles = page.getByRole("list", { name: "Model profiles" });
   await expect(profiles.getByText("fast")).toBeVisible();
-  await expect(profiles).toContainText("Not set up");
 
-  await profiles.getByRole("button", { name: "Set up" }).first().click();
+  // Other spec files share this server and may set up "fast" first: open its own row's button,
+  // which reads "Set up" or "Edit" depending on who got there first.
+  const fastRow = profiles
+    .getByRole("listitem")
+    .filter({ has: page.getByText("fast", { exact: true }) });
+  await fastRow.getByRole("button", { name: /^(Set up|Edit)$/ }).click();
   const form = page.getByRole("form", { name: "Edit the fast profile" });
   await form.getByLabel("Provider").selectOption("openai");
   await form.getByLabel(/^API key/).fill(KEY);
