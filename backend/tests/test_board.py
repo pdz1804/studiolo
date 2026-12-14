@@ -442,6 +442,38 @@ def test_proposals_describe_what_the_agent_wants(kernel: Kernel) -> None:
     assert by_action["board.comments.add"].summary == "comment on T-0001"
 
 
+def test_approving_an_update_changes_only_what_the_agent_asked(kernel: Kernel) -> None:
+    task = call(kernel, "board.tasks.create", {"title": "Visa", "due": "2026-12-30"})
+    asked = {"id": str(task.id), "expected_version": 1, "priority": "must"}
+    held = invoke(kernel, "board.tasks.update", asked, AGENT)
+    assert held.approval is not None
+    decision = {"approval_id": held.approval.approval_id, "decision": "approve"}
+    call(kernel, "approvals.decide", decision)
+    after = call(kernel, "board.tasks.get", {"id": task.id})
+    assert after.priority == "must"
+    assert str(after.due) == "2026-12-30" and after.title == "Visa"
+
+
+def test_an_update_proposal_says_what_will_change(kernel: Kernel) -> None:
+    task = make(kernel, "Repair the bike")
+    edits = [
+        {"due": "2026-12-21"},
+        {"due": None},
+        {"title": "Fix the bike", "priority": "must"},
+        {"column": "doing", "owner": "Su", "description": "new"},
+    ]
+    for edit in edits:
+        asked = {"id": str(task.id), "expected_version": 1, **edit}
+        invoke(kernel, "board.tasks.update", asked, AGENT)
+    summaries = [p.summary for p in call(kernel, "board.proposals.list").proposals]
+    assert sorted(summaries) == sorted([
+        "change T-0001: set the due date to 21 Dec 2026",
+        "change T-0001: clear the due date",
+        "change T-0001: rename it to “Fix the bike”, make it a Must",
+        "change T-0001: move it to Doing, give it to Su, edit its description",
+    ])  # fmt: skip
+
+
 def test_approving_a_proposal_runs_it_exactly_once(kernel: Kernel) -> None:
     task = make(kernel, "Pin the model", column="todo")
     held = invoke(kernel, "board.tasks.move", {"id": str(task.id), "column": "doing"}, AGENT)

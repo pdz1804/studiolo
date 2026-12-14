@@ -53,7 +53,9 @@ def create_pending(
         ),
         {
             "id": str(approval_id), "a": spec.name, "v": spec.version,
-            "inp": parsed.model_dump_json(), "s": caller.surface.value, "actor": caller.actor,
+            # Only what the caller set: for an edit, a left-out field must stay "keep", not null.
+            "inp": parsed.model_dump_json(exclude_unset=True),
+            "s": caller.surface.value, "actor": caller.actor,
             "t": int(caller.tainted), "k": key, "c": utc_now_iso(),
             "run": None if caller.run_id is None else str(caller.run_id),
         },

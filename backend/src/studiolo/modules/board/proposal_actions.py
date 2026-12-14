@@ -1,5 +1,6 @@
 """Agent proposals: pending approvals that target the board, described for the red-pen strip."""
 
+from datetime import date
 from uuid import UUID
 
 from sqlalchemy import text
@@ -40,6 +41,32 @@ def _ref_of(ctx: ActionContext, task_id: UUID | None) -> str:
     return "a missing task" if row is None else store.ref_of(int(row))
 
 
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def _changes(edit: dict[str, object]) -> str:
+    """Say in words what an update would change, so the owner knows what they approve."""
+    parts: list[str] = []
+    if "title" in edit and edit["title"] is not None:
+        parts.append(f"rename it to “{edit['title']}”")
+    if "due" in edit:
+        try:
+            due = date.fromisoformat(str(edit["due"]))
+        except ValueError:
+            parts.append("clear the due date")
+        else:
+            parts.append(f"set the due date to {due.day} {MONTHS[due.month - 1]} {due.year}")
+    if (priority := edit.get("priority")) is not None:
+        parts.append(f"make it a {str(priority).capitalize()}")
+    if (column := _column(edit.get("column"))) is not None:
+        parts.append(f"move it to {COLUMN_LABELS[column]}")
+    if edit.get("owner") is not None:
+        parts.append(f"give it to {edit['owner']}" if edit["owner"] else "take its owner off")
+    if edit.get("description") is not None:
+        parts.append("edit its description")
+    return ", ".join(parts) or "save it unchanged"
+
+
 def _describe(ctx: ActionContext, record: ApprovalRecord) -> TaskProposal:
     task_id = _uuid(record.input.get("id"))
     column = _column(record.input.get("column"))
@@ -50,6 +77,7 @@ def _describe(ctx: ActionContext, record: ApprovalRecord) -> TaskProposal:
         "board.tasks.create": f"add “{record.input.get('title', 'a task')}”"
         f"{'' if column is None else f' in {COLUMN_LABELS[column]}'}",
         "board.comments.add": f"comment on {ref}",
+        "board.tasks.update": f"change {ref}: {_changes(record.input)}",
     }
     return TaskProposal(
         approval_id=record.id, action=record.action, actor=record.actor, task_id=task_id,
