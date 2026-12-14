@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import math
 import re
+import threading
 import time
 import zlib
 from collections.abc import Iterator
@@ -428,3 +429,80 @@ def test_an_idle_model_gives_its_memory_back(
 def test_guides_refuse_unknown_fields() -> None:
     with pytest.raises(ValueError, match="extra"):
         ToolGuide.model_validate({**load_guides()["search.query"].model_dump(), "secret": 1})
+
+
+def test_a_second_download_leaves_a_running_one_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pinned(monkeypatch, b"weights")
+    folder = tmp_path / "model"
+    half_sent, go_on = threading.Event(), threading.Event()
+
+    def slow() -> Iterator[bytes]:
+        yield b"wei"
+        half_sent.set()
+        assert go_on.wait(10)
+        yield b"ghts"
+
+    first_result: list[bool] = []
+    first = threading.Thread(
+        target=lambda: first_result.append(
+            download(
+                folder, transport=httpx.MockTransport(lambda _: httpx.Response(200, content=slow()))
+            )
+        )
+    )
+    first.start()
+    assert half_sent.wait(10)
+    in_progress = list(folder.glob("*.part"))
+    assert in_progress, "the first download writes its partial file before it is held"
+
+    def must_not_fetch(_: httpx.Request) -> httpx.Response:
+        raise AssertionError("the second download fetched while the first was running")
+
+    assert download(folder, transport=httpx.MockTransport(must_not_fetch)) is False
+    assert list(folder.glob("*.part")) == in_progress
+    go_on.set()
+    first.join(10)
+    assert first_result == [True]
+    assert LocalEmbedder(folder).ready() and not list(folder.glob("*.part"))
+
+
+def test_a_waiting_downloader_takes_over_when_the_first_download_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pinned(monkeypatch, b"weights")
+    monkeypatch.setattr(local_model, "WAIT_SECONDS", 0.05)
+    folder = tmp_path / "model"
+    half_sent, go_on = threading.Event(), threading.Event()
+
+    def dies() -> Iterator[bytes]:
+        yield b"wei"
+        half_sent.set()
+        assert go_on.wait(10)
+        raise httpx.ReadError("connection lost")
+
+    first_error: list[Exception] = []
+
+    def first_download() -> None:
+        try:
+            download(folder, httpx.MockTransport(lambda _: httpx.Response(200, content=dies())))
+        except httpx.ReadError as exc:
+            first_error.append(exc)
+
+    first = threading.Thread(target=first_download)
+    first.start()
+    assert half_sent.wait(10)
+    waiting = ModelDownloader(
+        folder, transport=httpx.MockTransport(lambda _: httpx.Response(200, content=b"weights"))
+    )
+    waiting.start()
+    time.sleep(0.2)
+    assert not LocalEmbedder(folder).ready()  # still waiting for the first one
+    go_on.set()
+    first.join(10)
+    assert len(first_error) == 1  # the first download really failed
+    deadline = time.monotonic() + 10
+    while not LocalEmbedder(folder).ready() and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert LocalEmbedder(folder).ready()

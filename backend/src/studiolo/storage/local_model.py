@@ -9,7 +9,10 @@ import hashlib
 import importlib
 import logging
 import os
+import sys
 import threading
+import time
+from collections.abc import Generator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -19,6 +22,11 @@ import httpx
 from studiolo.storage.embeddings import Embedder
 from studiolo.storage.paths import StudioloHome
 
+if sys.platform == "win32":
+    import msvcrt
+else:
+    import fcntl
+
 log = logging.getLogger(__name__)
 MODEL_DIR_ENV = "STUDIOLO_MODEL_DIR"
 MODEL_NAME = "paraphrase-multilingual-MiniLM-L12-v2"
@@ -27,6 +35,8 @@ MODEL_ID = f"{MODEL_NAME}@{REVISION[:8]}/quint8"
 DIM = 384
 MAX_TOKENS = 128
 IDLE_SECONDS = 300.0  # the loaded model holds about 400 MB, so it is let go when nobody uses it
+WAIT_SECONDS = 5.0  # how often a downloader checks whether another process has finished
+LONG_WAIT_SECONDS = 600.0  # after this, say once that the other download is taking long
 _BASE_URL = f"https://huggingface.co/sentence-transformers/{MODEL_NAME}/resolve/{REVISION}"
 _PAD_ID = 1
 _BATCH = 16
@@ -69,9 +79,35 @@ def is_ready(folder: Path) -> bool:
     return True
 
 
+@contextlib.contextmanager
+def _download_lock(folder: Path) -> Generator[bool]:
+    """Yield whether this process may download into `folder`; it may until the block ends.
+
+    The lock is the operating system's, on a file next to the folder: it is released when the
+    holder ends, even by a crash, so no timeout has to guess how long a slow download may take.
+    Two threads of one process also exclude each other, because each opens the file anew.
+    """
+    with folder.with_name(f"{folder.name}.lock").open("a+b") as handle:
+        try:
+            if sys.platform == "win32":
+                handle.seek(0)  # Windows locks bytes from the current position; unlock uses 0 too
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except (BlockingIOError, PermissionError):  # held by another process or thread
+            yield False
+            return
+        try:
+            yield True
+        finally:
+            if sys.platform == "win32":
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            # flock is released when the file closes
+
+
 def _fetch(client: httpx.Client, file: ModelFile, folder: Path) -> None:
-    # One name per process: the app and a command line may both be downloading.
-    temp = folder / f"{file.name}.{os.getpid()}.part"
+    temp = folder / f"{file.name}.part"
     digest = hashlib.sha256()
     size = 0
     with client.stream("GET", f"{_BASE_URL}/{file.remote}") as response:
@@ -89,17 +125,25 @@ def _fetch(client: httpx.Client, file: ModelFile, folder: Path) -> None:
     os.replace(temp, folder / file.name)
 
 
-def download(folder: Path, transport: httpx.BaseTransport | None = None) -> None:
-    """Fetch the missing files. A file only gets its real name after its hash matched."""
+def download(folder: Path, transport: httpx.BaseTransport | None = None) -> bool:
+    """Fetch the missing files; False when another process is fetching them right now.
+
+    A file only gets its real name after its hash matched.
+    """
     folder.mkdir(parents=True, exist_ok=True)
-    for left_over in folder.glob("*.part"):  # from a run that was cut off
-        with contextlib.suppress(OSError):  # another process is still writing it
-            left_over.unlink()
-    with httpx.Client(follow_redirects=True, timeout=60.0, transport=transport) as client:
-        for file in FILES:
-            path = folder / file.name
-            if not path.is_file() or path.stat().st_size != file.size:
-                _fetch(client, file, folder)
+    with _download_lock(folder) as mine:
+        if not mine:
+            return False
+        # Whoever wrote these no longer holds the lock, so the run that made them was cut off.
+        for left_over in folder.glob("*.part"):
+            with contextlib.suppress(OSError):  # a virus scanner may hold it; it is overwritten
+                left_over.unlink()
+        with httpx.Client(follow_redirects=True, timeout=60.0, transport=transport) as client:
+            for file in FILES:
+                path = folder / file.name
+                if not path.is_file() or path.stat().st_size != file.size:
+                    _fetch(client, file, folder)
+    return True
 
 
 class LocalModel(Embedder, Protocol):
@@ -204,12 +248,15 @@ class LocalEmbedder:
 class ModelDownloader:
     """Fetches the model in the background once, so the first chat never waits for it.
 
-    The thread ends with the app; the next start removes what it left and tries again.
+    While another process downloads, it waits and then takes over: the files are there and it
+    stops, or that process failed and it downloads them itself. The thread ends with the app;
+    the next start removes what it left and tries again.
     """
 
-    def __init__(self, folder: Path) -> None:
+    def __init__(self, folder: Path, transport: httpx.BaseTransport | None = None) -> None:
         """Nothing starts until `start`."""
         self._folder = folder
+        self._transport = transport
         self._thread = threading.Thread(target=self._run, name="model-download", daemon=True)
 
     def start(self) -> None:
@@ -219,7 +266,16 @@ class ModelDownloader:
 
     def _run(self) -> None:
         try:
-            download(self._folder)
+            if not download(self._folder, self._transport):
+                log.info("another Studiolo is downloading the local model; waiting for it")
+                started = time.monotonic()
+                warned = False
+                while not download(self._folder, self._transport):
+                    if not warned and time.monotonic() - started > LONG_WAIT_SECONDS:
+                        # A hung process can hold the lock; the system frees it when it ends.
+                        warned = True
+                        log.warning("still waiting for another Studiolo to download the model")
+                    time.sleep(WAIT_SECONDS)
             log.info("the local model is installed in %s", self._folder)
         except Exception as exc:  # offline, blocked or full disk: chat works without the model
             log.warning("the local model could not be downloaded, will try again later: %s", exc)
