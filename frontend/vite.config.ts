@@ -49,5 +49,6 @@ export default defineConfig({
     setupFiles: ["src/test/setup.ts"],
     include: ["src/**/*.test.{ts,tsx}"],
     css: false,
+    testTimeout: 15_000, // room for several 5 s Testing Library waits, set in src/test/setup.ts
   },
 });
