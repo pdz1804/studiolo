@@ -11,6 +11,7 @@ import logging
 import os
 import sys
 import threading
+import time
 from collections.abc import Generator
 from dataclasses import dataclass
 from pathlib import Path
@@ -34,6 +35,7 @@ MODEL_ID = f"{MODEL_NAME}@{REVISION[:8]}/quint8"
 DIM = 384
 MAX_TOKENS = 128
 IDLE_SECONDS = 300.0  # the loaded model holds about 400 MB, so it is let go when nobody uses it
+WAIT_SECONDS = 5.0  # how often a downloader checks whether another process has finished
 _BASE_URL = f"https://huggingface.co/sentence-transformers/{MODEL_NAME}/resolve/{REVISION}"
 _PAD_ID = 1
 _BATCH = 16
@@ -91,7 +93,7 @@ def _download_lock(folder: Path) -> Generator[bool]:
                 msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
             else:
                 fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
+        except (BlockingIOError, PermissionError):  # held by another process or thread
             yield False
             return
         try:
@@ -245,12 +247,15 @@ class LocalEmbedder:
 class ModelDownloader:
     """Fetches the model in the background once, so the first chat never waits for it.
 
-    The thread ends with the app; the next start removes what it left and tries again.
+    While another process downloads, it waits and then takes over: the files are there and it
+    stops, or that process failed and it downloads them itself. The thread ends with the app;
+    the next start removes what it left and tries again.
     """
 
-    def __init__(self, folder: Path) -> None:
+    def __init__(self, folder: Path, transport: httpx.BaseTransport | None = None) -> None:
         """Nothing starts until `start`."""
         self._folder = folder
+        self._transport = transport
         self._thread = threading.Thread(target=self._run, name="model-download", daemon=True)
 
     def start(self) -> None:
@@ -260,9 +265,10 @@ class ModelDownloader:
 
     def _run(self) -> None:
         try:
-            if download(self._folder):
-                log.info("the local model is installed in %s", self._folder)
-            else:
-                log.info("another Studiolo is downloading the local model; it is used when ready")
+            if not download(self._folder, self._transport):
+                log.info("another Studiolo is downloading the local model; waiting for it")
+                while not download(self._folder, self._transport):
+                    time.sleep(WAIT_SECONDS)
+            log.info("the local model is installed in %s", self._folder)
         except Exception as exc:  # offline, blocked or full disk: chat works without the model
             log.warning("the local model could not be downloaded, will try again later: %s", exc)

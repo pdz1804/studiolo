@@ -454,9 +454,8 @@ def test_a_second_download_leaves_a_running_one_alone(
     )
     first.start()
     assert half_sent.wait(10)
-    while not list(folder.glob("*.part")):
-        time.sleep(0.01)
     in_progress = list(folder.glob("*.part"))
+    assert in_progress, "the first download writes its partial file before it is held"
 
     def must_not_fetch(_: httpx.Request) -> httpx.Response:
         raise AssertionError("the second download fetched while the first was running")
@@ -467,3 +466,43 @@ def test_a_second_download_leaves_a_running_one_alone(
     first.join(10)
     assert first_result == [True]
     assert LocalEmbedder(folder).ready() and not list(folder.glob("*.part"))
+
+
+def test_a_waiting_downloader_takes_over_when_the_first_download_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pinned(monkeypatch, b"weights")
+    monkeypatch.setattr(local_model, "WAIT_SECONDS", 0.05)
+    folder = tmp_path / "model"
+    half_sent, go_on = threading.Event(), threading.Event()
+
+    def dies() -> Iterator[bytes]:
+        yield b"wei"
+        half_sent.set()
+        assert go_on.wait(10)
+        raise httpx.ReadError("connection lost")
+
+    first_error: list[Exception] = []
+
+    def first_download() -> None:
+        try:
+            download(folder, httpx.MockTransport(lambda _: httpx.Response(200, content=dies())))
+        except httpx.ReadError as exc:
+            first_error.append(exc)
+
+    first = threading.Thread(target=first_download)
+    first.start()
+    assert half_sent.wait(10)
+    waiting = ModelDownloader(
+        folder, transport=httpx.MockTransport(lambda _: httpx.Response(200, content=b"weights"))
+    )
+    waiting.start()
+    time.sleep(0.2)
+    assert not LocalEmbedder(folder).ready()  # still waiting for the first one
+    go_on.set()
+    first.join(10)
+    assert len(first_error) == 1  # the first download really failed
+    deadline = time.monotonic() + 10
+    while not LocalEmbedder(folder).ready() and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert LocalEmbedder(folder).ready()
