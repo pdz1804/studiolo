@@ -8,8 +8,7 @@
   ],
   "gateJob": "ci-ok",
   "skippable": {
-    "audit": "runs only while the repo is private; dependency-review covers the public repo",
-    "windows installer": "runs only when the desktop shell or the sidecar build changes"
+    "audit": "runs only while the repo is private; dependency-review covers the public repo"
   },
   "knownLogLines": [],
   "humanApproval": false,

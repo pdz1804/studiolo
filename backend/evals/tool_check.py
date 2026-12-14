@@ -11,6 +11,7 @@ same model and the same picking code as the app.
 import json
 import logging
 import sys
+import time
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -41,7 +42,8 @@ def embedder() -> LocalEmbedder:
     local = LocalEmbedder(folder)
     if not local.ready():
         print(f"downloading the local model (about 120 MB) to {folder}")
-        download(folder)
+        while not download(folder):  # another Studiolo is fetching it; take over once it is done
+            time.sleep(2)
     return local
 
 
