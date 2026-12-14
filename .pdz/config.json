@@ -13,5 +13,5 @@
   "knownLogLines": [],
   "humanApproval": false,
   "reviewBot": true,
-  "worktreeSafeIgnored": ["node_modules/", "dist/", "build/", ".venv/", "__pycache__/", "coverage/", ".pytest_cache/", ".ruff_cache/", "test-results/"]
+  "worktreeSafeIgnored": ["node_modules/", "dist/", "build/", ".venv/", "__pycache__/", "coverage/", ".pytest_cache/", ".ruff_cache/", "test-results/", ".mypy_cache/", ".import_linter_cache/", ".coverage"]
 }

@@ -8,6 +8,7 @@ five test questions each, and the right tool loaded for at least 95% of the ques
 same model and the same picking code as the app.
 """
 
+import io
 import json
 import logging
 import sys
@@ -79,8 +80,15 @@ def score(questions: list[dict[str, Any]], local: LocalEmbedder) -> tuple[float,
     return 1 - len(misses) / len(questions), misses
 
 
+def utf8_output() -> None:
+    """Print UTF-8 even when Windows gives a piped console its ANSI code page."""
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
+
+
 def main() -> int:
     """Run the command named on the command line."""
+    utf8_output()
     logging.basicConfig(level=logging.ERROR)
     command = sys.argv[1] if len(sys.argv) > 1 else "check"
     path = Path(sys.argv[2]) if len(sys.argv) > 2 else QUESTIONS

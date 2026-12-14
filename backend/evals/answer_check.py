@@ -8,6 +8,7 @@ the right tool was within reach; this proves the assistant used it and the resul
 `--all-tools` turns the tool finder off, to compare with showing every tool each time.
 """
 
+import io
 import json
 import logging
 import os
@@ -284,8 +285,15 @@ def run_cases(client: Any) -> int:
     return 0 if share >= PASS else 1
 
 
+def utf8_output() -> None:
+    """Print UTF-8 even when Windows gives a piped console its ANSI code page."""
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
+
+
 def main() -> int:
     """Set up the temporary app, run the cases and clean up."""
+    utf8_output()
     logging.basicConfig(level=logging.ERROR)
     home = tempfile.mkdtemp(prefix="studiolo-answers-")
     finder = model_dir(StudioloHome.resolve())
