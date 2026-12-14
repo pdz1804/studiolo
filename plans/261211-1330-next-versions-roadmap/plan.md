@@ -20,7 +20,7 @@ created: 2026-12-11
 | Phase | Name | Status |
 |---|---|---|
 | 1 | [v0.1.4: Fix what is broken now](./phase-01-fixes.md) | Done: released and retested 2026-12-11 |
-| 2 | [v0.2: The assistant finds its own tools, and a check proves it](./phase-02-agent-finds-its-tools.md) | In progress |
+| 2 | [v0.2: The assistant finds its own tools, and a check proves it](./phase-02-agent-finds-its-tools.md) | Done: released and retested 2026-12-14 |
 | 3 | [v0.3: A chat that shows its work](./phase-03-new-chat.md) | Pending |
 | 4 | [v0.4: Files in chat, and memory](./phase-04-files-and-memory.md) | Pending |
 | 5 | [v0.5: Settings that cover the whole app](./phase-05-settings.md) | Pending |
