@@ -442,6 +442,23 @@ def test_proposals_describe_what_the_agent_wants(kernel: Kernel) -> None:
     assert by_action["board.comments.add"].summary == "comment on T-0001"
 
 
+def test_a_new_task_proposal_without_a_column_says_inbox(kernel: Kernel) -> None:
+    invoke(kernel, "board.tasks.create", {"title": "Idea"}, AGENT)
+    proposal = call(kernel, "board.proposals.list").proposals[0]
+    assert proposal.summary == "add “Idea” in Inbox" and proposal.column == "inbox"
+
+
+def test_approving_an_update_that_clears_the_due_date_clears_only_that(kernel: Kernel) -> None:
+    task = call(kernel, "board.tasks.create", {"title": "Visa", "due": "2026-12-30"})
+    asked = {"id": str(task.id), "expected_version": 1, "due": None}
+    held = invoke(kernel, "board.tasks.update", asked, AGENT)
+    assert held.approval is not None
+    decision = {"approval_id": held.approval.approval_id, "decision": "approve"}
+    call(kernel, "approvals.decide", decision)
+    after = call(kernel, "board.tasks.get", {"id": task.id})
+    assert after.due is None and after.title == "Visa" and after.priority == "should"
+
+
 def test_approving_an_update_changes_only_what_the_agent_asked(kernel: Kernel) -> None:
     task = call(kernel, "board.tasks.create", {"title": "Visa", "due": "2026-12-30"})
     asked = {"id": str(task.id), "expected_version": 1, "priority": "must"}
@@ -461,6 +478,8 @@ def test_an_update_proposal_says_what_will_change(kernel: Kernel) -> None:
         {"due": None},
         {"title": "Fix the bike", "priority": "must"},
         {"column": "doing", "owner": "Su", "description": "new"},
+        {"owner": "  "},
+        {"title": None},
     ]
     for edit in edits:
         asked = {"id": str(task.id), "expected_version": 1, **edit}
@@ -471,6 +490,8 @@ def test_an_update_proposal_says_what_will_change(kernel: Kernel) -> None:
         "change T-0001: clear the due date",
         "change T-0001: rename it to “Fix the bike”, make it a Must",
         "change T-0001: move it to Doing, give it to Su, edit its description",
+        "change T-0001: take its owner off",
+        "change T-0001: save it unchanged",
     ])  # fmt: skip
 
 

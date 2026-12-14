@@ -60,8 +60,10 @@ def _changes(edit: dict[str, object]) -> str:
         parts.append(f"make it a {str(priority).capitalize()}")
     if (column := _column(edit.get("column"))) is not None:
         parts.append(f"move it to {COLUMN_LABELS[column]}")
-    if edit.get("owner") is not None:
-        parts.append(f"give it to {edit['owner']}" if edit["owner"] else "take its owner off")
+    if (owner := edit.get("owner")) is not None:
+        # The update trims the owner, so only spaces means no owner.
+        name = str(owner).strip()
+        parts.append(f"give it to {name}" if name else "take its owner off")
     if edit.get("description") is not None:
         parts.append("edit its description")
     return ", ".join(parts) or "save it unchanged"
@@ -70,6 +72,8 @@ def _changes(edit: dict[str, object]) -> str:
 def _describe(ctx: ActionContext, record: ApprovalRecord) -> TaskProposal:
     task_id = _uuid(record.input.get("id"))
     column = _column(record.input.get("column"))
+    if column is None and record.action == "board.tasks.create":
+        column = Column.INBOX  # held input keeps only what was set; a new task starts in Inbox
     ref = _ref_of(ctx, task_id)
     where = "" if column is None else f" to {COLUMN_LABELS[column]}"
     verbs = {
