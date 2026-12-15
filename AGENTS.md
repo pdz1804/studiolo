@@ -34,6 +34,8 @@ The repo is no longer docs-only: the phase 3 skeleton, the phase 4 kernel and th
 
 To add a decision, copy `docs/adr/0000-template.md` to the next number. Never edit an Accepted ADR to reverse it; write a new one that supersedes it.
 
+An ADR is a design decision the owner signs. The smaller calls an agent made on the owner's behalf go in `docs/decisions/log.md`, one row each, for the owner to read later.
+
 ## Planned layout
 
 ```
