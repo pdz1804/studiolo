@@ -80,6 +80,7 @@ export function Conversation({ detail, agents, starter, onStarterUsed }: Props) 
     },
     onError: () => {
       dropPartial.current(); // a failed turn leaves no half answer behind; the alert says why
+      setAnnounce("Failed.");
       void refreshThreads(client);
     },
   });

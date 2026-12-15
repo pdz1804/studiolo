@@ -178,4 +178,16 @@ describe("Conversation: a turn with thinking", () => {
     expect(screen.queryByRole("button", { name: /Stopped after/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
   });
+
+  it("announces that the turn failed instead of staying on Working", async () => {
+    const turns = stubStream();
+    show();
+    await ask("anything?");
+    await waitFor(() => expect(turns).toHaveLength(1));
+    await waitFor(() => expect(document.querySelector(".sr")).toHaveTextContent("Working."));
+    turns[0]?.push({ type: "start", messageId: "a1" });
+    turns[0]?.push({ type: "error", errorText: "The provider is down." });
+    await waitFor(() => expect(document.querySelector(".sr")).toHaveTextContent("Failed."));
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+  });
 });
