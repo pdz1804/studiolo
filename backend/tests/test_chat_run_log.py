@@ -246,23 +246,33 @@ def test_a_disconnect_during_the_save_does_not_cut_it_short(kernel: Kernel) -> N
     saved: list[str] = []
 
     def save() -> None:
-        release.wait(10)
+        release.wait(10)  # the save is still running when the request unwinds
         saved.append("answer")
 
     async def go() -> None:
         stream = recorder.watch(_events())
         await anext(stream)
+
+        async def let_the_save_end_late() -> None:
+            # Only after the browser has left and the request has had every chance to unwind.
+            await asyncio.sleep(0.3)
+            release.set()
+
+        late = asyncio.create_task(let_the_save_end_late())
         with anyio.CancelScope() as browser:
 
             async def leave() -> None:
                 await asyncio.sleep(0.05)
                 browser.cancel()  # the browser's disconnect cancels the request's tasks
-                release.set()
 
             async with anyio.create_task_group() as group:
                 group.start_soon(leave)
                 await recorder.complete(save, recorder.usage)
+        # The request is unwinding now. Without the shield that happened at 0.05 s, the stream
+        # closes as "stopped" while the save is still blocked, and the later success is ignored.
         await stream.aclose()
+        await late
+        await asyncio.sleep(0.3)  # let the worker thread finish
 
     asyncio.run(go())
     assert saved == ["answer"]  # the answer was saved whole, and the run says so
