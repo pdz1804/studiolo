@@ -90,8 +90,8 @@ describe("steps from a stored run", () => {
   });
 });
 
-describe("two calls to the same tool in a stored run", () => {
-  it("gives each result to the call that made it, in order", () => {
+describe("two calls to the same tool in a run saved before call ids were kept", () => {
+  it("falls back to the first call still waiting, in order", () => {
     const run = {
       step_log: [
         { n: 1, kind: "tool_call", name: "search_query", detail: '{"q":"one"}', created_at: "x" },
@@ -119,6 +119,50 @@ describe("two calls to the same tool in a stored run", () => {
       output: '{"error":"nope"}',
       state: "error",
     });
+  });
+});
+
+describe("two calls to the same tool that finish in reverse order", () => {
+  const entry = (n: number, kind: string, detail: string, callId: string) => ({
+    n,
+    kind,
+    name: "search_query",
+    detail,
+    created_at: "x",
+    call_id: callId,
+  });
+
+  it("gives each result to the call with its id", () => {
+    const [first, second] = stepsFromRun({
+      step_log: [
+        entry(1, "tool_call", '{"q":"one"}', "a"),
+        entry(2, "tool_call", '{"q":"two"}', "b"),
+        entry(3, "tool_result", '{"hits":["from two"]}', "b"),
+        entry(4, "tool_result", '{"error":"from one"}', "a"),
+      ],
+    } as unknown as RunDetail);
+    expect(first).toMatchObject({
+      input: '{"q":"one"}',
+      output: '{"error":"from one"}',
+      state: "error",
+    });
+    expect(second).toMatchObject({
+      input: '{"q":"two"}',
+      output: '{"hits":["from two"]}',
+      state: "done",
+    });
+  });
+
+  it("leaves the earlier call waiting when Stop cancelled it after the later one returned", () => {
+    const [first, second] = stepsFromRun({
+      step_log: [
+        entry(1, "tool_call", '{"q":"one"}', "a"),
+        entry(2, "tool_call", '{"q":"two"}', "b"),
+        entry(3, "tool_result", '{"hits":["from two"]}', "b"),
+      ],
+    } as unknown as RunDetail);
+    expect(first).toMatchObject({ output: "", state: "running" });
+    expect(second).toMatchObject({ output: '{"hits":["from two"]}', state: "done" });
   });
 });
 

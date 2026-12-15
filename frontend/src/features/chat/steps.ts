@@ -123,6 +123,7 @@ export function stepsFromParts(message: UIMessage): Step[] {
 /** The tool calls, approvals and skills a stored run recorded, in order. */
 export function stepsFromRun(run: RunDetail): Step[] {
   const steps: Step[] = [];
+  const callIds = new Map<ToolStep, string>();
   for (const step of run.step_log) {
     if (step.kind === "tool_call") {
       steps.push({
@@ -133,11 +134,16 @@ export function stepsFromRun(run: RunDetail): Step[] {
         input: step.detail ?? "",
         output: "",
       });
+      if (step.call_id) callIds.set(steps[steps.length - 1] as ToolStep, step.call_id);
     } else if (step.kind === "tool_result") {
-      // Results come back in the order the calls were made, so the first call still waiting is
-      // the one this result answers, even when the same tool was called twice.
+      // Calls to one tool can run at once and answer in any order, so a result belongs to the call
+      // with its id. Runs saved before the id was kept have none: for those the first call of
+      // that tool still waiting is the best guess.
       const call = steps.find(
-        (s): s is ToolStep => s.kind === "tool" && s.state === "running" && s.tool === step.name,
+        (s): s is ToolStep =>
+          s.kind === "tool" &&
+          s.state === "running" &&
+          (step.call_id ? callIds.get(s) === step.call_id : s.tool === step.name),
       );
       const output = step.detail ?? "";
       if (call) {
