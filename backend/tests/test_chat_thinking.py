@@ -38,23 +38,32 @@ def _settings(provider: str, **kw: Any) -> dict[str, Any]:
     return dict(profiles.model_settings(ModelProfile("fast", provider, "m", **kw)) or {})
 
 
-def test_google_is_asked_for_a_summary_and_openai_asks_on_its_model() -> None:
-    assert _settings("google") == {"thinking_summary": True}
-    # OpenAI's summary lives on the model (so a refusal can retry without it), not in the run.
-    assert _settings("openai") == {}
+def _asked(provider: str, **kw: Any) -> dict[str, Any]:
+    """What the provider's model asks for on every chat request (thinking lives on the model)."""
+    return dict(profiles.thinking_request(ModelProfile("fast", provider, "m", **kw)))
+
+
+def test_run_settings_carry_only_the_sampling_limits() -> None:
+    # Thinking is on the model, so a run's settings can never override a retry without it.
+    assert _settings("anthropic") == {} and _settings("google") == {} and _settings("openai") == {}
     assert _settings("openai", temperature=0.2, max_tokens=500) == {
         "temperature": 0.2, "max_tokens": 500,
     }  # fmt: skip
 
 
+def test_google_and_openai_are_asked_for_a_summary() -> None:
+    assert _asked("google") == {"thinking_summary": True}
+    assert _asked("openai") == {"thinking_summary": True}
+
+
 def test_anthropic_thinking_budget_leaves_room_for_the_answer() -> None:
-    assert _settings("anthropic")["thinking"] == "medium"  # no cap set: the model's own maximum
-    assert _settings("anthropic", max_tokens=20_000)["thinking"] == "medium"
-    assert _settings("anthropic", max_tokens=4_096)["thinking"] == "low"  # 2048 budget, 2048 left
-    assert _settings("anthropic", max_tokens=2_048)["thinking"] == "minimal"
-    small = _settings("anthropic", max_tokens=1_500)
-    assert "thinking" not in small and "thinking_summary" not in small  # too small to think in
-    assert small == {"max_tokens": 1_500}
+    assert _asked("anthropic")["thinking"] == "medium"  # no cap set: the model's own maximum
+    assert _asked("anthropic", max_tokens=20_000)["thinking"] == "medium"
+    assert _asked("anthropic", max_tokens=4_096)["thinking"] == "low"  # 2048 budget, 2048 left
+    # Below the floor nothing is asked, whatever the model: thinking would eat the answer's room.
+    assert profiles.ANTHROPIC_THINKING_FLOOR == 4_096
+    assert _asked("anthropic", max_tokens=4_095) == {}
+    assert _asked("anthropic", max_tokens=1_500) == {}
 
 
 def test_nothing_is_asked_where_the_server_is_not_the_providers_own() -> None:
@@ -69,7 +78,9 @@ def test_nothing_is_asked_where_the_server_is_not_the_providers_own() -> None:
 
 def test_openai_uses_responses_and_everything_else_stays_on_chat_completions() -> None:
     env = {"OPENAI_API_KEY": "k"}
-    openai = profiles.resolve_model(ModelProfile("fast", "openai", "gpt-6.1-sol"), env)
+    openai = profiles.resolve_model(
+        ModelProfile("fast", "openai", "gpt-6.1-sol"), env, thinking=True
+    )
     assert isinstance(openai, FallbackModel)
     assert all(isinstance(m, OpenAIResponsesModel) for m in openai.models)
     assert isinstance(
@@ -140,7 +151,7 @@ def _summary(body: dict[str, Any]) -> str | None:
 def _agent(model: str) -> Agent[None, str]:
     profile = ModelProfile("fast", "openai", model)
     return Agent(
-        profiles.resolve_model(profile, {"OPENAI_API_KEY": "k"}),
+        profiles.resolve_model(profile, {"OPENAI_API_KEY": "k"}, thinking=True),
         model_settings=profiles.model_settings(profile),
     )
 

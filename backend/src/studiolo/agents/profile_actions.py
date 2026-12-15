@@ -175,7 +175,8 @@ def register_profile_actions(registry: ActionRegistry) -> None:
         secret = "" if found is None else (find_api_key(found[0].provider) or "")
         started = time.monotonic()
         try:
-            model = profile_store.build_model(ctx.kernel, data.name)
+            # No thinking, no summary: the answer is one word inside a 16-token cap.
+            model = profile_store.build_model(ctx.kernel, data.name, thinking=False)
             settings = model_settings(found[0]) if found else None
             agent: Agent[None, str] = Agent(model, output_type=str)
             agent.run_sync(

@@ -106,7 +106,7 @@ def prepare(
     if not enabled:
         raise AppError(ErrorCode.CONFLICT, f"'{spec.name}' is turned off: turn it on in Agents")
     composed = compose(kernel, spec, skill)  # a bad /skill fails before any run starts
-    model = build_model(kernel, spec.profile)
+    model = build_model(kernel, spec.profile, thinking=True)
     run_id = run_store.start_run(
         kernel, trigger="chat", agent_id=spec.id, subject=str(thread_id),
         model_profile=spec.profile, exclusive=True,

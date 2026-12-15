@@ -116,9 +116,10 @@ def test_build_model_says_what_is_missing(kernel: Kernel) -> None:
     with pytest.raises(AppError, match="no API key"):
         profile_store.build_model(kernel, "fast")
     call(kernel, "profiles.key.set", {"provider": "openai", "key": SECRET})
-    openai = profile_store.build_model(kernel, "fast")
+    openai = profile_store.build_model(kernel, "fast", thinking=True)
     assert isinstance(openai, FallbackModel)  # OpenAI retries without a refused summary
     assert openai.models[0].model_name == "gpt-test"
+    assert profile_store.build_model(kernel, "fast").model_name == "gpt-test"  # plain by default
     save(kernel, "local", "ollama", model="llama3")
     assert profile_store.build_model(kernel, "local").model_name == "llama3"
     save(kernel, "gem", "google", model="gemini-test")
