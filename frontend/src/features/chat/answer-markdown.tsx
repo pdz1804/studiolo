@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { createContext, type ReactNode, useContext, useMemo } from "react";
 import type { Components } from "react-markdown";
 import ReactMarkdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
@@ -48,16 +48,36 @@ function remarkCitations(sources: ChatSource[]) {
   return () => (tree: TreeNode) => markCitations(tree, sources);
 }
 
-function externalLink({ href, children }: { href?: string; children?: React.ReactNode }) {
+/** Only a real web or mail address is a link that leaves the app. */
+const OUTSIDE = /^(https?:|mailto:)/i;
+
+/** True while rendering the label of a link, where a second link would be nested inside it. */
+const InsideLink = createContext(false);
+
+function answerLink({ href, children }: { href?: string; children?: ReactNode }) {
+  // A link react-markdown emptied (javascript:, file:, ...) or a relative one has nowhere to go.
+  if (!href || !(OUTSIDE.test(href) || href.startsWith("#"))) return <span>{children}</span>;
+  // An in-page anchor, such as a footnote, stays in the chat.
+  if (href.startsWith("#")) return <a href={href}>{children}</a>;
   return (
     <a className="md-link" href={href} target="_blank" rel="noopener noreferrer">
-      {children}
+      <InsideLink.Provider value={true}>{children}</InsideLink.Provider>
     </a>
   );
 }
 
+/**
+ * An answer may quote a web page, so a picture is never fetched: loading it would tell whoever hosts
+ * it that this answer was opened. It shows as a link with its description instead.
+ */
+function ImageAsLink({ src, alt }: { src?: string | Blob; alt?: string }) {
+  const insideLink = useContext(InsideLink);
+  if (typeof src !== "string" || !src) return alt ? <span>{alt}</span> : null;
+  if (insideLink) return <span>{alt || src}</span>;
+  return answerLink({ href: src, children: alt || src });
+}
 /** Wide tables scroll inside the bubble instead of widening it. */
-function scrollingTable({ children }: { children?: React.ReactNode }) {
+function scrollingTable({ children }: { children?: ReactNode }) {
   return (
     <div className="answer-table">
       <table>{children}</table>
@@ -71,7 +91,8 @@ export function AnswerMarkdown({ text, sources }: { text: string; sources: ChatS
   const components = useMemo(
     () =>
       ({
-        a: externalLink,
+        a: answerLink,
+        img: ImageAsLink,
         table: scrollingTable,
         "cite-ref": ({ n }: { n?: number | string }) => {
           const source = sources.find((s) => s.n === Number(n));
