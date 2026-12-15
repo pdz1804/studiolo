@@ -9,8 +9,22 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, ClassVar
 
 from pydantic import BaseModel
-from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart, ToolReturnPart
-from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelResponse,
+    TextPart,
+    ThinkingPart,
+    ToolCallPart,
+    ToolReturnPart,
+)
+from pydantic_ai.models.function import (
+    AgentInfo,
+    DeltaThinkingCalls,
+    DeltaThinkingPart,
+    DeltaToolCall,
+    DeltaToolCalls,
+    FunctionModel,
+)
 
 from studiolo.contracts.permissions import Surface
 from studiolo.kernel import CallerContext, Kernel, invoke
@@ -119,19 +133,24 @@ def draft_then_done(title: str = "Học tiếng Việt ở Sài Gòn") -> Functi
 def streaming_model(
     respond: Callable[[list[ModelMessage], AgentInfo], ModelResponse], delay: float = 0.0
 ) -> FunctionModel:
-    """A FunctionModel that streams `respond`'s answer word by word (text) or as tool calls.
+    """A FunctionModel that streams `respond`'s answer word by word, or as tool calls.
 
-    `delay` pauses between words so a browser test can watch the answer grow.
+    `delay` pauses between words (of text and of thinking) so a browser test can watch it grow.
 
     Chat runs always use the streaming path, so scripted chat models must be streamable.
     """
 
     async def stream(
         messages: list[ModelMessage], info: AgentInfo
-    ) -> AsyncIterator[str | dict[int, DeltaToolCall]]:
+    ) -> AsyncIterator[str | DeltaToolCalls | DeltaThinkingCalls]:
         response = respond(messages, info)
         for index, part in enumerate(response.parts):
-            if isinstance(part, TextPart):
+            if isinstance(part, ThinkingPart):
+                for chunk in re.findall(r"\S+\s*", part.content):
+                    if delay:
+                        await asyncio.sleep(delay)
+                    yield {index: DeltaThinkingPart(content=chunk)}
+            elif isinstance(part, TextPart):
                 for chunk in re.findall(r"\S+\s*", part.content):
                     if delay:
                         await asyncio.sleep(delay)
