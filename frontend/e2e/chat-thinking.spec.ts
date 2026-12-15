@@ -117,18 +117,23 @@ test("Stop ends a turn that is still thinking and the next turn works", async ({
   await expect(page.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
   await shot(page, "stopped");
 
-  // The server ended the run as stopped, not failed and not still running.
+  // The server ended this thread's run as stopped, not failed and not still running. The run is
+  // found by its thread (its subject), because other specs run chat turns on the same server.
+  const threadId = new URL(page.url()).searchParams.get("thread");
+  expect(threadId).toBeTruthy();
   await expect
     .poll(async () =>
-      page.evaluate(async () => {
+      page.evaluate(async (thread) => {
         const res = await fetch("/api/actions/runs.list", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ limit: 5 }),
+          body: JSON.stringify({ limit: 200 }),
         });
-        const body = (await res.json()) as { runs: { trigger: string; status: string }[] };
-        return body.runs.find((run) => run.trigger === "chat")?.status;
-      }),
+        const body = (await res.json()) as {
+          runs: { trigger: string; subject: string | null; status: string }[];
+        };
+        return body.runs.find((run) => run.trigger === "chat" && run.subject === thread)?.status;
+      }, threadId),
     )
     .toBe("stopped");
 
@@ -137,6 +142,36 @@ test("Stop ends a turn that is still thinking and the next turn works", async ({
   const answer = page.locator(".msg.agent .answer").last();
   await expect(answer).toContainText(ANSWER_END, { timeout: 25_000 });
   await expect(page.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
+});
+
+test("Stop before the reply has begun says the turn was stopped and puts focus back", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/chat");
+  await page.getByRole("button", { name: "New chat", exact: true }).click();
+  // Hold the reply back, so the turn is sent but nothing has come back yet.
+  await page.route("**/api/chat/*/stream*", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+    await route.continue().catch(() => undefined);
+  });
+  await ask(page, "What does ownership mean?");
+  await expect(page.getByText("Thinking", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+
+  await expect(page.getByText(/^Stopped after \d+ seconds?$/)).toBeVisible();
+  await expect(page.getByText(/Stopped before the end/)).toBeVisible();
+  await expect(page.getByText("Thinking", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Message" })).toBeFocused();
+  await expect(page.getByRole("status").filter({ hasText: "Stopped." })).toHaveCount(1);
+  await shot(page, "stopped-while-submitted");
+
+  // The next turn works.
+  await page.unroute("**/api/chat/*/stream*");
+  await ask(page, "What does ownership mean?");
+  await expect(page.locator(".msg.agent .answer").last()).toContainText(ANSWER_END, {
+    timeout: 25_000,
+  });
 });
 
 test("an old answer with no thinking says only how many tools it used, after a reload", async ({
@@ -148,6 +183,8 @@ test("an old answer with no thinking says only how many tools it used, after a r
   await expect(page.locator(".msg.agent .answer").last()).toContainText(ANSWER_END, {
     timeout: 25_000,
   });
+  // Reload only once the answer is saved: the Stop button is gone when the stream has ended.
+  await expect(page.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
   await page.reload();
   const row = page.getByRole("button", { name: /^Used 1 tool/ });
   await expect(row).toBeVisible();
