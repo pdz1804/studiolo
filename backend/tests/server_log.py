@@ -18,7 +18,13 @@ ERRORS_FILE = "server-errors.log"
 SCRIPTED_OUTAGE = "scripted provider outage"
 # Windows only: when a browser cancels a request in flight (the Stop button does), asyncio logs the
 # reset socket as an error. Nothing in the app failed; Linux, where CI runs, never logs it.
-BROWSER_LEFT = "[WinError 10054]"
+BROWSER_LEFT_LOGGER = "asyncio"
+
+
+def browser_left(record: logging.LogRecord) -> bool:
+    """Whether asyncio logged a connection reset: the browser dropped a request, not the app."""
+    exc = record.exc_info[1] if record.exc_info else None
+    return record.name == BROWSER_LEFT_LOGGER and isinstance(exc, ConnectionResetError)
 
 
 class ServerLog(logging.StreamHandler):  # type: ignore[type-arg]
@@ -32,19 +38,19 @@ class ServerLog(logging.StreamHandler):  # type: ignore[type-arg]
     def format(self, record: logging.LogRecord) -> str:
         """Return the whole record, or one line when a test caused it."""
         text = super().format(record)
-        if self.caused_by_a_test(text):
+        if self.caused_by_a_test(text, record):
             return f"expected, a test causes this on purpose: {record.getMessage().splitlines()[0]}"
         return text
 
-    def caused_by_a_test(self, text: str) -> bool:
-        """Whether the text names something only a test sets up."""
-        return any(mark in text for mark in self.expected)
+    def caused_by_a_test(self, text: str, record: logging.LogRecord) -> bool:
+        """Whether the record names something only a test sets up, or a browser that left."""
+        return browser_left(record) or any(mark in text for mark in self.expected)
 
     def emit(self, record: logging.LogRecord) -> None:
         """Print the record and keep it when it is a real error."""
         super().emit(record)
         text = super().format(record)
-        if record.levelno >= logging.ERROR and not self.caused_by_a_test(text):
+        if record.levelno >= logging.ERROR and not self.caused_by_a_test(text, record):
             with self.errors.open("a", encoding="utf-8") as out:
                 out.write(f"{text}\n")
 
@@ -54,9 +60,7 @@ def watch_server_log() -> None:
     home = Path(os.environ[HOME_ENV])
     home.mkdir(parents=True, exist_ok=True)
     fixture = f"127.0.0.1:{os.environ['STUDIOLO_FIXTURE_PORT']}"
-    logging.getLogger().addHandler(
-        ServerLog(home / ERRORS_FILE, (SCRIPTED_OUTAGE, fixture, BROWSER_LEFT))
-    )
+    logging.getLogger().addHandler(ServerLog(home / ERRORS_FILE, (SCRIPTED_OUTAGE, fixture)))
 
 
 if __name__ == "__main__":
