@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart
 from pydantic_ai.models import Model
+from pydantic_ai.models.fallback import FallbackModel
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from tests.lib_helpers import call, dump
 from tests.memory_keyring import MemoryKeyring
@@ -115,7 +116,10 @@ def test_build_model_says_what_is_missing(kernel: Kernel) -> None:
     with pytest.raises(AppError, match="no API key"):
         profile_store.build_model(kernel, "fast")
     call(kernel, "profiles.key.set", {"provider": "openai", "key": SECRET})
-    assert profile_store.build_model(kernel, "fast").model_name == "gpt-test"
+    openai = profile_store.build_model(kernel, "fast", thinking=True)
+    assert isinstance(openai, FallbackModel)  # OpenAI retries without a refused summary
+    assert openai.models[0].model_name == "gpt-test"
+    assert profile_store.build_model(kernel, "fast").model_name == "gpt-test"  # plain by default
     save(kernel, "local", "ollama", model="llama3")
     assert profile_store.build_model(kernel, "local").model_name == "llama3"
     save(kernel, "gem", "google", model="gemini-test")

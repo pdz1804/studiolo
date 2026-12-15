@@ -2,6 +2,7 @@
 
 import logging
 import time
+from typing import cast
 
 from pydantic_ai import Agent
 from pydantic_ai.exceptions import ModelHTTPError, UserError
@@ -16,6 +17,7 @@ from studiolo.agents.model_catalog import (
 from studiolo.agents.profiles import (
     clear_api_key,
     find_api_key,
+    forget_refusals_for,
     model_settings,
     store_api_key,
 )
@@ -44,8 +46,24 @@ TEST_PROMPT = "Reply with the single word: ok"
 TEST_TIMEOUT_SECONDS = 30.0
 
 
+def _last_failure(exc: Exception) -> Exception:
+    """Unwrap exception groups (nested ones too) down to the last single failure."""
+    current: BaseException = exc
+    while isinstance(current, BaseExceptionGroup):
+        inner = cast("tuple[BaseException, ...]", current.exceptions)  # pyright: ignore[reportUnknownMemberType]
+        if not inner:
+            break
+        current = inner[-1]
+    return current if isinstance(current, Exception) else exc
+
+
 def plain_failure(exc: Exception, secrets: tuple[str, ...] = ()) -> str:
-    """Say what went wrong in plain words, with any key scrubbed out of the text."""
+    """Say what went wrong in plain words, with any key scrubbed out of the text.
+
+    A group of failures (a retried request that failed again) is described by its last one: the
+    plain request that ran after the first was refused, which is the error the owner can act on.
+    """
+    exc = _last_failure(exc)
     if isinstance(exc, ModelHTTPError):
         status = exc.status_code
         if status in (401, 403):
@@ -90,6 +108,7 @@ def register_profile_actions(registry: ActionRegistry) -> None:
     def profiles_save(ctx: ActionContext, data: ProfileSaveInput) -> ProfileView:
         """Create or replace a model profile."""
         profile_store.save_profile(ctx.session, data)
+        forget_refusals_for(name=data.name)
         ctx.emit("profile.saved", {"name": data.name})
         found = profile_store.resolve_profile(ctx.session, data.name)
         assert found is not None  # just saved
@@ -102,6 +121,7 @@ def register_profile_actions(registry: ActionRegistry) -> None:
     def profiles_delete(ctx: ActionContext, data: ProfileNameInput) -> ProfileDeleteOutput:
         """Remove a saved profile. The three default names stay listed, unconfigured."""
         profile_store.delete_profile(ctx.session, data.name)
+        forget_refusals_for(name=data.name)
         ctx.emit("profile.deleted", {"name": data.name, "default": data.name in DEFAULT_PROFILES})
         return ProfileDeleteOutput(name=data.name)
 
@@ -112,6 +132,7 @@ def register_profile_actions(registry: ActionRegistry) -> None:
     def profiles_key_set(ctx: ActionContext, data: ProfileKeyInput) -> ProfileKeyOutput:
         """Store a provider key in the OS keychain. It is never written to the database."""
         store_api_key(data.provider, data.key.strip())
+        forget_refusals_for(provider=data.provider)
         ctx.emit("profile.key_changed", {"provider": data.provider})
         return ProfileKeyOutput(provider=data.provider, key_set=True)
 
@@ -122,6 +143,7 @@ def register_profile_actions(registry: ActionRegistry) -> None:
     def profiles_key_clear(ctx: ActionContext, data: ProfileKeyClearInput) -> ProfileKeyOutput:
         """Remove a provider key from the OS keychain."""
         clear_api_key(data.provider)
+        forget_refusals_for(provider=data.provider)
         ctx.emit("profile.key_changed", {"provider": data.provider})
         return ProfileKeyOutput(
             provider=data.provider, key_set=find_api_key(data.provider) is not None
@@ -175,7 +197,8 @@ def register_profile_actions(registry: ActionRegistry) -> None:
         secret = "" if found is None else (find_api_key(found[0].provider) or "")
         started = time.monotonic()
         try:
-            model = profile_store.build_model(ctx.kernel, data.name)
+            # No thinking, no summary: the answer is one word inside a 16-token cap.
+            model = profile_store.build_model(ctx.kernel, data.name, thinking=False)
             settings = model_settings(found[0]) if found else None
             agent: Agent[None, str] = Agent(model, output_type=str)
             agent.run_sync(

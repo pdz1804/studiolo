@@ -95,9 +95,11 @@ async def run_headless(
                                     event.part.tool_name, shown,
                                 )  # fmt: skip
                             elif isinstance(event, FunctionToolResultEvent):
+                                shown = str(event.part.content)
                                 await asyncio.to_thread(
                                     run_store.record_step, kernel, run_id, "tool_result",
-                                    event.part.tool_name, str(event.part.content),
+                                    event.part.tool_name, shown,
+                                    deps.take_full_result(event.part.tool_call_id, shown),
                                 )  # fmt: skip
             tokens = (run.usage.input_tokens, run.usage.output_tokens)
             if run.result is not None:

@@ -65,6 +65,12 @@ class RunDeps:
     skills: dict[str, str] = field(default_factory=lambda: dict[str, str]())
     # The tools and skills this message starts with; None shows every granted tool.
     picks: "Picks | None" = None
+    # Tool call id -> the whole result, kept only when cut for the model; the run log takes it.
+    full_results: dict[str, str] = field(default_factory=lambda: dict[str, str]())
+
+    def take_full_result(self, tool_call_id: str, shown: str) -> str:
+        """Return the whole result of a call (what the model saw when it was not cut)."""
+        return self.full_results.pop(tool_call_id, shown)
 
     def cite(self, note_id: str, title: str) -> int:
         """Give a note its citation number (1-based, in order of first appearance)."""
@@ -163,9 +169,14 @@ def _make_tool(action: ActionSpec) -> Tool[RunDeps]:
         data = result.output.model_dump(mode="json")
         await asyncio.to_thread(annotate, data, deps)
         body = json.dumps(data, ensure_ascii=False)
+        notice = UNTRUSTED_NOTICE if deps.tainted else ""
         if len(body) > MAX_RESULT_CHARS:
+            if ctx.tool_call_id is not None:
+                deps.full_results[ctx.tool_call_id] = (
+                    notice + body
+                )  # the run log applies its own cap
             body = body[: MAX_RESULT_CHARS - 1] + "…(cut)"
-        return (UNTRUSTED_NOTICE if deps.tainted else "") + body
+        return notice + body
 
     async def prepare(ctx: RunContext[RunDeps], tool_def: ToolDefinition) -> ToolDefinition | None:
         if ctx.deps.tainted and action.permission is Permission.DANGEROUS:

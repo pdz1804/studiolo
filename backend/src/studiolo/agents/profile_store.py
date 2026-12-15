@@ -120,8 +120,10 @@ def settings_for(kernel: Kernel, name: str) -> ModelSettings | None:
     return None if found is None else model_settings(found[0])
 
 
-def build_model(kernel: Kernel, name: str) -> Model:
+def build_model(kernel: Kernel, name: str, *, thinking: bool = False) -> Model:
     """Build the model a profile names, or raise MODEL_UNAVAILABLE in plain words.
+
+    `thinking` asks the provider to share its thinking; only chat, which shows it, sets it.
 
     An injected `kernel.model_resolver` (tests, the e2e server) takes precedence over the real one.
     """
@@ -134,4 +136,4 @@ def build_model(kernel: Kernel, name: str) -> Model:
             ErrorCode.MODEL_UNAVAILABLE,
             f"the '{name}' model profile is not set up yet: choose a model in Settings",
         )
-    return resolve_model(found[0])
+    return resolve_model(found[0], thinking=thinking)

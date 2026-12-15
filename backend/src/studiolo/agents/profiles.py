@@ -12,13 +12,20 @@ through `keyring`, with the environment as the fallback.
 import logging
 import os
 import re
-from collections.abc import Mapping
+from collections.abc import AsyncGenerator, Callable, Mapping
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from typing import Any
 
 import keyring
 from keyring.errors import KeyringError, PasswordDeleteError
-from pydantic_ai.models import Model
-from pydantic_ai.settings import ModelSettings
+from pydantic_ai import RunContext
+from pydantic_ai.exceptions import ModelHTTPError
+from pydantic_ai.messages import ModelMessage, ModelResponse
+from pydantic_ai.models import Model, ModelRequestParameters, StreamedResponse
+from pydantic_ai.models.fallback import FallbackModel
+from pydantic_ai.models.wrapper import WrapperModel
+from pydantic_ai.settings import ModelSettings, ThinkingEffort
 
 from studiolo.contracts.errors import AppError, ErrorCode
 
@@ -148,8 +155,77 @@ def key_available(provider: str, env: Mapping[str, str] | None = None) -> bool:
     return provider in KEYLESS or find_api_key(provider, env) is not None
 
 
+# Anthropic thinking budgets, largest first (the sizes pydantic-ai maps these levels to). The budget
+# is part of `max_tokens`, so a level is used only when the answer keeps at least as much room.
+_ANTHROPIC_LEVELS: tuple[tuple[ThinkingEffort, int], ...] = (
+    ("medium", 10_000),
+    ("low", 2_048),
+)
+# Below this `max_tokens` an Anthropic model is not asked to think, whatever the model: thinking
+# counts against the cap (the budget on older models, an unbounded share on adaptive ones), and
+# 4,096 is the smallest cap that still leaves the "low" budget of 2,048 and as much again for the
+# answer. An owner who wants thinking on a small cap raises `max_tokens`.
+ANTHROPIC_THINKING_FLOOR = 4_096
+
+
+def thinking_request(profile: ModelProfile) -> ModelSettings:
+    """Return what to ask the provider for so it shares its thinking, and nothing where it cannot.
+
+    pydantic-ai drops these for a model that cannot think (`supports_thinking` in its profile; for
+    OpenAI and Google a model that does not think by default), so a non-reasoning model is safe.
+    An owner-chosen address (`base_url`, Ollama, OpenAI-compatible servers) may be any server, so
+    nothing is sent there. A provider that returns no thinking simply streams none. A provider that
+    refuses the request is retried without it (see `_ask_then_plain`).
+    """
+    if profile.base_url is not None:
+        return ModelSettings()
+    if profile.provider in ("google", "openai"):
+        return ModelSettings(thinking_summary=True)
+    if profile.provider == "anthropic":
+        if profile.max_tokens is not None and profile.max_tokens < ANTHROPIC_THINKING_FLOOR:
+            return ModelSettings()
+        for level, budget in _ANTHROPIC_LEVELS:
+            if profile.max_tokens is None or budget * 2 <= profile.max_tokens:
+                return ModelSettings(thinking=level, thinking_summary=True)
+    return ModelSettings()
+
+
+def _refusal_text(exc: Exception) -> str | None:
+    """Return the lower-cased text of a provider's 400 answer, or None for any other failure."""
+    if not isinstance(exc, ModelHTTPError) or exc.status_code != 400:
+        return None
+    return f"{exc.message} {exc.body or ''}".lower()
+
+
+def summary_refused(exc: Exception) -> bool:
+    """Whether OpenAI refused to give reasoning summaries (a 400 about verifying the organization).
+
+    Any other failure (a bad key, a rate limit, a server error, any other 400) is not this.
+    """
+    text = _refusal_text(exc)
+    return text is not None and "reasoning" in text and ("summar" in text or "verif" in text)
+
+
+def thinking_refused(exc: Exception) -> bool:
+    """Whether Anthropic or Google refused a request because of its thinking settings.
+
+    Only a 400 whose text names thinking counts: a model that cannot think, or a budget it will not
+    take. A bad key, a rate limit, a server error and any other 400 are not this. A reply about a
+    replayed thinking block bound to another conversation is left to pydantic-ai, which resends
+    that request itself.
+    """
+    text = _refusal_text(exc)
+    return (
+        text is not None and "thinking" in text and "bound to a different conversation" not in text
+    )
+
+
 def model_settings(profile: ModelProfile) -> ModelSettings | None:
-    """Return the sampling limits a profile asks for, or None when it sets none."""
+    """Return the sampling limits a profile asks for, or None when it sets none.
+
+    Thinking is not here: it belongs to the model (`resolve_model`), so that a refusal can retry
+    the same request without it. Run settings would override the model's.
+    """
     settings = ModelSettings()
     if profile.temperature is not None:
         settings["temperature"] = profile.temperature
@@ -158,8 +234,97 @@ def model_settings(profile: ModelProfile) -> ModelSettings | None:
     return settings or None
 
 
-def resolve_model(profile: ModelProfile, env: Mapping[str, str] | None = None) -> Model:
-    """Build the pydantic-ai model for a profile, or raise MODEL_UNAVAILABLE without a key."""
+# Profiles whose provider refused a thinking or summary request, keyed by (profile name, provider,
+# model). Kept for the life of the process only: a restart asks again, in case the owner has since
+# changed the account or the model. Adding to and reading a set are atomic, so no lock is needed.
+_refused_asks: set[tuple[str, str, str]] = set()
+
+
+def forget_refusals() -> None:
+    """Ask for thinking again on every profile (tests, and what a restart does)."""
+    _refused_asks.clear()
+
+
+def forget_refusals_for(*, name: str | None = None, provider: str | None = None) -> None:
+    """Ask for thinking again on every profile with this name, or on this provider.
+
+    Called when the owner edits or deletes a profile, or sets or clears a provider's key: the
+    account or the model may have changed, so an earlier refusal no longer holds.
+    """
+    for key in [k for k in _refused_asks if k[0] == name or k[1] == provider]:
+        _refused_asks.discard(key)
+
+
+class _RemembersOnAnswer(WrapperModel):
+    """The plain model: when it answers, the request before it was refused for asking.
+
+    FallbackModel only reaches this model after `fallback_on` named a refusal, and both models
+    report the same `model_name`, so the response cannot say which one answered. A stream counts
+    as answered once the provider accepted it.
+    """
+
+    def __init__(self, wrapped: Model, on_answer: Callable[[], None]) -> None:
+        super().__init__(wrapped)
+        self._on_answer = on_answer
+
+    async def request(
+        self,
+        messages: list[ModelMessage],
+        model_settings: ModelSettings | None,
+        model_request_parameters: ModelRequestParameters,
+    ) -> ModelResponse:
+        response = await super().request(messages, model_settings, model_request_parameters)
+        self._on_answer()
+        return response
+
+    @asynccontextmanager
+    async def request_stream(
+        self,
+        messages: list[ModelMessage],
+        model_settings: ModelSettings | None,
+        model_request_parameters: ModelRequestParameters,
+        run_context: RunContext[Any] | None = None,
+    ) -> AsyncGenerator[StreamedResponse]:
+        async with super().request_stream(
+            messages, model_settings, model_request_parameters, run_context
+        ) as stream:
+            self._on_answer()
+            yield stream
+
+
+def _ask_then_plain(
+    build: Callable[[ModelSettings], Model],
+    base: ModelSettings,
+    asks: ModelSettings,
+    refused: Callable[[Exception], bool],
+    key: tuple[str, str, str],
+) -> Model:
+    """Return a model that asks for `asks`, and once without it when `refused` names the refusal.
+
+    `base` goes on every request. Only a refusal `refused` names retries; every other failure
+    surfaces after one request. With nothing to ask there is nothing to retry. Once the plain
+    request has answered after a refusal, `key` is remembered and the plain model is used straight
+    away, so later turns skip the failed round trip. A refusal whose plain retry fails too is not
+    remembered: the first error was not about the ask.
+    """
+    if not asks or key in _refused_asks:
+        return build(base)
+
+    return FallbackModel(
+        build({**base, **asks}),
+        _RemembersOnAnswer(build(base), lambda: _refused_asks.add(key)),
+        fallback_on=refused,
+    )
+
+
+def resolve_model(
+    profile: ModelProfile, env: Mapping[str, str] | None = None, *, thinking: bool = False
+) -> Model:
+    """Build the pydantic-ai model for a profile, or raise MODEL_UNAVAILABLE without a key.
+
+    `thinking` asks the provider to share its thinking (chat shows it). Everything else (the
+    connection test, capture, automations) leaves it off.
+    """
     key = find_api_key(profile.provider, env)
     if key is None and (profile.base_url is not None or profile.provider in KEYLESS):
         key = LOCAL_PLACEHOLDER_KEY
@@ -169,22 +334,45 @@ def resolve_model(profile: ModelProfile, env: Mapping[str, str] | None = None) -
             f"no API key for provider '{profile.provider}': add it in Settings, or run "
             f"`studiolo set-key {profile.provider}` (OS keychain)",
         )
+    asks = thinking_request(profile) if thinking else ModelSettings()
+    refusal_key = (profile.name, profile.provider, profile.model)
     if profile.provider == "anthropic":
         from pydantic_ai.models.anthropic import AnthropicModel
         from pydantic_ai.providers.anthropic import AnthropicProvider
 
-        return AnthropicModel(
-            profile.model, provider=AnthropicProvider(api_key=key, base_url=profile.base_url)
-        )
+        anthropic = AnthropicProvider(api_key=key, base_url=profile.base_url)
+        return _ask_then_plain(
+            lambda s: AnthropicModel(profile.model, provider=anthropic, settings=s),
+            ModelSettings(), asks, thinking_refused, refusal_key,
+        )  # fmt: skip
     if profile.provider == "google":
         from pydantic_ai.models.google import GoogleModel
         from pydantic_ai.providers.google import GoogleProvider
 
-        return GoogleModel(profile.model, provider=GoogleProvider(api_key=key))
-    from pydantic_ai.models.openai import OpenAIChatModel
+        google = GoogleProvider(api_key=key)
+        return _ask_then_plain(
+            lambda s: GoogleModel(profile.model, provider=google, settings=s),
+            ModelSettings(), asks, thinking_refused, refusal_key,
+        )  # fmt: skip
+    from pydantic_ai.models.openai import (
+        OpenAIChatModel,
+        OpenAIResponsesModel,
+        OpenAIResponsesModelSettings,
+    )
     from pydantic_ai.providers.openai import OpenAIProvider
 
     base_url = profile.base_url
     if profile.provider == "ollama" and base_url is None:
         base_url = OLLAMA_DEFAULT_URL
-    return OpenAIChatModel(profile.model, provider=OpenAIProvider(api_key=key, base_url=base_url))
+    openai = OpenAIProvider(api_key=key, base_url=base_url)
+    # OpenAI itself speaks /responses (reasoning summaries); Ollama and custom addresses may not.
+    if profile.provider == "openai" and base_url is None:
+        # Studiolo is local-first: the Responses API keeps what it is sent unless told not to.
+        # The summary is a model-level setting (not a run setting, which would override the
+        # fallback's): OpenAI answers 400 to a summary request from an unverified organization,
+        # and only that refusal retries the same request without the summary.
+        return _ask_then_plain(
+            lambda s: OpenAIResponsesModel(profile.model, provider=openai, settings=s),
+            OpenAIResponsesModelSettings(openai_store=False), asks, summary_refused, refusal_key,
+        )  # fmt: skip
+    return OpenAIChatModel(profile.model, provider=openai)
