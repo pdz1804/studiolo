@@ -21,7 +21,7 @@ changes one; each row says where to look.
 | 2026-12-15 | A saved answer shows its tool rows from the stored run but no thinking, which is not stored | Held writes keep their Approve and Deny buttons after a reload; costs one cached `runs.get` per answer | Builder | #34 |
 | 2026-12-15 | The old "Show the steps behind this answer" list is removed; a followed skill shows as a small row | The tool rows replace it | Builder | #34 |
 | 2026-12-15 | "Open full result" is left out until the side panel exists | No button that does nothing | Builder | #34 |
-| 2026-12-15 | A stored run gives each result to the first call still waiting for one, by tool name | Results come back in call order; stored steps carry no call id, so a backend change would be needed to do better | Builder | #34 |
+| 2026-12-15 | A stored run gives each result to the call with the same call id; only a run saved before ids were kept falls back to the first call of that tool still waiting | Parallel calls finish in any order, so the order of steps cannot say which result is whose; the id is kept in a new nullable `run_steps.call_id` column | Builder | #34 |
 | 2026-12-15 | A result that is cut short or is not plain text reads as "done" (or its error, found up front); the line marking web content is ignored when reading it | Raw JSON in the row is noise, and a tainted error must still show as an error | Builder | #34 |
 | 2026-12-15 | A tool the turn ended without shows "did not finish" with no spinner | A stopped turn must not look like it is still working | Builder | #34 |
 | 2026-12-15 | The box stays open while a tool is still running after the answer began, and folds when it ends unless the owner chose | The owner sees the tool that is still going; the fold stays automatic | Builder | #34 |
@@ -30,3 +30,6 @@ changes one; each row says where to look.
 | 2026-12-15 | After Stop the message box takes focus; a hidden status line says Working, Stopped or Answered, never the streamed words | Keyboard and screen reader users keep their place without a chatty log | Builder | #34 |
 | 2026-12-15 | Labels exist only for actions an agent can call, and a backend test keeps the two lists equal | A label for an action nobody can call is dead text; a new agent tool must not ship unlabelled | Builder | #34 |
 | 2026-12-15 | A finished run is fetched once per page load (`staleTime` is infinite); deciding a held write refreshes it by key | A finished run never changes, so remounting a message must not refetch it | Builder | #34 |
+| 2026-12-15 | `call_id` is nullable and is not back-filled | Old steps never recorded it and cannot be recovered; the order fallback is the best guess for them | Builder | #34 |
+| 2026-12-15 | The browser-test log skips a reset only when the `asyncio` logger reports a `ConnectionResetError` | A match on the Windows error text also hid a provider connection reset, a real failure | Builder | #34 |
+| 2026-12-15 | A failed turn sets the hidden status line to Failed | It stayed on Working, which told a screen reader user the turn was still going | Builder | #34 |
