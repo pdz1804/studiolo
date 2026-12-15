@@ -25,4 +25,4 @@ def register_agent_actions(registry: ActionRegistry) -> None:
     )  # fmt: skip
     def runs_get(ctx: ActionContext, data: RunsGetInput) -> RunDetail:
         """Open one run with every step it took."""
-        return run_store.get_run(ctx.kernel, data.id)
+        return run_store.get_run(ctx.kernel, data.id, data.full_step)

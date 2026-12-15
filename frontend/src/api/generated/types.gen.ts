@@ -2226,7 +2226,7 @@ export type RunRecord = {
  *
  * Lifecycle of one agent run.
  */
-export type RunStatus = 'running' | 'succeeded' | 'failed';
+export type RunStatus = 'running' | 'succeeded' | 'failed' | 'stopped';
 
 /**
  * RunStep
@@ -2254,18 +2254,30 @@ export type RunStep = {
      * Created At
      */
     created_at: string;
+    /**
+     * Has Full
+     */
+    has_full?: boolean;
+    /**
+     * Full Detail
+     */
+    full_detail?: string | null;
 };
 
 /**
  * RunsGetInput
  *
- * Target one run.
+ * Target one run, and optionally one step whose whole tool result should come back.
  */
 export type RunsGetInput = {
     /**
      * Id
      */
     id: string;
+    /**
+     * Full Step
+     */
+    full_step?: number | null;
 };
 
 /**

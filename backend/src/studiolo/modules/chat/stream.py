@@ -132,9 +132,10 @@ def prepare(
 class _Recorder:
     """Passes events through untouched while saving tool steps to the run log."""
 
-    def __init__(self, kernel: Kernel, run_id: UUID) -> None:
+    def __init__(self, kernel: Kernel, run_id: UUID, deps: RunDeps | None = None) -> None:
         self.kernel = kernel
         self.run_id = run_id
+        self.deps = deps
         self.finished = False
 
     def finish(
@@ -161,9 +162,14 @@ class _Recorder:
                         event.part.tool_name, shown,
                     )  # fmt: skip
                 elif isinstance(event, FunctionToolResultEvent):
+                    shown = str(event.part.content)
+                    whole = (
+                        shown if self.deps is None
+                        else self.deps.take_full_result(event.part.tool_call_id, shown)
+                    )  # fmt: skip
                     await asyncio.to_thread(
                         run_store.record_step, self.kernel, self.run_id, "tool_result",
-                        event.part.tool_name, str(event.part.content),
+                        event.part.tool_name, shown, whole,
                     )  # fmt: skip
                 elif isinstance(event, AgentRunResultEvent):
                     pass  # on_complete saves the answer; nothing to forward specially
@@ -174,8 +180,9 @@ class _Recorder:
             self.finish(RunStatus.FAILED, error=plain)
             raise AppError(ErrorCode.INTERNAL, plain) from exc
         finally:
-            # A closed connection or cancelled task lands here without an exception we can catch.
-            self.finish(RunStatus.FAILED, error="stopped before the answer finished")
+            # A closed connection (the browser's Stop) or a cancelled task lands here without an
+            # exception we can catch; a run that finished already ignores this.
+            self.finish(RunStatus.STOPPED)
 
 
 async def chat_response(
@@ -191,7 +198,7 @@ async def chat_response(
     and grants the run starts with.
     """
     prepared = await asyncio.to_thread(prepare, kernel, thread_id, agent_override, skill)
-    recorder = _Recorder(kernel, prepared.run_id)
+    recorder = _Recorder(kernel, prepared.run_id, prepared.deps)
     try:
         adapter = await VercelAIAdapter[RunDeps, str].from_request(
             request, agent=prepared.agent, sdk_version=SDK_VERSION, manage_message_history="server"

@@ -12,6 +12,7 @@ class RunStatus(StrEnum):
     RUNNING = "running"
     SUCCEEDED = "succeeded"
     FAILED = "failed"
+    STOPPED = "stopped"  # the owner stopped the answer; not a failure
 
 
 class RunStep(BaseModel):
@@ -22,6 +23,10 @@ class RunStep(BaseModel):
     name: str | None
     detail: str | None
     created_at: str
+    # True when the whole tool result was kept (it was longer than `detail`).
+    has_full: bool = False
+    # The whole result; filled in only for the step `runs.get` was asked to open in full.
+    full_detail: str | None = None
 
 
 class RunRecord(BaseModel):
@@ -48,9 +53,10 @@ class RunDetail(RunRecord):
 
 
 class RunsGetInput(BaseModel):
-    """Target one run."""
+    """Target one run, and optionally one step whose whole tool result should come back."""
 
     id: UUID
+    full_step: int | None = Field(default=None, ge=1)
 
 
 class RunsListInput(BaseModel):

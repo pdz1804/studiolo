@@ -17,6 +17,8 @@ from studiolo.kernel import Kernel
 from studiolo.storage.outbox import enqueue
 
 MAX_DETAIL = 2000
+# A tool result is kept whole for the owner up to this many characters (the model sees far less).
+MAX_FULL_DETAIL = 1_000_000
 # A run still "running" after this long is a crash leftover, not a turn in progress.
 STALE_AFTER = timedelta(minutes=10)
 _COLUMNS = (
@@ -74,9 +76,18 @@ def _has_live_run(session: Session, trigger: str, subject: str) -> bool:
 
 
 def record_step(
-    kernel: Kernel, run_id: UUID, kind: str, name: str | None = None, detail: str | None = None
+    kernel: Kernel,
+    run_id: UUID,
+    kind: str,
+    name: str | None = None,
+    detail: str | None = None,
+    full: str | None = None,
 ) -> int:
-    """Append a step (numbered from 1) and bump the run's step counter; returns the number."""
+    """Append a step (numbered from 1) and bump the run's step counter; returns the number.
+
+    `detail` is kept as a short preview. When `full` is longer than the preview it is kept too
+    (up to `MAX_FULL_DETAIL`), so the owner can open the whole result later.
+    """
     with kernel.uow() as uow:
         number = int(
             uow.session.execute(
@@ -85,9 +96,13 @@ def record_step(
             ).scalar_one()
         )
         uow.session.execute(
-            text("INSERT INTO run_steps VALUES (:i, :n, :k, :name, :d, :c)"),
+            text(
+                "INSERT INTO run_steps (run_id, n, kind, name, detail, created_at, full_detail) "
+                "VALUES (:i, :n, :k, :name, :d, :c, :f)"
+            ),
             {"i": str(run_id), "n": number, "k": kind, "name": name, "d": _clip(detail),
-             "c": utc_now_iso()},
+             "c": utc_now_iso(),
+             "f": _clip(full, MAX_FULL_DETAIL) if full and len(full) > MAX_DETAIL else None},
         )  # fmt: skip
         enqueue(uow.session, "run.step", {"run_id": str(run_id), "n": number, "kind": kind})
     kernel.bus.relay()
@@ -138,8 +153,12 @@ def list_runs(kernel: Kernel, limit: int) -> list[RunRecord]:
     return [_record(tuple(r)) for r in rows]
 
 
-def get_run(kernel: Kernel, run_id: UUID) -> RunDetail:
-    """One run with its steps, or NOT_FOUND."""
+def get_run(kernel: Kernel, run_id: UUID, full_step: int | None = None) -> RunDetail:
+    """One run with its steps, or NOT_FOUND.
+
+    Each step says whether a longer result was kept (`has_full`); the text itself comes back only
+    for `full_step`, so opening a run stays light.
+    """
     with kernel.uow(write=False) as uow:
         row = uow.session.execute(
             text(f"SELECT {_COLUMNS} FROM runs WHERE id = :i"), {"i": str(run_id)}
@@ -147,14 +166,23 @@ def get_run(kernel: Kernel, run_id: UUID) -> RunDetail:
         if row is None:
             raise AppError(ErrorCode.NOT_FOUND, "run not found")
         steps = uow.session.execute(
-            text("SELECT n, kind, name, detail, created_at FROM run_steps WHERE run_id = :i "
+            text("SELECT n, kind, name, detail, created_at, full_detail IS NOT NULL, "
+                 "CASE WHEN n = :n THEN full_detail END FROM run_steps WHERE run_id = :i "
                  "ORDER BY n"),
-            {"i": str(run_id)},
+            {"i": str(run_id), "n": full_step if full_step is not None else -1},
         ).all()  # fmt: skip
     return RunDetail(
         **_record(tuple(row)).model_dump(),
         step_log=[
-            RunStep(n=int(r[0]), kind=str(r[1]), name=r[2], detail=r[3], created_at=str(r[4]))
+            RunStep(
+                n=int(r[0]),
+                kind=str(r[1]),
+                name=r[2],
+                detail=r[3],
+                created_at=str(r[4]),
+                has_full=bool(r[5]),
+                full_detail=r[6],
+            )
             for r in steps
         ],
     )
