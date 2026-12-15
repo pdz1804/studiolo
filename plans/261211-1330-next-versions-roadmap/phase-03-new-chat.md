@@ -1,6 +1,6 @@
 ---
 title: "v0.3: a chat that shows its work"
-status: pending
+status: in-progress
 priority: P1
 ---
 
@@ -16,6 +16,17 @@ Design: `design/Main.dc.html`, `ChatWorking`, `ChatDetails`, `ChatAsk` and `Step
 | 6 | The assistant can ask back: buttons, checkboxes or free text | Built on the framework's deferred calls with kind "question" |
 | 7 | Approval cards show exactly what will change, before and after | Same approval gate as today, only a better card |
 | 8 | Stop button while it is working | |
+
+## Build order
+
+| Task | Changes | Runs with |
+|---|---|---|
+| A Answers render Markdown (#27) | answers show headings, lists, bold, code and tables; citations stay buttons | B |
+| B Thinking and tools on the backend | 2, and the backend side of 1, 4 and 8 | A |
+| C Thinking box, tool rows, Stop | 1, 3, 8 | after A and B |
+| D Workspace panel, Open full result | 4, 5 | after C |
+| E Asking back | 6 | after D |
+| F Approval card with before and after | 7 | after E |
 
 ## Measured on 2026-12-11 (gpt-5.4-mini, owner's key)
 
