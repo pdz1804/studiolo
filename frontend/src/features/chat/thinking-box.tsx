@@ -29,8 +29,9 @@ function Spinner() {
   return <span className="spin" aria-hidden="true" />;
 }
 
-function StatusIcon({ state }: { state: ToolStep["state"] }) {
-  if (state === "running") return <Spinner />;
+function StatusIcon({ state, working }: { state: ToolStep["state"]; working: boolean }) {
+  if (state === "running" && working) return <Spinner />;
+  if (state === "running") return <span className="tool-mark idle" aria-hidden="true" />;
   return (
     <svg
       className={state === "error" ? "tool-mark bad" : "tool-mark ok"}
@@ -51,17 +52,19 @@ function StatusIcon({ state }: { state: ToolStep["state"] }) {
 }
 
 /** One tool call: its plain name, id and short result, with the call and result behind a button. */
-function ToolRow({ step }: { step: ToolStep }) {
+function ToolRow({ step, working }: { step: ToolStep; working: boolean }) {
   const [open, setOpen] = useState(false);
   const detailId = useId();
   const running = step.state === "running";
+  const unfinished = running && !working; // the turn ended before this call came back
   const result = running ? null : shortResult(step.output);
   return (
     <li className="tool-row" data-state={step.state}>
       <div className="tool-main">
-        <StatusIcon state={step.state} />
+        <StatusIcon state={step.state} working={working} />
         <span className="tool-text">
           <span className="tool-name">{toolLabel(step.tool, running)}</span>
+          {unfinished && <span className="tool-result"> did not finish</span>}
           {result && (
             <span className={result.failed ? "tool-result bad" : "tool-result"}>
               {" "}
@@ -97,6 +100,57 @@ function ToolRow({ step }: { step: ToolStep }) {
   );
 }
 
+const BULB = (
+  <svg
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.9"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.1 1 2.1h5c0-1 .4-1.6 1-2.1A6 6 0 0 0 12 3z" />
+  </svg>
+);
+
+/** The folded line. It only opens when there is something inside to show. */
+function Header({
+  label,
+  open,
+  toggle,
+  bodyId,
+}: {
+  label: string;
+  open: boolean;
+  toggle: (() => void) | null;
+  bodyId: string;
+}) {
+  if (toggle === null) {
+    return (
+      <div className="think-toggle plain">
+        {BULB}
+        <span className="think-title">{label}</span>
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="think-toggle"
+      aria-expanded={open}
+      aria-controls={bodyId}
+      onClick={toggle}
+    >
+      {BULB}
+      <span className="think-title">{label}</span>
+      <span className="muted sm">{open ? "Hide" : "Show"}</span>
+    </button>
+  );
+}
+
 type Props = {
   /** The thinking the model shared, one block per piece; null when it shared none. */
   reasoning: string[] | null;
@@ -105,6 +159,10 @@ type Props = {
   live: boolean;
   /** The owner stopped this turn before the answer started. */
   stopped: boolean;
+  /** Still working, even if the answer has started: a running tool keeps the box open. */
+  working?: boolean;
+  /** When the owner stopped it (ms), for a box that was never live. */
+  stoppedAt?: number;
   /** When the turn was sent (ms). Without it there is no clock. */
   startedAt?: number;
 };
@@ -115,7 +173,15 @@ type Props = {
  * the answer starts it folds to "Thought for 4 seconds, used 2 tools" and can be opened again. A
  * model that shared no thinking folds to "Used 2 tools", or leaves no box at all without tools.
  */
-export function ThinkingBox({ reasoning, steps, live, stopped, startedAt }: Props) {
+export function ThinkingBox({
+  reasoning,
+  steps,
+  live,
+  stopped,
+  working = live,
+  stoppedAt,
+  startedAt,
+}: Props) {
   const bodyId = useId();
   const now = useNow(live);
   // The box folds by itself when the work ends, unless the owner has opened or closed it already.
@@ -132,8 +198,13 @@ export function ThinkingBox({ reasoning, steps, live, stopped, startedAt }: Prop
   const thought = reasoning !== null;
   if (!live && !thought && steps.length === 0 && !stopped) return null;
 
-  const open = chosen ?? live;
-  const took = startedAt !== undefined && endedAt !== null ? seconds(endedAt - startedAt) : null;
+  // Open while the agent is thinking, and while a tool is still running after the answer began.
+  const running = working && steps.some((s) => s.kind === "tool" && s.state === "running");
+  const hasBody = shared.length > 0 || steps.length > 0;
+  const open = hasBody && (chosen ?? (live || running));
+  const finishedAt = endedAt ?? stoppedAt ?? null;
+  const took =
+    startedAt !== undefined && finishedAt !== null ? seconds(finishedAt - startedAt) : null;
   const used = tools > 0 ? `used ${plural(tools, "tool")}` : null;
   let label: string;
   if (stopped) {
@@ -163,29 +234,12 @@ export function ThinkingBox({ reasoning, steps, live, stopped, startedAt }: Prop
             )}
           </>
         ) : (
-          <button
-            type="button"
-            className="think-toggle"
-            aria-expanded={open}
-            aria-controls={bodyId}
-            onClick={() => setChosen(!open)}
-          >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.9"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.1 1 2.1h5c0-1 .4-1.6 1-2.1A6 6 0 0 0 12 3z" />
-            </svg>
-            <span className="think-title">{label}</span>
-            <span className="muted sm">{open ? "Hide" : "Show"}</span>
-          </button>
+          <Header
+            label={label}
+            open={open}
+            toggle={hasBody ? () => setChosen(!open) : null}
+            bodyId={bodyId}
+          />
         )}
       </div>
       {open && (
@@ -207,7 +261,7 @@ export function ThinkingBox({ reasoning, steps, live, stopped, startedAt }: Prop
             <ul className="tool-list" aria-label="Steps the agent took">
               {steps.map((step) =>
                 step.kind === "tool" ? (
-                  <ToolRow key={step.id} step={step} />
+                  <ToolRow key={step.id} step={step} working={working} />
                 ) : step.kind === "approval" ? (
                   <ApprovalStep key={step.id} approvalId={step.approvalId} action={step.action} />
                 ) : (

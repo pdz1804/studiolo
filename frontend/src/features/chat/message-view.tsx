@@ -60,6 +60,8 @@ function AgentMessage({
     queryKey: agentKeys.run(runId ?? ""),
     queryFn: () => api.run(runId ?? ""),
     enabled: runId !== null && !streaming,
+    // A finished run never changes (a decision on a held write refreshes it by key).
+    staleTime: Number.POSITIVE_INFINITY,
   });
   const steps = !streaming && run.data ? stepsFromRun(run.data) : stepsFromParts(message);
   return (
@@ -72,6 +74,7 @@ function AgentMessage({
         reasoning={reasoningOf(message)}
         steps={steps}
         live={streaming && !text}
+        working={streaming}
         stopped={Boolean(stopped) && !text}
         startedAt={startedAt}
       />

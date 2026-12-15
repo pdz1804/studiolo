@@ -230,7 +230,8 @@
   text-align: left;
 }
 .think-clock {
-  font: 500 12.5px var(--f-mono);
+  font: 500 12.5px var(--f-ui);
+  font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
 .think-toggle {
@@ -242,6 +243,17 @@
   width: 100%;
   cursor: pointer;
   color: var(--accent-ink);
+}
+.think-toggle.plain {
+  cursor: default;
+}
+.tool-mark.idle {
+  width: 16px;
+  height: 16px;
+  display: inline-block;
+  border-radius: 50%;
+  border: 2px dashed var(--line-strong);
+  box-sizing: border-box;
 }
 .think-toggle .think-title {
   color: var(--ink);

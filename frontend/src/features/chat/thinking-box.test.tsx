@@ -126,6 +126,63 @@ describe("ThinkingBox once the answer has started", () => {
   });
 });
 
+describe("a tool still running after the answer has started", () => {
+  const running = tool({ state: "running", output: "" });
+
+  it("keeps the box open with its spinner while the agent is still working", () => {
+    const { container } = render(
+      <ThinkingBox
+        reasoning={null}
+        steps={[running]}
+        live={false}
+        working
+        stopped={false}
+        startedAt={Date.now()}
+      />,
+    );
+    expect(screen.getByText("Looking at your Board")).toBeInTheDocument();
+    expect(container.querySelector(".spin")).not.toBeNull();
+  });
+
+  it("shows a call the turn ended without as not finished, with no spinner", () => {
+    const { container } = render(
+      <ThinkingBox
+        reasoning={null}
+        steps={[running]}
+        live={false}
+        working={false}
+        stopped={false}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Used 1 tool/ }));
+    expect(screen.getByText(/did not finish/)).toBeInTheDocument();
+    expect(container.querySelector(".spin")).toBeNull();
+  });
+});
+
+describe("a box with nothing inside", () => {
+  it("has no toggle when a stopped turn had no thinking and no tools", () => {
+    render(
+      <ThinkingBox
+        reasoning={null}
+        steps={[]}
+        live={false}
+        stopped
+        stoppedAt={Date.now()}
+        startedAt={Date.now() - 4000}
+      />,
+    );
+    expect(screen.getByText("Stopped after 4 seconds")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("has no toggle when the thinking summary was empty and no tool ran", () => {
+    render(<ThinkingBox reasoning={[""]} steps={[]} live={false} stopped={false} />);
+    expect(screen.getByText("Thought")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
 describe("a tool row", () => {
   const open = () => {
     render(<ThinkingBox reasoning={null} steps={[tool()]} live={false} stopped={false} />);
