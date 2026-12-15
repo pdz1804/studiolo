@@ -17,7 +17,9 @@ from dataclasses import dataclass
 
 import keyring
 from keyring.errors import KeyringError, PasswordDeleteError
+from pydantic_ai.exceptions import ModelHTTPError
 from pydantic_ai.models import Model
+from pydantic_ai.models.fallback import FallbackModel
 from pydantic_ai.settings import ModelSettings, ThinkingEffort
 
 from studiolo.contracts.errors import AppError, ErrorCode
@@ -167,13 +169,24 @@ def _thinking_settings(profile: ModelProfile) -> ModelSettings:
     """
     if profile.base_url is not None:
         return ModelSettings()
-    if profile.provider in ("openai", "google"):
+    if profile.provider == "google":
         return ModelSettings(thinking_summary=True)
     if profile.provider == "anthropic":
         for level, budget in _ANTHROPIC_LEVELS:
             if profile.max_tokens is None or budget * 2 <= profile.max_tokens:
                 return ModelSettings(thinking=level, thinking_summary=True)
     return ModelSettings()
+
+
+def summary_refused(exc: Exception) -> bool:
+    """Whether OpenAI refused to give reasoning summaries (a 400 about verifying the organization).
+
+    Any other failure (a bad key, a rate limit, a server error, any other 400) is not this.
+    """
+    if not isinstance(exc, ModelHTTPError) or exc.status_code != 400:
+        return False
+    text = f"{exc.message} {exc.body or ''}".lower()
+    return "reasoning" in text and ("summar" in text or "verif" in text)
 
 
 def model_settings(profile: ModelProfile) -> ModelSettings | None:
@@ -219,5 +232,14 @@ def resolve_model(profile: ModelProfile, env: Mapping[str, str] | None = None) -
     openai = OpenAIProvider(api_key=key, base_url=base_url)
     # OpenAI itself speaks /responses (reasoning summaries); Ollama and custom addresses may not.
     if profile.provider == "openai" and base_url is None:
-        return OpenAIResponsesModel(profile.model, provider=openai)
+        # The summary is a model-level setting (not a run setting, which would override the
+        # fallback's): OpenAI answers 400 to a summary request from an unverified organization,
+        # and only that refusal retries the same request without the summary.
+        return FallbackModel(
+            OpenAIResponsesModel(
+                profile.model, provider=openai, settings=ModelSettings(thinking_summary=True)
+            ),
+            OpenAIResponsesModel(profile.model, provider=openai),
+            fallback_on=summary_refused,
+        )
     return OpenAIChatModel(profile.model, provider=openai)

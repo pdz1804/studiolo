@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 from keyring.errors import KeyringError, NoKeyringError
 from pydantic_ai.models.anthropic import AnthropicModel
-from pydantic_ai.models.openai import OpenAIChatModel, OpenAIResponsesModel
+from pydantic_ai.models.fallback import FallbackModel
+from pydantic_ai.models.openai import OpenAIChatModel
 from sqlalchemy import text
 from tests.lib_helpers import call
 
@@ -171,7 +172,8 @@ def test_resolve_model_builds_the_right_client_or_explains(monkeypatch: pytest.M
     openai = profiles.resolve_model(
         profiles.ModelProfile("fast", "openai", "gpt-test"), {"OPENAI_API_KEY": "k"}
     )
-    assert isinstance(openai, OpenAIResponsesModel) and openai.model_name == "gpt-test"
+    assert isinstance(openai, FallbackModel)
+    assert openai.models[0].model_name == "gpt-test"
     claude = profiles.resolve_model(
         profiles.ModelProfile("fast", "anthropic", "claude-test"), {"ANTHROPIC_API_KEY": "k"}
     )

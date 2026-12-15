@@ -3,7 +3,7 @@
 import asyncio
 import json
 import threading
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from typing import Any
 
 import httpx
@@ -11,6 +11,7 @@ import httpx2
 import pytest
 from openai import AsyncOpenAI
 from pydantic_ai import Agent
+from pydantic_ai.exceptions import ModelHTTPError
 from pydantic_ai.messages import (
     ModelMessage,
     ModelRequest,
@@ -19,6 +20,7 @@ from pydantic_ai.messages import (
     ThinkingPart,
     UserPromptPart,
 )
+from pydantic_ai.models.fallback import FallbackModel
 from pydantic_ai.models.function import AgentInfo, DeltaThinkingPart, FunctionModel
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIResponsesModel
 from pydantic_ai.providers.openai import OpenAIProvider
@@ -36,12 +38,12 @@ def _settings(provider: str, **kw: Any) -> dict[str, Any]:
     return dict(profiles.model_settings(ModelProfile("fast", provider, "m", **kw)) or {})
 
 
-def test_openai_and_google_are_asked_for_a_summary_only() -> None:
-    assert _settings("openai") == {"thinking_summary": True}
+def test_google_is_asked_for_a_summary_and_openai_asks_on_its_model() -> None:
     assert _settings("google") == {"thinking_summary": True}
-    # sampling limits stay alongside
+    # OpenAI's summary lives on the model (so a refusal can retry without it), not in the run.
+    assert _settings("openai") == {}
     assert _settings("openai", temperature=0.2, max_tokens=500) == {
-        "temperature": 0.2, "max_tokens": 500, "thinking_summary": True,
+        "temperature": 0.2, "max_tokens": 500,
     }  # fmt: skip
 
 
@@ -67,10 +69,9 @@ def test_nothing_is_asked_where_the_server_is_not_the_providers_own() -> None:
 
 def test_openai_uses_responses_and_everything_else_stays_on_chat_completions() -> None:
     env = {"OPENAI_API_KEY": "k"}
-    assert isinstance(
-        profiles.resolve_model(ModelProfile("fast", "openai", "gpt-6.1-sol"), env),
-        OpenAIResponsesModel,
-    )
+    openai = profiles.resolve_model(ModelProfile("fast", "openai", "gpt-6.1-sol"), env)
+    assert isinstance(openai, FallbackModel)
+    assert all(isinstance(m, OpenAIResponsesModel) for m in openai.models)
     assert isinstance(
         profiles.resolve_model(ModelProfile("fast", "ollama", "qwen"), env), OpenAIChatModel
     )
@@ -80,37 +81,130 @@ def test_openai_uses_responses_and_everything_else_stays_on_chat_completions() -
     assert isinstance(profiles.resolve_model(compatible, env), OpenAIChatModel)
 
 
-def _capturing_model(model: str) -> tuple[OpenAIResponsesModel, list[dict[str, Any]]]:
-    """A Responses model whose HTTP calls are recorded and refused (nothing leaves the process)."""
+Handler = Callable[[dict[str, Any]], httpx2.Response]
+
+
+def _serve(monkeypatch: pytest.MonkeyPatch, handler: Handler) -> list[dict[str, Any]]:
+    """Point OpenAI profiles at a mocked transport; returns the request bodies it received."""
     bodies: list[dict[str, Any]] = []
 
-    def refuse(request: httpx2.Request) -> httpx2.Response:
-        bodies.append(json.loads(request.content))
-        return httpx2.Response(400, json={"error": {"message": "test stop", "type": "x"}})
+    def respond(request: httpx2.Request) -> httpx2.Response:
+        body = json.loads(request.content)
+        bodies.append(body)
+        return handler(body)
 
     client = AsyncOpenAI(
-        api_key="k", http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(refuse)),
+        api_key="k", http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(respond)),
         max_retries=0,
     )  # fmt: skip
-    return OpenAIResponsesModel(model, provider=OpenAIProvider(openai_client=client)), bodies
-
-
-async def _request_body(model: str, history: list[ModelMessage] | None = None) -> dict[str, Any]:
-    llm, bodies = _capturing_model(model)
-    agent = Agent(
-        llm, model_settings=profiles.model_settings(ModelProfile("fast", "openai", model))
+    monkeypatch.setattr(
+        "pydantic_ai.providers.openai.OpenAIProvider",
+        lambda **_kw: OpenAIProvider(openai_client=client),
     )
+    return bodies
+
+
+def _error(status: int, message: str) -> httpx2.Response:
+    return httpx2.Response(status, json={"error": {"message": message, "type": "x"}})
+
+
+UNVERIFIED = "Your organization must be verified to generate reasoning summaries."
+
+
+def _answer(_body: dict[str, Any]) -> httpx2.Response:
+    return httpx2.Response(
+        200,
+        json={
+            "id": "resp_1", "object": "response", "created_at": 1, "model": "m",
+            "status": "completed", "parallel_tool_calls": True, "tool_choice": "auto",
+            "tools": [],
+            "output": [
+                {
+                    "type": "message", "id": "msg_1", "role": "assistant", "status": "completed",
+                    "content": [{"type": "output_text", "text": "hi there", "annotations": []}],
+                }
+            ],
+            "usage": {
+                "input_tokens": 1, "output_tokens": 1, "total_tokens": 2,
+                "input_tokens_details": {"cached_tokens": 0},
+                "output_tokens_details": {"reasoning_tokens": 0},
+            },
+        },
+    )  # fmt: skip
+
+
+def _summary(body: dict[str, Any]) -> str | None:
+    return body.get("reasoning", {}).get("summary")
+
+
+def _agent(model: str) -> Agent[None, str]:
+    profile = ModelProfile("fast", "openai", model)
+    return Agent(
+        profiles.resolve_model(profile, {"OPENAI_API_KEY": "k"}),
+        model_settings=profiles.model_settings(profile),
+    )
+
+
+async def _request_body(
+    monkeypatch: pytest.MonkeyPatch, model: str, history: list[ModelMessage] | None = None
+) -> dict[str, Any]:
+    bodies = _serve(monkeypatch, lambda _b: _error(418, "test stop"))
     with pytest.raises(Exception, match="test stop"):
-        await agent.run("hello", message_history=history)
+        await _agent(model).run("hello", message_history=history)
     assert len(bodies) == 1
     return bodies[0]
 
 
-def test_a_reasoning_model_gets_a_summary_and_a_plain_model_is_left_alone() -> None:
-    reasoning = asyncio.run(_request_body("gpt-6.1-sol"))
+def test_a_reasoning_model_gets_a_summary_and_a_plain_model_is_left_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    reasoning = asyncio.run(_request_body(monkeypatch, "gpt-6.1-sol"))
     assert reasoning["reasoning"]["summary"] == "auto"
-    plain = asyncio.run(_request_body("gpt-4.1"))
+    plain = asyncio.run(_request_body(monkeypatch, "gpt-4.1"))
     assert "reasoning" not in plain  # gpt-4.1 would refuse a reasoning block
+
+
+def test_an_unverified_organization_is_retried_once_without_the_summary(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bodies = _serve(monkeypatch, lambda b: _error(400, UNVERIFIED) if _summary(b) else _answer(b))
+    result = asyncio.run(_agent("gpt-6.1-sol").run("hello"))
+    assert result.output == "hi there"
+    assert [_summary(b) for b in bodies] == ["auto", None]
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    [
+        _error(401, "Incorrect API key provided."),
+        _error(429, "Rate limit reached."),
+        _error(500, "The server had an error."),
+        _error(400, "Unsupported parameter: temperature."),  # a 400 about something else
+    ],
+)
+def test_every_other_failure_surfaces_and_is_not_retried(
+    monkeypatch: pytest.MonkeyPatch, refusal: httpx2.Response
+) -> None:
+    bodies = _serve(monkeypatch, lambda _b: refusal)
+    with pytest.raises(ModelHTTPError) as err:
+        asyncio.run(_agent("gpt-6.1-sol").run("hello"))
+    assert err.value.status_code == refusal.status_code
+    assert len(bodies) == 1  # never retried silently
+
+
+def test_a_stream_is_retried_too_when_the_summary_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bodies = _serve(monkeypatch, lambda _b: _error(400, UNVERIFIED))
+
+    async def go() -> None:
+        async with _agent("gpt-6.1-sol").run_stream_events("hello") as events:
+            async for _ in events:
+                pass
+
+    with pytest.raises(Exception):  # noqa: B017,PT011  # the second request is refused too
+        asyncio.run(go())
+    assert [_summary(b) for b in bodies] == ["auto", None]
 
 
 # --- an old chat carries on --------------------------------------------------------------------
@@ -135,8 +229,10 @@ def _old_history() -> list[ModelMessage]:
     ]
 
 
-def test_old_history_is_sent_through_the_responses_model_without_foreign_reasoning() -> None:
-    body = asyncio.run(_request_body("gpt-6.1-sol", _old_history()))
+def test_old_history_is_sent_through_the_responses_model_without_foreign_reasoning(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    body = asyncio.run(_request_body(monkeypatch, "gpt-6.1-sol", _old_history()))
     kinds = [item.get("type", "message") for item in body["input"]]
     assert "reasoning" not in kinds  # another provider's thinking is not replayed to OpenAI
     texts = json.dumps(body["input"])
@@ -173,7 +269,8 @@ def test_first_thinking_chunk_reaches_the_client_before_the_model_finishes(
     def never_batch(_m: list[ModelMessage], _i: AgentInfo) -> ModelResponse:
         raise AssertionError("a streamed run must not use the batch path")
 
-    model = FunctionModel(never_batch, stream_function=stream)
+    # Wrapped as OpenAI profiles are: streaming must pass through the fallback untouched.
+    model = FallbackModel(FunctionModel(never_batch, stream_function=stream))
     server = LiveServer(registry, model_resolver=lambda _name: model)
     server.start()
     try:
