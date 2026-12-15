@@ -63,6 +63,14 @@ describe("AnswerMarkdown", () => {
     }
   });
 
+  it("never nests a link inside an in-page link, even around a picture", async () => {
+    const { container } = show("[![inside](https://t.example/i.png)](#fn)");
+    await screen.findByText("inside");
+    expect(container.querySelector("a a")).toBeNull();
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector('a[href="#fn"]')?.textContent).toBe("inside");
+  });
+
   it("shows a link with an unsafe or relative address as plain text, not an anchor", async () => {
     const { container } = show(
       "[bad](javascript:alert(1)) [file](file:///x) [rel](/somewhere) <javascript:alert(1)>",

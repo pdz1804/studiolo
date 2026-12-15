@@ -160,11 +160,14 @@
 .who b {
   color: var(--accent-ink);
 }
-/* The cursor sits inline after the last word: inside the last paragraph, heading or list item. Other
-   last blocks (code, table, quote) and an empty answer get it on a line of its own. */
+/* The cursor sits inline after the last word: inside the last paragraph, heading or list item,
+   including a loose item (its text is a paragraph) and the last item of a list nested one level.
+   Other last blocks (code, table, quote) and an empty answer get it on a line of its own. */
 .typing:not(:has(> :is(p, h1, h2, h3, h4, h5, h6, ul, ol):last-child))::after,
 .typing > :is(p, h1, h2, h3, h4, h5, h6):last-child::after,
-.typing > :is(ul, ol):last-child > li:last-child::after {
+.typing > :is(ul, ol):last-child > li:last-child:not(:has(> :is(p, ul, ol):last-child))::after,
+.typing > :is(ul, ol):last-child > li:last-child > p:last-child::after,
+.typing > :is(ul, ol):last-child > li:last-child > :is(ul, ol):last-child > li:last-child::after {
   content: "";
   display: inline-block;
   width: 2px;

@@ -58,7 +58,13 @@ function answerLink({ href, children }: { href?: string; children?: ReactNode })
   // A link react-markdown emptied (javascript:, file:, ...) or a relative one has nowhere to go.
   if (!href || !(OUTSIDE.test(href) || href.startsWith("#"))) return <span>{children}</span>;
   // An in-page anchor, such as a footnote, stays in the chat.
-  if (href.startsWith("#")) return <a href={href}>{children}</a>;
+  if (href.startsWith("#")) {
+    return (
+      <a href={href}>
+        <InsideLink.Provider value={true}>{children}</InsideLink.Provider>
+      </a>
+    );
+  }
   return (
     <a className="md-link" href={href} target="_blank" rel="noopener noreferrer">
       <InsideLink.Provider value={true}>{children}</InsideLink.Provider>
