@@ -17,6 +17,7 @@ from studiolo.agents.model_catalog import (
 from studiolo.agents.profiles import (
     clear_api_key,
     find_api_key,
+    forget_refusals_for,
     model_settings,
     store_api_key,
 )
@@ -107,6 +108,7 @@ def register_profile_actions(registry: ActionRegistry) -> None:
     def profiles_save(ctx: ActionContext, data: ProfileSaveInput) -> ProfileView:
         """Create or replace a model profile."""
         profile_store.save_profile(ctx.session, data)
+        forget_refusals_for(name=data.name)
         ctx.emit("profile.saved", {"name": data.name})
         found = profile_store.resolve_profile(ctx.session, data.name)
         assert found is not None  # just saved
@@ -119,6 +121,7 @@ def register_profile_actions(registry: ActionRegistry) -> None:
     def profiles_delete(ctx: ActionContext, data: ProfileNameInput) -> ProfileDeleteOutput:
         """Remove a saved profile. The three default names stay listed, unconfigured."""
         profile_store.delete_profile(ctx.session, data.name)
+        forget_refusals_for(name=data.name)
         ctx.emit("profile.deleted", {"name": data.name, "default": data.name in DEFAULT_PROFILES})
         return ProfileDeleteOutput(name=data.name)
 
@@ -129,6 +132,7 @@ def register_profile_actions(registry: ActionRegistry) -> None:
     def profiles_key_set(ctx: ActionContext, data: ProfileKeyInput) -> ProfileKeyOutput:
         """Store a provider key in the OS keychain. It is never written to the database."""
         store_api_key(data.provider, data.key.strip())
+        forget_refusals_for(provider=data.provider)
         ctx.emit("profile.key_changed", {"provider": data.provider})
         return ProfileKeyOutput(provider=data.provider, key_set=True)
 
@@ -139,6 +143,7 @@ def register_profile_actions(registry: ActionRegistry) -> None:
     def profiles_key_clear(ctx: ActionContext, data: ProfileKeyClearInput) -> ProfileKeyOutput:
         """Remove a provider key from the OS keychain."""
         clear_api_key(data.provider)
+        forget_refusals_for(provider=data.provider)
         ctx.emit("profile.key_changed", {"provider": data.provider})
         return ProfileKeyOutput(
             provider=data.provider, key_set=find_api_key(data.provider) is not None

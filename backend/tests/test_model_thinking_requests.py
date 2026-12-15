@@ -358,6 +358,52 @@ def test_a_refusal_remembered_after_a_streamed_plain_answer(
     assert [has_thinking("anthropic", b) for b in bodies] == [False]
 
 
+def refused_then_remembered(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    """Make the `fast` Anthropic profile refuse thinking once, so it is remembered."""
+
+    def handler(body: dict[str, Any]) -> httpx2.Response:
+        if has_thinking("anthropic", body):
+            return refusal("anthropic", 400, THINKING_MENTION)
+        return answer("anthropic")
+
+    bodies = serve(monkeypatch, "anthropic", handler)
+    asyncio.run(chat_agent("anthropic").run("hi"))
+    bodies.clear()
+    asyncio.run(chat_agent("anthropic").run("again"))
+    assert [has_thinking("anthropic", b) for b in bodies] == [False]  # remembered
+    bodies.clear()
+    return bodies
+
+
+@pytest.mark.parametrize(
+    ("action", "payload"),
+    [
+        ("profiles.key.set", {"provider": "anthropic", "key": "new"}),
+        ("profiles.key.clear", {"provider": "anthropic"}),
+        ("profiles.save", {"name": "fast", "provider": "anthropic", "model": "claude-sonnet-4-5"}),
+        ("profiles.delete", {"name": "fast"}),
+    ],
+)
+def test_changing_the_profile_or_its_key_asks_for_thinking_again(
+    kernel: Kernel, monkeypatch: pytest.MonkeyPatch, action: str, payload: dict[str, str]
+) -> None:
+    call(kernel, "profiles.save", {"name": "fast", "provider": "anthropic", "model": "m"})
+    bodies = refused_then_remembered(monkeypatch)
+    call(kernel, action, payload)
+    asyncio.run(chat_agent("anthropic").run("after the change"))
+    assert [has_thinking("anthropic", b) for b in bodies] == [True, False]
+
+
+def test_changing_another_profile_or_provider_keeps_the_refusal(
+    kernel: Kernel, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bodies = refused_then_remembered(monkeypatch)
+    call(kernel, "profiles.key.set", {"provider": "openai", "key": "new"})
+    call(kernel, "profiles.save", {"name": "other", "provider": "google", "model": "m"})
+    asyncio.run(chat_agent("anthropic").run("unrelated change"))
+    assert [has_thinking("anthropic", b) for b in bodies] == [False]
+
+
 def test_a_refusal_is_remembered_for_that_profile_only(monkeypatch: pytest.MonkeyPatch) -> None:
     def handler(body: dict[str, Any]) -> httpx2.Response:
         if has_thinking("anthropic", body):
