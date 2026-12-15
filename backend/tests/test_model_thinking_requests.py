@@ -314,21 +314,59 @@ def test_after_one_refusal_the_next_turn_sends_one_plain_request(
     assert [has_thinking(provider, b) for b in bodies] == [True, False]
 
 
-@pytest.mark.parametrize("provider", ["anthropic", "google"])
-def test_a_failure_on_both_requests_is_not_remembered(
+FIRST_REFUSAL = {
+    "anthropic": "Invalid `signature` in `thinking` block",
+    "google": "Invalid `signature` in `thinking` block",
+    "openai": "Your organization must be verified to generate reasoning summaries.",
+}
+
+
+def fails_then_answers(
     monkeypatch: pytest.MonkeyPatch, provider: str
-) -> None:
-    """A one-off 400 about a thinking block fails the plain retry too: the next turn still asks."""
+) -> tuple[list[dict[str, Any]], list[bool]]:
+    """Serve a provider whose 400 names thinking on the plain request too, then heals.
+
+    Returns the request bodies and a one-item switch: set it to False to make the provider answer.
+    """
     failing = [True]
 
     def handler(_body: dict[str, Any]) -> httpx2.Response:
-        if failing[0]:
-            return refusal(provider, 400, "Invalid `signature` in `thinking` block")
-        return answer(provider)
+        if not failing[0]:
+            return answer(provider)
+        return refusal(provider, 400, FIRST_REFUSAL[provider])
 
-    bodies = serve(monkeypatch, provider, handler)
+    return serve(monkeypatch, provider, handler), failing
+
+
+@pytest.mark.parametrize("provider", ["anthropic", "google", "openai"])
+def test_a_failure_on_both_requests_is_not_remembered(
+    monkeypatch: pytest.MonkeyPatch, provider: str
+) -> None:
+    """A one-off 400 about thinking fails the plain retry too: the next turn still asks."""
+    bodies, failing = fails_then_answers(monkeypatch, provider)
     with pytest.raises(BaseExceptionGroup):
         asyncio.run(chat_agent(provider).run("hi"))
+    assert [has_thinking(provider, b) for b in bodies] == [True, False]
+    failing[0] = False
+    bodies.clear()
+    asyncio.run(chat_agent(provider).run("hi again"))
+    assert [has_thinking(provider, b) for b in bodies] == [True]
+
+
+@pytest.mark.parametrize("provider", ["anthropic", "google", "openai"])
+def test_a_streamed_failure_on_both_requests_is_not_remembered(
+    monkeypatch: pytest.MonkeyPatch, provider: str
+) -> None:
+    """Chat streams: when the plain stream cannot be opened either, the next turn still asks."""
+    bodies, failing = fails_then_answers(monkeypatch, provider)
+
+    async def turn() -> None:
+        async with chat_agent(provider).run_stream("hi") as result:
+            await result.get_output()
+
+    with pytest.raises(BaseExceptionGroup):
+        asyncio.run(turn())
+    assert [has_thinking(provider, b) for b in bodies] == [True, False]
     failing[0] = False
     bodies.clear()
     asyncio.run(chat_agent(provider).run("hi again"))
