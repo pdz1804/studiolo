@@ -16,6 +16,9 @@ from studiolo.storage.paths import HOME_ENV
 
 ERRORS_FILE = "server-errors.log"
 SCRIPTED_OUTAGE = "scripted provider outage"
+# Windows only: when a browser cancels a request in flight (the Stop button does), asyncio logs the
+# reset socket as an error. Nothing in the app failed; Linux, where CI runs, never logs it.
+BROWSER_LEFT = "[WinError 10054]"
 
 
 class ServerLog(logging.StreamHandler):  # type: ignore[type-arg]
@@ -51,7 +54,9 @@ def watch_server_log() -> None:
     home = Path(os.environ[HOME_ENV])
     home.mkdir(parents=True, exist_ok=True)
     fixture = f"127.0.0.1:{os.environ['STUDIOLO_FIXTURE_PORT']}"
-    logging.getLogger().addHandler(ServerLog(home / ERRORS_FILE, (SCRIPTED_OUTAGE, fixture)))
+    logging.getLogger().addHandler(
+        ServerLog(home / ERRORS_FILE, (SCRIPTED_OUTAGE, fixture, BROWSER_LEFT))
+    )
 
 
 if __name__ == "__main__":
