@@ -1,5 +1,12 @@
 import { useNavigate } from "@tanstack/react-router";
-import { type ChangeEvent, type KeyboardEvent, useId, useRef, useState } from "react";
+import {
+  type ChangeEvent,
+  type KeyboardEvent,
+  type RefObject,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import type { AgentRecord, SkillRecord } from "../../api/actions";
 import { findTrigger, pickableAgents, pickableSkills } from "./chat-logic";
 
@@ -17,6 +24,8 @@ type Props = {
   /** `skill` is the /skill picked for this one message, if any. */
   onSend: (text: string, skill?: string) => void;
   onStop: () => void;
+  /** Lets the page move focus to the message box (after Stop). */
+  inputRef?: RefObject<HTMLTextAreaElement | null>;
   /** True while an answer is being written. */
   busy: boolean;
 };
@@ -26,11 +35,21 @@ type Props = {
  * intent (the model decides that). The picker is an ARIA combobox: arrows move, Enter or Tab
  * chooses, Escape closes.
  */
-export function Composer({ agents, skills, agentId, onAgentChange, onSend, onStop, busy }: Props) {
+export function Composer({
+  agents,
+  skills,
+  agentId,
+  onAgentChange,
+  onSend,
+  onStop,
+  inputRef,
+  busy,
+}: Props) {
   const navigate = useNavigate();
   const id = useId();
   const listId = `${id}-list`;
-  const input = useRef<HTMLTextAreaElement>(null);
+  const ownInput = useRef<HTMLTextAreaElement>(null);
+  const input = inputRef ?? ownInput;
   const [value, setValue] = useState("");
   const [caret, setCaret] = useState(0);
   const [active, setActive] = useState(0);
@@ -216,6 +235,16 @@ export function Composer({ agents, skills, agentId, onAgentChange, onSend, onSto
         <span className="kbd">Enter</span> sends
         {busy ? (
           <button type="button" className="btn sm" onClick={onStop}>
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <rect x="6" y="6" width="12" height="12" rx="1.5" />
+            </svg>
             Stop
           </button>
         ) : (

@@ -25,8 +25,10 @@ from pydantic_ai.messages import (
     ModelRequest,
     ModelResponse,
     TextPart,
+    ThinkingPart,
     ToolCallPart,
     ToolReturnPart,
+    UserPromptPart,
 )
 from pydantic_ai.models import Model
 from pydantic_ai.models.function import AgentInfo, FunctionModel
@@ -47,6 +49,14 @@ LOOPBACK_HOST = "127.0.0.1"
 # Slow enough that a browser can be seen mid-answer; the words still arrive one by one.
 WORD_DELAY_SECONDS = 0.25
 ANSWER = "Ownership means each value has exactly one owner [1]. Borrowing lends it out safely [1]."
+# A question holding this marker makes the scripted model share a thinking summary, slowly, before
+# it calls a tool, so a browser can watch the box while it is still thinking.
+THINK_MARKER = "THINK-E2E"
+THINKING = (
+    "The owner asks about ownership, so I will search the notes first and then answer from what "
+    "they hold, keeping it short and citing the note."
+)
+RETHINKING = "The note has what I need, so I will write the answer from it now."
 # A skill whose body holds this marker makes the scripted model say so (proves /skill arrived).
 SKILL_MARKER = "SKILL-E2E-MARKER"
 WRITER_BRIEF = "Save a note when asked."
@@ -107,6 +117,16 @@ def _has_tool_result(messages: list[ModelMessage]) -> bool:
     return isinstance(last, ModelRequest) and any(isinstance(p, ToolReturnPart) for p in last.parts)
 
 
+def _asks_to_think(messages: list[ModelMessage]) -> bool:
+    """True when the newest question holds the marker that makes the model share its thinking."""
+    for message in reversed(messages):
+        if isinstance(message, ModelRequest):
+            for part in reversed(message.parts):
+                if isinstance(part, UserPromptPart):
+                    return THINK_MARKER in str(part.content)
+    return False
+
+
 def scripted_chat_model() -> Model:
     """A stand-in provider: searches notes, or proposes a write, then answers in words."""
 
@@ -123,10 +143,16 @@ def scripted_chat_model() -> Model:
                 return ModelResponse(
                     parts=[TextPart("I proposed a note. It is waiting for your approval.")]
                 )
+            if _asks_to_think(messages):
+                # Think again before answering, so the tool row stays on screen for a moment.
+                return ModelResponse(parts=[ThinkingPart(RETHINKING), TextPart(ANSWER)])
             return ModelResponse(parts=[TextPart(ANSWER)])
         if writes:
             return ModelResponse(parts=[ToolCallPart("test_write_note", WRITE_ARGS)])
-        return ModelResponse(parts=[ToolCallPart("search_query", {"q": "ownership"})])
+        call = ToolCallPart("search_query", {"q": "ownership"})
+        if _asks_to_think(messages):
+            return ModelResponse(parts=[ThinkingPart(THINKING), call])
+        return ModelResponse(parts=[call])
 
     return streaming_model(respond, delay=WORD_DELAY_SECONDS)
 

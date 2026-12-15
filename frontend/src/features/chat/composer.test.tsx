@@ -150,4 +150,29 @@ describe("Composer", () => {
     fireEvent.keyDown(box, { key: "Enter" });
     expect(onSend).not.toHaveBeenCalled();
   });
+
+  it("offers Stop only while an answer is being written, and Send otherwise", async () => {
+    stubApi({});
+    const onStop = vi.fn();
+    const props = {
+      agents,
+      skills,
+      agentId: "librarian",
+      onAgentChange: () => undefined,
+      onSend: () => undefined,
+      onStop,
+    };
+    const view = renderWithProviders(<Composer {...props} busy={false} />);
+    await screen.findByRole("combobox", { name: "Message" });
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
+
+    view.unmount();
+    renderWithProviders(<Composer {...props} busy />);
+    fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
+    expect(onStop).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+    // The box stays usable, so the owner can write the next question while it winds down.
+    expect(screen.getByRole("combobox", { name: "Message" })).not.toBeDisabled();
+  });
 });

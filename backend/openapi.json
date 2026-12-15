@@ -11198,6 +11198,17 @@
               }
             ],
             "title": "Full Detail"
+          },
+          "call_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Id"
           }
         },
         "type": "object",

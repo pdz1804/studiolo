@@ -80,7 +80,7 @@ test("create a skill, then a folder dropped on disk appears without a restart", 
 test("/ picks a skill in chat and the model receives its instructions", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/chat");
-  await page.getByRole("button", { name: "New chat" }).click();
+  await page.getByRole("button", { name: "New chat", exact: true }).click();
   const box = page.getByRole("combobox", { name: "Message" });
   await box.fill("/marker");
   await expect(page.getByRole("option", { name: /\/marker-skill/ })).toBeVisible();
@@ -91,8 +91,8 @@ test("/ picks a skill in chat and the model receives its instructions", async ({
   await expect(page.locator(".msg.agent .answer").last()).toContainText(ANSWER, {
     timeout: 20_000,
   });
-  await page.getByText("Show the steps behind this answer").click();
-  await expect(page.getByRole("list", { name: "Steps of this answer" })).toContainText(
+  await page.getByRole("button", { name: /^What the agent did/ }).click();
+  await expect(page.getByRole("list", { name: "Steps the agent took" })).toContainText(
     "Followed the skill marker-skill",
   );
   await shot(page, "chat-skill-1440");

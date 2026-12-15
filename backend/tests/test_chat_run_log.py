@@ -12,8 +12,9 @@ import httpx
 import pytest
 import tests.test_chat_runtime as chat_tests
 from fastapi.testclient import TestClient
+from pydantic_ai import FunctionToolCallEvent, FunctionToolResultEvent
 from pydantic_ai.exceptions import ModelHTTPError
-from pydantic_ai.messages import ModelMessage
+from pydantic_ai.messages import ModelMessage, ToolCallPart, ToolReturnPart
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, FunctionModel
 from tests.conftest import LiveServer
 from tests.lib_helpers import call
@@ -341,3 +342,35 @@ def test_a_stopped_run_keeps_the_tokens_of_the_answers_that_finished(
     finally:
         release.set()
         server.stop()
+
+
+# --- parallel calls of one tool finish in any order ------------------------------------------
+
+
+def test_results_of_parallel_calls_finish_in_reverse_and_keep_their_call_ids(
+    chat: TestClient, kernel: Kernel
+) -> None:
+    recorder = _new_run(kernel)
+    first = ToolCallPart("search_query", {"q": "a"}, tool_call_id="call-a")
+    second = ToolCallPart("search_query", {"q": "b"}, tool_call_id="call-b")
+
+    async def events() -> AsyncIterator[Any]:
+        yield FunctionToolCallEvent(first)
+        yield FunctionToolCallEvent(second)
+        # The second call answers first: results arrive in the order the calls finish.
+        yield FunctionToolResultEvent(ToolReturnPart("search_query", "result b", "call-b"))
+        yield FunctionToolResultEvent(ToolReturnPart("search_query", "result a", "call-a"))
+
+    async def go() -> None:
+        async for _ in recorder.watch(events()):
+            pass
+
+    asyncio.run(go())
+    run = action(chat, "runs.get", {"id": str(recorder.run_id)})
+    steps = [(s["kind"], s["call_id"], s["detail"]) for s in run["step_log"]]
+    assert steps == [
+        ("tool_call", "call-a", "{'q': 'a'}"),
+        ("tool_call", "call-b", "{'q': 'b'}"),
+        ("tool_result", "call-b", "result b"),
+        ("tool_result", "call-a", "result a"),
+    ]

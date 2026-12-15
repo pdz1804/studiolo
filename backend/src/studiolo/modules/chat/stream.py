@@ -188,7 +188,7 @@ class _Recorder:
                     shown = args if isinstance(args, str) else str(args)
                     await asyncio.to_thread(
                         run_store.record_step, self.kernel, self.run_id, "tool_call",
-                        event.part.tool_name, shown,
+                        event.part.tool_name, shown, None, event.part.tool_call_id,
                     )  # fmt: skip
                 elif isinstance(event, FunctionToolResultEvent):
                     shown = str(event.part.content)
@@ -198,7 +198,7 @@ class _Recorder:
                     )  # fmt: skip
                     await asyncio.to_thread(
                         run_store.record_step, self.kernel, self.run_id, "tool_result",
-                        event.part.tool_name, shown, whole,
+                        event.part.tool_name, shown, whole, event.part.tool_call_id,
                     )  # fmt: skip
                 elif isinstance(event, AgentRunResultEvent):
                     pass  # on_complete saves the answer; nothing to forward specially

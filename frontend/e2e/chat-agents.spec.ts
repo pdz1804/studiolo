@@ -61,7 +61,7 @@ test("chat streams an answer word by word and cites a note", async ({ page }) =>
   await seedNote(page);
 
   await page.goto("/chat");
-  await page.getByRole("button", { name: "New chat" }).click();
+  await page.getByRole("button", { name: "New chat", exact: true }).click();
   const box = page.getByRole("combobox", { name: "Message" });
   await box.fill("What does ownership mean?");
   await box.press("Enter");
@@ -79,11 +79,11 @@ test("chat streams an answer word by word and cites a note", async ({ page }) =>
     "Rust ownership",
   );
 
-  // The run trace shows what the agent did.
-  await page.getByText("Show the steps behind this answer").click();
-  await expect(page.getByRole("list", { name: "Steps of this answer" })).toContainText(
-    "Called search_query",
-  );
+  // The box above the answer says what the agent did, one row per tool call.
+  await page.getByRole("button", { name: /^Used 1 tool/ }).click();
+  const steps = page.getByRole("list", { name: "Steps the agent took" });
+  await expect(steps).toContainText("Searched your notes");
+  await expect(steps).toContainText("search.query");
 
   await cite.click();
   await expect(page).toHaveURL(/\/library\?.*note=/);
@@ -112,7 +112,7 @@ test("an agent's write waits as an approval until the owner approves it", async 
     },
   );
 
-  await page.getByText("Show the steps behind this answer").click();
+  await page.getByRole("button", { name: /^Used 1 tool/ }).click();
   const ask = page.getByText("Waiting for you:");
   await expect(ask).toBeVisible();
   await expect(page.locator("pre.step-detail")).toContainText("Agent note");
@@ -131,7 +131,7 @@ test("a deleted agent can be brought back with Undo", async ({ page }) => {
 test("a long conversation scrolls in the messages only, never the page", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 840 });
   await page.goto("/chat");
-  await page.getByRole("button", { name: "New chat" }).click();
+  await page.getByRole("button", { name: "New chat", exact: true }).click();
   const box = page.getByRole("combobox", { name: "Message" });
   await box.fill(Array.from({ length: 60 }, (_, i) => `Line ${i + 1}`).join("\n"));
   await box.press("Enter");

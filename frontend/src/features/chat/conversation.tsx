@@ -10,6 +10,7 @@ import { describeChatError, pairAnswers, toUiMessages } from "./chat-logic";
 import { Composer } from "./composer";
 import { MessageView } from "./message-view";
 import { refreshThreads } from "./queries";
+import { ThinkingBox } from "./thinking-box";
 
 /** The opening question for a "Test run" from the Agents screen. */
 export const TEST_RUN_PROMPT = "Introduce yourself in two sentences and say what you can do.";
@@ -37,6 +38,11 @@ export function Conversation({ detail, agents, starter, onStarterUsed }: Props) 
   const skills = useSkills();
   // The /skill picked for the message being sent (read by the transport at send time).
   const skillRef = useRef<string | undefined>(undefined);
+  // When the question in flight was sent: the thinking clock counts from it.
+  const sentAt = useRef<number | undefined>(undefined);
+  // Set when Stop was pressed before the first word of the reply existed: nothing else shows it.
+  const [stoppedEarly, setStoppedEarly] = useState<number | null>(null);
+  const messageBox = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
 
@@ -67,13 +73,14 @@ export function Conversation({ detail, agents, starter, onStarterUsed }: Props) 
     transport,
     onFinish: ({ message, isAbort, isError }) => {
       if (isAbort) setStopped((prev) => new Set(prev).add(message.id));
-      if (!isAbort && !isError) setAnnounce("Answer finished.");
+      if (!isAbort && !isError) setAnnounce("Answered.");
       void refreshThreads(client);
       void refreshAgents(client);
       void client.invalidateQueries({ queryKey: ["notes"] });
     },
     onError: () => {
       dropPartial.current(); // a failed turn leaves no half answer behind; the alert says why
+      setAnnounce("Failed.");
       void refreshThreads(client);
     },
   });
@@ -93,6 +100,7 @@ export function Conversation({ detail, agents, starter, onStarterUsed }: Props) 
   useEffect(() => {
     if (!starter || started.current || detail.messages.length > 0) return;
     started.current = true;
+    sentAt.current = Date.now();
     onStarterUsed();
     void sendMessage({ text: starter });
   }, [starter, detail.messages.length, onStarterUsed, sendMessage]);
@@ -143,13 +151,39 @@ export function Conversation({ detail, agents, starter, onStarterUsed }: Props) 
               stopped={stopped.has(message.id)}
               fallbackAgent={agentId}
               streaming={busy && last && message.role === "assistant"}
+              startedAt={last ? sentAt.current : undefined}
             />
           );
         })}
         {chat.status === "submitted" && (
-          <p className="muted sm" role="status">
-            @{agentId} is thinking
-          </p>
+          <div className="msg agent">
+            <div className="who">
+              <b>@{agentId}</b> · working
+            </div>
+            <ThinkingBox
+              reasoning={null}
+              steps={[]}
+              live
+              stopped={false}
+              startedAt={sentAt.current}
+            />
+          </div>
+        )}
+        {stoppedEarly !== null && chat.messages[chat.messages.length - 1]?.role === "user" && (
+          <div className="msg agent">
+            <div className="who">
+              <b>@{agentId}</b>
+            </div>
+            <ThinkingBox
+              reasoning={null}
+              steps={[]}
+              live={false}
+              stopped
+              startedAt={sentAt.current}
+              stoppedAt={stoppedEarly}
+            />
+            <p className="muted sm">Stopped before the end. No answer was written.</p>
+          </div>
         )}
         {error && (
           <div className="chat-err" role="alert">
@@ -173,11 +207,20 @@ export function Conversation({ detail, agents, starter, onStarterUsed }: Props) 
         onAgentChange={setAgentId}
         onSend={(text, skill) => {
           stick.current = true;
-          setAnnounce("");
+          sentAt.current = Date.now();
+          setAnnounce("Working.");
+          setStoppedEarly(null);
           skillRef.current = skill;
           void chat.sendMessage({ text });
         }}
-        onStop={() => void chat.stop()}
+        inputRef={messageBox}
+        onStop={() => {
+          if (chat.status === "submitted") setStoppedEarly(Date.now());
+          setAnnounce("Stopped.");
+          void chat.stop();
+          // The Stop button is replaced by Send, so keep the keyboard where the owner can type.
+          messageBox.current?.focus();
+        }}
         busy={busy}
       />
     </>
