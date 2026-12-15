@@ -150,10 +150,12 @@ test("Stop before the reply has begun says the turn was stopped and puts focus b
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/chat");
   await page.getByRole("button", { name: "New chat", exact: true }).click();
-  // Hold the reply back, so the turn is sent but nothing has come back yet.
+  // Hold the request in the browser, so the turn is sent but nothing has come back yet. It never
+  // reaches the server: Stop cancels it first, and a cancelled in-flight request would reset the
+  // socket on the server side.
   await page.route("**/api/chat/*/stream*", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 4000));
-    await route.continue().catch(() => undefined);
+    await route.abort().catch(() => undefined);
   });
   await ask(page, "What does ownership mean?");
   await expect(page.getByText("Thinking", { exact: true })).toBeVisible();
