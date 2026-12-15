@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { UIMessage } from "ai";
-import type { ChatMessage } from "../../api/actions";
-import { splitCitations } from "./chat-logic";
+import type { ChatMessage, ChatSource } from "../../api/actions";
+import { AnswerMarkdown } from "./answer-markdown";
 import { RunTrace } from "./run-trace";
 
 function textOf(message: UIMessage): string {
@@ -22,30 +22,7 @@ function toolName(part: ToolPart): string {
   return part.toolName ?? part.type.replace(/^tool-/, "");
 }
 
-function Answer({ text, saved }: { text: string; saved: ChatMessage | undefined }) {
-  const parts = splitCitations(text, saved?.sources ?? []);
-  return (
-    <>
-      {parts.map((part, index) =>
-        part.kind === "text" ? (
-          // biome-ignore lint/suspicious/noArrayIndexKey: parts have no identity and never reorder
-          <span key={index}>{part.text}</span>
-        ) : (
-          <Link
-            // biome-ignore lint/suspicious/noArrayIndexKey: same text can cite the same note twice
-            key={index}
-            to="/library"
-            search={{ note: part.source.note_id }}
-            className="cite"
-            aria-label={`Source ${part.n}: ${part.source.title}`}
-          >
-            [{part.n}]
-          </Link>
-        ),
-      )}
-    </>
-  );
-}
+const NO_SOURCES: ChatSource[] = [];
 
 type Props = {
   message: UIMessage;
@@ -83,7 +60,7 @@ export function MessageView({ message, saved, fallbackAgent, streaming, stopped 
       )}
       {(text || streaming) && (
         <div className={streaming ? "answer typing" : "answer"}>
-          <Answer text={text} saved={saved} />
+          <AnswerMarkdown text={text} sources={saved?.sources ?? NO_SOURCES} />
         </div>
       )}
       {saved && saved.sources.length > 0 && (
