@@ -13,6 +13,7 @@ from pydantic_ai.models import Model
 from tests.helpers import register_test_actions
 from tests.memory_keyring import MemoryKeyring, install_memory_keyring
 
+from studiolo.agents.profiles import forget_refusals
 from studiolo.api import create_app
 from studiolo.api.app import default_registry
 from studiolo.kernel import ActionRegistry, Kernel
@@ -23,6 +24,12 @@ from studiolo.storage.paths import HOME_ENV, StudioloHome
 def memory_keyring() -> MemoryKeyring:
     """Every test gets an empty in-memory keychain; the real one is never touched."""
     return install_memory_keyring()
+
+
+@pytest.fixture(autouse=True)
+def no_remembered_refusals() -> None:
+    """A refusal one test saw is not remembered by the next (the app forgets on restart)."""
+    forget_refusals()
 
 
 @pytest.fixture(autouse=True)

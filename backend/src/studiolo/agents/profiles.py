@@ -229,20 +229,40 @@ def model_settings(profile: ModelProfile) -> ModelSettings | None:
     return settings or None
 
 
+# Profiles whose provider refused a thinking or summary request, keyed by (profile name, provider,
+# model). Kept for the life of the process only: a restart asks again, in case the owner has since
+# changed the account or the model. Adding to and reading a set are atomic, so no lock is needed.
+_refused_asks: set[tuple[str, str, str]] = set()
+
+
+def forget_refusals() -> None:
+    """Ask for thinking again on every profile (tests, and what a restart does)."""
+    _refused_asks.clear()
+
+
 def _ask_then_plain(
     build: Callable[[ModelSettings], Model],
     base: ModelSettings,
     asks: ModelSettings,
     refused: Callable[[Exception], bool],
+    key: tuple[str, str, str],
 ) -> Model:
     """Return a model that asks for `asks`, and once without it when `refused` names the refusal.
 
     `base` goes on every request. Only a refusal `refused` names retries; every other failure
-    surfaces after one request. With nothing to ask there is nothing to retry.
+    surfaces after one request. With nothing to ask there is nothing to retry. Once `key` has been
+    refused the plain model is used straight away, so later turns skip the failed round trip.
     """
-    if not asks:
+    if not asks or key in _refused_asks:
         return build(base)
-    return FallbackModel(build({**base, **asks}), build(base), fallback_on=refused)
+
+    def remember(exc: Exception) -> bool:
+        hit = refused(exc)
+        if hit:
+            _refused_asks.add(key)
+        return hit
+
+    return FallbackModel(build({**base, **asks}), build(base), fallback_on=remember)
 
 
 def resolve_model(
@@ -263,6 +283,7 @@ def resolve_model(
             f"`studiolo set-key {profile.provider}` (OS keychain)",
         )
     asks = thinking_request(profile) if thinking else ModelSettings()
+    refusal_key = (profile.name, profile.provider, profile.model)
     if profile.provider == "anthropic":
         from pydantic_ai.models.anthropic import AnthropicModel
         from pydantic_ai.providers.anthropic import AnthropicProvider
@@ -270,7 +291,7 @@ def resolve_model(
         anthropic = AnthropicProvider(api_key=key, base_url=profile.base_url)
         return _ask_then_plain(
             lambda s: AnthropicModel(profile.model, provider=anthropic, settings=s),
-            ModelSettings(), asks, thinking_refused,
+            ModelSettings(), asks, thinking_refused, refusal_key,
         )  # fmt: skip
     if profile.provider == "google":
         from pydantic_ai.models.google import GoogleModel
@@ -279,7 +300,7 @@ def resolve_model(
         google = GoogleProvider(api_key=key)
         return _ask_then_plain(
             lambda s: GoogleModel(profile.model, provider=google, settings=s),
-            ModelSettings(), asks, thinking_refused,
+            ModelSettings(), asks, thinking_refused, refusal_key,
         )  # fmt: skip
     from pydantic_ai.models.openai import (
         OpenAIChatModel,
@@ -300,6 +321,6 @@ def resolve_model(
         # and only that refusal retries the same request without the summary.
         return _ask_then_plain(
             lambda s: OpenAIResponsesModel(profile.model, provider=openai, settings=s),
-            OpenAIResponsesModelSettings(openai_store=False), asks, summary_refused,
+            OpenAIResponsesModelSettings(openai_store=False), asks, summary_refused, refusal_key,
         )  # fmt: skip
     return OpenAIChatModel(profile.model, provider=openai)

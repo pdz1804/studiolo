@@ -285,6 +285,51 @@ def test_plain_failure_describes_a_group_by_its_last_error() -> None:
     assert "rejected the key" in plain_failure(ExceptionGroup("n", [ExceptionGroup("x", [last])]))
 
 
+# --- a refusal is remembered until the app restarts ---------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("provider", "message"),
+    [
+        ("anthropic", THINKING_MENTION),
+        ("google", THINKING_MENTION),
+        ("openai", "Your organization must be verified to generate reasoning summaries."),
+    ],
+)
+def test_after_one_refusal_the_next_turn_sends_one_plain_request(
+    monkeypatch: pytest.MonkeyPatch, provider: str, message: str
+) -> None:
+    def handler(body: dict[str, Any]) -> httpx2.Response:
+        return refusal(provider, 400, message) if has_thinking(provider, body) else answer(provider)
+
+    bodies = serve(monkeypatch, provider, handler)
+    asyncio.run(chat_agent(provider).run("hi"))
+    assert [has_thinking(provider, b) for b in bodies] == [True, False]
+    bodies.clear()
+    asyncio.run(chat_agent(provider).run("and again"))  # a fresh turn, as chat builds it
+    assert [has_thinking(provider, b) for b in bodies] == [False]
+    profiles.forget_refusals()  # what a restart does
+    bodies.clear()
+    asyncio.run(chat_agent(provider).run("after a restart"))
+    assert [has_thinking(provider, b) for b in bodies] == [True, False]
+
+
+def test_a_refusal_is_remembered_for_that_profile_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    def handler(body: dict[str, Any]) -> httpx2.Response:
+        if has_thinking("anthropic", body):
+            return refusal("anthropic", 400, THINKING_MENTION)
+        return answer("anthropic")
+
+    bodies = serve(monkeypatch, "anthropic", handler)
+    asyncio.run(chat_agent("anthropic").run("hi"))
+    bodies.clear()
+    other = ModelProfile("other", "anthropic", MODELS["anthropic"], max_tokens=8_000)
+    model = profiles.resolve_model(other, {"ANTHROPIC_API_KEY": "k"}, thinking=True)
+    agent = Agent(model, model_settings=profiles.model_settings(other))
+    asyncio.run(agent.run("hi"))
+    assert [has_thinking("anthropic", b) for b in bodies] == [True, False]
+
+
 # --- OpenAI keeps nothing, and a second turn still works ---------------------------------
 
 
