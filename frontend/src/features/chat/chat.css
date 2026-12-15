@@ -79,16 +79,16 @@
   padding: 10px 14px;
   min-width: 0;
   max-width: 100%;
-  display: grid;
-  gap: 10px;
 }
 /* The answer is Markdown: its blocks stack, and the first and last carry no extra edge space. */
-.answer > :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote, pre, hr) {
+.answer > * {
   margin: 0;
+}
+.answer > * + * {
+  margin-top: 10px;
 }
 .answer :is(h1, h2, h3, h4, h5, h6) {
   font: 700 16px / 1.4 var(--f-ui);
-  margin: 4px 0 0;
 }
 .answer :is(ul, ol) {
   padding-left: 22px;
@@ -160,7 +160,11 @@
 .who b {
   color: var(--accent-ink);
 }
-.typing::after {
+/* The cursor sits inline after the last word: inside the last paragraph, heading or list item. Other
+   last blocks (code, table, quote) and an empty answer get it on a line of its own. */
+.typing:not(:has(> :is(p, h1, h2, h3, h4, h5, h6, ul, ol):last-child))::after,
+.typing > :is(p, h1, h2, h3, h4, h5, h6):last-child::after,
+.typing > :is(ul, ol):last-child > li:last-child::after {
   content: "";
   display: inline-block;
   width: 2px;
