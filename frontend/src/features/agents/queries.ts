@@ -5,7 +5,7 @@ export const agentKeys = {
   agents: ["agents"] as const,
   profiles: ["profiles"] as const,
   approvals: ["approvals"] as const,
-  run: (id: string) => ["run", id] as const,
+  run: (id: string, fullStep?: number) => ["run", id, fullStep ?? null] as const,
 };
 
 export const useAgents = () => useQuery({ queryKey: agentKeys.agents, queryFn: api.agents });

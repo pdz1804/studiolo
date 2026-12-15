@@ -12,6 +12,11 @@ export type ToolStep = {
   input: string;
   /** The result as the model saw it (or the error), as text. Empty until it arrives. */
   output: string;
+  /** Set for a stored result that was clipped in the normal run response. */
+  hasFull?: boolean;
+  /** The saved run and result step, used to fetch the full text only when opened. */
+  runId?: string;
+  resultStep?: number;
 };
 
 /** A change the agent proposed that waits for the owner's decision. */
@@ -133,6 +138,7 @@ export function stepsFromRun(run: RunDetail): Step[] {
         state: "running",
         input: step.detail ?? "",
         output: "",
+        runId: run.id,
       });
       if (step.call_id) callIds.set(steps[steps.length - 1] as ToolStep, step.call_id);
     } else if (step.kind === "tool_result") {
@@ -149,6 +155,8 @@ export function stepsFromRun(run: RunDetail): Step[] {
       if (call) {
         call.output = output;
         call.state = errorOf(output) === null ? "done" : "error";
+        call.hasFull = step.has_full;
+        call.resultStep = step.n;
       }
     } else if (step.kind === "approval" && step.name && step.detail) {
       steps.push({

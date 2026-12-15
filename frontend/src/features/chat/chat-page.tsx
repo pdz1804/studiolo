@@ -1,5 +1,5 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toApiError } from "../../api/client";
 import { useAgents } from "../agents/queries";
 import "./chat.css";
@@ -7,6 +7,7 @@ import { DEFAULT_AGENT } from "./chat-logic";
 import { Conversation } from "./conversation";
 import { useThread } from "./queries";
 import { ThreadRail } from "./thread-rail";
+import { defaultWorkspaceOpen, saveWorkspaceOpen, Workspace } from "./workspace";
 
 export type ChatSearch = { thread?: string; starter?: string };
 
@@ -22,6 +23,37 @@ export function ChatPage() {
   const navigate = useNavigate({ from: "/chat" });
   const agents = useAgents();
   const thread = useThread(search.thread);
+  const [workspaceOpen, setWorkspaceOpen] = useState(defaultWorkspaceOpen);
+  const [selectedResult, setSelectedResult] = useState<{
+    threadId: string;
+    runId: string;
+    resultStep?: number;
+    hasFull?: boolean;
+  } | null>(null);
+
+  useEffect(() => saveWorkspaceOpen(workspaceOpen), [workspaceOpen]);
+
+  const closeWorkspace = useCallback(() => {
+    setWorkspaceOpen(false);
+    setSelectedResult(null);
+  }, []);
+  const openWorkspace = useCallback(() => setWorkspaceOpen(true), []);
+  const openFullResult = useCallback(
+    (runId: string, step: number) => {
+      if (!search.thread) return;
+      setSelectedResult({ threadId: search.thread, runId, resultStep: step, hasFull: true });
+      setWorkspaceOpen(true);
+    },
+    [search.thread],
+  );
+  const selectResult = useCallback(
+    (selection: { runId: string; resultStep?: number; hasFull?: boolean } | null) => {
+      setSelectedResult(
+        selection && search.thread ? { ...selection, threadId: search.thread } : null,
+      );
+    },
+    [search.thread],
+  );
 
   const select = useCallback(
     (id: string | undefined) => void navigate({ search: { thread: id } }),
@@ -33,7 +65,7 @@ export function ChatPage() {
   );
 
   return (
-    <div className="chat">
+    <div className={workspaceOpen && thread.data ? "chat workspace-visible" : "chat"}>
       <ThreadRail selected={search.thread} onSelect={select} newChatAgent={DEFAULT_AGENT} />
       <section className="convo" aria-label="Conversation">
         {!search.thread && (
@@ -55,6 +87,11 @@ export function ChatPage() {
               {thread.data.thread.tainted && (
                 <span className="tag web">Web content seen: writes always ask you</span>
               )}
+              {!workspaceOpen && (
+                <button type="button" className="btn sm workspace-reopen" onClick={openWorkspace}>
+                  Open workspace
+                </button>
+              )}
             </div>
             <Conversation
               key={thread.data.thread.id}
@@ -62,6 +99,14 @@ export function ChatPage() {
               agents={agents.data?.agents ?? []}
               starter={search.starter}
               onStarterUsed={clearStarter}
+              onOpenFullResult={openFullResult}
+            />
+            <Workspace
+              detail={thread.data}
+              open={workspaceOpen}
+              onClose={closeWorkspace}
+              selected={selectedResult?.threadId === search.thread ? selectedResult : null}
+              onSelectResult={selectResult}
             />
           </>
         )}
