@@ -2262,6 +2262,10 @@ export type RunStep = {
      * Full Detail
      */
     full_detail?: string | null;
+    /**
+     * Call Id
+     */
+    call_id?: string | null;
 };
 
 /**

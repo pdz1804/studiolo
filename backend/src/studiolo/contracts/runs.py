@@ -27,6 +27,10 @@ class RunStep(BaseModel):
     has_full: bool = False
     # The whole result; filled in only for the step `runs.get` was asked to open in full.
     full_detail: str | None = None
+    # The model's id for the tool call a `tool_call` or `tool_result` step belongs to. Parallel
+    # calls finish in any order, so this (not the order) says which result answers which call.
+    # Runs saved before it was kept have none.
+    call_id: str | None = None
 
 
 class RunRecord(BaseModel):

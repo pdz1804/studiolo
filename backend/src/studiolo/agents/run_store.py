@@ -84,11 +84,13 @@ def record_step(
     name: str | None = None,
     detail: str | None = None,
     full: str | None = None,
+    call_id: str | None = None,
 ) -> int:
     """Append a step (numbered from 1) and bump the run's step counter; returns the number.
 
     `detail` is kept as a short preview. When `full` is longer than the preview it is kept too
-    (up to `MAX_FULL_DETAIL`), so the owner can open the whole result later.
+    (up to `MAX_FULL_DETAIL`), so the owner can open the whole result later. `call_id` is the
+    model's id for a tool call, on both the call and its result: parallel calls finish in any order.
     """
     with kernel.uow() as uow:
         number = int(
@@ -99,13 +101,15 @@ def record_step(
         )
         uow.session.execute(
             text(
-                "INSERT INTO run_steps (run_id, n, kind, name, detail, created_at, full_detail) "
-                "VALUES (:i, :n, :k, :name, :d, :c, :f)"
+                "INSERT INTO run_steps "
+                "(run_id, n, kind, name, detail, created_at, full_detail, call_id) "
+                "VALUES (:i, :n, :k, :name, :d, :c, :f, :cid)"
             ),
             {"i": str(run_id), "n": number, "k": kind, "name": name, "d": _clip(detail),
              "c": utc_now_iso(),
              "f": _clip(full, MAX_FULL_DETAIL, CUT_MARK) if full and len(full) > MAX_DETAIL
-             else None},
+             else None,
+             "cid": call_id},
         )  # fmt: skip
         enqueue(uow.session, "run.step", {"run_id": str(run_id), "n": number, "kind": kind})
     kernel.bus.relay()
@@ -170,7 +174,7 @@ def get_run(kernel: Kernel, run_id: UUID, full_step: int | None = None) -> RunDe
             raise AppError(ErrorCode.NOT_FOUND, "run not found")
         steps = uow.session.execute(
             text("SELECT n, kind, name, detail, created_at, full_detail IS NOT NULL, "
-                 "CASE WHEN n = :n THEN full_detail END FROM run_steps WHERE run_id = :i "
+                 "CASE WHEN n = :n THEN full_detail END, call_id FROM run_steps WHERE run_id = :i "
                  "ORDER BY n"),
             {"i": str(run_id), "n": full_step if full_step is not None else -1},
         ).all()  # fmt: skip
@@ -185,6 +189,7 @@ def get_run(kernel: Kernel, run_id: UUID, full_step: int | None = None) -> RunDe
                 created_at=str(r[4]),
                 has_full=bool(r[5]),
                 full_detail=r[6],
+                call_id=r[7],
             )
             for r in steps
         ],
