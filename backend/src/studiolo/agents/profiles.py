@@ -12,14 +12,19 @@ through `keyring`, with the environment as the fallback.
 import logging
 import os
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import AsyncGenerator, Callable, Mapping
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from typing import Any
 
 import keyring
 from keyring.errors import KeyringError, PasswordDeleteError
+from pydantic_ai import RunContext
 from pydantic_ai.exceptions import ModelHTTPError
-from pydantic_ai.models import Model
+from pydantic_ai.messages import ModelMessage, ModelResponse
+from pydantic_ai.models import Model, ModelRequestParameters, StreamedResponse
 from pydantic_ai.models.fallback import FallbackModel
+from pydantic_ai.models.wrapper import WrapperModel
 from pydantic_ai.settings import ModelSettings, ThinkingEffort
 
 from studiolo.contracts.errors import AppError, ErrorCode
@@ -240,6 +245,53 @@ def forget_refusals() -> None:
     _refused_asks.clear()
 
 
+def forget_refusals_for(*, name: str | None = None, provider: str | None = None) -> None:
+    """Ask for thinking again on every profile with this name, or on this provider.
+
+    Called when the owner edits or deletes a profile, or sets or clears a provider's key: the
+    account or the model may have changed, so an earlier refusal no longer holds.
+    """
+    for key in [k for k in _refused_asks if k[0] == name or k[1] == provider]:
+        _refused_asks.discard(key)
+
+
+class _RemembersOnAnswer(WrapperModel):
+    """The plain model: when it answers, the request before it was refused for asking.
+
+    FallbackModel only reaches this model after `fallback_on` named a refusal, and both models
+    report the same `model_name`, so the response cannot say which one answered. A stream counts
+    as answered once the provider accepted it.
+    """
+
+    def __init__(self, wrapped: Model, on_answer: Callable[[], None]) -> None:
+        super().__init__(wrapped)
+        self._on_answer = on_answer
+
+    async def request(
+        self,
+        messages: list[ModelMessage],
+        model_settings: ModelSettings | None,
+        model_request_parameters: ModelRequestParameters,
+    ) -> ModelResponse:
+        response = await super().request(messages, model_settings, model_request_parameters)
+        self._on_answer()
+        return response
+
+    @asynccontextmanager
+    async def request_stream(
+        self,
+        messages: list[ModelMessage],
+        model_settings: ModelSettings | None,
+        model_request_parameters: ModelRequestParameters,
+        run_context: RunContext[Any] | None = None,
+    ) -> AsyncGenerator[StreamedResponse]:
+        async with super().request_stream(
+            messages, model_settings, model_request_parameters, run_context
+        ) as stream:
+            self._on_answer()
+            yield stream
+
+
 def _ask_then_plain(
     build: Callable[[ModelSettings], Model],
     base: ModelSettings,
@@ -250,19 +302,19 @@ def _ask_then_plain(
     """Return a model that asks for `asks`, and once without it when `refused` names the refusal.
 
     `base` goes on every request. Only a refusal `refused` names retries; every other failure
-    surfaces after one request. With nothing to ask there is nothing to retry. Once `key` has been
-    refused the plain model is used straight away, so later turns skip the failed round trip.
+    surfaces after one request. With nothing to ask there is nothing to retry. Once the plain
+    request has answered after a refusal, `key` is remembered and the plain model is used straight
+    away, so later turns skip the failed round trip. A refusal whose plain retry fails too is not
+    remembered: the first error was not about the ask.
     """
     if not asks or key in _refused_asks:
         return build(base)
 
-    def remember(exc: Exception) -> bool:
-        hit = refused(exc)
-        if hit:
-            _refused_asks.add(key)
-        return hit
-
-    return FallbackModel(build({**base, **asks}), build(base), fallback_on=remember)
+    return FallbackModel(
+        build({**base, **asks}),
+        _RemembersOnAnswer(build(base), lambda: _refused_asks.add(key)),
+        fallback_on=refused,
+    )
 
 
 def resolve_model(

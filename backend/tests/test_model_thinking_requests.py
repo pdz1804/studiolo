@@ -314,6 +314,50 @@ def test_after_one_refusal_the_next_turn_sends_one_plain_request(
     assert [has_thinking(provider, b) for b in bodies] == [True, False]
 
 
+@pytest.mark.parametrize("provider", ["anthropic", "google"])
+def test_a_failure_on_both_requests_is_not_remembered(
+    monkeypatch: pytest.MonkeyPatch, provider: str
+) -> None:
+    """A one-off 400 about a thinking block fails the plain retry too: the next turn still asks."""
+    failing = [True]
+
+    def handler(_body: dict[str, Any]) -> httpx2.Response:
+        if failing[0]:
+            return refusal(provider, 400, "Invalid `signature` in `thinking` block")
+        return answer(provider)
+
+    bodies = serve(monkeypatch, provider, handler)
+    with pytest.raises(BaseExceptionGroup):
+        asyncio.run(chat_agent(provider).run("hi"))
+    failing[0] = False
+    bodies.clear()
+    asyncio.run(chat_agent(provider).run("hi again"))
+    assert [has_thinking(provider, b) for b in bodies] == [True]
+
+
+def test_a_refusal_remembered_after_a_streamed_plain_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def handler(body: dict[str, Any]) -> httpx2.Response:
+        return (
+            refusal("anthropic", 400, THINKING_MENTION)
+            if has_thinking("anthropic", body)
+            else _anthropic_stream()
+        )
+
+    bodies = serve(monkeypatch, "anthropic", handler)
+
+    async def turn() -> None:
+        async with chat_agent("anthropic").run_stream("hi") as result:
+            await result.get_output()
+
+    asyncio.run(turn())
+    assert [has_thinking("anthropic", b) for b in bodies] == [True, False]
+    bodies.clear()
+    asyncio.run(turn())
+    assert [has_thinking("anthropic", b) for b in bodies] == [False]
+
+
 def test_a_refusal_is_remembered_for_that_profile_only(monkeypatch: pytest.MonkeyPatch) -> None:
     def handler(body: dict[str, Any]) -> httpx2.Response:
         if has_thinking("anthropic", body):
