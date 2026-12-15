@@ -89,10 +89,19 @@ export function errorOf(output: string): string | null {
   }
 }
 
+/**
+ * The key of the next tool row: its place among the tool calls. A streamed message and the stored
+ * run list the same calls in the same order, so a row keeps its identity (and an open "View
+ * details") when the stored run takes over from the stream.
+ */
+function toolRowId(steps: Step[]): string {
+  return `tool-${steps.filter((s) => s.kind === "tool").length}`;
+}
+
 /** The tool calls in a streamed or saved message. */
 export function stepsFromParts(message: UIMessage): Step[] {
   const steps: Step[] = [];
-  message.parts.forEach((part, index) => {
+  message.parts.forEach((part) => {
     if (!part.type.startsWith("tool-") && part.type !== "dynamic-tool") return;
     const tool = part as unknown as ToolLikePart;
     const output = tool.errorText ?? asText(tool.output);
@@ -100,7 +109,7 @@ export function stepsFromParts(message: UIMessage): Step[] {
     const finished = tool.state === "output-available";
     steps.push({
       kind: "tool",
-      id: tool.toolCallId ?? `part-${index}`,
+      id: toolRowId(steps),
       tool: tool.toolName ?? part.type.replace(/^tool-/, ""),
       state:
         failed || (finished && errorOf(output) !== null) ? "error" : finished ? "done" : "running",
@@ -118,7 +127,7 @@ export function stepsFromRun(run: RunDetail): Step[] {
     if (step.kind === "tool_call") {
       steps.push({
         kind: "tool",
-        id: `step-${step.n}`,
+        id: toolRowId(steps),
         tool: step.name ?? "tool",
         state: "running",
         input: step.detail ?? "",
