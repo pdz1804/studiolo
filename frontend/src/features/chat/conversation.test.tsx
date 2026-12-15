@@ -1,0 +1,149 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { AgentRecord, ThreadDetail } from "../../api/actions";
+import { renderWithProviders } from "../../test/api-stub";
+import { Conversation } from "./conversation";
+
+afterEach(() => vi.unstubAllGlobals());
+
+const detail = {
+  thread: {
+    id: "t1",
+    title: "A chat",
+    agent_id: "studiolo",
+    tainted: false,
+    created: "x",
+    updated: "x",
+    deleted_at: null,
+  },
+  messages: [],
+} as unknown as ThreadDetail;
+
+const encoder = new TextEncoder();
+
+/** A chat endpoint the test drives by hand: it sends what the test pushes and ends when aborted. */
+function stubStream() {
+  const turns: { push: (chunk: object) => void; end: () => void; aborted: boolean }[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: Request | string | URL, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : String(input);
+      const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+      const path = new URL(url, "http://localhost").pathname;
+      if (!path.startsWith("/api/chat/")) return Response.json({ skills: [] });
+      let controller!: ReadableStreamDefaultController<Uint8Array>;
+      const turn = {
+        aborted: false,
+        push: (chunk: object) =>
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`)),
+        end: () => {
+          controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+          controller.close();
+        },
+      };
+      turns.push(turn);
+      const body = new ReadableStream<Uint8Array>({
+        start(c) {
+          controller = c;
+        },
+      });
+      signal?.addEventListener("abort", () => {
+        turn.aborted = true;
+        try {
+          controller.error(new DOMException("aborted", "AbortError"));
+        } catch {
+          // already closed
+        }
+      });
+      return new Response(body, { headers: { "Content-Type": "text/event-stream" } });
+    }),
+  );
+  return turns;
+}
+
+const agents = [] as AgentRecord[];
+
+function show() {
+  return renderWithProviders(
+    <Conversation detail={detail} agents={agents} onStarterUsed={() => undefined} />,
+  );
+}
+
+async function ask(text: string) {
+  const box = await screen.findByRole("combobox", { name: "Message" });
+  fireEvent.change(box, { target: { value: text } });
+  fireEvent.keyDown(box, { key: "Enter" });
+}
+
+describe("Conversation: a turn with thinking", () => {
+  it("shows Stop only while working, folds when the answer starts, and the next turn works", async () => {
+    const turns = stubStream();
+    show();
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+
+    await ask("what is due?");
+    // At once, before anything has come back: Thinking with a clock, and a Stop button.
+    expect(await screen.findByText("Thinking")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Stop" })).toBeInTheDocument();
+
+    await waitFor(() => expect(turns).toHaveLength(1));
+    const first = turns[0];
+    first?.push({ type: "start", messageId: "a1" });
+    first?.push({ type: "reasoning-start", id: "r1" });
+    first?.push({ type: "reasoning-delta", id: "r1", delta: "Looking at the Board first." });
+    expect(await screen.findByText(/Looking at the Board first/)).toBeInTheDocument();
+    first?.push({
+      type: "tool-input-available",
+      toolCallId: "c1",
+      toolName: "board_tasks_list",
+      input: {},
+    });
+    first?.push({
+      type: "tool-output-available",
+      toolCallId: "c1",
+      output: '{"tasks":[{"title":"A"},{"title":"B"}]}',
+    });
+    expect(await screen.findByText("Looked at your Board")).toBeInTheDocument();
+    expect(screen.getByText(/found 2 tasks/)).toBeInTheDocument();
+
+    first?.push({ type: "text-start", id: "x1" });
+    first?.push({ type: "text-delta", id: "x1", delta: "Two things are due." });
+    // The answer started: the box folds.
+    expect(await screen.findByText(/Thought for \d+ seconds?, used 1 tool/)).toBeInTheDocument();
+    expect(screen.queryByText("Looked at your Board")).toBeNull();
+    expect(screen.getByText("Two things are due.")).toBeInTheDocument();
+
+    // Stop ends the turn: the partial answer is marked, the input works and the next turn runs.
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    await waitFor(() => expect(first?.aborted).toBe(true));
+    expect(await screen.findByText(/Stopped before the end/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+
+    await ask("and then?");
+    await waitFor(() => expect(turns).toHaveLength(2));
+    const second = turns[1];
+    second?.push({ type: "start", messageId: "a2" });
+    second?.push({ type: "text-start", id: "x2" });
+    second?.push({ type: "text-delta", id: "x2", delta: "Second answer." });
+    second?.push({ type: "text-end", id: "x2" });
+    second?.push({ type: "finish" });
+    second?.end();
+    expect(await screen.findByText("Second answer.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+  });
+
+  it("marks a turn stopped while it was still thinking", async () => {
+    const turns = stubStream();
+    show();
+    await ask("anything?");
+    await waitFor(() => expect(turns).toHaveLength(1));
+    turns[0]?.push({ type: "start", messageId: "a1" });
+    turns[0]?.push({ type: "reasoning-start", id: "r1" });
+    await waitFor(() => expect(screen.getByText("Thinking")).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    expect(await screen.findByText(/Stopped after \d+ seconds?/)).toBeInTheDocument();
+    expect(screen.queryByText("Thinking")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+  });
+});
