@@ -2,6 +2,7 @@
 
 import logging
 import time
+from typing import cast
 
 from pydantic_ai import Agent
 from pydantic_ai.exceptions import ModelHTTPError, UserError
@@ -44,8 +45,24 @@ TEST_PROMPT = "Reply with the single word: ok"
 TEST_TIMEOUT_SECONDS = 30.0
 
 
+def _last_failure(exc: Exception) -> Exception:
+    """Unwrap exception groups (nested ones too) down to the last single failure."""
+    current: BaseException = exc
+    while isinstance(current, BaseExceptionGroup):
+        inner = cast("tuple[BaseException, ...]", current.exceptions)  # pyright: ignore[reportUnknownMemberType]
+        if not inner:
+            break
+        current = inner[-1]
+    return current if isinstance(current, Exception) else exc
+
+
 def plain_failure(exc: Exception, secrets: tuple[str, ...] = ()) -> str:
-    """Say what went wrong in plain words, with any key scrubbed out of the text."""
+    """Say what went wrong in plain words, with any key scrubbed out of the text.
+
+    A group of failures (a retried request that failed again) is described by its last one: the
+    plain request that ran after the first was refused, which is the error the owner can act on.
+    """
+    exc = _last_failure(exc)
     if isinstance(exc, ModelHTTPError):
         status = exc.status_code
         if status in (401, 403):

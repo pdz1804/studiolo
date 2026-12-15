@@ -26,6 +26,7 @@ from tests.lib_helpers import call, dump
 from tests.memory_keyring import MemoryKeyring
 
 from studiolo.agents import profiles
+from studiolo.agents.profile_actions import plain_failure
 from studiolo.agents.profiles import ModelProfile
 from studiolo.kernel import Kernel
 
@@ -257,6 +258,31 @@ def test_a_streamed_anthropic_refusal_is_retried_too(monkeypatch: pytest.MonkeyP
     with pytest.raises(Exception):  # noqa: B017,PT011  # the second request is refused too
         asyncio.run(go())
     assert [has_thinking("anthropic", b) for b in bodies] == [True, False]
+
+
+@pytest.mark.parametrize("provider", ["anthropic", "google"])
+def test_a_retry_that_fails_again_shows_the_models_own_error_with_its_status(
+    monkeypatch: pytest.MonkeyPatch, provider: str
+) -> None:
+    """A 400 that names thinking for another reason fails on both requests; say it plainly."""
+    bodies = serve(
+        monkeypatch,
+        provider,
+        lambda _b: refusal(provider, 400, "Invalid `signature` in `thinking` block"),
+    )
+    with pytest.raises(Exception) as err:  # noqa: PT011  # a FallbackExceptionGroup
+        asyncio.run(chat_agent(provider).run("hi"))
+    assert isinstance(err.value, BaseExceptionGroup)
+    assert [has_thinking(provider, b) for b in bodies] == [True, False]
+    assert plain_failure(err.value) == "The provider answered with an error (HTTP 400)."
+
+
+def test_plain_failure_describes_a_group_by_its_last_error() -> None:
+    first = ModelHTTPError(400, "m", {"error": "thinking"})
+    last = ModelHTTPError(401, "m", {"error": "bad key"})
+    group = ExceptionGroup("both failed", [first, last])
+    assert plain_failure(group) == plain_failure(last)
+    assert "rejected the key" in plain_failure(ExceptionGroup("n", [ExceptionGroup("x", [last])]))
 
 
 # --- OpenAI keeps nothing, and a second turn still works ---------------------------------
