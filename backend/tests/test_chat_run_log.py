@@ -79,7 +79,12 @@ def test_a_result_is_kept_up_to_the_cap_and_no_further(kernel: Kernel) -> None:
     n = run_store.record_step(kernel, run_id, "tool_result", "t", huge[:100], huge)
     detail = run_store.get_run(kernel, run_id, full_step=n)
     kept = detail.step_log[0].full_detail
-    assert kept is not None and len(kept) == run_store.MAX_FULL_DETAIL and kept.endswith("…")
+    assert kept is not None and len(kept) == run_store.MAX_FULL_DETAIL
+    assert kept.endswith(run_store.CUT_MARK)  # the owner can tell it was cut
+    assert kept.startswith("x" * 100)
+    short = run_store.record_step(kernel, run_id, "tool_result", "t", "x" * 100, "y" * 3_000)
+    whole = run_store.get_run(kernel, run_id, full_step=short).step_log[1].full_detail
+    assert whole == "y" * 3_000  # under the cap: kept as it came, no marker
 
 
 def test_stopping_the_stream_ends_the_run_as_stopped_and_saves_no_answer(

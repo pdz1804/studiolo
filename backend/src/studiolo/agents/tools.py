@@ -22,7 +22,6 @@ from uuid import UUID
 from pydantic_ai import ModelRetry, RunContext, Tool
 from pydantic_ai.tools import ToolDefinition
 
-from studiolo.agents import run_store
 from studiolo.agents.tool_guides import load_guides
 from studiolo.contracts.agents import EVERY_ACTION, AgentSpec
 from studiolo.contracts.errors import AppError, ErrorCode
@@ -173,7 +172,9 @@ def _make_tool(action: ActionSpec) -> Tool[RunDeps]:
         notice = UNTRUSTED_NOTICE if deps.tainted else ""
         if len(body) > MAX_RESULT_CHARS:
             if ctx.tool_call_id is not None:
-                deps.full_results[ctx.tool_call_id] = (notice + body)[: run_store.MAX_FULL_DETAIL]
+                deps.full_results[ctx.tool_call_id] = (
+                    notice + body
+                )  # the run log applies its own cap
             body = body[: MAX_RESULT_CHARS - 1] + "…(cut)"
         return notice + body
 

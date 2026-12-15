@@ -19,6 +19,8 @@ from studiolo.storage.outbox import enqueue
 MAX_DETAIL = 2000
 # A tool result is kept whole for the owner up to this many characters (the model sees far less).
 MAX_FULL_DETAIL = 1_000_000
+# A longer result ends with this, so the owner can tell it was cut.
+CUT_MARK = "…(cut)"
 # A run still "running" after this long is a crash leftover, not a turn in progress.
 STALE_AFTER = timedelta(minutes=10)
 _COLUMNS = (
@@ -27,10 +29,10 @@ _COLUMNS = (
 )
 
 
-def _clip(value: str | None, limit: int = MAX_DETAIL) -> str | None:
+def _clip(value: str | None, limit: int = MAX_DETAIL, mark: str = "…") -> str | None:
     if value is None or len(value) <= limit:
         return value
-    return value[: limit - 1] + "…"
+    return value[: limit - len(mark)] + mark
 
 
 def start_run(
@@ -102,7 +104,8 @@ def record_step(
             ),
             {"i": str(run_id), "n": number, "k": kind, "name": name, "d": _clip(detail),
              "c": utc_now_iso(),
-             "f": _clip(full, MAX_FULL_DETAIL) if full and len(full) > MAX_DETAIL else None},
+             "f": _clip(full, MAX_FULL_DETAIL, CUT_MARK) if full and len(full) > MAX_DETAIL
+             else None},
         )  # fmt: skip
         enqueue(uow.session, "run.step", {"run_id": str(run_id), "n": number, "kind": kind})
     kernel.bus.relay()
