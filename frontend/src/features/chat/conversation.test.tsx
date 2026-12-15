@@ -146,4 +146,36 @@ describe("Conversation: a turn with thinking", () => {
     expect(screen.queryByText("Thinking")).toBeNull();
     expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
   });
+
+  it("announces the work and moves focus back to the message box after Stop", async () => {
+    const turns = stubStream();
+    show();
+    await ask("anything?");
+    await waitFor(() => expect(turns).toHaveLength(1));
+    await waitFor(() => expect(document.querySelector(".sr")).toHaveTextContent("Working."));
+    turns[0]?.push({ type: "start", messageId: "a1" });
+    turns[0]?.push({ type: "text-start", id: "x1" });
+    turns[0]?.push({ type: "text-delta", id: "x1", delta: "Partial." });
+    await screen.findByText("Partial.");
+    // Streamed words are not announced.
+    expect(document.querySelector(".sr")).toHaveTextContent("Working.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    expect(screen.getByRole("combobox", { name: "Message" })).toHaveFocus();
+    await waitFor(() => expect(document.querySelector(".sr")).toHaveTextContent("Stopped."));
+  });
+
+  it("says it was stopped when Stop is pressed before the reply has begun", async () => {
+    const turns = stubStream();
+    show();
+    await ask("anything?");
+    await waitFor(() => expect(turns).toHaveLength(1)); // sent, nothing back yet
+    fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
+    expect(await screen.findByText(/Stopped after \d+ seconds?/)).toBeInTheDocument();
+    expect(screen.getByText(/Stopped before the end/)).toBeInTheDocument();
+    expect(screen.queryByText("Thinking")).toBeNull();
+    // A stopped turn with nothing inside has no toggle that opens an empty body.
+    expect(screen.queryByRole("button", { name: /Stopped after/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+  });
 });

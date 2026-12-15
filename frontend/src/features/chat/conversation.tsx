@@ -40,6 +40,9 @@ export function Conversation({ detail, agents, starter, onStarterUsed }: Props) 
   const skillRef = useRef<string | undefined>(undefined);
   // When the question in flight was sent: the thinking clock counts from it.
   const sentAt = useRef<number | undefined>(undefined);
+  // Set when Stop was pressed before the first word of the reply existed: nothing else shows it.
+  const [stoppedEarly, setStoppedEarly] = useState<number | null>(null);
+  const messageBox = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
 
@@ -70,7 +73,7 @@ export function Conversation({ detail, agents, starter, onStarterUsed }: Props) 
     transport,
     onFinish: ({ message, isAbort, isError }) => {
       if (isAbort) setStopped((prev) => new Set(prev).add(message.id));
-      if (!isAbort && !isError) setAnnounce("Answer finished.");
+      if (!isAbort && !isError) setAnnounce("Answered.");
       void refreshThreads(client);
       void refreshAgents(client);
       void client.invalidateQueries({ queryKey: ["notes"] });
@@ -165,6 +168,22 @@ export function Conversation({ detail, agents, starter, onStarterUsed }: Props) 
             />
           </div>
         )}
+        {stoppedEarly !== null && chat.messages[chat.messages.length - 1]?.role === "user" && (
+          <div className="msg agent">
+            <div className="who">
+              <b>@{agentId}</b>
+            </div>
+            <ThinkingBox
+              reasoning={null}
+              steps={[]}
+              live={false}
+              stopped
+              startedAt={sentAt.current}
+              stoppedAt={stoppedEarly}
+            />
+            <p className="muted sm">Stopped before the end. No answer was written.</p>
+          </div>
+        )}
         {error && (
           <div className="chat-err" role="alert">
             <b>No answer.</b>
@@ -188,11 +207,19 @@ export function Conversation({ detail, agents, starter, onStarterUsed }: Props) 
         onSend={(text, skill) => {
           stick.current = true;
           sentAt.current = Date.now();
-          setAnnounce("");
+          setAnnounce("Working.");
+          setStoppedEarly(null);
           skillRef.current = skill;
           void chat.sendMessage({ text });
         }}
-        onStop={() => void chat.stop()}
+        inputRef={messageBox}
+        onStop={() => {
+          if (chat.status === "submitted") setStoppedEarly(Date.now());
+          setAnnounce("Stopped.");
+          void chat.stop();
+          // The Stop button is replaced by Send, so keep the keyboard where the owner can type.
+          messageBox.current?.focus();
+        }}
         busy={busy}
       />
     </>
