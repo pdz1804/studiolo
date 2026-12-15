@@ -11,10 +11,11 @@ forged client message cannot rewrite what the agent "remembers".
 import asyncio
 import logging
 import re
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator, Callable
 from dataclasses import dataclass
 from uuid import UUID
 
+import anyio
 from fastapi import Request
 from pydantic import ValidationError
 from pydantic_ai import Agent, FunctionToolCallEvent, FunctionToolResultEvent
@@ -24,7 +25,7 @@ from pydantic_ai.run import AgentRunResult, AgentRunResultEvent
 from pydantic_ai.settings import ModelSettings
 from pydantic_ai.ui import NativeEvent
 from pydantic_ai.ui.vercel_ai import VercelAIAdapter
-from pydantic_ai.usage import UsageLimits
+from pydantic_ai.usage import RunUsage, UsageLimits
 from starlette.responses import Response
 
 from studiolo.agents import run_store, specs
@@ -130,27 +131,55 @@ def prepare(
 
 
 class _Recorder:
-    """Passes events through untouched while saving tool steps to the run log."""
+    """Passes events through untouched while saving tool steps to the run log.
+
+    A run's status is set once, by whichever of these comes first: the answer saved
+    (`succeeded`), the model or a tool raising (`failed`), the answer failing to save (`failed`),
+    or the browser leaving or the task being cancelled (`stopped`).
+    """
 
     def __init__(self, kernel: Kernel, run_id: UUID, deps: RunDeps | None = None) -> None:
         self.kernel = kernel
         self.run_id = run_id
         self.deps = deps
         self.finished = False
+        # Filled in by the run as each model answer completes, so a run that ends early still
+        # reports what it used. Passed to `run_stream_native(usage=...)`.
+        self.usage = RunUsage()
 
     def finish(
-        self, status: RunStatus, error: str | None = None, usage: tuple[int, int] = (0, 0)
+        self, status: RunStatus, error: str | None = None, usage: tuple[int, int] | None = None
     ) -> None:
         """Close the run once, whichever way it ended."""
         if self.finished:
             return
         self.finished = True
+        tokens = usage or (self.usage.input_tokens, self.usage.output_tokens)
         run_store.finish_run(
-            self.kernel, self.run_id, status, error=error, input_tokens=usage[0],
-            output_tokens=usage[1],
+            self.kernel, self.run_id, status, error=error, input_tokens=tokens[0],
+            output_tokens=tokens[1],
         )  # fmt: skip
 
-    async def watch(self, events: AsyncIterator[NativeEvent]) -> AsyncIterator[NativeEvent]:
+    async def complete(self, save: Callable[[], None], usage: RunUsage) -> None:
+        """Save the answer and close the run as succeeded, in one step a Stop cannot cut in two.
+
+        The browser leaving while this runs does not undo a saved answer, so the save and the
+        status go together under a cancellation shield. If the save fails the run is `failed`.
+        """
+
+        def save_and_close() -> None:
+            save()
+            self.finish(RunStatus.SUCCEEDED, None, (usage.input_tokens, usage.output_tokens))
+
+        try:
+            with anyio.CancelScope(shield=True):
+                await asyncio.to_thread(save_and_close)
+        except Exception as exc:
+            log.exception("could not save the answer of run %s", self.run_id)
+            self.finish(RunStatus.FAILED, error=plain_failure(exc))
+            raise
+
+    async def watch(self, events: AsyncIterator[NativeEvent]) -> AsyncGenerator[NativeEvent, None]:
         """Yield every event as it arrives; note tool calls and results in the run log."""
         try:
             async for event in events:
@@ -180,8 +209,8 @@ class _Recorder:
             self.finish(RunStatus.FAILED, error=plain)
             raise AppError(ErrorCode.INTERNAL, plain) from exc
         finally:
-            # A closed connection (the browser's Stop) or a cancelled task lands here without an
-            # exception we can catch; a run that finished already ignores this.
+            # The browser leaving (its Stop) or a cancelled task lands here without an exception to
+            # catch. A run already closed (answer saved, or failed) keeps its status.
             self.finish(RunStatus.STOPPED)
 
 
@@ -235,19 +264,19 @@ async def chat_response(
             for n, s in sorted(prepared.deps.sources.items())
             if n in used
         ]
-        await asyncio.to_thread(
-            store.add_message, kernel, thread_id, role="assistant", body=result.output,
-            agent_id=prepared.spec.id, run_id=prepared.run_id, sources=sources,
-            new_history=result.all_messages(),
-        )  # fmt: skip
-        usage = result.usage
-        await asyncio.to_thread(
-            recorder.finish, RunStatus.SUCCEEDED, None, (usage.input_tokens, usage.output_tokens)
-        )
+
+        def save() -> None:
+            store.add_message(
+                kernel, thread_id, role="assistant", body=result.output,
+                agent_id=prepared.spec.id, run_id=prepared.run_id, sources=sources,
+                new_history=result.all_messages(),
+            )  # fmt: skip
+
+        await recorder.complete(save, result.usage)
 
     native = adapter.run_stream_native(
         message_history=prepared.history, deps=prepared.deps, model=prepared.model,
-        model_settings=prepared.settings, usage_limits=BUDGET,
+        model_settings=prepared.settings, usage_limits=BUDGET, usage=recorder.usage,
     )  # fmt: skip
     events = adapter.transform_stream(recorder.watch(native), on_complete=on_complete)
     response = adapter.streaming_response(events)
