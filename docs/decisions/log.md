@@ -14,3 +14,9 @@ changes one; each row says where to look.
 | 2026-12-15 | An Anthropic model with `max_tokens` below 4,096 is not asked to think | Leaves room for the low budget and as much again for the answer; adaptive models get no such guarantee, revisit if answers get cut off | Lead | #32 |
 | 2026-12-15 | When a provider refuses thinking for a profile, the app stops asking until restart, a profile or key change | Saves a failed request per turn; only remembered once the plain retry worked | Reviewer, applied by lead | #32 |
 | 2026-12-15 | A tool result is kept whole up to 1,000,000 characters, then cut with a marker | Enough for any page or file a tool reads; keeps the database small | Lead | #32 |
+| 2026-12-15 | The thinking box says "Thought for N seconds" only when the model sent a thinking part (even an empty one); otherwise "Used N tools", or no box without tools | Never invent thinking; a provider's summary may be empty | Builder | #34 |
+| 2026-12-15 | The clock starts when the owner sends, never shows below 1 second, and the box folds when answer text appears unless the owner opened it | The first thinking piece can take 7 seconds; the owner must see work at once | Builder | #34 |
+| 2026-12-15 | Tool rows sit inside the thinking box and show a plain name, the tool id and a short result taken from the result's shape (error text, "found N hits", a title, or the first line) | Matches the chosen design; no guessing at meaning | Builder | #34 |
+| 2026-12-15 | A saved answer shows its tool rows from the stored run but no thinking, which is not stored | Held writes keep their Approve and Deny buttons after a reload; costs one cached `runs.get` per answer | Builder | #34 |
+| 2026-12-15 | The old "Show the steps behind this answer" list is removed; a followed skill shows as a small row | The tool rows replace it | Builder | #34 |
+| 2026-12-15 | "Open full result" is left out until the side panel exists | No button that does nothing | Builder | #34 |
