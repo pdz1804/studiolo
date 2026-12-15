@@ -18,7 +18,7 @@ from dataclasses import dataclass
 import keyring
 from keyring.errors import KeyringError, PasswordDeleteError
 from pydantic_ai.models import Model
-from pydantic_ai.settings import ModelSettings
+from pydantic_ai.settings import ModelSettings, ThinkingEffort
 
 from studiolo.contracts.errors import AppError, ErrorCode
 
@@ -148,13 +148,42 @@ def key_available(provider: str, env: Mapping[str, str] | None = None) -> bool:
     return provider in KEYLESS or find_api_key(provider, env) is not None
 
 
+# Anthropic thinking budgets, largest first (the sizes pydantic-ai maps these levels to). The budget
+# is part of `max_tokens`, so a level is used only when the answer keeps at least as much room.
+_ANTHROPIC_LEVELS: tuple[tuple[ThinkingEffort, int], ...] = (
+    ("medium", 10_000),
+    ("low", 2_048),
+    ("minimal", 1_024),
+)
+
+
+def _thinking_settings(profile: ModelProfile) -> ModelSettings:
+    """Ask the provider to share its thinking summary, where it can, and nothing otherwise.
+
+    pydantic-ai drops these for a model that cannot think (`supports_thinking` in its profile; for
+    OpenAI and Google a model that does not think by default), so a non-reasoning model is safe.
+    An owner-chosen address (`base_url`, Ollama, OpenAI-compatible servers) may be any server, so
+    nothing is sent there. A provider that returns no thinking simply streams none.
+    """
+    if profile.base_url is not None:
+        return ModelSettings()
+    if profile.provider in ("openai", "google"):
+        return ModelSettings(thinking_summary=True)
+    if profile.provider == "anthropic":
+        for level, budget in _ANTHROPIC_LEVELS:
+            if profile.max_tokens is None or budget * 2 <= profile.max_tokens:
+                return ModelSettings(thinking=level, thinking_summary=True)
+    return ModelSettings()
+
+
 def model_settings(profile: ModelProfile) -> ModelSettings | None:
-    """Return the sampling limits a profile asks for, or None when it sets none."""
+    """Return the sampling limits and thinking request a profile asks for, or None when none."""
     settings = ModelSettings()
     if profile.temperature is not None:
         settings["temperature"] = profile.temperature
     if profile.max_tokens is not None:
         settings["max_tokens"] = profile.max_tokens
+    settings.update(_thinking_settings(profile))
     return settings or None
 
 
@@ -181,10 +210,14 @@ def resolve_model(profile: ModelProfile, env: Mapping[str, str] | None = None) -
         from pydantic_ai.providers.google import GoogleProvider
 
         return GoogleModel(profile.model, provider=GoogleProvider(api_key=key))
-    from pydantic_ai.models.openai import OpenAIChatModel
+    from pydantic_ai.models.openai import OpenAIChatModel, OpenAIResponsesModel
     from pydantic_ai.providers.openai import OpenAIProvider
 
     base_url = profile.base_url
     if profile.provider == "ollama" and base_url is None:
         base_url = OLLAMA_DEFAULT_URL
-    return OpenAIChatModel(profile.model, provider=OpenAIProvider(api_key=key, base_url=base_url))
+    openai = OpenAIProvider(api_key=key, base_url=base_url)
+    # OpenAI itself speaks /responses (reasoning summaries); Ollama and custom addresses may not.
+    if profile.provider == "openai" and base_url is None:
+        return OpenAIResponsesModel(profile.model, provider=openai)
+    return OpenAIChatModel(profile.model, provider=openai)
