@@ -23,6 +23,7 @@ from pydantic_ai.messages import (
 from pydantic_ai.models.fallback import FallbackModel
 from pydantic_ai.models.function import AgentInfo, DeltaThinkingPart, FunctionModel
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIResponsesModel
+from pydantic_ai.models.wrapper import WrapperModel
 from pydantic_ai.providers.openai import OpenAIProvider
 from tests.conftest import LiveServer
 from tests.test_chat_runtime import body_for
@@ -82,7 +83,9 @@ def test_openai_uses_responses_and_everything_else_stays_on_chat_completions() -
         ModelProfile("fast", "openai", "gpt-6.1-sol"), env, thinking=True
     )
     assert isinstance(openai, FallbackModel)
-    assert all(isinstance(m, OpenAIResponsesModel) for m in openai.models)
+    # the plain model sits inside the wrapper that notes when it answered
+    models = [m.wrapped if isinstance(m, WrapperModel) else m for m in openai.models]
+    assert all(isinstance(m, OpenAIResponsesModel) for m in models)
     assert isinstance(
         profiles.resolve_model(ModelProfile("fast", "ollama", "qwen"), env), OpenAIChatModel
     )
