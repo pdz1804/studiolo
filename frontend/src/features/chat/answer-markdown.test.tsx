@@ -64,6 +64,15 @@ describe("AnswerMarkdown", () => {
     );
   });
 
+  it("keeps a single newline as a line break and a blank line as a new paragraph", async () => {
+    const { container } = show("line one\nline two\n\nnext paragraph");
+    await screen.findByText(/next paragraph/);
+    const paragraphs = container.querySelectorAll("p");
+    expect(paragraphs).toHaveLength(2);
+    expect(paragraphs[0]?.querySelectorAll("br")).toHaveLength(1);
+    expect(paragraphs[0]).toHaveTextContent("line one line two");
+  });
+
   it("does not throw on half-finished Markdown while streaming", async () => {
     const { container } = show(
       "**half bold and `half code\n\n| a | b\n|---\n\n```py\nopen fence [1",

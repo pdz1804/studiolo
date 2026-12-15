@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import type { Components } from "react-markdown";
 import ReactMarkdown from "react-markdown";
+import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import type { ChatSource } from "../../api/actions";
 import { splitCitations } from "./chat-logic";
@@ -66,7 +67,7 @@ function scrollingTable({ children }: { children?: React.ReactNode }) {
 
 /** An agent's answer as formatted text, with each "[n]" kept as a link to the note it came from. */
 export function AnswerMarkdown({ text, sources }: { text: string; sources: ChatSource[] }) {
-  const plugins = useMemo(() => [remarkGfm, remarkCitations(sources)], [sources]);
+  const plugins = useMemo(() => [remarkGfm, remarkBreaks, remarkCitations(sources)], [sources]);
   const components = useMemo(
     () =>
       ({
