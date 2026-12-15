@@ -1,6 +1,6 @@
 ---
 title: "v0.2: the assistant finds its own tools, and a check proves it"
-status: in-progress
+status: completed
 priority: P1
 ---
 
@@ -126,3 +126,20 @@ What only the whole-answer check found: answers from general knowledge without l
 - Both checks reach 95% on questions the author of the descriptions has not seen.
 - Adding a tool without a description, test questions or a rebuilt file fails the build.
 - Retested in the installed app.
+
+## Released and retested (2026-12-14)
+
+v0.2.0 was tagged on `c3d2dc0` and published. The installed v0.1.4 updated itself in 47 seconds, with the same notes, tasks and chats afterwards.
+
+| Check, on the installed sidecar with a fresh data folder | Result |
+|---|---|
+| Version, doctor, tool finder with the real model | 0.2.0; every doctor check ok |
+| First-start download | chat answered while `model.onnx.part` was still downloading; afterwards both files, no `.part`, lock file present |
+| New chat | starts with Studiolo; `@` still lists the specialists |
+| "Dời hạn sửa xe sang thứ Hai tuần sau" | found "Repair the bike"; a proposal "change T-0001: set the due date to 21 Dec 2026"; nothing changed until it was approved |
+| "Make the bike repair a must", approved | priority Must, due date kept |
+| "Write my weekly summary" | the weekly digest ran without its slash command |
+| One scrollbar on all 8 screens, page errors | pass, none |
+
+Testing the built sidecar before the tag found that approving an agent's edit cleared fields it never mentioned, such as the due date. Fixed before the release in #28. Chat answers still show Markdown symbols (#27), as in v0.1.4.
+
