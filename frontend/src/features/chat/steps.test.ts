@@ -1,0 +1,104 @@
+import type { UIMessage } from "ai";
+import { describe, expect, it } from "vitest";
+import type { RunDetail } from "../../api/actions";
+import { reasoningOf, shortResult, stepsFromParts, stepsFromRun } from "./steps";
+import { toolId, toolLabel } from "./tool-labels";
+
+const message = (parts: unknown[]): UIMessage => ({
+  id: "m",
+  role: "assistant",
+  parts: parts as UIMessage["parts"],
+});
+
+describe("steps from a streamed message", () => {
+  it("reads each tool part with its state, input and output", () => {
+    const steps = stepsFromParts(
+      message([
+        { type: "reasoning", text: "hm", state: "done" },
+        {
+          type: "tool-board_tasks_list",
+          toolCallId: "c1",
+          state: "output-available",
+          input: { column: "all" },
+          output: '{"tasks":[]}',
+        },
+        { type: "tool-search_query", toolCallId: "c2", state: "input-available", input: {} },
+        { type: "tool-x", toolCallId: "c3", state: "output-error", errorText: "boom", input: {} },
+        { type: "text", text: "answer" },
+      ]),
+    );
+    expect(steps.map((s) => s.kind === "tool" && [s.tool, s.state])).toEqual([
+      ["board_tasks_list", "done"],
+      ["search_query", "running"],
+      ["x", "error"],
+    ]);
+    expect(steps[0]).toMatchObject({ input: '{"column":"all"}', output: '{"tasks":[]}' });
+  });
+
+  it("counts a tool that answered {error} as failed", () => {
+    const [step] = stepsFromParts(
+      message([
+        {
+          type: "tool-library_notes_get",
+          toolCallId: "c1",
+          state: "output-available",
+          input: {},
+          output: '{"error":"gone"}',
+        },
+      ]),
+    );
+    expect(step).toMatchObject({ state: "error" });
+  });
+
+  it("returns the thinking blocks, or null when the model shared none", () => {
+    expect(reasoningOf(message([{ type: "text", text: "hi" }]))).toBeNull();
+    expect(
+      reasoningOf(
+        message([
+          { type: "reasoning", text: "a" },
+          { type: "reasoning", text: "b" },
+        ]),
+      ),
+    ).toEqual(["a", "b"]);
+  });
+});
+
+describe("steps from a stored run", () => {
+  const run = {
+    step_log: [
+      { n: 1, kind: "skill", name: "marker", detail: null, created_at: "x" },
+      { n: 2, kind: "tool_call", name: "search_query", detail: '{"q":"x"}', created_at: "x" },
+      { n: 3, kind: "tool_result", name: "search_query", detail: '{"hits":[1]}', created_at: "x" },
+      { n: 4, kind: "tool_call", name: "board_tasks_create", detail: "{}", created_at: "x" },
+      { n: 5, kind: "approval", name: "board.tasks.create", detail: "ap-1", created_at: "x" },
+      { n: 6, kind: "tool_result", name: "board_tasks_create", detail: "{}", created_at: "x" },
+      { n: 7, kind: "model_request", name: null, detail: null, created_at: "x" },
+    ],
+  } as unknown as RunDetail;
+
+  it("pairs each call with its result, in order, keeping skills and approvals", () => {
+    const steps = stepsFromRun(run);
+    expect(steps.map((s) => s.kind)).toEqual(["skill", "tool", "tool", "approval"]);
+    expect(steps[1]).toMatchObject({ tool: "search_query", state: "done", output: '{"hits":[1]}' });
+  });
+});
+
+describe("short result", () => {
+  it("counts lists, reads titles and errors, and flags approvals", () => {
+    expect(shortResult('{"tasks":[1,2,3]}').text).toBe("found 3 tasks");
+    expect(shortResult('{"notes":[1]}').text).toBe("found 1 note");
+    expect(shortResult('{"title":"Raft"}').text).toBe("Raft");
+    expect(shortResult('{"error":"in Trash"}')).toEqual({ text: "in Trash", failed: true });
+    expect(shortResult('{"status":"waiting_for_approval"}').text).toBe("waiting for your approval");
+    expect(shortResult("hello\nsecond").text).toBe("hello");
+  });
+});
+
+describe("tool names", () => {
+  it("turns a tool name back into its action id and plain words", () => {
+    expect(toolId("board_tasks_for_note")).toBe("board.tasks.for_note");
+    expect(toolLabel("board_tasks_list", true)).toBe("Looking at your Board");
+    expect(toolLabel("board_tasks_list", false)).toBe("Looked at your Board");
+    expect(toolId("unknown_tool")).toBe("unknown_tool");
+  });
+});

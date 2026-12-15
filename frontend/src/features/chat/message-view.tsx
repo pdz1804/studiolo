@@ -1,25 +1,14 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { UIMessage } from "ai";
-import type { ChatMessage, ChatSource } from "../../api/actions";
+import { api, type ChatMessage, type ChatSource } from "../../api/actions";
+import { agentKeys } from "../agents/queries";
 import { AnswerMarkdown } from "./answer-markdown";
-import { RunTrace } from "./run-trace";
+import { reasoningOf, stepsFromParts, stepsFromRun } from "./steps";
+import { ThinkingBox } from "./thinking-box";
 
 function textOf(message: UIMessage): string {
   return message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
-}
-
-type ToolPart = { type: string; state?: string; toolName?: string };
-
-/** The tool calls the model is making right now (the persisted trace takes over afterwards). */
-function liveTools(message: UIMessage): ToolPart[] {
-  return message.parts.filter(
-    (p): p is UIMessage["parts"][number] & ToolPart =>
-      p.type.startsWith("tool-") || p.type === "dynamic-tool",
-  );
-}
-
-function toolName(part: ToolPart): string {
-  return part.toolName ?? part.type.replace(/^tool-/, "");
 }
 
 const NO_SOURCES: ChatSource[] = [];
@@ -33,32 +22,60 @@ type Props = {
   streaming: boolean;
   /** The owner stopped this answer: what shows is partial and was not saved. */
   stopped?: boolean;
+  /** When the owner sent the question this answers (ms); the thinking clock counts from it. */
+  startedAt?: number;
 };
 
 /** One message: the owner's words, or an agent's answer with its sources and run trace. */
-export function MessageView({ message, saved, fallbackAgent, streaming, stopped }: Props) {
+export function MessageView({
+  message,
+  saved,
+  fallbackAgent,
+  streaming,
+  stopped,
+  startedAt,
+}: Props) {
   const text = textOf(message);
   if (message.role === "user") {
     return <div className="msg you">{text}</div>;
   }
-  const tools = liveTools(message);
+  return (
+    <AgentMessage {...{ message, text, saved, fallbackAgent, streaming, stopped, startedAt }} />
+  );
+}
+
+function AgentMessage({
+  message,
+  text,
+  saved,
+  fallbackAgent,
+  streaming,
+  stopped,
+  startedAt,
+}: Props & { text: string }) {
+  // Once the answer is saved, its run is the record of the tool calls (and of anything held for
+  // approval); while it streams, the tool calls come in with the message itself.
+  const runId = saved?.run_id ?? null;
+  const run = useQuery({
+    queryKey: agentKeys.run(runId ?? ""),
+    queryFn: () => api.run(runId ?? ""),
+    enabled: runId !== null && !streaming,
+  });
+  const steps = !streaming && run.data ? stepsFromRun(run.data) : stepsFromParts(message);
   return (
     <div className="msg agent">
       <div className="who">
         <b>@{saved?.agent_id ?? fallbackAgent}</b>
-        {streaming ? " · writing" : ""}
+        {streaming ? (text ? " · writing" : " · working") : ""}
       </div>
-      {tools.length > 0 && streaming && (
-        <ul className="live-steps" aria-label="What the agent is doing">
-          {tools.map((tool, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: tool calls are append-only
-            <li key={index}>
-              {tool.state === "output-available" ? "Used" : "Using"} {toolName(tool)}
-            </li>
-          ))}
-        </ul>
-      )}
-      {(text || streaming) && (
+      <ThinkingBox
+        reasoning={reasoningOf(message)}
+        steps={steps}
+        live={streaming && !text}
+        stopped={Boolean(stopped) && !text}
+        startedAt={startedAt}
+      />
+      {text && (
         <div className={streaming ? "answer typing" : "answer"}>
           <AnswerMarkdown text={text} sources={saved?.sources ?? NO_SOURCES} />
         </div>
@@ -78,7 +95,6 @@ export function MessageView({ message, saved, fallbackAgent, streaming, stopped 
       {stopped && (
         <p className="muted sm">Stopped before the end. This partial answer was not saved.</p>
       )}
-      {saved?.run_id && !streaming && <RunTrace runId={saved.run_id} />}
     </div>
   );
 }

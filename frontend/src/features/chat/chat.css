@@ -1,4 +1,4 @@
-/* Chat: thread rail, conversation, composer with pickers, run trace. Tokens from tokens.css. */
+/* Chat: thread rail, conversation, thinking box, composer with pickers. Tokens from tokens.css. */
 .chat {
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr);
@@ -209,57 +209,162 @@
 .sources .idf {
   color: var(--muted);
 }
-.live-steps {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 2px;
-  font-size: 13.5px;
-  color: var(--muted);
+/* The thinking box: live while the agent works, folded once the answer starts. */
+.think {
+  width: min(100%, 62ch);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
 }
-.trace summary {
-  cursor: pointer;
-  font-size: 13px;
-  color: var(--muted);
-  padding: 4px 0;
-}
-.trace summary:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-.steps {
-  margin: 6px 0 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 8px;
+.think-h {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
   font-size: 14px;
 }
-.steps li {
-  display: grid;
-  gap: 4px;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  background: var(--surface);
+.think-title {
+  flex: 1;
   min-width: 0;
+  font-weight: 650;
+  text-align: left;
 }
-.steps .step-detail {
+.think-clock {
   font: 500 12.5px var(--f-mono);
   color: var(--muted);
+}
+.think-toggle {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  cursor: pointer;
+  color: var(--accent-ink);
+}
+.think-toggle .think-title {
+  color: var(--ink);
+}
+.think-toggle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+.spin {
+  flex: none;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--line-strong);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: turn 1s linear infinite;
+}
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.think-text {
+  padding: 0 12px 12px 38px;
+  color: var(--muted);
+  font-size: 14px;
+  display: grid;
+  gap: 8px;
   overflow-wrap: anywhere;
+}
+.think-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 3px;
+  background: var(--accent);
+  vertical-align: -2px;
+  animation: blink 1s steps(2) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin,
+  .think-cursor {
+    animation: none;
+  }
+}
+.tool-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tool-list > li {
+  border-top: 1px solid var(--line);
+}
+.tool-row {
+  padding: 9px 12px;
+  display: grid;
+  gap: 10px;
+}
+.tool-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tool-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tool-name {
+  font-weight: 650;
+  font-size: 14px;
+}
+.tool-result {
+  color: var(--muted);
+  font-size: 13px;
+}
+.tool-result.bad,
+.tool-mark.bad {
+  color: var(--danger);
+}
+.tool-mark.ok {
+  color: var(--ok);
+}
+.tool-mark {
+  flex: none;
+}
+.tool-main .btn.on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.tool-detail {
+  display: grid;
+  gap: 6px;
+  padding-left: 26px;
+}
+.tool-detail .step-detail {
+  margin: 0;
+  background: var(--surface-2);
+  border-radius: var(--r-sm);
+  padding: 10px 12px;
+  font: 500 12.5px / 1.6 var(--f-mono);
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   max-height: 14em;
   overflow: auto;
 }
-.step-ask {
+.tool-list > .step-ask {
+  padding: 9px 12px;
+  display: grid;
+  gap: 6px;
   border-color: var(--line-strong);
   background: var(--warn-soft);
 }
-.trace-meta {
+.step-ask .step-detail {
   font: 500 12.5px var(--f-mono);
-  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 14em;
+  overflow: auto;
+  margin: 0;
 }
 .chat-err {
   border: 1px solid var(--danger);

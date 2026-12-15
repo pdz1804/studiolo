@@ -1,0 +1,230 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { ApprovalStep } from "./approval-step";
+import { prettyJson, type Step, shortResult, type ToolStep } from "./steps";
+import { toolId, toolLabel } from "./tool-labels";
+
+/** "1 tool", "2 tools". */
+function plural(count: number, one: string): string {
+  return `${count} ${count === 1 ? one : `${one}s`}`;
+}
+
+/** Whole seconds, never below one: "Thought for 0 seconds" would read as a mistake. */
+function seconds(ms: number): number {
+  return Math.max(1, Math.round(ms / 1000));
+}
+
+/** The time now, refreshed every second while `active`. */
+function useNow(active: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [active]);
+  return now;
+}
+
+function Spinner() {
+  return <span className="spin" aria-hidden="true" />;
+}
+
+function StatusIcon({ state }: { state: ToolStep["state"] }) {
+  if (state === "running") return <Spinner />;
+  return (
+    <svg
+      className={state === "error" ? "tool-mark bad" : "tool-mark ok"}
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <title>{state === "error" ? "Failed" : "Done"}</title>
+      <path d={state === "error" ? "M6 6l12 12M18 6L6 18" : "M5 12.5l4.5 4.5L19 7.5"} />
+    </svg>
+  );
+}
+
+/** One tool call: its plain name, id and short result, with the call and result behind a button. */
+function ToolRow({ step }: { step: ToolStep }) {
+  const [open, setOpen] = useState(false);
+  const detailId = useId();
+  const running = step.state === "running";
+  const result = running ? null : shortResult(step.output);
+  return (
+    <li className="tool-row" data-state={step.state}>
+      <div className="tool-main">
+        <StatusIcon state={step.state} />
+        <span className="tool-text">
+          <span className="tool-name">{toolLabel(step.tool, running)}</span>
+          {result && (
+            <span className={result.failed ? "tool-result bad" : "tool-result"}>
+              {" "}
+              {result.text}
+            </span>
+          )}
+          <br />
+          <span className="idf">{toolId(step.tool)}</span>
+        </span>
+        {!running && (
+          <button
+            type="button"
+            className={open ? "btn sm on" : "btn sm"}
+            aria-expanded={open}
+            aria-controls={detailId}
+            aria-label={`${open ? "Hide" : "View"} details of ${toolId(step.tool)}`}
+            onClick={() => setOpen(!open)}
+          >
+            {open ? "Hide details" : "View details"}
+          </button>
+        )}
+      </div>
+      {open && (
+        <div className="tool-detail" id={detailId}>
+          <p className="muted sm">Asked for</p>
+          <pre className="step-detail">{prettyJson(step.input) || "nothing"}</pre>
+          <p className="muted sm">The model got back</p>
+          <pre className="step-detail">{prettyJson(step.output) || "nothing"}</pre>
+          {/* The full stored result opens in the side panel from here. */}
+        </div>
+      )}
+    </li>
+  );
+}
+
+type Props = {
+  /** The thinking the model shared, one block per piece; null when it shared none. */
+  reasoning: string[] | null;
+  steps: Step[];
+  /** The agent is working and no answer text has started. */
+  live: boolean;
+  /** The owner stopped this turn before the answer started. */
+  stopped: boolean;
+  /** When the turn was sent (ms). Without it there is no clock. */
+  startedAt?: number;
+};
+
+/**
+ * What the assistant did before it answered. While it works the box is open: "Thinking" with a
+ * running clock, the provider's thinking summary as it streams, and one row per tool call. When
+ * the answer starts it folds to "Thought for 4 seconds, used 2 tools" and can be opened again. A
+ * model that shared no thinking folds to "Used 2 tools", or leaves no box at all without tools.
+ */
+export function ThinkingBox({ reasoning, steps, live, stopped, startedAt }: Props) {
+  const bodyId = useId();
+  const now = useNow(live);
+  // The box folds by itself when the work ends, unless the owner has opened or closed it already.
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const [endedAt, setEndedAt] = useState<number | null>(null);
+  const wasLive = useRef(false);
+  useEffect(() => {
+    if (live) wasLive.current = true;
+    else if (wasLive.current && endedAt === null) setEndedAt(Date.now());
+  }, [live, endedAt]);
+
+  const shared = reasoning?.filter((block) => block.trim()) ?? [];
+  const tools = steps.filter((s) => s.kind === "tool").length;
+  const thought = reasoning !== null;
+  if (!live && !thought && steps.length === 0 && !stopped) return null;
+
+  const open = chosen ?? live;
+  const took = startedAt !== undefined && endedAt !== null ? seconds(endedAt - startedAt) : null;
+  const used = tools > 0 ? `used ${plural(tools, "tool")}` : null;
+  let label: string;
+  if (stopped) {
+    const after = took !== null ? `Stopped after ${plural(took, "second")}` : "Stopped";
+    label = used ? `${after}, ${used}` : after;
+  } else if (thought && took !== null) {
+    label = `Thought for ${plural(took, "second")}${used ? `, ${used}` : ""}`;
+  } else if (thought) {
+    label = used ? `Thought, ${used}` : "Thought";
+  } else if (tools > 0) {
+    label = `Used ${plural(tools, "tool")}`;
+  } else {
+    label = "What the agent did";
+  }
+
+  return (
+    <section className="think" aria-label="What the agent did">
+      <div className="think-h">
+        {live ? (
+          <>
+            <Spinner />
+            <span className="think-title">Thinking</span>
+            {startedAt !== undefined && (
+              <span className="think-clock">
+                {Math.max(0, Math.floor((now - startedAt) / 1000))} s
+              </span>
+            )}
+          </>
+        ) : (
+          <button
+            type="button"
+            className="think-toggle"
+            aria-expanded={open}
+            aria-controls={bodyId}
+            onClick={() => setChosen(!open)}
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.1 1 2.1h5c0-1 .4-1.6 1-2.1A6 6 0 0 0 12 3z" />
+            </svg>
+            <span className="think-title">{label}</span>
+            <span className="muted sm">{open ? "Hide" : "Show"}</span>
+          </button>
+        )}
+      </div>
+      {open && (
+        <div id={bodyId}>
+          {shared.length > 0 && (
+            <div className="think-text">
+              {shared.map((block, index) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: thinking pieces are append-only
+                <p key={index}>
+                  {block}
+                  {live && index === shared.length - 1 && (
+                    <span className="think-cursor" aria-hidden="true" />
+                  )}
+                </p>
+              ))}
+            </div>
+          )}
+          {steps.length > 0 && (
+            <ul className="tool-list" aria-label="Steps the agent took">
+              {steps.map((step) =>
+                step.kind === "tool" ? (
+                  <ToolRow key={step.id} step={step} />
+                ) : step.kind === "approval" ? (
+                  <ApprovalStep key={step.id} approvalId={step.approvalId} action={step.action} />
+                ) : (
+                  <li key={step.id} className="tool-row">
+                    <div className="tool-main">
+                      <span className="tool-text">
+                        <span className="tool-name">Followed the skill</span>{" "}
+                        <span className="idf">{step.name}</span>
+                      </span>
+                    </div>
+                  </li>
+                ),
+              )}
+            </ul>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

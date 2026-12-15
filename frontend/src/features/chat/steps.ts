@@ -1,0 +1,159 @@
+import type { UIMessage } from "ai";
+import type { RunDetail } from "../../api/actions";
+
+/** One tool call: what the model asked for and what it got back. */
+export type ToolStep = {
+  kind: "tool";
+  id: string;
+  /** The tool's name as the model sees it (`board_tasks_list`). */
+  tool: string;
+  state: "running" | "done" | "error";
+  /** The call's input, as text. */
+  input: string;
+  /** The result as the model saw it (or the error), as text. Empty until it arrives. */
+  output: string;
+};
+
+/** A change the agent proposed that waits for the owner's decision. */
+export type ApprovalItem = { kind: "approval"; id: string; approvalId: string; action: string };
+
+/** A skill the run followed. */
+export type SkillItem = { kind: "skill"; id: string; name: string };
+
+export type Step = ToolStep | ApprovalItem | SkillItem;
+
+type ToolLikePart = {
+  type: string;
+  toolCallId?: string;
+  toolName?: string;
+  state?: string;
+  input?: unknown;
+  output?: unknown;
+  errorText?: string;
+};
+
+function asText(value: unknown): string {
+  if (value === undefined || value === null) return "";
+  return typeof value === "string" ? value : JSON.stringify(value);
+}
+
+/** Pretty-print JSON text for reading; anything else is shown as it is. */
+export function prettyJson(text: string): string {
+  try {
+    const value: unknown = JSON.parse(text);
+    return typeof value === "object" && value !== null ? JSON.stringify(value, null, 2) : text;
+  } catch {
+    return text;
+  }
+}
+
+/** The error a tool result carries, if it failed (the tools answer `{"error": "..."}`). */
+export function errorOf(output: string): string | null {
+  try {
+    const value: unknown = JSON.parse(output);
+    if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+      const error = (value as { error?: unknown }).error;
+      if (typeof error === "string") return error;
+    }
+  } catch {
+    // plain text result
+  }
+  return null;
+}
+
+/** The tool calls in a streamed or saved message. */
+export function stepsFromParts(message: UIMessage): Step[] {
+  const steps: Step[] = [];
+  message.parts.forEach((part, index) => {
+    if (!part.type.startsWith("tool-") && part.type !== "dynamic-tool") return;
+    const tool = part as unknown as ToolLikePart;
+    const output = tool.errorText ?? asText(tool.output);
+    const failed = tool.state === "output-error" || tool.state === "output-denied";
+    const finished = tool.state === "output-available";
+    steps.push({
+      kind: "tool",
+      id: tool.toolCallId ?? `part-${index}`,
+      tool: tool.toolName ?? part.type.replace(/^tool-/, ""),
+      state:
+        failed || (finished && errorOf(output) !== null) ? "error" : finished ? "done" : "running",
+      input: asText(tool.input),
+      output,
+    });
+  });
+  return steps;
+}
+
+/** The tool calls, approvals and skills a stored run recorded, in order. */
+export function stepsFromRun(run: RunDetail): Step[] {
+  const steps: Step[] = [];
+  for (const step of run.step_log) {
+    if (step.kind === "tool_call") {
+      steps.push({
+        kind: "tool",
+        id: `step-${step.n}`,
+        tool: step.name ?? "tool",
+        state: "running",
+        input: step.detail ?? "",
+        output: "",
+      });
+    } else if (step.kind === "tool_result") {
+      const call = [...steps]
+        .reverse()
+        .find(
+          (s): s is ToolStep => s.kind === "tool" && s.state === "running" && s.tool === step.name,
+        );
+      const output = step.detail ?? "";
+      if (call) {
+        call.output = output;
+        call.state = errorOf(output) === null ? "done" : "error";
+      }
+    } else if (step.kind === "approval" && step.name && step.detail) {
+      steps.push({
+        kind: "approval",
+        id: `step-${step.n}`,
+        approvalId: step.detail,
+        action: step.name,
+      });
+    } else if (step.kind === "skill" && step.name) {
+      steps.push({ kind: "skill", id: `step-${step.n}`, name: step.name });
+    }
+  }
+  return steps;
+}
+
+/** The thinking the model shared, one block per piece (empty summaries are kept as empty). */
+export function reasoningOf(message: UIMessage): string[] | null {
+  const blocks = message.parts.flatMap((p) => (p.type === "reasoning" ? [p.text] : []));
+  return blocks.length > 0 ? blocks : null;
+}
+
+/** The short line beside a finished tool: "6 tasks", the error, or "waiting for your approval". */
+export function shortResult(output: string): { text: string; failed: boolean } {
+  const error = errorOf(output);
+  if (error !== null) return { text: error, failed: true };
+  let value: unknown;
+  try {
+    value = JSON.parse(output);
+  } catch {
+    const line = output.trim().split("\n")[0] ?? "";
+    return { text: line.length > 60 ? `${line.slice(0, 59)}…` : line, failed: false };
+  }
+  if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+    const record = value as Record<string, unknown>;
+    if (record.status === "waiting_for_approval") {
+      return { text: "waiting for your approval", failed: false };
+    }
+    for (const [key, entry] of Object.entries(record)) {
+      if (Array.isArray(entry)) {
+        const noun = key.replaceAll("_", " ");
+        return {
+          text: `found ${entry.length} ${entry.length === 1 ? noun.replace(/s$/, "") : noun}`,
+          failed: false,
+        };
+      }
+    }
+    if (typeof record.title === "string") return { text: record.title, failed: false };
+  }
+  if (Array.isArray(value)) return { text: `found ${value.length}`, failed: false };
+  return { text: "done", failed: false };
+}

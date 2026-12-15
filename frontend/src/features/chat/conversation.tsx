@@ -10,6 +10,7 @@ import { describeChatError, pairAnswers, toUiMessages } from "./chat-logic";
 import { Composer } from "./composer";
 import { MessageView } from "./message-view";
 import { refreshThreads } from "./queries";
+import { ThinkingBox } from "./thinking-box";
 
 /** The opening question for a "Test run" from the Agents screen. */
 export const TEST_RUN_PROMPT = "Introduce yourself in two sentences and say what you can do.";
@@ -37,6 +38,8 @@ export function Conversation({ detail, agents, starter, onStarterUsed }: Props) 
   const skills = useSkills();
   // The /skill picked for the message being sent (read by the transport at send time).
   const skillRef = useRef<string | undefined>(undefined);
+  // When the question in flight was sent: the thinking clock counts from it.
+  const sentAt = useRef<number | undefined>(undefined);
   const log = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
 
@@ -93,6 +96,7 @@ export function Conversation({ detail, agents, starter, onStarterUsed }: Props) 
   useEffect(() => {
     if (!starter || started.current || detail.messages.length > 0) return;
     started.current = true;
+    sentAt.current = Date.now();
     onStarterUsed();
     void sendMessage({ text: starter });
   }, [starter, detail.messages.length, onStarterUsed, sendMessage]);
@@ -143,13 +147,23 @@ export function Conversation({ detail, agents, starter, onStarterUsed }: Props) 
               stopped={stopped.has(message.id)}
               fallbackAgent={agentId}
               streaming={busy && last && message.role === "assistant"}
+              startedAt={last ? sentAt.current : undefined}
             />
           );
         })}
         {chat.status === "submitted" && (
-          <p className="muted sm" role="status">
-            @{agentId} is thinking
-          </p>
+          <div className="msg agent">
+            <div className="who">
+              <b>@{agentId}</b> · working
+            </div>
+            <ThinkingBox
+              reasoning={null}
+              steps={[]}
+              live
+              stopped={false}
+              startedAt={sentAt.current}
+            />
+          </div>
         )}
         {error && (
           <div className="chat-err" role="alert">
@@ -173,6 +187,7 @@ export function Conversation({ detail, agents, starter, onStarterUsed }: Props) 
         onAgentChange={setAgentId}
         onSend={(text, skill) => {
           stick.current = true;
+          sentAt.current = Date.now();
           setAnnounce("");
           skillRef.current = skill;
           void chat.sendMessage({ text });
