@@ -56,6 +56,7 @@ THINKING = (
     "The owner asks about ownership, so I will search the notes first and then answer from what "
     "they hold, keeping it short and citing the note."
 )
+RETHINKING = "The note has what I need, so I will write the answer from it now."
 # A skill whose body holds this marker makes the scripted model say so (proves /skill arrived).
 SKILL_MARKER = "SKILL-E2E-MARKER"
 WRITER_BRIEF = "Save a note when asked."
@@ -142,6 +143,9 @@ def scripted_chat_model() -> Model:
                 return ModelResponse(
                     parts=[TextPart("I proposed a note. It is waiting for your approval.")]
                 )
+            if _asks_to_think(messages):
+                # Think again before answering, so the tool row stays on screen for a moment.
+                return ModelResponse(parts=[ThinkingPart(RETHINKING), TextPart(ANSWER)])
             return ModelResponse(parts=[TextPart(ANSWER)])
         if writes:
             return ModelResponse(parts=[ToolCallPart("test_write_note", WRITE_ARGS)])
