@@ -18,6 +18,21 @@ const message = (parts: unknown[]): UIMessage => ({
 });
 
 describe("steps from a streamed message", () => {
+  it("leaves a question for the owner out of the tool rows", () => {
+    const steps = stepsFromParts(
+      message([
+        {
+          type: "tool-ask_user",
+          toolCallId: "c9",
+          state: "input-available",
+          input: { question: "Which?", style: "buttons", options: ["A", "B"] },
+        },
+        { type: "tool-search_query", toolCallId: "c2", state: "input-available", input: {} },
+      ]),
+    );
+    expect(steps.map((s) => s.kind === "tool" && s.tool)).toEqual(["search_query"]);
+  });
+
   it("reads each tool part with its state, input and output", () => {
     const steps = stepsFromParts(
       message([

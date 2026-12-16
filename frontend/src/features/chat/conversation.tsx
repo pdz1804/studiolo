@@ -3,13 +3,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { DefaultChatTransport } from "ai";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { AgentRecord, ThreadDetail } from "../../api/actions";
+import type { AgentRecord, ChatQuestion, QuestionAnswer, ThreadDetail } from "../../api/actions";
 import { refreshAgents } from "../agents/queries";
 import { useSkills } from "../skills/queries";
 import { describeChatError, pairAnswers, toUiMessages } from "./chat-logic";
 import { Composer } from "./composer";
 import { MessageView } from "./message-view";
 import { refreshThreads } from "./queries";
+import { waitingQuestion } from "./questions";
 import { ThinkingBox } from "./thinking-box";
 
 /** The opening question for a "Test run" from the Agents screen. */
@@ -39,6 +40,8 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
   const skills = useSkills();
   // The /skill picked for the message being sent (read by the transport at send time).
   const skillRef = useRef<string | undefined>(undefined);
+  // The answer to a waiting question, sent by the next request instead of a message.
+  const answerRef = useRef<(QuestionAnswer & { question_id: string }) | undefined>(undefined);
   // When the question in flight was sent: the thinking clock counts from it.
   const sentAt = useRef<number | undefined>(undefined);
   // Set when Stop was pressed before the first word of the reply existed: nothing else shows it.
@@ -51,12 +54,19 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
     () =>
       new DefaultChatTransport({
         api: `/api/chat/${threadId}/stream`,
-        prepareSendMessagesRequest: ({ id, messages, trigger, messageId }) => ({
-          api:
-            `/api/chat/${threadId}/stream?agent=${encodeURIComponent(agentRef.current)}` +
-            (skillRef.current ? `&skill=${encodeURIComponent(skillRef.current)}` : ""),
-          body: { id, messages: messages.slice(-1), trigger, messageId },
-        }),
+        prepareSendMessagesRequest: ({ id, messages, trigger, messageId }) => {
+          const answer = answerRef.current;
+          answerRef.current = undefined;
+          return {
+            api:
+              `/api/chat/${threadId}/stream?agent=${encodeURIComponent(agentRef.current)}` +
+              (skillRef.current ? `&skill=${encodeURIComponent(skillRef.current)}` : ""),
+            // An answer carries no message: the server resumes the run that asked.
+            body: answer
+              ? { id, messages: [], trigger, messageId, answer }
+              : { id, messages: messages.slice(-1), trigger, messageId },
+          };
+        },
       }),
     [threadId],
   );
@@ -64,6 +74,8 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
   // Answers the owner stopped: partial text that the server never saved.
   const [stopped, setStopped] = useState<ReadonlySet<string>>(new Set());
   const [announce, setAnnounce] = useState("");
+  // Answers just given, by question id, until the server has saved the run that used them.
+  const [given, setGiven] = useState<ReadonlyMap<string, QuestionAnswer>>(new Map());
   const storedIds = useRef(new Set<string>());
   storedIds.current = new Set(detail.messages.map((m) => m.id));
   const dropPartial = useRef<() => void>(() => {});
@@ -74,6 +86,8 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
     transport,
     onFinish: ({ message, isAbort, isError }) => {
       if (isAbort) setStopped((prev) => new Set(prev).add(message.id));
+      // A turn that did not finish leaves its question open: show it again.
+      if (isAbort || isError) setGiven(new Map());
       if (!isAbort && !isError) setAnnounce("Answered.");
       void refreshThreads(client);
       void refreshAgents(client);
@@ -81,6 +95,7 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
     },
     onError: () => {
       dropPartial.current(); // a failed turn leaves no half answer behind; the alert says why
+      setGiven(new Map());
       setAnnounce("Failed.");
       void refreshThreads(client);
     },
@@ -113,6 +128,24 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
     if (el && stick.current) el.scrollTop = el.scrollHeight;
   }, [chat.messages, chat.status]);
 
+  const waiting = waitingQuestion(detail.questions);
+  const waitingId = waiting?.id;
+  // The assistant has just asked: say so, since the card appears where nobody is looking.
+  useEffect(() => {
+    if (waitingId) setAnnounce("The assistant has a question for you.");
+  }, [waitingId]);
+
+  function answerQuestion(question: ChatQuestion, answer: QuestionAnswer) {
+    stick.current = true;
+    sentAt.current = Date.now();
+    setAnnounce("Working.");
+    setStoppedEarly(null);
+    setGiven((now) => new Map(now).set(question.id, answer));
+    answerRef.current = { question_id: question.id, ...answer };
+    // The message only starts the request; the answer travels in its body and is not shown.
+    void chat.sendMessage({ text: "answer", metadata: { kind: "answer" } });
+  }
+
   const savedByMessage = pairAnswers(chat.messages, detail.messages, stopped);
   const error = chat.error ? describeChatError(chat.error) : null;
 
@@ -144,6 +177,7 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
         )}
         {chat.messages.map((message, index) => {
           const last = index === chat.messages.length - 1;
+          if ((message.metadata as { kind?: string } | undefined)?.kind === "answer") return null;
           return (
             <MessageView
               key={message.id}
@@ -154,6 +188,10 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
               streaming={busy && last && message.role === "assistant"}
               startedAt={last ? sentAt.current : undefined}
               onOpenFullResult={onOpenFullResult}
+              questions={detail.questions}
+              answers={given}
+              answering={busy}
+              onAnswer={answerQuestion}
             />
           );
         })}
@@ -224,6 +262,9 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
           messageBox.current?.focus();
         }}
         busy={busy}
+        blocked={
+          waiting && !given.has(waiting.id) ? "Answer the question above to carry on." : undefined
+        }
       />
     </>
   );

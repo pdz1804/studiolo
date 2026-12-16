@@ -1,5 +1,6 @@
 import type { UIMessage } from "ai";
 import type { RunDetail } from "../../api/actions";
+import { ASK_TOOL } from "./questions";
 
 /** One tool call: what the model asked for and what it got back. */
 export type ToolStep = {
@@ -109,6 +110,8 @@ export function stepsFromParts(message: UIMessage): Step[] {
   message.parts.forEach((part) => {
     if (!part.type.startsWith("tool-") && part.type !== "dynamic-tool") return;
     const tool = part as unknown as ToolLikePart;
+    // A question for the owner is shown as its own card, never as a tool row.
+    if ((tool.toolName ?? part.type.replace(/^tool-/, "")) === ASK_TOOL) return;
     const output = tool.errorText ?? asText(tool.output);
     const failed = tool.state === "output-error" || tool.state === "output-denied";
     const finished = tool.state === "output-available";
