@@ -10,11 +10,11 @@ Chat and automations share this, so a skill means the same thing everywhere:
 import logging
 from dataclasses import dataclass, field
 
-from pydantic_ai import Agent
+from pydantic_ai import Agent, DeferredToolRequests
 from pydantic_ai.models import Model
 from pydantic_ai.tools import Tool
 
-from studiolo.agents import skills, tool_picker
+from studiolo.agents import ask, skills, tool_picker
 from studiolo.agents.tool_guides import SKILL_OPENER
 from studiolo.agents.tools import RunDeps, build_tools, granted_actions
 from studiolo.contracts.agents import AgentSpec
@@ -86,5 +86,20 @@ def build_agent(model: Model, spec: AgentSpec, composed: Composed) -> Agent[RunD
         model, deps_type=RunDeps, output_type=str,
         instructions=[composed.instructions, tool_picker.skill_list],
         tools=composed.tools, name=spec.id,
+        capabilities=tool_picker.capabilities(composed.granted),
+    )  # fmt: skip
+
+
+def build_chat_agent(
+    model: Model, spec: AgentSpec, composed: Composed
+) -> Agent[RunDeps, str | DeferredToolRequests]:
+    """Build the agent for a chat turn: the same tools, and it may stop to ask the owner.
+
+    Models that cannot call tools never call `ask_user`, so for them nothing changes.
+    """
+    return Agent(
+        model, deps_type=RunDeps, output_type=[str, DeferredToolRequests],
+        instructions=[composed.instructions, ask.INSTRUCTIONS, tool_picker.skill_list],
+        tools=[*composed.tools, ask.ask_tool()], name=spec.id,
         capabilities=tool_picker.capabilities(composed.granted),
     )  # fmt: skip

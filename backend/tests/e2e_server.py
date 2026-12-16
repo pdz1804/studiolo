@@ -57,6 +57,21 @@ THINKING = (
     "they hold, keeping it short and citing the note."
 )
 RETHINKING = "The note has what I need, so I will write the answer from it now."
+# A question holding one of these makes the scripted model stop and ask the owner, then say what
+# the answer was. Each asks in a different style.
+ASK_MARKERS = {
+    "ASK-BUTTONS-E2E": {
+        "question": "Which colour should the summary use?",
+        "style": "buttons",
+        "options": ["Red", "Blue", "Green"],
+    },
+    "ASK-BOXES-E2E": {
+        "question": "Which topics should it cover?",
+        "style": "checkboxes",
+        "options": ["Ownership", "Borrowing", "Lifetimes"],
+    },
+    "ASK-TEXT-E2E": {"question": "What should the summary be called?", "style": "text"},
+}
 # A skill whose body holds this marker makes the scripted model say so (proves /skill arrived).
 SKILL_MARKER = "SKILL-E2E-MARKER"
 WRITER_BRIEF = "Save a note when asked."
@@ -127,6 +142,27 @@ def _asks_to_think(messages: list[ModelMessage]) -> bool:
     return False
 
 
+def _ask_for(messages: list[ModelMessage]) -> dict[str, object] | None:
+    """The question to ask, when the newest message from the owner holds an ask marker."""
+    for message in reversed(messages):
+        if isinstance(message, ModelRequest):
+            for part in reversed(message.parts):
+                if isinstance(part, UserPromptPart):
+                    text = str(part.content)
+                    return next((a for m, a in ASK_MARKERS.items() if m in text), None)
+    return None
+
+
+def _owner_answers(messages: list[ModelMessage]) -> list[str]:
+    """What the owner answered to the questions asked so far."""
+    return [
+        str(p.content)
+        for m in messages
+        for p in m.parts
+        if isinstance(p, ToolReturnPart) and p.tool_name == "ask_user"
+    ]
+
+
 def scripted_chat_model() -> Model:
     """A stand-in provider: searches notes, or proposes a write, then answers in words."""
 
@@ -138,6 +174,12 @@ def scripted_chat_model() -> Model:
             return ModelResponse(parts=[TextPart(SKILL_ANSWER)])
         if not tools:
             return ModelResponse(parts=[TextPart("ok")])  # the Settings "Test connection" call
+        asking = _ask_for(messages)
+        if asking is not None:
+            answers = _owner_answers(messages)
+            if answers:
+                return ModelResponse(parts=[TextPart(f"Understood. {answers[-1]}")])
+            return ModelResponse(parts=[ToolCallPart("ask_user", asking)])
         if _has_tool_result(messages):
             if writes:
                 return ModelResponse(

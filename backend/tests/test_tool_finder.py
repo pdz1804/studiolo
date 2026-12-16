@@ -238,7 +238,7 @@ def test_searching_never_offers_a_tool_the_agent_was_not_given(
     seen: list[set[str]] = []
     script.model = spy(seen, ("search_tools", {"queries": ["move the task, comment, create"]}))
     ask(chat, new_thread(chat, agent), "hello")
-    allowed = {"search_query", "library_notes_get", "library_tags_list", "search_tools"}
+    allowed = {"search_query", "library_notes_get", "library_tags_list", "search_tools", "ask_user"}
     assert all(step <= allowed for step in seen)
 
 

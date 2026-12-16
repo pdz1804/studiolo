@@ -1,5 +1,6 @@
 """Chat threads and messages in SQLite. Each call is one short transaction."""
 
+from collections.abc import Callable
 from uuid import UUID
 
 from pydantic import TypeAdapter
@@ -138,8 +139,12 @@ def add_message(
     sources: list[ChatSource] | None = None,
     new_history: list[ModelMessage] | None = None,
     set_agent: bool = False,
+    also: Callable[[Session], None] | None = None,
 ) -> None:
-    """Append a message (and optionally replace the model history) in one transaction."""
+    """Append a message (and optionally replace the model history) in one transaction.
+
+    `also` runs in that same transaction, for what must be saved together with the message.
+    """
     now = utc_now_iso()
     with kernel.uow() as uow:
         session = uow.session
@@ -182,6 +187,8 @@ def add_message(
                     "t": str(thread_id),
                 },
             )
+        if also is not None:
+            also(session)
     kernel.bus.relay()
 
 

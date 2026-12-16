@@ -8849,6 +8849,83 @@
         "title": "ChatMessage",
         "description": "One message on screen."
       },
+      "ChatQuestion": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "call_id": {
+            "type": "string",
+            "title": "Call Id"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "buttons",
+              "checkboxes",
+              "text"
+            ],
+            "title": "Style"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Options"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuestionAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created": {
+            "type": "string",
+            "title": "Created"
+          },
+          "answered_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "run_id",
+          "call_id",
+          "question",
+          "style",
+          "options",
+          "answer",
+          "created",
+          "answered_at"
+        ],
+        "title": "ChatQuestion",
+        "description": "A question the assistant asked the owner, waiting or answered."
+      },
       "ChatSource": {
         "properties": {
           "n": {
@@ -10413,6 +10490,32 @@
         ],
         "title": "PurgedOutput",
         "description": "Result of deleting forever."
+      },
+      "QuestionAnswer": {
+        "properties": {
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Choices"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Text",
+            "default": ""
+          },
+          "you_decide": {
+            "type": "boolean",
+            "title": "You Decide",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "QuestionAnswer",
+        "description": "What the owner answered: the options they picked, words they typed, or \"you decide\"."
       },
       "RecallDueInput": {
         "properties": {
@@ -12537,12 +12640,20 @@
             },
             "type": "array",
             "title": "Messages"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/ChatQuestion"
+            },
+            "type": "array",
+            "title": "Questions"
           }
         },
         "type": "object",
         "required": [
           "thread",
-          "messages"
+          "messages",
+          "questions"
         ],
         "title": "ThreadDetail",
         "description": "A thread with every message."

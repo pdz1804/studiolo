@@ -823,6 +823,47 @@ export type ChatMessage = {
 };
 
 /**
+ * ChatQuestion
+ *
+ * A question the assistant asked the owner, waiting or answered.
+ */
+export type ChatQuestion = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Run Id
+     */
+    run_id: string;
+    /**
+     * Call Id
+     */
+    call_id: string;
+    /**
+     * Question
+     */
+    question: string;
+    /**
+     * Style
+     */
+    style: 'buttons' | 'checkboxes' | 'text';
+    /**
+     * Options
+     */
+    options: Array<string>;
+    answer: QuestionAnswer | null;
+    /**
+     * Created
+     */
+    created: string;
+    /**
+     * Answered At
+     */
+    answered_at: string | null;
+};
+
+/**
  * ChatSource
  *
  * A note an answer cited as [n].
@@ -1798,6 +1839,26 @@ export type PurgedOutput = {
      * Id
      */
     id: string;
+};
+
+/**
+ * QuestionAnswer
+ *
+ * What the owner answered: the options they picked, words they typed, or "you decide".
+ */
+export type QuestionAnswer = {
+    /**
+     * Choices
+     */
+    choices?: Array<string>;
+    /**
+     * Text
+     */
+    text?: string;
+    /**
+     * You Decide
+     */
+    you_decide?: boolean;
 };
 
 /**
@@ -3092,6 +3153,10 @@ export type ThreadDetail = {
      * Messages
      */
     messages: Array<ChatMessage>;
+    /**
+     * Questions
+     */
+    questions: Array<ChatQuestion>;
 };
 
 /**

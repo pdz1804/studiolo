@@ -67,6 +67,8 @@ class RunDeps:
     picks: "Picks | None" = None
     # Tool call id -> the whole result, kept only when cut for the model; the run log takes it.
     full_results: dict[str, str] = field(default_factory=lambda: dict[str, str]())
+    # The call id of the question this run has asked the owner; a run asks one at a time.
+    asked_call: str | None = None
 
     def take_full_result(self, tool_call_id: str, shown: str) -> str:
         """Return the whole result of a call (what the model saw when it was not cut)."""
