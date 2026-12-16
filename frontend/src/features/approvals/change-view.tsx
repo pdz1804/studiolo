@@ -1,0 +1,94 @@
+import type { ApprovalPreview, FieldChange } from "../../api/actions";
+import "./approvals.css";
+
+/** Removed words are struck through and added words underlined, with a word for readers who hear. */
+function Diff({ pieces }: { pieces: NonNullable<FieldChange["diff"]> }) {
+  return (
+    <span className="chg-text">
+      {pieces.map((piece, index) => {
+        const key = `${index}-${piece.op}`;
+        if (piece.op === "del") {
+          return (
+            <del key={key}>
+              <span className="sr">removed: </span>
+              {piece.text}
+            </del>
+          );
+        }
+        if (piece.op === "add") {
+          return (
+            <ins key={key}>
+              <span className="sr">added: </span>
+              {piece.text}
+            </ins>
+          );
+        }
+        return <span key={key}>{piece.text}</span>;
+      })}
+    </span>
+  );
+}
+
+function Value({ field }: { field: FieldChange }) {
+  if (field.diff) return <Diff pieces={field.diff} />;
+  if (field.before == null) {
+    return <span className="chg-after chg-text">{field.after}</span>;
+  }
+  return (
+    <>
+      <span className="chg-before chg-text">
+        <span className="sr">now: </span>
+        {field.before}
+      </span>
+      <span className="chg-arrow" aria-hidden="true">
+        →
+      </span>
+      <span className="chg-after chg-text">
+        <span className="sr">will become: </span>
+        {field.after}
+      </span>
+    </>
+  );
+}
+
+/**
+ * What a held write would change, one row per field: the value now and the value after, or the
+ * words kept, removed and added. The one renderer for every place an approval is shown.
+ */
+export function ChangeView({ preview }: { preview: ApprovalPreview }) {
+  const fields = preview.fields ?? [];
+  if (fields.length === 0) {
+    return (
+      <p className="chg-none">
+        {preview.stale ? "Nothing is left to show." : "Approving this makes no visible change."}
+      </p>
+    );
+  }
+  return (
+    <dl className="chg">
+      {fields.map((field) => (
+        <div key={field.key} className="chg-row">
+          <dt>{field.label}</dt>
+          <dd>
+            <Value field={field} />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Why a request cannot be approved as asked, when its target changed since. */
+export function StaleNote({ preview, id }: { preview: ApprovalPreview; id?: string }) {
+  if (!preview.stale) return null;
+  return (
+    <p className="chg-stale" id={id}>
+      <b>Out of date.</b> {preview.stale_reason}
+    </p>
+  );
+}
+
+/** "move T-0004 to Doing" reads as a title: "Move T-0004 to Doing". */
+export function sentence(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}

@@ -1,5 +1,6 @@
 import type { TaskProposal } from "../../api/actions";
 import { shortenIds } from "../../ui/format";
+import { ChangeView, StaleNote } from "../approvals/change-view";
 import { useDecideProposal } from "./use-task-mutations";
 
 /** "agent:board-keeper" reads as "@board-keeper"; a run id is shortened like everywhere else. */
@@ -18,6 +19,8 @@ export function ProposalLine({ proposal, onOpen }: LineProps) {
   const decide = useDecideProposal();
   const act = (decision: "approve" | "deny") =>
     decide.mutate({ approvalId: proposal.approval_id, decision, summary: proposal.summary });
+  const preview = proposal.preview;
+  const blocked = preview?.can_apply === false;
   return (
     <li className="prop-line">
       <span className="prop-text">
@@ -25,12 +28,19 @@ export function ProposalLine({ proposal, onOpen }: LineProps) {
         <span className="muted sm">
           Asked by {proposerName(proposal.actor)}. Nothing changes until you decide.
         </span>
+        {preview && (
+          <details className="prop-changes">
+            <summary>What changes</summary>
+            <StaleNote preview={preview} />
+            <ChangeView preview={preview} />
+          </details>
+        )}
       </span>
       <span className="row-acts">
         <button
           className="btn primary sm"
           type="button"
-          disabled={decide.isPending}
+          disabled={decide.isPending || blocked}
           aria-label={`Approve: ${proposal.summary}`}
           onClick={() => act("approve")}
         >

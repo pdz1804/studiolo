@@ -428,3 +428,20 @@
     padding: 18px 16px 24px;
   }
 }
+
+.prop-changes {
+  margin-top: 6px;
+  font-size: 14px;
+}
+.prop-changes summary {
+  cursor: pointer;
+  color: var(--link);
+  font-weight: 600;
+  width: fit-content;
+}
+.prop-changes[open] summary {
+  margin-bottom: 6px;
+}
+.prop-changes .chg-stale {
+  margin-bottom: 6px;
+}

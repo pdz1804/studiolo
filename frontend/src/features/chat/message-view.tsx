@@ -10,6 +10,7 @@ import {
 } from "../../api/actions";
 import { agentKeys } from "../agents/queries";
 import { AnswerMarkdown } from "./answer-markdown";
+import { ApprovalCard } from "./approval-card";
 import { QuestionCard } from "./question-card";
 import { reasoningOf, stepsFromParts, stepsFromRun } from "./steps";
 import { ThinkingBox } from "./thinking-box";
@@ -126,6 +127,11 @@ function AgentMessage({
         startedAt={startedAt}
         onOpenFullResult={onOpenFullResult}
       />
+      {steps.map((step) =>
+        step.kind === "approval" ? (
+          <ApprovalCard key={step.id} approvalId={step.approvalId} action={step.action} />
+        ) : null,
+      )}
       {!streaming &&
         onAnswer &&
         asked.map((q) => (

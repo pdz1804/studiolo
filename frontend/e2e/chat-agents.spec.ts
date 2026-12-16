@@ -112,12 +112,12 @@ test("an agent's write waits as an approval until the owner approves it", async 
     },
   );
 
-  await page.getByRole("button", { name: /^Used 1 tool/ }).click();
-  const ask = page.getByText("Waiting for you:");
-  await expect(ask).toBeVisible();
-  await expect(page.locator("pre.step-detail")).toContainText("Agent note");
-  await page.getByRole("button", { name: "Approve" }).click();
-  await expect(page.getByText("You approved this.")).toBeVisible();
+  // An action that cannot describe itself still shows what it was asked, in its own card.
+  const card = page.getByRole("region", { name: "Allow test.write_note?" });
+  await expect(card).toBeVisible();
+  await expect(card.locator("pre.step-detail")).toContainText("Agent note");
+  await card.getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByText(/You approved “test\.write_note”/)).toBeVisible();
 });
 
 test("a deleted agent can be brought back with Undo", async ({ page }) => {

@@ -1,6 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { renderWithProviders, stubApi } from "../../test/api-stub";
 import type { Step } from "./steps";
 import { ThinkingBox } from "./thinking-box";
 
@@ -245,26 +244,8 @@ describe("a tool row", () => {
 });
 
 describe("a held write", () => {
-  it("keeps its Approve and Deny buttons inside the box", async () => {
-    vi.useRealTimers();
-    stubApi({
-      "approvals.list": () => ({
-        approvals: [
-          {
-            id: "ap-1",
-            action: "board.tasks.create",
-            action_version: 1,
-            surface: "agent",
-            actor: "agent:planner",
-            tainted: false,
-            status: "pending",
-            input: { title: "Review ownership" },
-            created_at: "x",
-          },
-        ],
-      }),
-    });
-    renderWithProviders(
+  it("leaves a held write to its own card in the conversation, not a row in the box", () => {
+    render(
       <ThinkingBox
         reasoning={null}
         steps={[
@@ -275,9 +256,8 @@ describe("a held write", () => {
         stopped={false}
       />,
     );
-    fireEvent.click(await screen.findByRole("button", { name: /^Used 1 tool/ }));
-    expect(await screen.findByText(/Review ownership/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Approve" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Deny" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Used 1 tool/ }));
+    expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Needs your OK/)).not.toBeInTheDocument();
   });
 });
