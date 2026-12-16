@@ -8,6 +8,7 @@ from pydantic_ai.settings import ModelSettings
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from studiolo.agents.model_catalog import reads_images
 from studiolo.agents.profiles import (
     KEYLESS,
     ModelProfile,
@@ -22,7 +23,7 @@ from studiolo.contracts.profiles import DEFAULT_PROFILES, ProfileSaveInput, Prof
 from studiolo.kernel import Kernel
 from studiolo.storage.sqlutil import execute_dml
 
-_COLUMNS = "name, provider, model, base_url, temperature, max_tokens"
+_COLUMNS = "name, provider, model, base_url, temperature, max_tokens, can_read_images"
 
 
 def _row_profile(row: tuple[object, ...]) -> ModelProfile:
@@ -33,6 +34,7 @@ def _row_profile(row: tuple[object, ...]) -> ModelProfile:
         base_url=None if row[3] is None else str(row[3]),
         temperature=None if row[4] is None else float(str(row[4])),
         max_tokens=None if row[5] is None else int(str(row[5])),
+        can_read_images=None if row[6] is None else bool(row[6]),
     )
 
 
@@ -43,15 +45,23 @@ def db_profiles(session: Session) -> dict[str, ModelProfile]:
 
 
 def save_profile(session: Session, data: ProfileSaveInput) -> None:
-    """Create or replace one profile."""
+    """Create or replace one profile.
+
+    The owner's "can read images" belongs to one model: unless this save names it, it is kept only
+    while provider and model stay the same.
+    """
+    # On the right of SET, SQLite reads the old row: `provider` and `model` are the saved ones.
     session.execute(
         text(
             f"INSERT INTO model_profiles ({_COLUMNS}, updated) VALUES "
-            "(:n, :p, :m, :u, :t, :x, :c) ON CONFLICT(name) DO UPDATE SET provider = :p, "
-            "model = :m, base_url = :u, temperature = :t, max_tokens = :x, updated = :c"
+            "(:n, :p, :m, :u, :t, :x, :i, :c) ON CONFLICT(name) DO UPDATE SET provider = :p, "
+            "model = :m, base_url = :u, temperature = :t, max_tokens = :x, updated = :c, "
+            "can_read_images = CASE WHEN :named THEN :i "
+            "WHEN provider = :p AND model = :m THEN can_read_images END"
         ),
         {"n": data.name, "p": data.provider, "m": data.model, "u": data.base_url,
-         "t": data.temperature, "x": data.max_tokens, "c": utc_now_iso()},
+         "t": data.temperature, "x": data.max_tokens, "c": utc_now_iso(),
+         "i": data.can_read_images, "named": "can_read_images" in data.model_fields_set},
     )  # fmt: skip
 
 
@@ -85,6 +95,8 @@ def view_of(name: str, profile: ModelProfile | None, source: str) -> ProfileView
             "base_url": profile.base_url,
             "temperature": profile.temperature,
             "max_tokens": profile.max_tokens,
+            "can_read_images": reads_images(profile),
+            "can_read_images_set": profile.can_read_images,
             "source": source,
             "key_set": has_key,
             "needs_key": not keyless and profile.base_url is None,

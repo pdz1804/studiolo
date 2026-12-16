@@ -10559,6 +10559,17 @@
               }
             ],
             "title": "Max Tokens"
+          },
+          "can_read_images": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Can Read Images"
           }
         },
         "type": "object",
@@ -10661,6 +10672,22 @@
               }
             ],
             "title": "Max Tokens"
+          },
+          "can_read_images": {
+            "type": "boolean",
+            "title": "Can Read Images",
+            "default": false
+          },
+          "can_read_images_set": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Can Read Images Set"
           },
           "source": {
             "type": "string",

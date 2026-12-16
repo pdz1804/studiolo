@@ -63,6 +63,8 @@ class ModelProfile:
     base_url: str | None = None
     temperature: float | None = None
     max_tokens: int | None = None
+    # The owner's answer to "can this model read images?"; None means they have not said.
+    can_read_images: bool | None = None
 
 
 def load_profile(name: str = FAST, env: Mapping[str, str] | None = None) -> ModelProfile:
