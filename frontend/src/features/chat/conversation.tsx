@@ -10,7 +10,7 @@ import { describeChatError, pairAnswers, toUiMessages } from "./chat-logic";
 import { Composer } from "./composer";
 import { MessageView } from "./message-view";
 import { refreshThreads } from "./queries";
-import { waitingQuestion } from "./questions";
+import { ASK_TOOL, waitingQuestion } from "./questions";
 import { ThinkingBox } from "./thinking-box";
 
 /** The opening question for a "Test run" from the Agents screen. */
@@ -88,7 +88,9 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
       if (isAbort) setStopped((prev) => new Set(prev).add(message.id));
       // A turn that did not finish leaves its question open: show it again.
       if (isAbort || isError) setGiven(new Map());
-      if (!isAbort && !isError) setAnnounce("Answered.");
+      // A turn that ended by asking the owner is announced by the question, not as an answer.
+      const asked = message.parts.some((part) => part.type === `tool-${ASK_TOOL}`);
+      if (!isAbort && !isError && !asked) setAnnounce("Answered.");
       void refreshThreads(client);
       void refreshAgents(client);
       void client.invalidateQueries({ queryKey: ["notes"] });

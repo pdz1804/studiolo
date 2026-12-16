@@ -200,15 +200,19 @@ export function Composer({
           )}
         </div>
       )}
+      {blocked && (
+        <p id={`${id}-blocked`} className="composer-note">
+          {blocked}
+        </p>
+      )}
       <textarea
         ref={input}
         className="cinput"
         name="message"
         rows={2}
-        placeholder={
-          blocked ?? "Ask about your notes and tasks. Type @ for an agent, / for a skill"
-        }
+        placeholder="Ask about your notes and tasks. Type @ for an agent, / for a skill"
         disabled={Boolean(blocked)}
+        aria-describedby={blocked ? `${id}-blocked` : undefined}
         aria-label="Message"
         role="combobox"
         aria-expanded={open && options.length > 0}

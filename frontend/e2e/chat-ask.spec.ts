@@ -71,6 +71,15 @@ test("the assistant asks with buttons, the owner picks one, and the run carries 
   // The turn ended waiting: no Stop button, and the message box is held until the answer.
   await expect(page.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "Message" })).toBeDisabled();
+  // The reason is written beside the box, and the box points at it.
+  const note = page.getByText("Answer the question above to carry on.");
+  await expect(note).toBeVisible();
+  const describedBy = await page
+    .getByRole("combobox", { name: "Message" })
+    .getAttribute("aria-describedby");
+  await expect(page.locator(`[id="${describedBy}"]`)).toHaveText(
+    "Answer the question above to carry on.",
+  );
   // At 820 px the card fits inside the window.
   const box = await card.boundingBox();
   expect(box && box.x >= 0 && box.x + box.width <= 820).toBe(true);
@@ -82,6 +91,11 @@ test("the assistant asks with buttons, the owner picks one, and the run carries 
   await page.keyboard.press("Tab");
   await expect(card.getByRole("button", { name: "Blue" })).toBeFocused();
   await page.keyboard.press("Enter");
+  // The pressed button is gone: the keyboard stays on the line that replaced the card.
+  await expect(page.locator(".q-record")).toBeFocused();
+  expect(await page.evaluate(() => document.activeElement?.textContent)).toContain(
+    "You answered: Blue",
+  );
 
   const answer = page.locator(".msg.agent .answer").last();
   await expect(answer).toContainText('Understood. The owner chose: "Blue".', { timeout: 20_000 });
@@ -167,4 +181,32 @@ test("the owner can leave the choice to the assistant", async ({ page }) => {
     timeout: 20_000,
   });
   await expect(page.getByText("You answered: you decide")).toBeVisible();
+});
+
+test("at 1280 px the message log keeps room and the question is in view without scrolling", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await newChat(page);
+  await ask(page, "ASK-BOXES-E2E write me a summary");
+  const card = page.getByRole("region", { name: "Which topics should it cover?" });
+  await expect(card).toBeVisible({ timeout: 20_000 });
+  // The workspace is closed by default here; the conversation gets the room.
+  await expect(page.getByRole("complementary", { name: "Workspace" })).toHaveCount(0);
+  await expect(card.getByText("Which topics should it cover?")).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  const log = await page.getByRole("log", { name: "Messages" }).boundingBox();
+  expect(log && log.width >= 600).toBe(true);
+  await shot(page, "ask-1280");
+
+  // Opened by the owner, the workspace sits beside the log, never under the message box.
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  const workspace = page.getByRole("complementary", { name: "Workspace" });
+  await expect(workspace).toBeVisible();
+  const [side, composer] = await Promise.all([
+    workspace.boundingBox(),
+    page.getByRole("combobox", { name: "Message" }).boundingBox(),
+  ]);
+  expect(side && composer && side.x >= composer.x + composer.width).toBe(true);
+  await expect(card.getByText("Which topics should it cover?")).toBeInViewport({ ratio: 1 });
 });

@@ -1,4 +1,4 @@
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import type { ChatQuestion, QuestionAnswer } from "../../api/actions";
 import { describeAnswer } from "./questions";
 
@@ -21,10 +21,20 @@ export function QuestionCard({ question, answered, disabled, onAnswer }: Props) 
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [typed, setTyped] = useState("");
   const done = question.answer ?? answered;
+  const record = useRef<HTMLParagraphElement>(null);
+  const wasWaiting = useRef(false);
+  // The pressed button disappears with the card: keep the keyboard on the line that replaces it.
+  useEffect(() => {
+    if (!done) wasWaiting.current = true;
+    else if (wasWaiting.current) {
+      wasWaiting.current = false;
+      record.current?.focus();
+    }
+  }, [done]);
 
   if (done) {
     return (
-      <p className="q-record">
+      <p className="q-record" ref={record} tabIndex={-1}>
         <svg
           width="16"
           height="16"

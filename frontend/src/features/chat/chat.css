@@ -827,3 +827,8 @@
 .q-record svg {
   flex: none;
 }
+.composer-note {
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}

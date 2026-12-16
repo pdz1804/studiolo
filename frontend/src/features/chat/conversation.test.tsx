@@ -267,7 +267,9 @@ describe("Conversation: a question waits for its answer", () => {
     expect(await screen.findByText("Which colour?")).toBeInTheDocument();
     const box = screen.getByRole("combobox", { name: "Message" });
     expect(box).toBeDisabled();
-    expect(box).toHaveAttribute("placeholder", "Answer the question above to carry on.");
+    const note = screen.getByText("Answer the question above to carry on.");
+    expect(note).toBeVisible();
+    expect(box).toHaveAttribute("aria-describedby", note.id);
 
     fireEvent.click(screen.getByRole("button", { name: "Blue" }));
     // The card folds at once; the owner's answer is not shown as a message of their own.
