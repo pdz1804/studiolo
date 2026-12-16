@@ -131,7 +131,7 @@ def _file_reader() -> Check:
             if read_pages(data, filename) != [SAMPLE_WORDS]:
                 return Check(name, "fail", f"{filename} was not read correctly")
     except AppError as exc:
-        return Check(name, "fail", exc.message)
+        return Check(name, "fail", f"{exc.message} ({exc.__cause__})")
     except Exception as exc:  # a broken install fails in many ways; report any of them
         return Check(name, "fail", f"{type(exc).__name__}: {exc}")
     return Check(name, "ok", "read a sample PDF and Word file")

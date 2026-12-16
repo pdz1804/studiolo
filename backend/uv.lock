@@ -1202,6 +1202,11 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/71/66/ee656e10e45e7b452921a1dacf4a76878c89885fea815f96b1b55e07ec1a/pypdf-7.4.0-py3-none-any.whl", hash = "sha256:3a424a03c8eb7fee05a7224b74db97f117b2fadb1627bfdee0cf5b27561492e9", size = 439721, upload-time = "2026-12-14T15:14:08.246Z" },
 ]
 
+[package.optional-dependencies]
+crypto = [
+    { name = "cryptography" },
+]
+
 [[package]]
 name = "pyright"
 version = "1.1.414"
@@ -1557,7 +1562,7 @@ dependencies = [
     { name = "platformdirs" },
     { name = "pydantic" },
     { name = "pydantic-ai-slim", extra = ["anthropic", "google", "openai"] },
-    { name = "pypdf" },
+    { name = "pypdf", extra = ["crypto"] },
     { name = "python-docx" },
     { name = "pyyaml" },
     { name = "sqlalchemy" },
@@ -1600,7 +1605,7 @@ requires-dist = [
     { name = "platformdirs", specifier = ">=4.14.9" },
     { name = "pydantic", specifier = ">=2.9" },
     { name = "pydantic-ai-slim", extras = ["anthropic", "openai", "google"], specifier = "~=2.77.0" },
-    { name = "pypdf", specifier = ">=6" },
+    { name = "pypdf", extras = ["crypto"], specifier = ">=7.4" },
     { name = "python-docx", specifier = ">=1.2" },
     { name = "pyyaml", specifier = ">=6.0.4" },
     { name = "sqlalchemy", specifier = ">=2.1.9" },

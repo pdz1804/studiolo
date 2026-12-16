@@ -38,8 +38,7 @@ a = Analysis(  # noqa: F821
     # tokenizers only needs huggingface_hub to download, and the app has its own pinned download.
     excludes=["tkinter", "pytest", "huggingface_hub", "hf_xet"],
 )
-# python-docx ships an unpacked copy of its blank template that nothing reads. It holds a file
-# named [Content_Types].xml, and build.ps1 cannot hash a path with square brackets.
+# python-docx ships an unpacked copy of its blank template that nothing reads.
 a.datas = [entry for entry in a.datas if "default-docx-template" not in entry[0]]
 pyz = PYZ(a.pure)  # noqa: F821
 exe = EXE(  # noqa: F821

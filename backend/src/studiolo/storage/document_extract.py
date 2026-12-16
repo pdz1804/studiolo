@@ -1,0 +1,345 @@
+"""Parses one document; `document_text.read_pages` runs this module as a capped child process.
+
+Standard input is a JSON request on the first line, then the file. Standard output is one JSON
+object: `{"pages": [...]}`, or `{"reason": ..., "cause": ...}` for a file that cannot be read.
+"""
+
+import codecs
+import csv
+import io
+import json
+import logging
+import math
+import re
+import sys
+import time
+import zipfile
+from collections.abc import Iterable, Iterator
+from io import BytesIO
+from typing import Any
+
+from docx import Document
+from docx.oxml.ns import qn
+from pypdf import PdfReader
+from pypdf.errors import LimitReachedError
+
+from studiolo.contracts.errors import AppError
+from studiolo.storage import document_text as limits
+from studiolo.storage.document_text import DocumentReadError
+from studiolo.storage.process_limits import limit_process
+
+_OLE_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"  # a password-protected .docx is an OLE file
+_MATH = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
+_FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
+_WRAPPERS = frozenset(qn(f"w:{n}") for n in ("sdt", "sdtContent", "customXml", "ins", "moveTo"))
+_PARAGRAPH, _RUN, _MOVED_AWAY = qn("w:p"), qn("w:r"), qn("w:moveFrom")
+_TEXT_TAGS = frozenset((qn("w:t"), f"{_MATH}t"))
+_MARK_TAGS = {qn("w:tab"): "\t", qn("w:br"): "\n", qn("w:cr"): "\n", qn("w:noBreakHyphen"): "-"}
+# pypdf logs, and then drops the text, when a form inside a page is over one of its limits.
+# An empty reason after the form's name is how a MemoryError shows up.
+_DROPPED_FOR_A_LIMIT = re.compile(r"(?i)maximum|exceed|limit|XFormObject \S+: $")
+# Encodings in which a tag is visible to the byte checks below.
+_XML_ENCODINGS = {b"utf-8", b"utf-16", b"us-ascii", b"ascii"}
+_DECLARED_ENCODING = re.compile(rb"""encoding\s*=\s*["']([^"']*)""")
+_EBCDIC_XML = b"\x4c\x6f\xa7\x94"
+# Everything from "<" up to the ">" that closes the tag; quoted values may hold ">".
+_TAG_BODY = re.compile(rb"""(?:[^>"']|"[^"]*"|'[^']*')*+""")
+
+
+def extract_pages(data: bytes, suffix: str) -> list[str]:
+    """Return the pages of a file of type `suffix`, in this process.
+
+    Only the child process and the tests call this: nothing here can stop a library that runs on.
+    """
+    deadline = time.monotonic() + limits.MAX_SECONDS
+    try:
+        if suffix == ".pdf":
+            pages = _pdf_pages(data, deadline)
+        elif suffix == ".docx":
+            pages = _paginate(_docx_blocks(data, deadline))
+        elif suffix == ".csv":
+            records = _csv_records(_decode(data))
+            pages = _paginate(records[1:], records[0] if records else "")
+        else:
+            pages = _paginate(_decode(data).splitlines())
+    except AppError:
+        raise
+    except (LimitReachedError, MemoryError) as exc:  # pypdf's own guard, or the memory cap
+        raise DocumentReadError("too_large") from exc
+    except Exception as exc:  # a damaged file fails in the libraries in many ways
+        raise DocumentReadError("unreadable") from exc
+    # Broken files can yield lone surrogates, which cannot be stored or sent.
+    return [page.encode("utf-8", "replace").decode("utf-8") for page in pages]
+
+
+def _check_time(deadline: float) -> None:
+    if time.monotonic() > deadline:
+        raise DocumentReadError("too_slow")
+
+
+def _decode(data: bytes) -> str:
+    if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        return data.decode("utf-16")
+    if b"\x00" in data:
+        raise DocumentReadError("unreadable")
+    text = data.decode("utf-8-sig", "replace")
+    bad = text.count("�")
+    if bad:
+        outside_ascii = len(text) - len(text.encode("ascii", "ignore"))
+        # A few stray bytes must not turn a UTF-8 file into mojibake.
+        if outside_ascii - bad <= bad:
+            return data.decode("cp1252", "replace")  # what spreadsheet programs on Windows write
+    return text
+
+
+def _csv_records(text: str) -> list[str]:
+    """Split CSV text into records as written; a quoted field may run over several lines."""
+    csv.field_size_limit(limits.MAX_BYTES)
+    lines = io.StringIO(text, newline="").readlines()
+    reader = csv.reader(lines)
+    records: list[str] = []
+    start = 0
+    for _ in reader:
+        records.append("".join(lines[start : reader.line_num]).rstrip("\r\n"))
+        start = reader.line_num
+    return records
+
+
+def _paginate(blocks: Iterable[str], header: str = "") -> list[str]:
+    """Join blocks into pages of about PAGE_CHARS, cutting only a block that is too long alone."""
+    # A huge header would be copied onto every page, so it is then treated as an ordinary block.
+    if len(header) > limits.PAGE_CHARS // 2:
+        blocks, header = [header, *blocks], ""
+    room = limits.PAGE_CHARS - len(header)
+    pages: list[str] = []
+    current: list[str] = []
+    size = 0
+
+    def flush() -> None:
+        text = "\n".join(current)
+        if text.strip():
+            pages.append(f"{header}\n{text}" if header else text)
+
+    for block in blocks:
+        for start in range(0, len(block) or 1, room):
+            piece = block[start : start + room]
+            if current and size + len(piece) > room:
+                flush()
+                current, size = [], 0
+            current.append(piece)
+            size += len(piece) + 1
+    flush()
+    return pages or ([header] if header else [])
+
+
+class _DroppedText(logging.Handler):
+    """Notes whether pypdf left text out because of one of its limits."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.seen = False
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.seen = self.seen or bool(_DROPPED_FOR_A_LIMIT.search(record.getMessage()))
+
+
+def _pdf_pages(data: bytes, deadline: float) -> list[str]:
+    reader = PdfReader(BytesIO(data))
+    # Many PDFs are encrypted only to restrict printing or copying and open with no password.
+    if reader.is_encrypted:
+        try:
+            opened = reader.decrypt("")
+        except Exception as exc:  # an unknown cipher cannot be opened either
+            raise DocumentReadError("encrypted") from exc
+        if not opened:
+            raise DocumentReadError("encrypted")
+    if len(reader.pages) > limits.MAX_PDF_PAGES:
+        raise DocumentReadError("too_large")
+
+    pages: list[str] = []
+    total = 0
+    dropped = _DroppedText()
+
+    def check() -> None:
+        _check_time(deadline)
+        if total > limits.MAX_CHARS or dropped.seen:
+            raise DocumentReadError("too_large")
+
+    def watch(*_: object) -> None:
+        check()
+
+    def count(text: str, *_: object) -> None:
+        nonlocal total
+        total += len(text)
+        check()
+
+    log = logging.getLogger("pypdf")
+    log.addHandler(dropped)
+    try:
+        for page in reader.pages:
+            _check_time(deadline)
+            contents = page.get_contents()
+            if contents is not None and len(contents.get_data()) > limits.MAX_PAGE_STREAM_BYTES:
+                raise DocumentReadError("too_large")
+            text = page.extract_text(visitor_operand_before=watch, visitor_text=count)
+            pages.append(text.strip())
+            # pypdf logs and drops errors raised while it reads a form inside a page: ask again.
+            check()
+    finally:
+        log.removeHandler(dropped)
+    return pages
+
+
+def _docx_blocks(data: bytes, deadline: float) -> Iterator[str]:
+    """One string per paragraph and per table row, in document order."""
+    if data.startswith(_OLE_MAGIC):
+        raise DocumentReadError("encrypted")
+    # Any: python-docx's XML elements are lxml objects, which have no type information.
+    document: Any = Document(_unpacked(data, deadline))
+    body: Any = document.element.body
+    total = 0
+    for element in _children(body):
+        _check_time(deadline)
+        if element.tag == qn("w:tbl"):
+            blocks = (
+                _row_text(row, deadline) for row in _children(element) if row.tag == qn("w:tr")
+            )
+        elif element.tag == _PARAGRAPH:
+            blocks = iter((_text(element, deadline),))
+        else:
+            continue
+        for block in blocks:
+            _check_time(deadline)
+            total += len(block)
+            if total > limits.MAX_CHARS:
+                raise DocumentReadError("too_large")
+            yield block
+
+
+def _unpacked(data: bytes, deadline: float) -> BytesIO:
+    """Copy a .docx into an uncompressed zip, refusing a hostile one before anything parses it.
+
+    A zip's stated sizes can lie, and reading a whole entry then inflates far past them, so each
+    entry is read only up to its stated size (a lie fails the checksum) and the library is given
+    the copy.
+    """
+    out = BytesIO()
+    markup = 0
+    with zipfile.ZipFile(BytesIO(data)) as source:
+        entries = source.infolist()
+        unpacked = sum(e.file_size for e in entries)
+        if len(entries) > limits.MAX_DOCX_ENTRIES or unpacked > limits.MAX_DOCX_BYTES:
+            raise DocumentReadError("too_large")
+        if len({e.filename for e in entries}) != len(entries):
+            raise DocumentReadError("unreadable")
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as copy:
+            for entry in entries:
+                _check_time(deadline)
+                if entry.flag_bits & 0x1:
+                    raise DocumentReadError("encrypted")
+                # Only these two can be inflated a limited amount at a time.
+                if entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                    raise DocumentReadError("unreadable")
+                with source.open(entry) as part:
+                    content = part.read(entry.file_size)
+                markup += content.count(b"<")
+                if markup > limits.MAX_DOCX_MARKUP:
+                    raise DocumentReadError("too_large")
+                _check_xml(content)
+                copy.writestr(entry.filename, content)
+    out.seek(0)
+    return out
+
+
+def _check_xml(content: bytes) -> None:
+    """Refuse an XML part with an oversized tag, or in an encoding that would hide one."""
+    if content.startswith(_EBCDIC_XML):
+        raise DocumentReadError("unreadable")
+    start = content[:400].replace(b"\x00", b"").lstrip(codecs.BOM_UTF8 + b"\xff\xfe \t\r\n")
+    if start.startswith(b"<?xml"):
+        declared = _DECLARED_ENCODING.search(start.split(b"?>", 1)[0])
+        if declared and declared.group(1).lower() not in _XML_ENCODINGS:
+            raise DocumentReadError("unreadable")
+    if len(content) <= limits.MAX_DOCX_TAG_BYTES:
+        return
+    # "<" cannot appear inside a tag, so each tag lies between one "<" and the next.
+    for segment in content.split(b"<"):
+        if len(segment) <= limits.MAX_DOCX_TAG_BYTES or segment.startswith((b"!", b"?")):
+            continue
+        tag = _TAG_BODY.match(segment)
+        end = tag.end() if tag else 0
+        # In a part that is not XML, "<" is a chance byte and no ">" need follow.
+        if end > limits.MAX_DOCX_TAG_BYTES and segment[end : end + 1] == b">":
+            raise DocumentReadError("too_large")
+
+
+def _children(element: Any) -> Iterator[Any]:
+    """Yield child elements, looking through content controls and tracked insertions."""
+    for child in element.iterchildren():
+        if child.tag in _WRAPPERS:
+            yield from _children(child)
+        else:
+            yield child
+
+
+def _text(element: Any, deadline: float) -> str:
+    """Text of a paragraph or table cell, visiting each node once.
+
+    Links, tracked insertions, text boxes and equations are read. Deleted and moved-away text is
+    not, nor is the second copy of a text box that older programs are given.
+    """
+    parts: list[str] = []
+    new_paragraph = False
+    stack: list[Any] = [element]
+    visited = 0
+    while stack:
+        node = stack.pop()
+        visited += 1
+        if visited % 1_000 == 0:
+            _check_time(deadline)
+        tag = node.tag
+        if tag in (_FALLBACK, _MOVED_AWAY):
+            continue
+        text = ""
+        if tag == _PARAGRAPH:
+            new_paragraph = bool(parts)
+        elif tag in _TEXT_TAGS:
+            text = node.text or ""
+        elif tag in _MARK_TAGS and node.getparent().tag == _RUN:  # a tab stop is also "w:tab"
+            text = _MARK_TAGS[tag]
+        if text:
+            if new_paragraph:
+                parts.append(" ")
+                new_paragraph = False
+            parts.append(text)
+        stack.extend(node.iterchildren(reversed=True))
+    return "".join(parts)
+
+
+def _row_text(row: Any, deadline: float) -> str:
+    """One table row as `cell | cell`; a table inside a cell stays in that cell."""
+    return " | ".join(_text(c, deadline) for c in _children(row) if c.tag == qn("w:tc"))
+
+
+def main() -> None:
+    """Read the request and the file from standard input and write the answer to standard output."""
+    request = json.loads(sys.stdin.buffer.readline())
+    for name in limits.LIMITS:
+        setattr(limits, name, request["limits"][name])
+    out = sys.stdout.buffer
+    sys.stdout = sys.stderr  # nothing a library prints may get into the answer
+    limit_process(limits.MAX_MEMORY, math.ceil(limits.MAX_SECONDS) + 1)
+    try:
+        answer: dict[str, object] = {
+            "pages": extract_pages(sys.stdin.buffer.read(), request["suffix"])
+        }
+    except DocumentReadError as exc:
+        answer = {"reason": exc.reason, "cause": repr(exc.__cause__)[:500]}
+    except MemoryError:  # raised while handling the file's own failure
+        answer = {"reason": "too_large"}
+    out.write(json.dumps(answer).encode())
+    out.flush()
+
+
+if __name__ == "__main__":
+    main()

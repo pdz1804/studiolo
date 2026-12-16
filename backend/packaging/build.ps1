@@ -43,7 +43,7 @@ $tree = (Resolve-Path "$out\studiolo").Path
 $files = [ordered]@{}
 Get-ChildItem $tree -Recurse -File | Sort-Object FullName | ForEach-Object {
     $rel = $_.FullName.Substring($tree.Length + 1).Replace("\", "/")
-    $files[$rel] = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    $files[$rel] = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 [ordered]@{ version = $backendVersion; revision = $revision; protocol = $protocol; files = $files } |
     ConvertTo-Json -Depth 4 | Set-Content "$tree\sidecar-manifest.json" -Encoding utf8NoBOM
