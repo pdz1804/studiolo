@@ -128,6 +128,7 @@ def test_two_far_apart_changes_keep_both_and_hide_what_lies_between() -> None:
     assert any(p.op == "keep" and HIDDEN in p.text for p in pieces)
 
 
+@pytest.mark.no_cover
 @pytest.mark.parametrize(
     ("before", "after"),
     [
@@ -146,7 +147,7 @@ def test_repetitive_texts_are_compared_quickly_and_nothing_changed_is_hidden(
 ) -> None:
     started = time.perf_counter()
     pieces = word_diff(before, after).pieces
-    assert time.perf_counter() - started < 6  # traced; far quicker in the app
+    assert time.perf_counter() - started < 1.5
     old_shown, new_shown = rejoin(pieces)
     assert is_excerpt(old_shown, before) and is_excerpt(new_shown, after)
 

@@ -17,10 +17,16 @@ from studiolo.kernel import change_preview as engine
 from studiolo.kernel.change_preview import HIDDEN, TextDiff, word_diff
 
 AGENT = CallerContext(surface=Surface.AGENT, actor="agent:board-keeper")
-# The suite runs with line tracing, which makes this work several times slower than in the app.
-# The limit is there to catch work that grows with the square or cube of the text.
-LIMIT_S = 6.0
+# Timed tests run without line tracing (`no_cover`), which would make this work several times
+# slower than it is in the app.
+LIMIT_S = 1.5
 SHORT = 200
+
+
+@pytest.fixture(autouse=True)
+def compare_afresh() -> None:
+    """No test may read a comparison another one made, under its own limits or not."""
+    word_diff.cache_clear()
 
 
 def timed(before: str, after: str) -> TextDiff:
@@ -59,6 +65,7 @@ def prose(length: int, seed: int = 3) -> str:
     return "".join(out)[:length]
 
 
+@pytest.mark.no_cover
 @pytest.mark.parametrize(
     "before",
     [prose(99_000), ("Keep this sentence. " * 5_000)[:99_000]],
@@ -71,6 +78,7 @@ def test_a_word_slipped_into_a_very_long_text_and_one_at_its_end_are_found(befor
     assert sum(len(p.text) for p in diff.pieces) < 3_000
 
 
+@pytest.mark.no_cover
 @pytest.mark.parametrize("varied", [True, False], ids=["numbered", "repeated"])
 def test_two_single_characters_changed_far_apart_in_chinese_are_found(varied: bool) -> None:
     sentences = [f"第{i if varied else 1}课的内容很长。" for i in range(1_700)]
@@ -88,12 +96,14 @@ def no_punctuation() -> list[str]:
     return [spaced[:10_000], "a" * 10_000, ("这是一段没有标点的中文" * 1_000)[:10_000]]
 
 
+@pytest.mark.no_cover
 @pytest.mark.parametrize("before", no_punctuation(), ids=["words", "one-run", "chinese"])
 def test_one_change_at_each_end_of_a_text_without_punctuation_is_found(before: str) -> None:
     diff = timed(before, before[:20] + "Q7" + before[20:-20] + "Z9" + before[-20:])
     assert diff.pinpointed and located(diff, "add", "Q7", "Z9")
 
 
+@pytest.mark.no_cover
 @pytest.mark.parametrize(
     ("before", "after"),
     [
@@ -126,6 +136,7 @@ def test_a_change_that_cannot_be_searched_for_is_shown_whole_and_said_so(
     assert timed("x y z w " * 10, "w z y x " * 10).pinpointed
 
 
+@pytest.mark.no_cover
 def test_two_unrelated_long_texts_are_shown_whole_and_said_so() -> None:
     before = " ".join(Random(1).choice(["ab", "cd", "ef"]) for _ in range(20_000))
     after = " ".join(Random(2).choice(["gh", "ij", "kl"]) for _ in range(20_000))
@@ -134,6 +145,7 @@ def test_two_unrelated_long_texts_are_shown_whole_and_said_so() -> None:
     assert "".join(p.text for p in diff.pieces if p.op != "del") == after
 
 
+@pytest.mark.no_cover
 def test_several_changes_spread_through_a_long_repeated_text_are_found() -> None:
     before = "Keep this sentence. " * 4_950
     after = before
@@ -144,6 +156,30 @@ def test_several_changes_spread_through_a_long_repeated_text_are_found() -> None
     assert diff.pinpointed and located(diff, "add", *[f"SECRET{n}" for n in range(1, 6)])
 
 
+@pytest.mark.no_cover
+def test_equal_runs_just_short_of_a_block_stay_quick() -> None:
+    old = ("a " * 15 + "X ") * 3_000
+    timed(old, old.replace("X ", "Y "))
+
+
+def test_reading_a_card_again_does_not_compare_again(
+    kernel: Kernel, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (approval_id,) = hold_edits(kernel, 1)
+    calls: list[str] = []
+    compare = engine._compare  # pyright: ignore[reportPrivateUsage]
+
+    def counted(old: str, new: str) -> object:
+        calls.append(old)
+        return compare(old, new)
+
+    monkeypatch.setattr(engine, "_compare", counted)
+    first = call(kernel, "approvals.get", {"approval_id": approval_id})
+    again = call(kernel, "approvals.get", {"approval_id": approval_id})
+    assert len(calls) == 1 and first.preview == again.preview
+
+
+@pytest.mark.no_cover
 def test_a_large_pure_addition_is_exact_and_not_flagged() -> None:
     assert timed("Before. After.", "Before. " + prose(30_000) + " After.").pinpointed
 
@@ -161,6 +197,7 @@ def hold_edits(kernel: Kernel, count: int) -> list[Any]:
     return held
 
 
+@pytest.mark.no_cover
 def test_twenty_waiting_edits_list_quickly_and_each_preview_is_quick(
     kernel: Kernel, monkeypatch: pytest.MonkeyPatch
 ) -> None:

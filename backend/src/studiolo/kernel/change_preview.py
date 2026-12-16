@@ -10,6 +10,7 @@ import re
 from bisect import bisect_left
 from collections import Counter
 from collections.abc import Callable, Sequence
+from functools import lru_cache
 from itertools import groupby
 from typing import Literal, NamedTuple
 
@@ -248,6 +249,9 @@ def _context(text: str, *, head: bool, tail: bool) -> str:
     return text[:keep_start] + HIDDEN + (text[-keep_end:] if keep_end else "")
 
 
+# A card is read again on every live event, so the last comparisons are kept. The result depends on
+# the two texts alone, and nothing changes it after it is made.
+@lru_cache(maxsize=64)
 def word_diff(before: str, after: str) -> TextDiff:
     """Return what stays, goes and arrives between two texts, in reading order.
 
