@@ -513,6 +513,53 @@ def test_openai_finds_hidden_tools_with_our_own_search_tool(
     assert sent == [("function", "search_tools")]
 
 
+@pytest.mark.parametrize(
+    ("model", "sent"),
+    [
+        # Reasons only when told to: without an effort there is no thinking to show.
+        ("gpt-5.4-mini", {"effort": "low", "summary": "auto"}),
+        # Reasons by itself: its own effort is left alone.
+        ("gpt-6.1-sol", {"summary": "auto"}),
+        ("gpt-4o", {}),
+    ],
+)
+def test_openai_chat_asks_each_kind_of_model_to_think_as_it_can(
+    monkeypatch: pytest.MonkeyPatch, model: str, sent: dict[str, str]
+) -> None:
+    bodies = serve(monkeypatch, "openai", lambda _: answer("openai"))
+    built = profiles.resolve_model(
+        ModelProfile("fast", "openai", model), {"OPENAI_API_KEY": "k"}, thinking=True
+    )
+    asyncio.run(Agent(built).run("hi"))
+    reasoning = bodies[0].get("reasoning") or {}
+    assert {k: v for k, v in reasoning.items() if k in ("effort", "summary")} == sent
+
+
+@pytest.mark.parametrize("limit", [{"temperature": 0.2}, {"max_tokens": 300}])
+def test_an_owners_limit_keeps_a_model_from_being_asked_to_think(
+    monkeypatch: pytest.MonkeyPatch, limit: dict[str, Any]
+) -> None:
+    bodies = serve(monkeypatch, "openai", lambda _: answer("openai"))
+    profile = ModelProfile("fast", "openai", "gpt-5.4-mini", **limit)
+    built = profiles.resolve_model(profile, {"OPENAI_API_KEY": "k"}, thinking=True)
+    asyncio.run(Agent(built, model_settings=profiles.model_settings(profile)).run("hi"))
+    assert "effort" not in (bodies[0].get("reasoning") or {})
+    assert bodies[0].get("temperature") == limit.get("temperature")
+
+
+def test_a_refused_effort_is_retried_without_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    def handler(body: dict[str, Any]) -> httpx2.Response:
+        if "effort" in (body.get("reasoning") or {}):
+            return refusal("openai", 400, "Unsupported value: 'reasoning.effort' is not supported.")
+        return answer("openai")
+
+    bodies = serve(monkeypatch, "openai", handler)
+    profile = ModelProfile("refused-effort", "openai", "gpt-5.4-mini")
+    built = profiles.resolve_model(profile, {"OPENAI_API_KEY": "k"}, thinking=True)
+    asyncio.run(Agent(built).run("hi"))
+    assert ["effort" in (b.get("reasoning") or {}) for b in bodies] == [True, False]
+
+
 def test_a_second_turn_replays_the_reasoning_by_value_not_by_stored_id(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

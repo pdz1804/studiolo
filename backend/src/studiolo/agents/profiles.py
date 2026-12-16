@@ -171,17 +171,37 @@ _ANTHROPIC_LEVELS: tuple[tuple[ThinkingEffort, int], ...] = (
 ANTHROPIC_THINKING_FLOOR = 4_096
 
 
+def _thinks_only_when_asked(model: str) -> bool:
+    """Whether an OpenAI model can reason but does none until it is given an effort."""
+    from pydantic_ai.profiles.openai import openai_model_profile
+
+    known = openai_model_profile(model) or {}
+    return bool(known.get("supports_thinking")) and not known.get("thinking_enabled_by_default")
+
+
+def _can_take_an_effort(profile: ModelProfile) -> bool:
+    """Whether asking this OpenAI profile to think would not undo one of the owner's limits."""
+    # An effort makes OpenAI drop the temperature, and reasoning counts against the output cap.
+    if profile.temperature is not None:
+        return False
+    if profile.max_tokens is not None and profile.max_tokens < ANTHROPIC_THINKING_FLOOR:
+        return False
+    return _thinks_only_when_asked(profile.model)
+
+
 def thinking_request(profile: ModelProfile) -> ModelSettings:
     """Return what to ask the provider for so it shares its thinking, and nothing where it cannot.
 
-    pydantic-ai drops these for a model that cannot think (`supports_thinking` in its profile; for
-    OpenAI and Google a model that does not think by default), so a non-reasoning model is safe.
+    pydantic-ai drops these for a model that cannot think, so a non-reasoning model is safe. Some
+    OpenAI models can think but do not unless given an effort; only those are asked for a low one.
     An owner-chosen address (`base_url`, Ollama, OpenAI-compatible servers) may be any server, so
     nothing is sent there. A provider that returns no thinking simply streams none. A provider that
     refuses the request is retried without it (see `_ask_then_plain`).
     """
     if profile.base_url is not None:
         return ModelSettings()
+    if profile.provider == "openai" and _can_take_an_effort(profile):
+        return ModelSettings(thinking="low", thinking_summary=True)
     if profile.provider in ("google", "openai"):
         return ModelSettings(thinking_summary=True)
     if profile.provider == "anthropic":
@@ -201,12 +221,14 @@ def _refusal_text(exc: Exception) -> str | None:
 
 
 def summary_refused(exc: Exception) -> bool:
-    """Whether OpenAI refused to give reasoning summaries (a 400 about verifying the organization).
+    """Whether OpenAI refused the thinking request: the summary (unverified organisation) or effort.
 
     Any other failure (a bad key, a rate limit, a server error, any other 400) is not this.
     """
     text = _refusal_text(exc)
-    return text is not None and "reasoning" in text and ("summar" in text or "verif" in text)
+    if text is None or "reasoning" not in text:
+        return False
+    return any(word in text for word in ("summar", "verif", "effort"))
 
 
 def thinking_refused(exc: Exception) -> bool:
