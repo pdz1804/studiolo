@@ -166,3 +166,69 @@ def test_profile_actions_are_not_agent_tools(client: TestClient, kernel: Kernel)
 
 def test_model_profile_dataclass_stays_compatible() -> None:
     assert ModelProfile("fast", "openai", "m").temperature is None
+
+
+@pytest.mark.parametrize(
+    ("provider", "model", "base_url", "expected"),
+    [
+        ("openai", "gpt-4o", None, True),
+        ("anthropic", "claude-sonnet-4-5", None, True),
+        ("google", "gemini-2.5-flash", None, True),
+        # The Google client always calls its own address, so a stored one changes nothing.
+        ("google", "gemini-2.5-flash", "http://localhost:9/v1", True),
+        ("openai", "my-model", "http://localhost:9/v1", False),
+        ("anthropic", "my-model", "http://localhost:9/v1", False),
+        ("openai_compatible", "my-model", "http://localhost:9/v1", False),
+        ("ollama", "llava", None, False),
+    ],
+)
+def test_image_reading_follows_the_model_until_the_owner_says(
+    kernel: Kernel, provider: str, model: str, base_url: str | None, expected: bool
+) -> None:
+    saved = dump(
+        call(
+            kernel,
+            "profiles.save",
+            {"name": "fast", "provider": provider, "model": model, "base_url": base_url},
+        )
+    )
+    assert saved["can_read_images"] is expected
+    assert saved["can_read_images_set"] is None
+
+
+@pytest.mark.parametrize(
+    ("provider", "model", "base_url", "choice"),
+    [
+        ("openai_compatible", "my-model", "http://localhost:9/v1", True),
+        ("openai", "gpt-4o", None, False),
+    ],
+)
+def test_the_owners_choice_about_images_wins(
+    kernel: Kernel, provider: str, model: str, base_url: str | None, choice: bool
+) -> None:
+    body = {"name": "fast", "provider": provider, "model": model, "base_url": base_url}
+    call(kernel, "profiles.save", {**body, "can_read_images": choice})
+    view = dump(call(kernel, "profiles.list"))["profiles"][0]
+    assert (view["can_read_images"], view["can_read_images_set"]) == (choice, choice)
+    # A save that does not mention it keeps the choice while the model is the same one.
+    kept = dump(call(kernel, "profiles.save", {**body, "temperature": 0.5}))
+    assert kept["can_read_images_set"] is choice
+    # Sending "no choice" hands the question back to the model library.
+    cleared = dump(call(kernel, "profiles.save", {**body, "can_read_images": None}))
+    assert cleared["can_read_images_set"] is None
+
+
+@pytest.mark.parametrize("change", [{"model": "other-model"}, {"provider": "ollama"}])
+def test_a_new_model_or_provider_drops_the_owners_choice(
+    kernel: Kernel, change: dict[str, str]
+) -> None:
+    body = {
+        "name": "fast",
+        "provider": "openai_compatible",
+        "model": "my-model",
+        "base_url": "http://localhost:9/v1",
+    }
+    call(kernel, "profiles.save", {**body, "can_read_images": True})
+    saved = dump(call(kernel, "profiles.save", {**body, **change}))
+    assert saved["can_read_images_set"] is None
+    assert saved["can_read_images"] is False

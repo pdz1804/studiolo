@@ -298,3 +298,56 @@ describe("setting up a profile", () => {
     expect(screen.getByText(/Your key is sent to this address/)).toBeInTheDocument();
   });
 });
+
+describe("can read images", () => {
+  const own = {
+    ...fast,
+    provider: "openai_compatible",
+    model: "my-vision",
+    base_url: "http://localhost:9/v1",
+    can_read_images: true,
+    can_read_images_set: true,
+  };
+  const field = () => screen.getByLabelText("Can read images");
+  const saved = async (calls: ReturnType<typeof start>) => {
+    fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
+    await waitFor(() => expect(calls.some((c) => c.action === "profiles.save")).toBe(true));
+    return calls.find((c) => c.action === "profiles.save")?.body;
+  };
+
+  it("leaves the question to the model until the owner answers, showing the answer now", async () => {
+    const calls = start({
+      "profiles.list": () => ({
+        profiles: [{ ...fast, can_read_images: true, can_read_images_set: null }],
+      }),
+    });
+    await openForm("Edit");
+    expect(field()).toHaveDisplayValue("Automatic (yes)");
+    expect(await saved(calls)).toMatchObject({ can_read_images: null });
+  });
+
+  it("sends the owner's choice", async () => {
+    const calls = start();
+    await openForm("Edit");
+    fireEvent.change(field(), { target: { value: "no" } });
+    expect(await saved(calls)).toMatchObject({ can_read_images: false });
+  });
+
+  it("drops the choice when the model changes, and brings it back with the old model", async () => {
+    start({ "profiles.list": () => ({ profiles: [own] }) });
+    await openForm("Edit");
+    expect(field()).toHaveValue("yes");
+    fireEvent.click(screen.getByRole("button", { name: "Type a model id instead" }));
+    fireEvent.change(screen.getByLabelText("Model id"), { target: { value: "other" } });
+    expect(field()).toHaveDisplayValue("Automatic");
+    fireEvent.change(screen.getByLabelText("Model id"), { target: { value: "my-vision" } });
+    expect(field()).toHaveValue("yes");
+  });
+
+  it("drops the choice when the provider changes", async () => {
+    start({ "profiles.list": () => ({ profiles: [own] }) });
+    await openForm("Edit");
+    choose("ollama");
+    expect(field()).toHaveDisplayValue("Automatic");
+  });
+});

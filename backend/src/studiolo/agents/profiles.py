@@ -63,6 +63,33 @@ class ModelProfile:
     base_url: str | None = None
     temperature: float | None = None
     max_tokens: int | None = None
+    # The owner's answer to "can this model read images?"; None means they have not said.
+    can_read_images: bool | None = None
+
+
+def reads_images(profile: ModelProfile) -> bool:
+    """Whether images may be sent to this profile's model.
+
+    The owner's choice wins. Otherwise the model library answers, but only for a provider's own
+    address: it assumes yes for a name it does not know, which is not safe for a local or
+    owner-chosen server, so those say no until the owner sets it.
+    """
+    if profile.can_read_images is not None:
+        return profile.can_read_images
+    # The Google client ignores a base URL (see `resolve_model`), so it is always Google's own.
+    own_server = profile.provider in ("ollama", "openai_compatible")
+    if own_server or (profile.base_url is not None and profile.provider != "google"):
+        return False
+    from pydantic_ai.profiles import DEFAULT_PROFILE, merge_profile
+
+    if profile.provider == "anthropic":
+        from pydantic_ai.providers.anthropic import AnthropicProvider as Provider
+    elif profile.provider == "google":
+        from pydantic_ai.providers.google import GoogleProvider as Provider
+    else:
+        from pydantic_ai.providers.openai import OpenAIProvider as Provider
+    known = merge_profile(DEFAULT_PROFILE, Provider.model_profile(profile.model))
+    return known.get("supports_image_input", False)
 
 
 def load_profile(name: str = FAST, env: Mapping[str, str] | None = None) -> ModelProfile:

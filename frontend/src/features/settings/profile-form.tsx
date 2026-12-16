@@ -23,6 +23,13 @@ const PROVIDERS: ReadonlyArray<{ id: Provider; label: string }> = [
   { id: "openai_compatible", label: "OpenAI-compatible server" },
 ];
 
+/** The owner's answer to "Can read images"; automatic leaves it to the model library. */
+type Images = "auto" | "yes" | "no";
+
+function imagesChoice(set: boolean | null | undefined): Images {
+  return set == null ? "auto" : set ? "yes" : "no";
+}
+
 const KEY_REJECTED = "This key was not saved, because the provider rejected it. Paste another one.";
 
 export function providerLabel(provider: string | null): string {
@@ -52,6 +59,7 @@ export function ProfileForm({ profile, onClose }: Props) {
     baseUrl: profile?.base_url ?? "",
     temperature: profile?.temperature == null ? "" : String(profile.temperature),
     maxTokens: profile?.max_tokens == null ? "" : String(profile.max_tokens),
+    images: imagesChoice(profile?.can_read_images_set),
   };
   const [name, setName] = useState(initial.name);
   const [provider, setProvider] = useState<Provider>(initial.provider);
@@ -59,6 +67,7 @@ export function ProfileForm({ profile, onClose }: Props) {
   const [baseUrl, setBaseUrl] = useState(initial.baseUrl);
   const [temperature, setTemperature] = useState(initial.temperature);
   const [maxTokens, setMaxTokens] = useState(initial.maxTokens);
+  const [images, setImages] = useState<Images>(initial.images);
   const [key, setKey] = useState("");
   const [typingModel, setTypingModel] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,7 +87,8 @@ export function ProfileForm({ profile, onClose }: Props) {
     model !== initial.model ||
     baseUrl !== initial.baseUrl ||
     temperature !== initial.temperature ||
-    maxTokens !== initial.maxTokens;
+    maxTokens !== initial.maxTokens ||
+    images !== initial.images;
   const guard = useDirtyGuard(dirty);
 
   const keyless = provider === "ollama";
@@ -133,12 +143,19 @@ export function ProfileForm({ profile, onClose }: Props) {
     }));
   }
 
+  /** A choice about images belongs to one model of one provider, so it goes when either does. */
+  function chooseModel(next: string, from: Provider = provider) {
+    setModel(next);
+    const same = from === initial.provider && next === initial.model;
+    setImages(same ? initial.images : "auto");
+  }
+
   function chooseProvider(next: Provider) {
     // A key, an address and a model all belong to one provider, so none of them carries over.
     const back = next === initial.provider;
     const nextUrl = back ? initial.baseUrl : "";
     setProvider(next);
-    setModel(back ? initial.model : "");
+    chooseModel(back ? initial.model : "", next);
     setBaseUrl(nextUrl);
     setKey("");
     setTypingModel(false);
@@ -182,6 +199,7 @@ export function ProfileForm({ profile, onClose }: Props) {
         base_url: url || null,
         temperature: temperature.trim() === "" ? null : Number(temperature),
         max_tokens: maxTokens.trim() === "" ? null : Number(maxTokens),
+        can_read_images: images === "auto" ? null : images === "yes",
       });
       // The key goes straight to the OS keychain and is never kept in this form afterwards.
       if (typedKey) await api.setKey(provider, typedKey);
@@ -224,6 +242,17 @@ export function ProfileForm({ profile, onClose }: Props) {
     setError(null);
     save.mutate();
   }
+
+  // What "automatic" means is only known for the profile exactly as the server last saw it.
+  const asSaved =
+    profile?.can_read_images_set == null &&
+    provider === initial.provider &&
+    model === initial.model &&
+    baseUrl === initial.baseUrl;
+  const automatic =
+    asSaved && profile?.provider
+      ? `Automatic (${profile.can_read_images ? "yes" : "no"})`
+      : "Automatic";
 
   const placeholder = loading
     ? "Loading models"
@@ -358,7 +387,7 @@ export function ProfileForm({ profile, onClose }: Props) {
             className="input"
             value={model}
             maxLength={200}
-            onChange={(event) => setModel(event.target.value)}
+            onChange={(event) => chooseModel(event.target.value)}
           />
           <span>
             <button className="btn ghost sm" type="button" onClick={() => setTypingModel(false)}>
@@ -376,7 +405,7 @@ export function ProfileForm({ profile, onClose }: Props) {
               value={model}
               disabled={options.length === 0}
               aria-busy={loading}
-              onChange={(event) => setModel(event.target.value)}
+              onChange={(event) => chooseModel(event.target.value)}
             >
               <option value="" disabled>
                 {placeholder}
@@ -408,6 +437,25 @@ export function ProfileForm({ profile, onClose }: Props) {
           {listFailed && !loading && typeModelButton}
         </div>
       )}
+
+      <div className="field">
+        <label htmlFor={`${formId}-images`}>Can read images</label>
+        <select
+          id={`${formId}-images`}
+          className="input"
+          value={images}
+          aria-describedby={`${formId}-images-hint`}
+          onChange={(event) => setImages(event.target.value as Images)}
+        >
+          <option value="auto">{automatic}</option>
+          <option value="yes">Yes</option>
+          <option value="no">No</option>
+        </select>
+        <span className="muted sm" id={`${formId}-images-hint`}>
+          Automatic says no for Ollama and for a server address of your own. Choose Yes if your
+          model there can see images.
+        </span>
+      </div>
 
       <details
         className="more-options"
