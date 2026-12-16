@@ -344,6 +344,14 @@ describe("can read images", () => {
     expect(field()).toHaveValue("yes");
   });
 
+  it("keeps the choice when the model id only gains a space", async () => {
+    start({ "profiles.list": () => ({ profiles: [own] }) });
+    await openForm("Edit");
+    fireEvent.click(screen.getByRole("button", { name: "Type a model id instead" }));
+    fireEvent.change(screen.getByLabelText("Model id"), { target: { value: "my-vision " } });
+    expect(field()).toHaveValue("yes");
+  });
+
   it("drops the choice when the provider changes", async () => {
     start({ "profiles.list": () => ({ profiles: [own] }) });
     await openForm("Edit");

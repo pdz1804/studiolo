@@ -3,7 +3,12 @@
 import logging
 import re
 
-from studiolo.agents.profiles import KEYLESS, LOCAL_PLACEHOLDER_KEY, OLLAMA_DEFAULT_URL
+from studiolo.agents.profiles import (
+    KEYLESS,
+    LOCAL_PLACEHOLDER_KEY,
+    OLLAMA_DEFAULT_URL,
+    ModelProfile,
+)
 from studiolo.contracts.profiles import CatalogModel
 
 log = logging.getLogger(__name__)
@@ -21,6 +26,50 @@ _OPENAI_RESPONSES_ONLY = ("codex", "deep-research", "-pro-")
 _DATED = re.compile(r"^(?P<name>.+?)-(?:\d{4}-\d{2}-\d{2}|\d{4})$")
 _GOOGLE_PREFIX = "models/"
 _GOOGLE_CHAT_ACTION = "generateContent"
+
+# Which hosted models read images, by exact id, as each provider documented them on 2026-12-17:
+# developers.openai.com/api/docs/models/<id>, aistudio.google.com/docs/models and
+# platform.claude.com/docs/en/build-with-claude/vision. An id that is not here says no until the
+# owner says yes, so add a model only after its own page says it takes image input.
+_READS_IMAGES = {
+    "openai": frozenset({
+        "gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.1-sol", "gpt-6.1-terra",
+        "gpt-6-astra", "gpt-6-sol", "gpt-6-luna", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna",
+        "gpt-5.5", "gpt-5.5-2026-04-23", "gpt-5.4", "gpt-5.4-2026-03-05", "gpt-5.4-mini",
+        "gpt-5.4-mini-2026-03-17", "gpt-5.4-nano", "gpt-5.4-nano-2026-03-17", "gpt-5.2",
+        "gpt-5.2-2025-12-11", "gpt-5.1", "gpt-5.1-2025-11-13", "gpt-4.1", "gpt-4.1-2025-04-14",
+        "gpt-4.1-mini", "gpt-4.1-mini-2025-04-14", "gpt-4o", "gpt-4o-2024-11-20",
+        "gpt-4o-2024-08-06", "gpt-4o-mini", "gpt-4o-mini-2024-07-18", "chat-latest",
+    }),
+    "anthropic": frozenset({
+        "claude-fable-5-2", "claude-mythos-5-2", "claude-fable-5-1", "claude-mythos-5-1",
+        "claude-fable-5", "claude-mythos-5", "claude-mythos-preview", "claude-opus-5-5",
+        "claude-opus-5", "claude-sonnet-5-5", "claude-sonnet-5", "claude-haiku-5-5",
+        "claude-opus-4-8", "claude-opus-4-7", "claude-opus-4-6", "claude-sonnet-4-6",
+        "claude-opus-4-5-20251101", "claude-opus-4-5", "claude-haiku-4-5-20251001",
+        "claude-haiku-4-5",
+    }),
+    "google": frozenset({
+        "gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen", "gemini-3.8-flash",
+        "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite",
+        "gemini-3.1-pro-preview", "gemini-3.1-pro-preview-customtools", "gemini-3-flash-preview",
+        "gemini-2.5-flash-lite",
+    }),
+}  # fmt: skip
+
+
+def reads_images(profile: ModelProfile) -> bool:
+    """Whether images may be sent to this profile's model.
+
+    The owner's choice wins. Otherwise only a model listed above, at its provider's own address,
+    says yes: what a local or owner-chosen server runs cannot be known from a name.
+    """
+    if profile.can_read_images is not None:
+        return profile.can_read_images
+    # The Google client ignores a base URL (see `resolve_model`), so it is always Google's own.
+    if profile.base_url is not None and profile.provider != "google":
+        return False
+    return profile.model in _READS_IMAGES.get(profile.provider, frozenset())
 
 
 def _can_chat(model_id: str) -> bool:

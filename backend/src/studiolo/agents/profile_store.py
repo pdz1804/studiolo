@@ -8,13 +8,13 @@ from pydantic_ai.settings import ModelSettings
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from studiolo.agents.model_catalog import reads_images
 from studiolo.agents.profiles import (
     KEYLESS,
     ModelProfile,
     env_profile,
     find_api_key,
     model_settings,
-    reads_images,
     resolve_model,
 )
 from studiolo.contracts.errors import AppError, ErrorCode

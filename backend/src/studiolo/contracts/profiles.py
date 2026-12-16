@@ -32,7 +32,7 @@ class ProfileView(BaseModel):
     max_tokens: int | None = None
     # Whether images are sent to this model: the owner's choice, else what is known about it.
     can_read_images: bool = False
-    # The owner's choice itself; None means "ask the model library".
+    # The owner's choice itself; None leaves it to the model catalogue.
     can_read_images_set: bool | None = None
     # Where the active definition comes from: the app database, the environment, or nowhere yet.
     source: Literal["database", "environment", "none"] = "none"
@@ -61,7 +61,7 @@ class ProfileSaveInput(BaseModel):
     base_url: str | None = Field(default=None, max_length=500)
     temperature: float | None = Field(default=None, ge=0, le=2)
     max_tokens: int | None = Field(default=None, ge=1, le=200_000)
-    # None asks the model library. Left out, a saved choice stays while provider and model do.
+    # None leaves it to the catalogue. Left out, a saved choice stays while provider and model do.
     can_read_images: bool | None = None
 
     @field_validator("name")

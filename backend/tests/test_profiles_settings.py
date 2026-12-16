@@ -172,10 +172,20 @@ def test_model_profile_dataclass_stays_compatible() -> None:
     ("provider", "model", "base_url", "expected"),
     [
         ("openai", "gpt-4o", None, True),
-        ("anthropic", "claude-sonnet-4-5", None, True),
-        ("google", "gemini-2.5-flash", None, True),
+        ("anthropic", "claude-sonnet-5-5", None, True),
+        ("anthropic", "claude-haiku-4-5", None, True),
+        ("google", "gemini-3.8-flash", None, True),
         # The Google client always calls its own address, so a stored one changes nothing.
-        ("google", "gemini-2.5-flash", "http://localhost:9/v1", True),
+        ("google", "gemini-3.8-flash", "http://localhost:9/v1", True),
+        # A hosted model the app has no record of, however like a known one its name looks.
+        ("openai", "gpt-3.5-turbo", None, False),
+        ("openai", "o3-mini", None, False),
+        ("openai", "text-embedding-3-small", None, False),
+        ("openai", "gpt-4o-unheard-of", None, False),
+        ("anthropic", "claude-unheard-of", None, False),
+        ("google", "gemini-unheard-of", None, False),
+        # A known id counts only for its own provider.
+        ("openai", "claude-sonnet-5-5", None, False),
         ("openai", "my-model", "http://localhost:9/v1", False),
         ("anthropic", "my-model", "http://localhost:9/v1", False),
         ("openai_compatible", "my-model", "http://localhost:9/v1", False),

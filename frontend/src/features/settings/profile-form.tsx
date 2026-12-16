@@ -23,7 +23,7 @@ const PROVIDERS: ReadonlyArray<{ id: Provider; label: string }> = [
   { id: "openai_compatible", label: "OpenAI-compatible server" },
 ];
 
-/** The owner's answer to "Can read images"; automatic leaves it to the model library. */
+/** The owner's answer to "Can read images"; automatic leaves it to the server. */
 type Images = "auto" | "yes" | "no";
 
 function imagesChoice(set: boolean | null | undefined): Images {
@@ -146,7 +146,7 @@ export function ProfileForm({ profile, onClose }: Props) {
   /** A choice about images belongs to one model of one provider, so it goes when either does. */
   function chooseModel(next: string, from: Provider = provider) {
     setModel(next);
-    const same = from === initial.provider && next === initial.model;
+    const same = from === initial.provider && next.trim() === initial.model;
     setImages(same ? initial.images : "auto");
   }
 
@@ -247,7 +247,7 @@ export function ProfileForm({ profile, onClose }: Props) {
   const asSaved =
     profile?.can_read_images_set == null &&
     provider === initial.provider &&
-    model === initial.model &&
+    model.trim() === initial.model &&
     baseUrl === initial.baseUrl;
   const automatic =
     asSaved && profile?.provider
@@ -452,8 +452,8 @@ export function ProfileForm({ profile, onClose }: Props) {
           <option value="no">No</option>
         </select>
         <span className="muted sm" id={`${formId}-images-hint`}>
-          Automatic says no for Ollama and for a server address of your own. Choose Yes if your
-          model there can see images.
+          Automatic says yes only for hosted models the app knows can see images. For any other
+          model, choose Yes if it can.
         </span>
       </div>
 
