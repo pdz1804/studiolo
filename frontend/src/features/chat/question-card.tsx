@@ -126,7 +126,7 @@ export function QuestionCard({ question, answered, disabled, onAnswer }: Props) 
           </button>
           <button
             type="button"
-            className="btn ghost"
+            className="btn"
             disabled={disabled}
             onClick={() => send({ choices: [], text: "", you_decide: true })}
           >

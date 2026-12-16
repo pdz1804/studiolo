@@ -284,3 +284,22 @@ def test_automations_never_get_the_question_tool(kernel: Kernel) -> None:
     spec = specs.find(kernel.home, "studiolo").spec
     assert spec is not None
     assert "ask_user" not in {t.name for t in compose(kernel, spec).tools}
+
+
+def test_an_agent_with_no_tools_still_sends_none(chat: TestClient, script: Script) -> None:
+    # Some local models refuse a request that lists any tool: they must never be offered one.
+    listed: list[list[str]] = []
+
+    def respond(_messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        listed.append([t.name for t in info.function_tools])
+        return ModelResponse(parts=[TextPart("hi")])
+
+    script.model = streaming_model(respond)
+    bare = str(
+        action(
+            chat, "agents.save",
+            {"name": "Bare", "instructions": "Talk only.", "allowed_actions": []},
+        )["id"]
+    )  # fmt: skip
+    say(chat, new_thread(chat, bare), "hello")
+    assert listed == [[]]

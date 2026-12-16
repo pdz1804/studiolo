@@ -95,11 +95,15 @@ def build_chat_agent(
 ) -> Agent[RunDeps, str | DeferredToolRequests]:
     """Build the agent for a chat turn: the same tools, and it may stop to ask the owner.
 
-    Models that cannot call tools never call `ask_user`, so for them nothing changes.
+    An agent that has no tools gets none now either: some local models refuse any request that
+    lists a tool, so they never ask (as before, they only answer).
     """
+    asks = bool(composed.tools)
     return Agent(
         model, deps_type=RunDeps, output_type=[str, DeferredToolRequests],
-        instructions=[composed.instructions, ask.INSTRUCTIONS, tool_picker.skill_list],
-        tools=[*composed.tools, ask.ask_tool()], name=spec.id,
+        instructions=[
+            composed.instructions, *([ask.INSTRUCTIONS] if asks else []), tool_picker.skill_list
+        ],
+        tools=[*composed.tools, *([ask.ask_tool()] if asks else [])], name=spec.id,
         capabilities=tool_picker.capabilities(composed.granted),
     )  # fmt: skip
