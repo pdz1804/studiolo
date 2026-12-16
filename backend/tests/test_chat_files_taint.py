@@ -456,3 +456,26 @@ def test_no_more_than_two_documents_are_read_at_once(monkeypatch: pytest.MonkeyP
     asyncio.run(many())
 
     assert running == [0, document_text.MAX_READS]
+
+
+# A line separator, a paragraph separator, a next-line control and a right-to-left override.
+BREAKS = "\u2028\u2029\x85\u202e"
+
+
+def test_nothing_in_a_file_name_can_start_a_line(chat: TestClient, script: Script) -> None:
+    thread = new_chat(chat)
+    file = added(chat, thread, f"bài{BREAKS}giảng.txt")
+    assert files_of(chat, thread)[0]["name"] == "bàigiảng.txt"
+    # A name stored before uploads were cleaned this far.
+    kernel: Kernel = chat.app.state.kernel  # type: ignore[attr-defined]
+    with kernel.uow() as uow:
+        uow.session.execute(
+            text("UPDATE chat_files SET name = :n WHERE id = :i"),
+            {"n": f"bài{BREAKS}giảng.txt", "i": file},
+        )
+
+    say(chat, thread)
+
+    told = script.info[-1].instructions or ""
+    assert '"bài\\u2028\\u2029\\u0085\\u202egiảng.txt"' in told
+    assert not set(BREAKS) & set(told)

@@ -6,6 +6,7 @@ model history. So switching to a model that cannot read images leaves none in wh
 """
 
 import json
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
@@ -41,6 +42,14 @@ class Attached:
     images: list[UserContent] = field(default_factory=lambda: list[UserContent]())
 
 
+def _quoted(name: str) -> str:
+    """Quote a file name so that nothing in it can start a line; letters stay readable."""
+    quoted = json.dumps(name[:NAME_CHARS], ensure_ascii=False)
+    return "".join(
+        json.dumps(c)[1:-1] if unicodedata.category(c) in files.UNSEEN else c for c in quoted
+    )
+
+
 def _why_not_shown(file: ChatFile, profile: ModelProfile | None, shown: int, used: int) -> str:
     """Say why a picture is not sent, or nothing when it is."""
     if profile is None or not reads_images(profile):
@@ -67,7 +76,7 @@ def load(
     lines: list[str] = []
     shown = used = 0
     for file in reversed(sent[-MOST_LISTED:]):  # the newest pictures get the room first
-        name = json.dumps(file.name[:NAME_CHARS], ensure_ascii=False)
+        name = _quoted(file.name)
         line = f"- {name} (id {file.id}, {file.media_type}"
         line += "" if file.pages is None else f", {file.pages} pages"
         line += ")"

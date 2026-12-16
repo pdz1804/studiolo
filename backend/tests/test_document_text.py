@@ -489,3 +489,19 @@ def test_a_utf16_part_without_a_byte_order_mark_is_still_checked(monkeypatch, en
     attributes = " ".join(f'a{n}="x"' for n in range(400))
     part = f'<?xml version="1.0" encoding="UTF-16"?><a {attributes}/>'.encode(encoding)
     assert reason(docx_with("", **{"word/extra.xml": part}), "a.docx") == "too_large"
+
+
+@pytest.mark.parametrize(
+    ("mark", "encoding"),
+    [
+        (codecs.BOM_UTF32_LE, "utf-32-le"),
+        (codecs.BOM_UTF32_BE, "utf-32-be"),
+        (b"", "utf-32-le"),
+        (b"", "utf-32-be"),
+    ],
+)
+def test_a_utf32_part_is_refused_before_it_is_parsed(mark, encoding):
+    # U+2200 and U+2700 hold quote bytes, which would pass attribute names off as values.
+    attributes = " ".join(f'a\u2200{n}="\u2700"' for n in range(50))
+    part = mark + f"<a {attributes}/>".encode(encoding)
+    assert reason(docx_with("", **{"word/document.xml": part}), "a.docx") == "unreadable"

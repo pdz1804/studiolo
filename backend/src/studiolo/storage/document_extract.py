@@ -289,6 +289,17 @@ def _unpacked(data: bytes, deadline: float) -> BytesIO:
     return out
 
 
+def _is_utf32(content: bytes) -> bool:
+    """Whether a part starts like UTF-32: a byte-order mark, or "<" without one.
+
+    Word writes none, and its characters can hold quote bytes that hide attributes.
+    """
+    starts = (codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE, b"\x00\x00\x00<\x00\x00\x00")
+    return content.startswith(starts) or (
+        content[:4] == b"<\x00\x00\x00" and content[5:8] == b"\x00\x00\x00"
+    )
+
+
 def _check_xml(content: bytes) -> None:
     """Refuse an XML part with too much on one tag, or in an encoding that would hide one.
 
@@ -296,7 +307,7 @@ def _check_xml(content: bytes) -> None:
     values, so a tag is measured with its values left out. Word puts 100 KB and more in the one
     `o:gfxdata` value of a drawn shape.
     """
-    if content.startswith(_EBCDIC_XML):
+    if content.startswith(_EBCDIC_XML) or _is_utf32(content):
         raise DocumentReadError("unreadable")
     start = content[:400].replace(b"\x00", b"").lstrip(codecs.BOM_UTF8 + b"\xff\xfe \t\r\n")
     if start.startswith(b"<?xml"):
