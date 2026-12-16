@@ -10,7 +10,8 @@ from typing import Any
 
 import httpx2
 import pytest
-from pydantic_ai import Agent
+from pydantic_ai import Agent, Tool
+from pydantic_ai.capabilities import ToolSearch
 from pydantic_ai.exceptions import ModelHTTPError
 from pydantic_ai.messages import (
     ModelRequest,
@@ -488,6 +489,28 @@ def test_openai_stores_nothing_on_the_first_request_or_the_retry(
     asyncio.run(chat_agent("openai").run("hi"))
     assert [has_thinking("openai", b) for b in bodies] == [True, False]
     assert [b["store"] for b in bodies] == [False, False]
+
+
+def test_openai_finds_hidden_tools_with_our_own_search_tool(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With OpenAI's native tool search the model looped on a read tool and often never answered."""
+    bodies = serve(monkeypatch, "openai", lambda _: answer("openai"))
+
+    def hidden() -> str:
+        return "found"
+
+    def find(_ctx: Any, _queries: Any, tools: Any) -> list[str]:
+        return [t.name for t in tools]
+
+    agent = Agent(
+        chat_agent("openai").model,
+        tools=[Tool(hidden, defer_loading=True)],
+        capabilities=[ToolSearch(strategy=find)],
+    )
+    asyncio.run(agent.run("hi"))
+    sent = [(t["type"], t.get("name")) for t in bodies[0]["tools"]]
+    assert sent == [("function", "search_tools")]
 
 
 def test_a_second_turn_replays_the_reasoning_by_value_not_by_stored_id(
