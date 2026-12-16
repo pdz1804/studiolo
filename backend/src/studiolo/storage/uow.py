@@ -147,7 +147,8 @@ class UnitOfWork:
     def after_commit(self, task: Callable[[], None]) -> None:
         """Run `task` once the transaction is committed, never if it rolls back.
 
-        For what cannot be undone, such as deleting a file. The task must not raise.
+        For what cannot be undone, such as deleting a file. A task that fails is logged: the
+        commit stands.
         """
         self.on_committed.append(task)
 
@@ -181,7 +182,11 @@ class UnitOfWork:
             for op in self.ops:
                 op.discard_temp()
         for task in self.on_committed:
-            task()
+            # Raising here would make the caller revert files of a transaction already committed.
+            try:
+                task()
+            except Exception:
+                log.exception("a task run after commit failed")
 
     def rollback_files(self, *, raise_on_failure: bool = True) -> None:
         """Revert every applied op (newest first), always remove temps, report failures once."""

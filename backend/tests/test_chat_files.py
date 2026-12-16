@@ -283,3 +283,17 @@ def test_an_image_needs_a_model_that_reads_images(client: TestClient, isolated_h
 def test_an_upload_needs_a_live_chat(client: TestClient, isolated_home: Path) -> None:
     assert upload(client, str(uuid4())).status_code == 404
     assert on_disk(isolated_home) == []
+
+
+def test_a_failing_task_after_commit_undoes_nothing(client: TestClient, tmp_path: Path) -> None:
+    engine = cast(Any, client.app).state.kernel.db.engine
+    written = tmp_path / "note.md"
+
+    def fail() -> None:
+        raise RuntimeError("after the commit")
+
+    with unit_of_work(engine) as uow:
+        uow.stage_write(written, b"kept")
+        uow.after_commit(fail)
+
+    assert written.read_bytes() == b"kept"
