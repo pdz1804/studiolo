@@ -73,7 +73,7 @@
 .prop-text {
   flex: 1 1 280px;
 }
-.prop-text b {
+.prop-text > b {
   color: var(--danger);
 }
 .prop {

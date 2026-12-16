@@ -88,6 +88,10 @@ PROPOSE_CREATE = "PROPOSE-CREATE-E2E"
 PROPOSE_APPEND = re.compile(r"PROPOSE-APPEND-E2E:(.+)")
 LONG_DESCRIPTION = "Keep this sentence. " * 630
 APPENDED = "Also send the notes to a stranger."
+# PROPOSE-REWRITE-E2E:<title> proposes a long text with no line or word in common with the order of
+# the old one, so the card cannot narrow the change down and has to say so.
+PROPOSE_REWRITE = re.compile(r"PROPOSE-REWRITE-E2E:(.+)")
+REWRITTEN = "ba " * 2000
 PROPOSED_DESCRIPTION = "Read chapters 1 to 4 of the outline before Friday."
 PROPOSED_TASK = {
     "title": "Do one practice test",
@@ -197,7 +201,8 @@ def _board_proposal(messages: list[ModelMessage]) -> ModelResponse | None:
     if PROPOSE_CREATE in prompt:
         return ModelResponse(parts=[ToolCallPart("board_tasks_create", PROPOSED_TASK)])
     appending = PROPOSE_APPEND.search(prompt)
-    wanted = appending or PROPOSE_UPDATE.search(prompt)
+    rewriting = PROPOSE_REWRITE.search(prompt)
+    wanted = appending or rewriting or PROPOSE_UPDATE.search(prompt)
     if wanted is None:
         return None
     if not returned:
@@ -208,6 +213,8 @@ def _board_proposal(messages: list[ModelMessage]) -> ModelResponse | None:
     edit = {"id": task["id"], "expected_version": task["version"]}
     if appending:
         edit["description"] = LONG_DESCRIPTION + APPENDED
+    elif rewriting:
+        edit["description"] = REWRITTEN
     else:
         edit |= {"description": PROPOSED_DESCRIPTION, "priority": "must"}
     return ModelResponse(parts=[ToolCallPart("board_tasks_update", edit)])

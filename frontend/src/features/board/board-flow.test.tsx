@@ -130,14 +130,57 @@ describe("agent proposals", () => {
     created_at: "2026-12-02T10:00:00.000Z",
   };
 
+  /** The request as `approvals.get` returns it; the proposals list carries no changes. */
+  const request = (pinpointed = true) => ({
+    id: proposal.approval_id,
+    status: "pending",
+    tainted: false,
+    preview: {
+      kind: "update",
+      summary: proposal.summary,
+      can_apply: true,
+      stale: false,
+      fields: [
+        { key: "description", label: "Description", pinpointed, diff: [{ op: "add", text: "x" }] },
+      ],
+    },
+  });
+  const served = { "approvals.get": () => request() };
+
+  async function button(name: string | RegExp) {
+    const found = await screen.findByRole("button", { name });
+    await waitFor(() => expect(found).toBeEnabled());
+    return found;
+  }
+
+  it("keeps the changes folded, and says so on the line when one could not be found", async () => {
+    stubApi({ "approvals.get": () => request(false) });
+    renderWithProviders(<ProposalStrip proposals={[proposal]} onOpen={() => undefined} />);
+    const approve = await button(/^Approve/);
+    const warning = screen.getByText("The exact change could not be found.");
+    expect(warning).toBeVisible();
+    expect(warning.closest("details")).toBeNull();
+    expect(approve).toHaveAccessibleDescription(/Read the new text in full/);
+  });
+
+  it("keeps the changes folded and warns of nothing when each was found", async () => {
+    stubApi(served);
+    renderWithProviders(<ProposalStrip proposals={[proposal]} onOpen={() => undefined} />);
+    await button(/^Approve/);
+    expect(screen.getByText("What changes").closest("details")).not.toHaveAttribute("open");
+    expect(screen.queryByText("The exact change could not be found.")).not.toBeInTheDocument();
+  });
+
   it("shows what the agent wants and approves through the approval action", async () => {
     const calls = stubApi({
+      ...served,
       "approvals.decide": () => ({ approval_id: proposal.approval_id, status: "approved" }),
     });
     renderWithProviders(<ProposalStrip proposals={[proposal]} onOpen={() => undefined} />);
     const strip = await screen.findByRole("region", { name: "Agent proposals" });
     expect(strip).toHaveTextContent("Agent wants to move T-0117 to Doing");
     expect(strip).toHaveTextContent("@board-keeper");
+    await button("Approve: move T-0117 to Doing");
     fireEvent.click(within(strip).getByRole("button", { name: "Approve: move T-0117 to Doing" }));
     await waitFor(() =>
       expect(calls.find((c) => c.action === "approvals.decide")?.body).toEqual({
@@ -165,9 +208,9 @@ describe("agent proposals", () => {
   });
 
   it("explains a proposal whose task is gone", async () => {
-    stubApi({ "approvals.decide": () => problem(404, "not_found", "task not found") });
+    stubApi({ ...served, "approvals.decide": () => problem(404, "not_found", "task not found") });
     renderWithProviders(<ProposalStrip proposals={[proposal]} onOpen={() => undefined} />);
-    fireEvent.click(await screen.findByRole("button", { name: /^Approve/ }));
+    fireEvent.click(await button(/^Approve/));
     expect((await screen.findAllByText(/That task is gone/)).length).toBeGreaterThan(0);
   });
 

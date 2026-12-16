@@ -1,5 +1,6 @@
 """What a held Board write would change, read against the board as it is when the card is drawn."""
 
+from collections.abc import Callable
 from datetime import date
 from uuid import UUID
 
@@ -120,7 +121,8 @@ def _field(key: str, label: str, before: str | None, after: str | None) -> Field
 
 def _text_field(key: str, label: str, before: str, after: str) -> FieldChange:
     # The diff carries every changed character, so the two whole texts are not sent beside it.
-    return FieldChange(key=key, label=label, diff=word_diff(before, after))
+    diff = word_diff(before, after)
+    return FieldChange(key=key, label=label, diff=diff.pieces, pinpointed=diff.pinpointed)
 
 
 def _name(task: TaskDetail) -> str:
@@ -258,27 +260,29 @@ def _preview_comment(
 def register(registry: ActionRegistry) -> None:
     """Teach the approval cards what each agent-held Board write would change."""
 
-    def held(data: BaseModel) -> dict[str, object]:
-        return data.model_dump(mode="json", exclude_unset=True)
+    def line(action: str) -> Callable[[ActionContext, BaseModel], str]:
+        def summary(ctx: ActionContext, data: BaseModel) -> str:
+            return summary_of(ctx, action, data.model_dump(mode="json", exclude_unset=True))
 
-    @registry.previewer("board.tasks.update")
+        return summary
+
+    update_line = line("board.tasks.update")
+    move_line = line("board.tasks.move")
+    create_line = line("board.tasks.create")
+    comment_line = line("board.comments.add")
+
+    @registry.previewer("board.tasks.update", update_line)
     def update(ctx: ActionContext, data: TaskUpdateInput, pending: bool) -> ApprovalPreview:
-        return _preview_update(
-            ctx, data, summary_of(ctx, "board.tasks.update", held(data)), pending
-        )
+        return _preview_update(ctx, data, update_line(ctx, data), pending)
 
-    @registry.previewer("board.tasks.move")
+    @registry.previewer("board.tasks.move", move_line)
     def move(ctx: ActionContext, data: TaskMoveInput, pending: bool) -> ApprovalPreview:
-        return _preview_move(ctx, data, summary_of(ctx, "board.tasks.move", held(data)), pending)
+        return _preview_move(ctx, data, move_line(ctx, data), pending)
 
-    @registry.previewer("board.tasks.create")
+    @registry.previewer("board.tasks.create", create_line)
     def create(ctx: ActionContext, data: TaskCreateInput, pending: bool) -> ApprovalPreview:
-        return _preview_create(
-            ctx, data, summary_of(ctx, "board.tasks.create", held(data)), pending
-        )
+        return _preview_create(ctx, data, create_line(ctx, data), pending)
 
-    @registry.previewer("board.comments.add")
+    @registry.previewer("board.comments.add", comment_line)
     def comment(ctx: ActionContext, data: CommentAddInput, pending: bool) -> ApprovalPreview:
-        return _preview_comment(
-            ctx, data, summary_of(ctx, "board.comments.add", held(data)), pending
-        )
+        return _preview_comment(ctx, data, comment_line(ctx, data), pending)

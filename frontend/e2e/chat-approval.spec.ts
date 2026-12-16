@@ -144,6 +144,7 @@ test("the card shows before and after in the chat, and Approve applies it once",
   await expectNoAxeViolations(page);
   await shot(page, "approval-820");
 
+  await expect(card.getByRole("button", { name: "Approve" })).toBeEnabled();
   await card.getByRole("button", { name: "Approve" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.locator(".q-record")).toBeFocused();
@@ -282,4 +283,70 @@ test("a new task shows what will be created, and Approve adds it", async ({ page
   await expect(page.getByText(/You approved “add “Do one practice test” in To do”/)).toBeVisible();
   const after = await act(page, "board.tasks.list", { q: "Do one practice test" });
   expect(after.body.tasks.length).toBe(count + 1);
+});
+
+test("Approve stays off until what would change has arrived", async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 900 });
+  const title = `Outline ${unique()}`;
+  await makeTask(page, title);
+  // Hold back the one request that reads this card's changes.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/actions/approvals.get", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await newChatWithProposer(page);
+  await ask(page, `PROPOSE-UPDATE-E2E:${title}`);
+  const card = changeCard(page);
+  await expect(card).toBeVisible({ timeout: 20_000 });
+  await expect(card.getByText("Loading what would change.")).toBeVisible();
+  await expect(card.getByRole("button", { name: "Approve" })).toBeDisabled();
+  await expect(card.getByRole("button", { name: "Deny" })).toBeEnabled();
+
+  release();
+  await expect(card.locator("del", { hasText: "chapter" })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Approve" })).toBeEnabled();
+  await card.getByRole("button", { name: "Deny" }).click();
+  await expect(page.getByText(/You denied “change T-\d+:/)).toBeVisible();
+});
+
+test("a change that cannot be narrowed down says so in the chat and on the Board", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 820, height: 900 });
+  const title = `Rewrite ${unique()}`;
+  const task = await makeTask(page, title, "ab ".repeat(2000));
+  await newChatWithProposer(page);
+  await ask(page, `PROPOSE-REWRITE-E2E:${title}`);
+  const card = changeCard(page);
+  await expect(card).toBeVisible({ timeout: 20_000 });
+  const warning = card.getByText("The exact change could not be found.");
+  await expect(warning).toBeVisible();
+  const approve = card.getByRole("button", { name: "Approve" });
+  await expect(approve).toBeEnabled();
+  await expect(approve).toHaveAccessibleDescription(/Read the new text in full/);
+  await expectNoAxeViolations(page);
+  await approve.scrollIntoViewIfNeeded();
+  await shot(page, "approval-unfound-820");
+
+  // The Board's red pen says it on the line itself, with the changes still folded away.
+  await page.goto("/board");
+  const line = page
+    .getByRole("region", { name: "Agent proposals" })
+    .getByRole("listitem")
+    .filter({ hasText: "edit its description" });
+  await expect(line.getByText("The exact change could not be found.").first()).toBeVisible();
+  await expect(line.locator("details").first()).not.toHaveAttribute("open", "");
+  await expectNoAxeViolations(page);
+  await shot(page, "board-unfound-820");
+
+  await line
+    .first()
+    .getByRole("button", { name: /^Reject/ })
+    .click();
+  await expect(page.getByText(/^Rejected: /).first()).toBeVisible();
+  expect((await taskNow(page, task.id)).version).toBe(1);
 });

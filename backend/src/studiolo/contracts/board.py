@@ -7,8 +7,6 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, StringConstraints
 
-from studiolo.contracts.approvals import ApprovalPreview
-
 # Trimmed first, so a title of spaces is empty and rejected rather than stored blank.
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
 Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
@@ -260,8 +258,6 @@ class TaskProposal(BaseModel):
     summary: str
     column: Column | None
     created_at: str
-    # What approving would change, against the board as it is now; None for an unknown action.
-    preview: ApprovalPreview | None = None
 
 
 class ProposalsOutput(BaseModel):

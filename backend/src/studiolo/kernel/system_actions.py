@@ -6,6 +6,8 @@ from studiolo import __version__
 from studiolo.contracts.approvals import (
     ApprovalDecideInput,
     ApprovalDecideOutput,
+    ApprovalGetInput,
+    ApprovalRecord,
     ApprovalsListInput,
     ApprovalsListOutput,
     ApprovalStatus,
@@ -51,7 +53,16 @@ def register_system_actions(registry: ActionRegistry) -> None:
     def approvals_list(ctx: ActionContext, data: ApprovalsListInput) -> ApprovalsListOutput:
         """List approval requests, newest first."""
         records = approvals.list_records(ctx.session, data.status, data.limit)
-        return ApprovalsListOutput(approvals=approvals.with_previews(ctx, records))
+        return ApprovalsListOutput(approvals=approvals.with_summaries(ctx, records))
+
+    @registry.action(
+        name="approvals.get", input=ApprovalGetInput, output=ApprovalRecord,
+        permission=Permission.READ, surfaces=HUMAN_SURFACES,
+    )  # fmt: skip
+    def approvals_get(ctx: ActionContext, data: ApprovalGetInput) -> ApprovalRecord:
+        """Read one approval request with what it would change."""
+        record, _ = approvals.load(ctx.session, data.approval_id)
+        return approvals.with_preview(ctx, record)
 
     @registry.action(
         name="approvals.decide", input=ApprovalDecideInput, output=ApprovalDecideOutput,

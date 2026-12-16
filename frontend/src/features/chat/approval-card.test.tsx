@@ -16,6 +16,7 @@ const record = (over: Partial<ApprovalRecord> = {}): ApprovalRecord => ({
   status: "pending",
   input: { id: "t1", expected_version: 1, description: "new" },
   created_at: "2026-12-16T10:00:00Z",
+  summary: "change T-0004: edit its description",
   preview: {
     kind: "update",
     summary: "change T-0004: edit its description",
@@ -43,13 +44,47 @@ const record = (over: Partial<ApprovalRecord> = {}): ApprovalRecord => ({
   ...over,
 });
 
+type Preview = NonNullable<ApprovalRecord["preview"]>;
+
+/** The list carries no changes; the card reads them for the one request. */
+const served = (one: ApprovalRecord = record()) => ({
+  "approvals.list": () => ({ approvals: [{ ...one, preview: null }] }),
+  "approvals.get": () => one,
+});
+
+const withPreview = (over: Partial<Preview>) =>
+  record({ preview: { ...(record().preview as Preview), ...over } });
+
+const unfound = () =>
+  withPreview({
+    fields: [
+      {
+        key: "description",
+        label: "Description",
+        pinpointed: false,
+        diff: [
+          { op: "del", text: "old text" },
+          { op: "add", text: "new text" },
+        ],
+      },
+    ],
+  });
+
+/** Approve is off until what would change has arrived. */
+async function approveButton() {
+  const approve = await screen.findByRole("button", { name: "Approve" });
+  await waitFor(() => expect(approve).toBeEnabled());
+  return approve;
+}
+
 describe("ApprovalCard", () => {
   it("shows what changes, with removed and added words named and not only coloured", async () => {
-    stubApi({ "approvals.list": () => ({ approvals: [record()] }) });
+    stubApi(served());
     renderWithProviders(<ApprovalCard approvalId="ap-1" action="board.tasks.update" />);
     const card = await screen.findByRole("region", {
       name: "Change T-0004: edit its description?",
     });
+    await approveButton();
     expect(card).toHaveTextContent("T-0004 Read the outline");
     expect(card.querySelector("del")).toHaveTextContent("removed: chapter");
     expect(card.querySelector("ins")).toHaveTextContent("added: chapters");
@@ -60,11 +95,11 @@ describe("ApprovalCard", () => {
 
   it("approves and declines through the same two decisions as before", async () => {
     const calls = stubApi({
-      "approvals.list": () => ({ approvals: [record()] }),
+      ...served(),
       "approvals.decide": () => ({ approval_id: "ap-1", status: "approved" }),
     });
     renderWithProviders(<ApprovalCard approvalId="ap-1" action="board.tasks.update" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    fireEvent.click(await approveButton());
     await waitFor(() =>
       expect(calls.find((c) => c.action === "approvals.decide")?.body).toEqual({
         approval_id: "ap-1",
@@ -81,22 +116,18 @@ describe("ApprovalCard", () => {
   });
 
   it("says a target changed since, and will not approve it blind", async () => {
-    const calls = stubApi({
-      "approvals.list": () => ({
-        approvals: [
-          record({
-            preview: {
-              ...(record().preview as NonNullable<ApprovalRecord["preview"]>),
-              stale: true,
-              stale_reason: "This task changed after the agent asked.",
-              can_apply: false,
-            },
-          }),
-        ],
-      }),
-    });
+    const calls = stubApi(
+      served(
+        withPreview({
+          stale: true,
+          stale_reason: "This task changed after the agent asked.",
+          can_apply: false,
+        }),
+      ),
+    );
     renderWithProviders(<ApprovalCard approvalId="ap-1" action="board.tasks.update" />);
-    const approve = await screen.findByRole("button", { name: "Approve" });
+    expect(await screen.findByText(/This task changed after the agent asked/)).toBeVisible();
+    const approve = screen.getByRole("button", { name: "Approve" });
     expect(screen.getByText(/This task changed after the agent asked/)).toBeInTheDocument();
     expect(approve).toBeDisabled();
     expect(approve).toHaveAccessibleDescription(/Out of date/);
@@ -108,7 +139,12 @@ describe("ApprovalCard", () => {
     stubApi({
       "approvals.list": () => ({
         approvals: [
-          record({ action: "test.write_note", preview: null, input: { title: "Agent note" } }),
+          record({
+            action: "test.write_note",
+            summary: null,
+            preview: null,
+            input: { title: "Agent note" },
+          }),
         ],
       }),
     });
@@ -144,12 +180,42 @@ describe("ApprovalCard", () => {
 
   it("keeps the card and tells the owner when the gate refuses", async () => {
     stubApi({
-      "approvals.list": () => ({ approvals: [record()] }),
+      ...served(),
       "approvals.decide": () => problem(409, "conflict", "this task changed since you opened it"),
     });
     renderWithProviders(<ApprovalCard approvalId="ap-1" action="board.tasks.update" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    fireEvent.click(await approveButton());
     expect(await screen.findByText(/this task changed since you opened it/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Approve" })).toBeInTheDocument();
+  });
+
+  it("keeps Approve off, and Deny on, until what would change has arrived", async () => {
+    stubApi({ ...served(), "approvals.get": () => problem(500, "internal", "no") });
+    renderWithProviders(<ApprovalCard approvalId="ap-1" action="board.tasks.update" />);
+    expect(await screen.findByRole("button", { name: "Approve" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Deny" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("warns when the exact change could not be found, and leaves the decision open", async () => {
+    stubApi(served(unfound()));
+    renderWithProviders(<ApprovalCard approvalId="ap-1" action="board.tasks.update" />);
+    const approve = await approveButton();
+    expect(screen.getByText("The exact change could not be found.")).toBeVisible();
+    expect(approve).toHaveAccessibleDescription(/Read the new text in full before you approve/);
+  });
+
+  it("warns more strongly when the unfound change came with untrusted content", async () => {
+    stubApi(served({ ...unfound(), tainted: true }));
+    renderWithProviders(<ApprovalCard approvalId="ap-1" action="board.tasks.update" />);
+    expect(await approveButton()).toHaveAccessibleDescription(/do not approve until you have read/);
+  });
+
+  it("shows no such warning when every change was found", async () => {
+    stubApi(served());
+    renderWithProviders(<ApprovalCard approvalId="ap-1" action="board.tasks.update" />);
+    const approve = await approveButton();
+    expect(screen.queryByText("The exact change could not be found.")).not.toBeInTheDocument();
+    expect(approve).not.toHaveAccessibleDescription();
   });
 });

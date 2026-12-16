@@ -240,6 +240,18 @@ export type ApprovalDecideOutput = {
 };
 
 /**
+ * ApprovalGetInput
+ *
+ * Which approval `approvals.get` reads.
+ */
+export type ApprovalGetInput = {
+    /**
+     * Approval Id
+     */
+    approval_id: string;
+};
+
+/**
  * ApprovalPreview
  *
  * What a held write would do, read against the data as it is when the card is drawn.
@@ -338,6 +350,10 @@ export type ApprovalRecord = {
     result?: {
         [key: string]: unknown;
     } | null;
+    /**
+     * Summary
+     */
+    summary?: string | null;
     preview?: ApprovalPreview | null;
 };
 
@@ -1192,6 +1208,10 @@ export type FieldChange = {
      * Diff
      */
     diff?: Array<DiffPiece> | null;
+    /**
+     * Pinpointed
+     */
+    pinpointed?: boolean;
 };
 
 /**
@@ -3029,7 +3049,6 @@ export type TaskProposal = {
      * Created At
      */
     created_at: string;
-    preview?: ApprovalPreview | null;
 };
 
 /**
@@ -3777,6 +3796,47 @@ export type ApprovalsDecideResponses = {
 };
 
 export type ApprovalsDecideResponse = ApprovalsDecideResponses[keyof ApprovalsDecideResponses];
+
+export type ApprovalsGetData = {
+    body: ApprovalGetInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/approvals.get';
+};
+
+export type ApprovalsGetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ApprovalsGetError = ApprovalsGetErrors[keyof ApprovalsGetErrors];
+
+export type ApprovalsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ApprovalRecord;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type ApprovalsGetResponse = ApprovalsGetResponses[keyof ApprovalsGetResponses];
 
 export type ApprovalsListData = {
     body: ApprovalsListInput;

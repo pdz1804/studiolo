@@ -21,7 +21,6 @@ def _describe(ctx: ActionContext, record: ApprovalRecord) -> TaskProposal:
         approval_id=record.id, action=record.action, actor=record.actor, task_id=task_id,
         summary=summary_of(ctx, record.action, record.input),
         column=column, created_at=record.created_at,
-        preview=approvals.preview_of(ctx, record),
     )  # fmt: skip
 
 

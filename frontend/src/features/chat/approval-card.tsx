@@ -4,18 +4,21 @@ import { type ApprovalRecord, api } from "../../api/actions";
 import { toApiError } from "../../api/client";
 import { useToast } from "../../ui/toast";
 import { refreshAgents, useApprovals } from "../agents/queries";
-import { ChangeView, StaleNote, sentence } from "../approvals/change-view";
+import {
+  ChangeView,
+  isUnpinpointed,
+  PreviewWait,
+  StaleNote,
+  sentence,
+  UnpinpointedNote,
+} from "../approvals/change-view";
+import { useApprovalPreview } from "../approvals/use-approval-preview";
 
 const TIME = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 function timeOf(iso: string | null | undefined): string {
   const date = iso ? new Date(iso) : null;
   return date && !Number.isNaN(date.getTime()) ? ` at ${TIME.format(date)}` : "";
-}
-
-/** What the request is, in words: the preview's summary, or the action's id when it has none. */
-function summaryOf(record: ApprovalRecord | undefined, action: string): string {
-  return record?.preview?.summary ?? action;
 }
 
 const CHECK = (
@@ -45,6 +48,7 @@ export function ApprovalCard({ approvalId, action }: { approvalId: string; actio
   const approvals = useApprovals();
   const titleId = useId();
   const staleId = useId();
+  const unpinnedId = useId();
   const record: ApprovalRecord | undefined = approvals.data?.approvals.find(
     (a) => a.id === approvalId,
   );
@@ -62,6 +66,9 @@ export function ApprovalCard({ approvalId, action }: { approvalId: string; actio
     },
   });
   const pending = record?.status === "pending";
+  // A request with a summary can describe itself; what it changes is read for this card alone.
+  const described = record?.summary != null;
+  const { ready, preview, failed, retry } = useApprovalPreview(approvalId, pending && described);
   // The pressed button goes with the card: keep the keyboard on the line that replaces it.
   const line = useRef<HTMLParagraphElement>(null);
   const wasPending = useRef(false);
@@ -74,7 +81,7 @@ export function ApprovalCard({ approvalId, action }: { approvalId: string; actio
   }, [pending, record]);
 
   if (!record) return <p className="muted sm">Loading the request.</p>;
-  const summary = summaryOf(record, action);
+  const summary = record.summary ?? action;
   if (!pending) {
     const verb = record.status === "approved" ? "approved" : "denied";
     return (
@@ -86,12 +93,14 @@ export function ApprovalCard({ approvalId, action }: { approvalId: string; actio
       </p>
     );
   }
-  const preview = record.preview;
-  const blocked = preview?.can_apply === false;
+  const blocked = described && (!ready || preview?.can_apply === false);
+  const why = [preview?.stale && staleId, isUnpinpointed(preview) && unpinnedId]
+    .filter(Boolean)
+    .join(" ");
   return (
     <section className="ap-card" aria-labelledby={titleId}>
       <div className="q-head">
-        <b id={titleId}>{preview ? `${sentence(summary)}?` : `Allow ${action}?`}</b>
+        <b id={titleId}>{described ? `${sentence(summary)}?` : `Allow ${action}?`}</b>
         <span className="q-tag">Needs your OK</span>
       </div>
       {record.tainted && (
@@ -101,8 +110,11 @@ export function ApprovalCard({ approvalId, action }: { approvalId: string; actio
         <>
           {preview.target && <p className="ap-target">{preview.target}</p>}
           <StaleNote preview={preview} id={staleId} />
+          <UnpinpointedNote preview={preview} tainted={record.tainted} id={unpinnedId} />
           <ChangeView preview={preview} />
         </>
+      ) : described && !ready ? (
+        <PreviewWait failed={failed} retry={retry} />
       ) : (
         <pre className="step-detail">{JSON.stringify(record.input, null, 2)}</pre>
       )}
@@ -111,7 +123,7 @@ export function ApprovalCard({ approvalId, action }: { approvalId: string; actio
           type="button"
           className="btn primary"
           disabled={decide.isPending || blocked}
-          aria-describedby={blocked ? staleId : undefined}
+          aria-describedby={why || undefined}
           onClick={() => decide.mutate("approve")}
         >
           Approve

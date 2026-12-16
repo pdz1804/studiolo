@@ -61,7 +61,8 @@
   font-size: 14px;
   color: var(--muted);
 }
-.chg-stale {
+.chg-stale,
+.chg-unpinned {
   margin: 0;
   padding: 8px 10px;
   border: 1px solid var(--warn);
@@ -70,7 +71,8 @@
   color: var(--ink);
   font-size: 14px;
 }
-.chg-stale b {
+.chg-stale b,
+.chg-unpinned b {
   color: var(--warn);
 }
 @media (max-width: 560px) {

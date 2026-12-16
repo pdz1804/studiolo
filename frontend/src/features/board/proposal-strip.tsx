@@ -1,6 +1,14 @@
+import { useId } from "react";
 import type { TaskProposal } from "../../api/actions";
 import { shortenIds } from "../../ui/format";
-import { ChangeView, StaleNote } from "../approvals/change-view";
+import {
+  ChangeView,
+  isUnpinpointed,
+  PreviewWait,
+  StaleNote,
+  UnpinpointedNote,
+} from "../approvals/change-view";
+import { useApprovalPreview } from "../approvals/use-approval-preview";
 import { useDecideProposal } from "./use-task-mutations";
 
 /** "agent:board-keeper" reads as "@board-keeper"; a run id is shortened like everywhere else. */
@@ -19,15 +27,18 @@ export function ProposalLine({ proposal, onOpen }: LineProps) {
   const decide = useDecideProposal();
   const act = (decision: "approve" | "deny") =>
     decide.mutate({ approvalId: proposal.approval_id, decision, summary: proposal.summary });
-  const preview = proposal.preview;
-  const blocked = preview?.can_apply === false;
+  const { ready, preview, tainted, failed, retry } = useApprovalPreview(proposal.approval_id);
+  const blocked = !ready || preview?.can_apply === false;
+  const unpinnedId = useId();
   return (
     <li className="prop-line">
-      <span className="prop-text">
+      <div className="prop-text">
         <b>Agent</b> wants to {proposal.summary}.{" "}
         <span className="muted sm">
           Asked by {proposerName(proposal.actor)}. Nothing changes until you decide.
         </span>
+        {!ready && <PreviewWait failed={failed} retry={retry} />}
+        <UnpinpointedNote preview={preview} tainted={tainted} id={unpinnedId} />
         {preview && (
           <details className="prop-changes">
             <summary>What changes</summary>
@@ -35,13 +46,14 @@ export function ProposalLine({ proposal, onOpen }: LineProps) {
             <ChangeView preview={preview} />
           </details>
         )}
-      </span>
+      </div>
       <span className="row-acts">
         <button
           className="btn primary sm"
           type="button"
           disabled={decide.isPending || blocked}
           aria-label={`Approve: ${proposal.summary}`}
+          aria-describedby={isUnpinpointed(preview) ? unpinnedId : undefined}
           onClick={() => act("approve")}
         >
           Approve

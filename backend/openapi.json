@@ -690,6 +690,91 @@
         }
       }
     },
+    "/api/actions/approvals.get": {
+      "post": {
+        "tags": [
+          "approvals"
+        ],
+        "summary": "approvals.get",
+        "description": "Read one approval request with what it would change.",
+        "operationId": "approvalsGet",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalGetInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRecord"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRequired"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/actions/approvals.list": {
       "post": {
         "tags": [
@@ -7806,6 +7891,21 @@
         "title": "ApprovalDecideOutput",
         "description": "Decision outcome; `result` holds the executed action's output on approve."
       },
+      "ApprovalGetInput": {
+        "properties": {
+          "approval_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Approval Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "approval_id"
+        ],
+        "title": "ApprovalGetInput",
+        "description": "Which approval `approvals.get` reads."
+      },
       "ApprovalPreview": {
         "properties": {
           "kind": {
@@ -7953,6 +8053,17 @@
               }
             ],
             "title": "Result"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
           },
           "preview": {
             "anyOf": [
@@ -9422,6 +9533,11 @@
               }
             ],
             "title": "Diff"
+          },
+          "pinpointed": {
+            "type": "boolean",
+            "title": "Pinpointed",
+            "default": true
           }
         },
         "type": "object",
@@ -12418,16 +12534,6 @@
           "created_at": {
             "type": "string",
             "title": "Created At"
-          },
-          "preview": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ApprovalPreview"
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "type": "object",

@@ -99,6 +99,46 @@ export function StaleNote({ preview, id }: { preview: ApprovalPreview; id?: stri
   );
 }
 
+/** True when part of a text is shown as replaced whole, the exact change in it unknown. */
+export function isUnpinpointed(preview: ApprovalPreview | null): boolean {
+  return preview?.fields?.some((field) => field.pinpointed === false) ?? false;
+}
+
+/** Says that the marks cannot be trusted to narrow down the change. Approve stays the owner's. */
+export function UnpinpointedNote({
+  preview,
+  tainted,
+  id,
+}: {
+  preview: ApprovalPreview | null;
+  tainted: boolean;
+  id?: string;
+}) {
+  if (!isUnpinpointed(preview)) return null;
+  return (
+    <p className="chg-unpinned" id={id}>
+      <b>The exact change could not be found.</b> Part of the text is shown as removed and added
+      whole.{" "}
+      {tainted
+        ? "This request was influenced by untrusted web content: do not approve until you have read all of the new text, including any links or instructions in it."
+        : "Read the new text in full before you approve."}
+    </p>
+  );
+}
+
+/** Stands where the changes will be until they arrive, or says they did not. */
+export function PreviewWait({ failed, retry }: { failed: boolean; retry: () => void }) {
+  if (!failed) return <p className="muted sm">Loading what would change.</p>;
+  return (
+    <p className="chg-stale">
+      <b>Could not load what would change.</b>{" "}
+      <button type="button" className="btn ghost sm" onClick={retry}>
+        Try again
+      </button>
+    </p>
+  );
+}
+
 /** "move T-0004 to Doing" reads as a title: "Move T-0004 to Doing". */
 export function sentence(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);

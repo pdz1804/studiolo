@@ -42,6 +42,9 @@ class FieldChange(BaseModel):
     before: str | None = None
     after: str | None = None
     diff: list[DiffPiece] | None = None
+    # False when `diff` shows a long stretch as removed and added whole because the exact change
+    # in it could not be found: the new text has to be read in full.
+    pinpointed: bool = True
 
 
 class ApprovalPreview(BaseModel):
@@ -77,8 +80,10 @@ class ApprovalRecord(BaseModel):
     decided_by: str | None = None
     reason: str | None = None
     result: dict[str, object] | None = None
-    # Set by `approvals.list` and `board.proposals.list` for actions that can describe themselves;
-    # a request stored before that (or one that cannot) shows its plain input instead.
+    # What the request asks, in words, for actions that can describe themselves; a request stored
+    # before that (or one that cannot) has none and shows its plain input instead.
+    summary: str | None = None
+    # Only `approvals.get` fills this: comparing texts is too much work to do for a whole list.
     preview: ApprovalPreview | None = None
 
 
@@ -93,6 +98,12 @@ class ApprovalsListOutput(BaseModel):
     """Approvals, newest first."""
 
     approvals: list[ApprovalRecord]
+
+
+class ApprovalGetInput(BaseModel):
+    """Which approval `approvals.get` reads."""
+
+    approval_id: UUID
 
 
 class ApprovalDecideInput(BaseModel):

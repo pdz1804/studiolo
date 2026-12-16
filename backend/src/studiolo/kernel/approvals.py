@@ -9,7 +9,6 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from studiolo.contracts.approvals import (
-    ApprovalPreview,
     ApprovalRecord,
     ApprovalRequired,
     ApprovalStatus,
@@ -18,7 +17,7 @@ from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.ids import new_id, utc_now_iso
 from studiolo.contracts.permissions import Permission
 from studiolo.kernel.context import ActionContext, CallerContext
-from studiolo.kernel.registry import ActionSpec
+from studiolo.kernel.registry import ActionSpec, Previewer
 from studiolo.storage.outbox import enqueue
 from studiolo.storage.sqlutil import execute_dml
 
@@ -144,19 +143,33 @@ def store_result(session: Session, approval_id: UUID, result_json: str) -> None:
     )
 
 
-def preview_of(ctx: ActionContext, record: ApprovalRecord) -> ApprovalPreview | None:
-    """Describe what the held request would change now; None when its action cannot say."""
+def _describable(ctx: ActionContext, record: ApprovalRecord) -> tuple[Previewer, BaseModel] | None:
+    """Return the action's describer and the held input, or None when it cannot say."""
     previewer = ctx.kernel.registry.preview_of(record.action)
     if previewer is None:
         return None
     spec = ctx.kernel.registry.get(record.action)
     try:
-        parsed = spec.input_model.model_validate(record.input)
+        return previewer, spec.input_model.model_validate(record.input)
     except ValidationError:
         return None  # the stored input no longer fits; the card falls back to the plain input
-    return previewer(ctx, parsed, record.status is ApprovalStatus.PENDING)
 
 
-def with_previews(ctx: ActionContext, records: list[ApprovalRecord]) -> list[ApprovalRecord]:
-    """Return the same records, each with the preview of what it would change."""
-    return [r.model_copy(update={"preview": preview_of(ctx, r)}) for r in records]
+def with_summaries(ctx: ActionContext, records: list[ApprovalRecord]) -> list[ApprovalRecord]:
+    """Return the same records, each saying in words what it asks. Cheap: no text is compared."""
+    out: list[ApprovalRecord] = []
+    for record in records:
+        found = _describable(ctx, record)
+        summary = None if found is None else found[0].summary(ctx, found[1])
+        out.append(record.model_copy(update={"summary": summary}))
+    return out
+
+
+def with_preview(ctx: ActionContext, record: ApprovalRecord) -> ApprovalRecord:
+    """Return one record with its summary and what it would change, field by field."""
+    found = _describable(ctx, record)
+    if found is None:
+        return record
+    previewer, parsed = found
+    preview = previewer.preview(ctx, parsed, record.status is ApprovalStatus.PENDING)
+    return record.model_copy(update={"summary": preview.summary, "preview": preview})

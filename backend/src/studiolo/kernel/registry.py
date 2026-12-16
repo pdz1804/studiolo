@@ -12,12 +12,22 @@ from studiolo.contracts.permissions import Permission, Surface
 from studiolo.kernel.context import ActionContext
 
 Handler = Callable[[ActionContext, BaseModel], BaseModel]
-# Describes a held invocation against the data as it is now. It only reads. `pending` is False for
-# a request already decided: the data has moved on, so only the summary is meaningful then.
-Previewer = Callable[[ActionContext, BaseModel, bool], ApprovalPreview]
 In = TypeVar("In", bound=BaseModel)
 Out = TypeVar("Out", bound=BaseModel)
 PreviewFn = TypeVar("PreviewFn", bound=Callable[..., ApprovalPreview])
+
+
+@dataclass(frozen=True)
+class Previewer:
+    """How a held invocation describes itself, against the data as it is now. Both only read.
+
+    `summary` is the one line lists show, so it must stay cheap. `preview` is the field-by-field
+    view of one request; its last argument is False for a request already decided: the data has
+    moved on, so only the summary is meaningful then.
+    """
+
+    summary: Callable[[ActionContext, BaseModel], str]
+    preview: Callable[[ActionContext, BaseModel, bool], ApprovalPreview]
 
 
 @dataclass(frozen=True)
@@ -89,13 +99,16 @@ class ActionRegistry:
 
         return decorate
 
-    def previewer(self, name: str) -> Callable[[PreviewFn], PreviewFn]:
+    def previewer(
+        self, name: str, summary: Callable[[ActionContext, BaseModel], str]
+    ) -> Callable[[PreviewFn], PreviewFn]:
         """Attach a read-only description of what a held `name` would change (approval cards)."""
         spec = self.get(name)
 
         def decorate(fn: PreviewFn) -> PreviewFn:
-            # Safe: the preview runs on input already validated against the action's input model.
-            self._previewers[spec.name] = cast(Previewer, fn)
+            # Safe: both run on input already validated against the action's input model.
+            preview = cast(Callable[[ActionContext, BaseModel, bool], ApprovalPreview], fn)
+            self._previewers[spec.name] = Previewer(summary, preview)
             return fn
 
         return decorate
