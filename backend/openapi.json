@@ -7806,6 +7806,70 @@
         "title": "ApprovalDecideOutput",
         "description": "Decision outcome; `result` holds the executed action's output on approve."
       },
+      "ApprovalPreview": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "create",
+              "update",
+              "move",
+              "comment"
+            ],
+            "title": "Kind"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldChange"
+            },
+            "type": "array",
+            "title": "Fields"
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale",
+            "default": false
+          },
+          "stale_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stale Reason"
+          },
+          "can_apply": {
+            "type": "boolean",
+            "title": "Can Apply",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "summary"
+        ],
+        "title": "ApprovalPreview",
+        "description": "What a held write would do, read against the data as it is when the card is drawn.\n\n`stale` means the target changed or went away after the request was made; the fields then show\nthe current values next to the proposed ones, and `can_apply` says whether the gate would still\nrun the request as written."
+      },
       "ApprovalRecord": {
         "properties": {
           "id": {
@@ -7889,6 +7953,16 @@
               }
             ],
             "title": "Result"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApprovalPreview"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -9247,6 +9321,30 @@
         "title": "CommentAddInput",
         "description": "Comment on a task; the author comes from who is calling, never from the payload."
       },
+      "DiffPiece": {
+        "properties": {
+          "op": {
+            "type": "string",
+            "enum": [
+              "keep",
+              "add",
+              "del"
+            ],
+            "title": "Op"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "op",
+          "text"
+        ],
+        "title": "DiffPiece",
+        "description": "One run of words in a text change: kept as it is, added, or removed."
+      },
       "Empty": {
         "properties": {},
         "type": "object",
@@ -9278,6 +9376,61 @@
         ],
         "title": "ErrorCode",
         "description": "Stable machine-readable codes; clients may switch on these, never on messages."
+      },
+      "FieldChange": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "diff": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DiffPiece"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diff"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "FieldChange",
+        "description": "One field a held write would change, as it is now and as it would be.\n\n`before` is empty for a field that does not exist yet (a new item). `diff` is set for long\ntext, so a reader can see which words go and which stay."
       },
       "GrantableAction": {
         "properties": {
@@ -12265,6 +12418,16 @@
           "created_at": {
             "type": "string",
             "title": "Created At"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApprovalPreview"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

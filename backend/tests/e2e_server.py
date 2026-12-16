@@ -12,6 +12,7 @@ The data dir must be a throwaway under the OS temp dir; anything else is refused
 """
 
 import argparse
+import json
 import os
 import re
 import sys
@@ -76,6 +77,20 @@ ASK_MARKERS = {
 SKILL_MARKER = "SKILL-E2E-MARKER"
 WRITER_BRIEF = "Save a note when asked."
 SKILL_ANSWER = "Skill followed: the instructions arrived with SKILL-E2E-MARKER inside."
+# An agent whose instructions hold BOARD_BRIEF may propose Board changes. A question holding
+# PROPOSE-UPDATE-E2E:<title> makes it look the task up and propose a new description and priority;
+# PROPOSE-CREATE-E2E makes it propose a new task. Either is held for the owner's approval.
+BOARD_BRIEF = "BOARD-PROPOSER-E2E"
+PROPOSE_UPDATE = re.compile(r"PROPOSE-UPDATE-E2E:(.+)")
+PROPOSE_CREATE = "PROPOSE-CREATE-E2E"
+PROPOSED_DESCRIPTION = "Read chapters 1 to 4 of the outline before Friday."
+PROPOSED_TASK = {
+    "title": "Do one practice test",
+    "column": "todo",
+    "due": "2026-12-18",
+    "checklist": ["Find the past paper", "Time yourself"],
+}
+BOARD_PROPOSED = "I proposed the change. It is waiting for your approval."
 WRITE_ARGS = {
     "path": "notes/agent-wrote.md",
     "title": "Agent note",
@@ -153,6 +168,46 @@ def _ask_for(messages: list[ModelMessage]) -> dict[str, object] | None:
     return None
 
 
+def _newest_prompt(messages: list[ModelMessage]) -> str:
+    """The newest thing the owner wrote."""
+    for message in reversed(messages):
+        if isinstance(message, ModelRequest):
+            for part in reversed(message.parts):
+                if isinstance(part, UserPromptPart):
+                    return str(part.content)
+    return ""
+
+
+def _board_proposal(messages: list[ModelMessage]) -> ModelResponse | None:
+    """The scripted next step when the owner asks this agent to propose a Board change."""
+    prompt = _newest_prompt(messages)
+    last = messages[-1] if messages else None
+    returned = (
+        [p for p in last.parts if isinstance(p, ToolReturnPart)]
+        if isinstance(last, ModelRequest)
+        else []
+    )
+    if returned and returned[0].tool_name in ("board_tasks_update", "board_tasks_create"):
+        return ModelResponse(parts=[TextPart(BOARD_PROPOSED)])
+    if PROPOSE_CREATE in prompt:
+        return ModelResponse(parts=[ToolCallPart("board_tasks_create", PROPOSED_TASK)])
+    wanted = PROPOSE_UPDATE.search(prompt)
+    if wanted is None:
+        return None
+    if not returned:
+        return ModelResponse(
+            parts=[ToolCallPart("board_tasks_list", {"q": wanted.group(1).strip()})]
+        )
+    task = json.loads(str(returned[0].content))["tasks"][0]
+    edit = {
+        "id": task["id"],
+        "expected_version": task["version"],
+        "description": PROPOSED_DESCRIPTION,
+        "priority": "must",
+    }
+    return ModelResponse(parts=[ToolCallPart("board_tasks_update", edit)])
+
+
 def _owner_answers(messages: list[ModelMessage]) -> list[str]:
     """What the owner answered to the questions asked so far."""
     return [
@@ -174,6 +229,10 @@ def scripted_chat_model() -> Model:
             return ModelResponse(parts=[TextPart(SKILL_ANSWER)])
         if not tools:
             return ModelResponse(parts=[TextPart("ok")])  # the Settings "Test connection" call
+        if BOARD_BRIEF in (info.instructions or ""):
+            proposal = _board_proposal(messages)
+            if proposal is not None:
+                return proposal
         asking = _ask_for(messages)
         if asking is not None:
             answers = _owner_answers(messages)

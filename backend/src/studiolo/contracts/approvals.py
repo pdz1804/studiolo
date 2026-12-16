@@ -23,6 +23,44 @@ class ApprovalRequired(BaseModel):
     action: str
 
 
+class DiffPiece(BaseModel):
+    """One run of words in a text change: kept as it is, added, or removed."""
+
+    op: Literal["keep", "add", "del"]
+    text: str
+
+
+class FieldChange(BaseModel):
+    """One field a held write would change, as it is now and as it would be.
+
+    `before` is empty for a field that does not exist yet (a new item). `diff` is set for long
+    text, so a reader can see which words go and which stay.
+    """
+
+    key: str
+    label: str
+    before: str | None = None
+    after: str | None = None
+    diff: list[DiffPiece] | None = None
+
+
+class ApprovalPreview(BaseModel):
+    """What a held write would do, read against the data as it is when the card is drawn.
+
+    `stale` means the target changed or went away after the request was made; the fields then show
+    the current values next to the proposed ones, and `can_apply` says whether the gate would still
+    run the request as written.
+    """
+
+    kind: Literal["create", "update", "move", "comment"]
+    summary: str
+    target: str | None = None
+    fields: list[FieldChange] = Field(default_factory=list[FieldChange])
+    stale: bool = False
+    stale_reason: str | None = None
+    can_apply: bool = True
+
+
 class ApprovalRecord(BaseModel):
     """A stored approval request."""
 
@@ -39,6 +77,9 @@ class ApprovalRecord(BaseModel):
     decided_by: str | None = None
     reason: str | None = None
     result: dict[str, object] | None = None
+    # Set by `approvals.list` and `board.proposals.list` for actions that can describe themselves;
+    # a request stored before that (or one that cannot) shows its plain input instead.
+    preview: ApprovalPreview | None = None
 
 
 class ApprovalsListInput(BaseModel):
