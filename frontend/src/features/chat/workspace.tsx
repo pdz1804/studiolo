@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { api, type ChatMessage, type RunDetail, type ThreadDetail } from "../../api/actions";
 import { agentKeys } from "../agents/queries";
+import { AttachmentsSection } from "./attachments";
 import { prettyJson, shortResult, stepsFromRun, type ToolStep } from "./steps";
 import { toolId, toolLabel } from "./tool-labels";
 
@@ -255,6 +256,7 @@ export function Workspace({ detail, open, onClose, selected, onSelectResult }: P
               <p className="workspace-empty">Tool actions from this chat will appear here.</p>
             )}
           </section>
+          <AttachmentsSection />
           <section className="workspace-section workspace-notes" aria-labelledby="workspace-notes">
             <div className="workspace-section-heading">
               <h3 id="workspace-notes">Notes used</h3>

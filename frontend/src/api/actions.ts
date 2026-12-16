@@ -297,19 +297,35 @@ export function chatFileUrl(threadId: string, fileId: string): string {
   return `${chatFilesPath(threadId)}/${encodeURIComponent(fileId)}`;
 }
 
-/** Attach a file to a chat; throws ApiError with the reason it was not added. */
-export async function uploadChatFile(threadId: string, file: File): Promise<ChatFile> {
-  try {
-    const url = `${chatFilesPath(threadId)}?name=${encodeURIComponent(file.name)}`;
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/octet-stream" },
-      body: file,
-    });
-    const answer: unknown = await response.json();
-    if (!response.ok) throw answer;
-    return answer as ChatFile;
-  } catch (error) {
-    throw toApiError(error);
-  }
+/**
+ * Attach a file to a chat; throws ApiError with the reason it was not added.
+ * XMLHttpRequest rather than `fetch`, which cannot say how much of the file has been sent.
+ */
+export function uploadChatFile(
+  threadId: string,
+  file: File,
+  onProgress?: (percent: number) => void,
+): Promise<ChatFile> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", `${chatFilesPath(threadId)}?name=${encodeURIComponent(file.name)}`);
+    request.setRequestHeader("Content-Type", "application/octet-stream");
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress?.(Math.round((event.loaded / event.total) * 100));
+    };
+    request.onload = () => {
+      let answer: unknown;
+      try {
+        answer = JSON.parse(request.responseText);
+      } catch {
+        reject(toApiError(undefined));
+        return;
+      }
+      if (request.status >= 200 && request.status < 300) resolve(answer as ChatFile);
+      else reject(toApiError(answer));
+    };
+    // A TypeError is how a lost connection is told apart from a refusal.
+    request.onerror = () => reject(toApiError(new TypeError("upload failed")));
+    request.send(file);
+  });
 }

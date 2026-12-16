@@ -86,3 +86,5 @@ changes one; each row says where to look.
 | 2026-12-17 | `files.read` returns 5 pages by default (at most 10, about 9,000 characters); at most 2 documents are read at once | Keeps a turn small and memory bounded | Builder, accepted by lead | v0.4 files.read |
 | 2026-12-17 | Pictures are sent again from disk each turn, at most 10, 7 MB each and 14 MB together; GIF only to Anthropic | Never stored in the history; providers differ on GIF | Builder, accepted by lead | v0.4 files.read |
 | 2026-12-17 | A chat that has files never saves a remembered fact without asking | A file's name is chosen by whoever made it and reaches the model | Lead | v0.4 memory |
+| 2026-12-17 | An attached file shows as "Added" and nothing says the assistant reads it, until it can | The screen must not promise what the app does not do yet | Builder, accepted by lead | v0.4 attach UI |
+| 2026-12-17 | An upload cannot be cancelled midway; "Open" downloads the file; a paste that also carries text stays a text paste | Simplest behaviour that loses nothing; downloads are never run inside the app | Builder, accepted by lead | v0.4 attach UI |
