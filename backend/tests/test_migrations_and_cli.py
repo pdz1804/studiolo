@@ -71,6 +71,116 @@ def test_pending_migration_takes_a_backup_before_applying(tmp_path: Path) -> Non
     db.dispose()
 
 
+def _scripts_up_to(tmp_path: Path, last: str) -> Path:
+    """The migrations an older release shipped: every revision up to and including `last`."""
+    scripts = tmp_path / f"migrations-{last}"
+    shutil.copytree(MIGRATIONS_DIR, scripts, ignore=shutil.ignore_patterns("__pycache__"))
+    for script in (scripts / "versions").glob("*.py"):
+        if script.name[:4] > last:
+            script.unlink()
+    return scripts
+
+
+def _rows(db: Database, columns: dict[str, list[str]]) -> dict[str, list[tuple[object, ...]]]:
+    with db.engine.connect() as conn:
+        return {
+            table: sorted(
+                (tuple(r) for r in conn.exec_driver_sql(f"SELECT {', '.join(cols)} FROM {table}")),
+                key=repr,
+            )
+            for table, cols in columns.items()
+        }
+
+
+def test_upgrading_a_v0_3_1_database_keeps_every_row(tmp_path: Path) -> None:
+    db = Database(tmp_path / "s.db")
+    migrate(db.engine, db.path, tmp_path / "backups", _scripts_up_to(tmp_path, "0011"))
+    assert current_revision(db.engine) == "0011"
+    with db.engine.begin() as conn:
+        for statement in (
+            "INSERT INTO chat_threads (id, title, agent_id, tainted, history_json, created, "
+            "updated) VALUES ('t1','Raft','studiolo',1,'[]','now','now')",
+            "INSERT INTO chat_messages (id, thread_id, seq, role, text, created) "
+            "VALUES ('m1','t1',1,'user','hello','now')",
+            "INSERT INTO chat_questions (id, thread_id, run_id, call_id, question, style, "
+            "options_json, created) VALUES ('q1','t1','r1','c1','Which?','text','[]','now')",
+            "INSERT INTO model_profiles (name, provider, model, updated) "
+            "VALUES ('fast','ollama','llama3','now')",
+            "INSERT INTO runs (id, trigger, status, started_at) VALUES ('r1','chat','ok','now')",
+            "INSERT INTO approvals (id, action, action_version, input_json, surface, actor, "
+            "tainted, status, created_at) "
+            "VALUES ('a1','x',1,'{}','agent','a',0,'pending','now')",
+        ):
+            conn.exec_driver_sql(statement)
+    with db.engine.connect() as conn:
+        # FTS shadow tables are SQLite's own; the virtual table stands for them.
+        tables = [
+            r[0]
+            for r in conn.exec_driver_sql(
+                "SELECT name FROM sqlite_master WHERE type='table' "
+                "AND name != 'alembic_version' AND name NOT LIKE 'notes_fts_%'"
+            )
+        ]
+        columns = {
+            t: [r[1] for r in conn.exec_driver_sql(f"PRAGMA table_info({t})")] for t in tables
+        }
+    before = _rows(db, columns)
+
+    assert migrate(db.engine, db.path, tmp_path / "backups") is not None
+
+    assert current_revision(db.engine) == head_revision()
+    assert _rows(db, columns) == before
+    with db.engine.connect() as conn:
+        assert conn.exec_driver_sql(
+            "SELECT summary, summary_history_len FROM chat_threads"
+        ).one() == (None, None)
+        assert conn.exec_driver_sql("SELECT can_read_images FROM model_profiles").scalar() is None
+    db.dispose()
+
+
+def test_purging_a_thread_removes_its_rows_and_keeps_remembered_facts(kernel: Kernel) -> None:
+    with kernel.db.engine.begin() as conn:
+        for thread in ("t1", "t2"):
+            conn.exec_driver_sql(
+                "INSERT INTO chat_threads (id, title, agent_id, created, updated) "
+                f"VALUES ('{thread}','x','studiolo','now','now')"
+            )
+            conn.exec_driver_sql(
+                "INSERT INTO chat_files (id, thread_id, name, media_type, size_bytes, created) "
+                f"VALUES ('f-{thread}','{thread}','a.pdf','application/pdf',1,'now')"
+            )
+            conn.exec_driver_sql(
+                "INSERT INTO memory_facts (id, text, origin, thread_id, created, updated) "
+                f"VALUES ('k-{thread}','a fact','chat','{thread}','now','now')"
+            )
+        conn.exec_driver_sql(
+            "INSERT INTO memory_uses (thread_id, fact_id, used_at) "
+            "VALUES ('t1','k-t1','now'), ('t2','k-t1','now'), ('t2','k-t2','now')"
+        )
+
+    with kernel.db.engine.begin() as conn:
+        conn.exec_driver_sql("DELETE FROM chat_threads WHERE id = 't1'")
+
+    def query(sql: str) -> list[tuple[object, ...]]:
+        with kernel.db.engine.connect() as conn:
+            return [tuple(r) for r in conn.exec_driver_sql(sql)]
+
+    assert query("SELECT id FROM chat_files") == [("f-t2",)]
+    assert query("SELECT id, origin, thread_id FROM memory_facts ORDER BY id") == [
+        ("k-t1", "chat", None),
+        ("k-t2", "chat", "t2"),
+    ]
+    assert query("SELECT thread_id, fact_id FROM memory_uses ORDER BY fact_id") == [
+        ("t2", "k-t1"),
+        ("t2", "k-t2"),
+    ]
+
+    # Forgetting a fact also forgets where it was used.
+    with kernel.db.engine.begin() as conn:
+        conn.exec_driver_sql("DELETE FROM memory_facts WHERE id = 'k-t1'")
+    assert query("SELECT thread_id, fact_id FROM memory_uses") == [("t2", "k-t2")]
+
+
 def test_failed_migration_raises_typed_error(tmp_path: Path) -> None:
     import pytest
 
