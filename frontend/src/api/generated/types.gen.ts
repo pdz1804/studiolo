@@ -840,6 +840,62 @@ export type CatalogModel = {
 };
 
 /**
+ * ChatFile
+ *
+ * A file attached to a chat. Its bytes are kept under `id`; `name` is only shown.
+ */
+export type ChatFile = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Thread Id
+     */
+    thread_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Media Type
+     */
+    media_type: string;
+    /**
+     * Size Bytes
+     */
+    size_bytes: number;
+    /**
+     * Pages
+     */
+    pages: number | null;
+    /**
+     * Message Id
+     */
+    message_id: string | null;
+    /**
+     * Created
+     */
+    created: string;
+};
+
+/**
+ * ChatFileInput
+ *
+ * Target one file of one chat.
+ */
+export type ChatFileInput = {
+    /**
+     * Thread Id
+     */
+    thread_id: string;
+    /**
+     * Id
+     */
+    id: string;
+};
+
+/**
  * ChatMessage
  *
  * One message on screen.
@@ -3280,11 +3336,47 @@ export type ThreadDetail = {
 };
 
 /**
+ * ThreadFilesInput
+ *
+ * The chat whose files are wanted.
+ */
+export type ThreadFilesInput = {
+    /**
+     * Thread Id
+     */
+    thread_id: string;
+};
+
+/**
+ * ThreadFilesOutput
+ *
+ * A chat's files, oldest first.
+ */
+export type ThreadFilesOutput = {
+    /**
+     * Files
+     */
+    files: Array<ChatFile>;
+};
+
+/**
  * ThreadIdInput
  *
  * Target one thread.
  */
 export type ThreadIdInput = {
+    /**
+     * Id
+     */
+    id: string;
+};
+
+/**
+ * ThreadPurgedOutput
+ *
+ * The chat that was deleted for good.
+ */
+export type ThreadPurgedOutput = {
     /**
      * Id
      */
@@ -5174,6 +5266,88 @@ export type CaptureUndismissResponses = {
 
 export type CaptureUndismissResponse = CaptureUndismissResponses[keyof CaptureUndismissResponses];
 
+export type ChatFilesListData = {
+    body: ThreadFilesInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/chat.files.list';
+};
+
+export type ChatFilesListErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ChatFilesListError = ChatFilesListErrors[keyof ChatFilesListErrors];
+
+export type ChatFilesListResponses = {
+    /**
+     * Successful Response
+     */
+    200: ThreadFilesOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type ChatFilesListResponse = ChatFilesListResponses[keyof ChatFilesListResponses];
+
+export type ChatFilesRemoveData = {
+    body: ChatFileInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/chat.files.remove';
+};
+
+export type ChatFilesRemoveErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ChatFilesRemoveError = ChatFilesRemoveErrors[keyof ChatFilesRemoveErrors];
+
+export type ChatFilesRemoveResponses = {
+    /**
+     * Successful Response
+     */
+    200: ChatFile;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type ChatFilesRemoveResponse = ChatFilesRemoveResponses[keyof ChatFilesRemoveResponses];
+
 export type ChatThreadsCreateData = {
     body: ThreadCreateInput;
     path?: never;
@@ -5337,6 +5511,47 @@ export type ChatThreadsListResponses = {
 };
 
 export type ChatThreadsListResponse = ChatThreadsListResponses[keyof ChatThreadsListResponses];
+
+export type ChatThreadsPurgeData = {
+    body: ThreadIdInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/chat.threads.purge';
+};
+
+export type ChatThreadsPurgeErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ChatThreadsPurgeError = ChatThreadsPurgeErrors[keyof ChatThreadsPurgeErrors];
+
+export type ChatThreadsPurgeResponses = {
+    /**
+     * Successful Response
+     */
+    200: ThreadPurgedOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type ChatThreadsPurgeResponse = ChatThreadsPurgeResponses[keyof ChatThreadsPurgeResponses];
 
 export type ChatThreadsRenameData = {
     body: ThreadRenameInput;

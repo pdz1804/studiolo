@@ -1,10 +1,11 @@
 // One typed function per backend action the UI uses. Types are re-exported from the generated client.
-import { act, actOk } from "./client";
+import { act, actOk, toApiError } from "./client";
 import type {
   AgentSaveInput,
   ApprovalDecideInput,
   AutomationSaveInput,
   CaptureSubmitInput,
+  ChatFile,
   CollectionCreateInput,
   CollectionUpdateInput,
   NoteCreateInput,
@@ -58,10 +59,13 @@ import {
   boardTasksUpdate,
   captureGet,
   captureSubmit,
+  chatFilesList,
+  chatFilesRemove,
   chatThreadsCreate,
   chatThreadsDelete,
   chatThreadsGet,
   chatThreadsList,
+  chatThreadsPurge,
   chatThreadsRename,
   chatThreadsRestore,
   libraryCollectionsCreate,
@@ -112,6 +116,7 @@ export type {
   AutomationRun,
   AutomationsListOutput,
   CaptureStatus,
+  ChatFile,
   ChatMessage,
   ChatQuestion,
   ChatSource,
@@ -256,6 +261,10 @@ export const api = {
     actOk(() => chatThreadsRename({ ...opts, body: { id, title } })),
   deleteThread: (id: string) => actOk(() => chatThreadsDelete({ ...opts, body: { id } })),
   restoreThread: (id: string) => actOk(() => chatThreadsRestore({ ...opts, body: { id } })),
+  purgeThread: (id: string) => actOk(() => chatThreadsPurge({ ...opts, body: { id } })),
+  chatFiles: (thread_id: string) => actOk(() => chatFilesList({ ...opts, body: { thread_id } })),
+  removeChatFile: (thread_id: string, id: string) =>
+    actOk(() => chatFilesRemove({ ...opts, body: { thread_id, id } })),
 
   skills: () => actOk(() => skillsList({ ...opts, body: {} })),
   saveSkill: (body: SkillSaveInput) => actOk(() => skillsSave({ ...opts, body })),
@@ -279,3 +288,28 @@ export const api = {
   approvals: (status?: "pending" | "approved" | "denied") =>
     actOk(() => approvalsList({ ...opts, body: { ...(status ? { status } : {}), limit: 100 } })),
 };
+
+// A chat file's bytes travel as they are, not inside an action, so these two are plain requests.
+const chatFilesPath = (threadId: string) => `/api/chat/${encodeURIComponent(threadId)}/files`;
+
+/** Where the browser downloads one of a chat's files from. */
+export function chatFileUrl(threadId: string, fileId: string): string {
+  return `${chatFilesPath(threadId)}/${encodeURIComponent(fileId)}`;
+}
+
+/** Attach a file to a chat; throws ApiError with the reason it was not added. */
+export async function uploadChatFile(threadId: string, file: File): Promise<ChatFile> {
+  try {
+    const url = `${chatFilesPath(threadId)}?name=${encodeURIComponent(file.name)}`;
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream" },
+      body: file,
+    });
+    const answer: unknown = await response.json();
+    if (!response.ok) throw answer;
+    return answer as ChatFile;
+  } catch (error) {
+    throw toApiError(error);
+  }
+}

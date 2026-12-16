@@ -1,10 +1,15 @@
-"""Chat thread actions: list, create, rename, open, delete to trash, restore (ui + cli)."""
+"""Chat actions: threads (to trash, back, or gone for good) and their files (ui + cli)."""
 
 from studiolo.agents import specs
 from studiolo.contracts.chat import (
+    ChatFile,
+    ChatFileInput,
     ThreadCreateInput,
     ThreadDetail,
+    ThreadFilesInput,
+    ThreadFilesOutput,
     ThreadIdInput,
+    ThreadPurgedOutput,
     ThreadRecord,
     ThreadRenameInput,
     ThreadsListInput,
@@ -13,7 +18,7 @@ from studiolo.contracts.chat import (
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.permissions import Permission, Surface
 from studiolo.kernel import ActionContext, ActionRegistry
-from studiolo.modules.chat import questions, store
+from studiolo.modules.chat import files, questions, store
 
 HUMAN = frozenset({Surface.UI, Surface.CLI})
 
@@ -87,3 +92,39 @@ def register_chat_actions(registry: ActionRegistry) -> None:
         thread = store.set_deleted(ctx.session, data.id, deleted=False)
         ctx.emit("chat.thread_changed", {"thread_id": str(thread.id)})
         return thread
+
+    @registry.action(
+        name="chat.threads.purge", input=ThreadIdInput, output=ThreadPurgedOutput,
+        permission=Permission.DANGEROUS, surfaces=HUMAN,
+    )  # fmt: skip
+    def threads_purge(ctx: ActionContext, data: ThreadIdInput) -> ThreadPurgedOutput:
+        """Delete a trashed chat forever: its messages and its files."""
+        ids = [file.id for file in files.list_files(ctx.session, data.id)]
+        store.purge_thread(ctx.session, data.id)
+        home = ctx.kernel.home
+        ctx.uow.after_commit(lambda: files.delete_bytes(home, ids))
+        ctx.emit("chat.thread_changed", {"thread_id": str(data.id)})
+        return ThreadPurgedOutput(id=data.id)
+
+    @registry.action(
+        name="chat.files.list", input=ThreadFilesInput, output=ThreadFilesOutput,
+        permission=Permission.READ, surfaces=HUMAN,
+    )  # fmt: skip
+    def files_list(ctx: ActionContext, data: ThreadFilesInput) -> ThreadFilesOutput:
+        """List a chat's files, oldest first."""
+        store.get_thread(ctx.session, data.thread_id)
+        return ThreadFilesOutput(files=files.list_files(ctx.session, data.thread_id))
+
+    @registry.action(
+        name="chat.files.remove", input=ChatFileInput, output=ChatFile,
+        permission=Permission.WRITE, surfaces=HUMAN,
+    )  # fmt: skip
+    def files_remove(ctx: ActionContext, data: ChatFileInput) -> ChatFile:
+        """Remove a file from a chat and delete it from disk."""
+        store.get_thread(ctx.session, data.thread_id, live_only=True)
+        file = files.get_file(ctx.session, data.thread_id, data.id)
+        files.delete_row(ctx.session, data.thread_id, data.id)
+        home = ctx.kernel.home
+        ctx.uow.after_commit(lambda: files.delete_bytes(home, [data.id]))
+        ctx.emit("chat.thread_changed", {"thread_id": str(data.thread_id)})
+        return file

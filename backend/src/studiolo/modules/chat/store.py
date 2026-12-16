@@ -87,6 +87,17 @@ def set_deleted(session: Session, thread_id: UUID, *, deleted: bool) -> ThreadRe
     return get_thread(session, thread_id)
 
 
+def purge_thread(session: Session, thread_id: UUID) -> None:
+    """Delete a trashed thread's row; its messages, questions and file rows go with it."""
+    done = execute_dml(
+        session,
+        "DELETE FROM chat_threads WHERE id = :i AND deleted_at IS NOT NULL",
+        {"i": str(thread_id)},
+    )
+    if done.rowcount != 1:
+        raise AppError(ErrorCode.NOT_FOUND, "that chat is not in the trash")
+
+
 def messages(session: Session, thread_id: UUID) -> list[ChatMessage]:
     """Every message of a thread, oldest first."""
     rows = session.execute(

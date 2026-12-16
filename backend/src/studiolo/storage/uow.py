@@ -11,7 +11,7 @@ is the source of truth and `reindex` heals any leftover drift.
 import logging
 import os
 import time
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -54,6 +54,22 @@ def replace_file(src: Path, dst: Path) -> None:
             time.sleep(REPLACE_PAUSE_SECONDS)
         except OSError as exc:
             raise AppError(ErrorCode.VAULT_ERROR, f"cannot replace {dst.name}: {exc}") from exc
+
+
+def remove_file(path: Path) -> None:
+    """Delete a file that no row points at any more; a failure is logged, never raised.
+
+    Windows refuses to delete a file that is still open (a download, AV), so that is retried.
+    """
+    for attempt in range(1, REPLACE_TRIES + 1):
+        try:
+            path.unlink(missing_ok=True)
+            return
+        except OSError as exc:
+            if attempt == REPLACE_TRIES or not isinstance(exc, PermissionError):
+                log.error("could not delete %s: %s", path, exc)
+                return
+            time.sleep(REPLACE_PAUSE_SECONDS)
 
 
 def write_temp(dest: Path, data: bytes) -> Path:
@@ -126,6 +142,14 @@ class UnitOfWork:
 
     session: Session
     ops: list[FileOp] = field(default_factory=lambda: [])
+    on_committed: list[Callable[[], None]] = field(default_factory=lambda: [])
+
+    def after_commit(self, task: Callable[[], None]) -> None:
+        """Run `task` once the transaction is committed, never if it rolls back.
+
+        For what cannot be undone, such as deleting a file. The task must not raise.
+        """
+        self.on_committed.append(task)
 
     def stage_write(
         self, path: Path, data: bytes, *, verify_prior: bool = False, prior: bytes | None = None
@@ -156,6 +180,8 @@ class UnitOfWork:
         finally:
             for op in self.ops:
                 op.discard_temp()
+        for task in self.on_committed:
+            task()
 
     def rollback_files(self, *, raise_on_failure: bool = True) -> None:
         """Revert every applied op (newest first), always remove temps, report failures once."""
