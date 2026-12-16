@@ -25,7 +25,7 @@ created: 2026-12-11
 | 4 | [v0.4: Files in chat, and memory](./phase-04-files-and-memory.md) | Pending |
 | 5 | [v0.5: Settings that cover the whole app](./phase-05-settings.md) | Pending |
 | 6 | [v0.6: A reason to open it every day](./phase-06-daily-loop.md) | Pending |
-| 7 | [v0.7: Claude Code and Codex write into it](./phase-07-agent-bridge.md) | Pending |
+| 7 | [v0.7: Any coding agent writes into it](./phase-07-agent-bridge.md) | Pending |
 | 8 | [v0.8: Ready for other people](./phase-08-ready-for-others.md) | Pending |
 
 | Phase | New design? | Done when |
@@ -35,15 +35,26 @@ created: 2026-12-11
 | 3 | Yes, approved | Live thinking, tool details, right panel, ask-back cards |
 | 4 | Yes, approved | Files stay in one chat; facts carry over and can be forgotten |
 | 5 | Yes, approved | A theme restyles every screen; usage matches the records |
-| 6 | Not drawn yet | 10 accepted notes and 5 finished reviews in one real week |
-| 7 | Not drawn yet | Connected in under a minute; 20% of new notes come from agents |
-| 8 | Not drawn yet | 3 people install it without help and still use it after 2 weeks |
+| 6 | No, built from `DESIGN.md` | A test week on a fake clock ends with 10 accepted notes and 5 reviews, all shown on Today. Owner only: the same in one real week |
+| 7 | No, built from `DESIGN.md` | Claude Code, `codex exec` and OpenCode each connect in under a minute from the copied setup; other clients get setup from their docs. Owner only: 20% of new notes come from agents |
+| 8 | No, built from `DESIGN.md` | A fresh install with no key reaches a first accepted note through the guide alone. Owner only: 3 people still use it after 2 weeks; a paid signing certificate; trademark clearance |
+
+Phases 6 to 8 have no drawn screens. They use only the tokens and components in `DESIGN.md`, with no new visual direction. "Owner only" checks need the owner's real use, money or a lawyer; each phase file says what ships instead.
 
 Order: phases 1 and 2 need no design, so they come first. Phase 2 comes before 3 and 4 because those add new tools, and every new tool must pass its check.
 
-Stop rule: if phase 6 ships and fewer than 5 notes a week are accepted for two weeks, find out why before building phase 7.
+Stop rule: if phase 6 ships and fewer than 5 notes a week are accepted for two weeks, find out why before building phase 7. The owner set this aside on 2026-12-17 to build v0.4 to v0.8 in one run (see `docs/decisions/log.md`).
 
 Every version ships with release notes and a retest of the installed app. The owner asked on 2026-12-11 to build all versions without pausing: each one is released, tested in the installed app and correct before the next starts.
+
+## How the tasks in phases 4 to 8 run
+
+Each phase file has a Tasks table. One task = one Sonnet worker, one worktree from `main`, one PR, a Sonnet review, green CI, squash merge.
+
+- **Shared:** M = adds a migration, O = changes the OpenAPI contract and the generated client (and adds the wrappers for its new actions to `frontend/src/api/actions.ts`, so UI tasks never edit that file), T = changes `system/tools.yaml`, `system/tool_index.json`, `backend/evals/tool_questions.json` or `frontend/src/features/chat/tool-labels.ts`. Two tasks that share a flag or a file never run at the same time. Migrations take the next free number when the task starts.
+- **"After"** lists the tasks that must be merged first. Tasks with nothing in common may run side by side.
+- **New agent tool:** a separate worker writes at least 5 test questions (English and Vietnamese) from one sentence about the tool's purpose, before it sees the guide, and hands them to the lead outside the repo. They are merged in the same PR as the tool (a question for a tool that does not exist yet fails `pnpm tools:check` in pre-push and CI), and never copied into `examples`. In that PR: the guide, `pnpm tools:index`, `pnpm tools:check` (95% or more), and a label in `tool-labels.ts`.
+- **Release (last task of every phase):** bump the version and add `docs/releases/v<version>.md`; `pnpm check`; `pnpm answers:check` when agents, tools or instructions changed; build the sidecar and run `studiolo doctor` on it (smoke runs in CI only, never locally); tag, let `release.yml` build the installer with its update signature, publish the draft; back up the owner's data folder, let the installed app update itself, retest the main screens and this phase's "Done when" in it, delete the backup copies; set the phase to `completed` with its results.
 
 ## Where each request went
 
@@ -59,6 +70,8 @@ Every version ships with release notes and a retest of the installed app. The ow
 | Tool ids and descriptions, embeddings in a file, tools loaded before each answer | v0.2 |
 | Test set on this computer and in CI, rebuilt with every new tool, 95% or more | v0.2 |
 | The assistant can ask back, with a card | v0.3 |
+| Any coding agent can write into it, not only Claude Code and Codex (2026-12-17) | v0.7 |
+| Build v0.4 to v0.8 in one go, without reports between versions (2026-12-17) | v0.4 to v0.8 |
 
 ## Evidence (2026-12-11, installed v0.1.3)
 
