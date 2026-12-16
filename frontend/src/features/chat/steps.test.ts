@@ -88,6 +88,30 @@ describe("steps from a stored run", () => {
     expect(steps.map((s) => s.kind)).toEqual(["skill", "tool", "tool", "approval"]);
     expect(steps[1]).toMatchObject({ tool: "search_query", state: "done", output: '{"hits":[1]}' });
   });
+
+  it("keeps run and result-step metadata for opening a full result on demand", () => {
+    const [step] = stepsFromRun({
+      id: "run-long",
+      step_log: [
+        { n: 3, kind: "tool_call", name: "search_query", detail: '{"q":"x"}', created_at: "call" },
+        {
+          n: 4,
+          kind: "tool_result",
+          name: "search_query",
+          detail: '{"hits":[1]}…',
+          created_at: "result",
+          has_full: true,
+        },
+      ],
+    } as unknown as RunDetail);
+    expect(step).toMatchObject({
+      kind: "tool",
+      hasFull: true,
+      runId: "run-long",
+      resultStep: 4,
+      output: '{"hits":[1]}…',
+    });
+  });
 });
 
 describe("two calls to the same tool in a run saved before call ids were kept", () => {

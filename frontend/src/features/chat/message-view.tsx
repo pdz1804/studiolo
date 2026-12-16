@@ -24,6 +24,7 @@ type Props = {
   stopped?: boolean;
   /** When the owner sent the question this answers (ms); the thinking clock counts from it. */
   startedAt?: number;
+  onOpenFullResult?: (runId: string, step: number) => void;
 };
 
 /** One message: the owner's words, or an agent's answer with its sources and run trace. */
@@ -34,13 +35,29 @@ export function MessageView({
   streaming,
   stopped,
   startedAt,
+  onOpenFullResult,
 }: Props) {
   const text = textOf(message);
   if (message.role === "user") {
-    return <div className="msg you">{text}</div>;
+    return (
+      <div className="msg you" id={`chat-message-${message.id}`}>
+        {text}
+      </div>
+    );
   }
   return (
-    <AgentMessage {...{ message, text, saved, fallbackAgent, streaming, stopped, startedAt }} />
+    <AgentMessage
+      {...{
+        message,
+        text,
+        saved,
+        fallbackAgent,
+        streaming,
+        stopped,
+        startedAt,
+        onOpenFullResult,
+      }}
+    />
   );
 }
 
@@ -52,6 +69,7 @@ function AgentMessage({
   streaming,
   stopped,
   startedAt,
+  onOpenFullResult,
 }: Props & { text: string }) {
   // Once the answer is saved, its run is the record of the tool calls (and of anything held for
   // approval); while it streams, the tool calls come in with the message itself.
@@ -77,6 +95,7 @@ function AgentMessage({
         working={streaming}
         stopped={Boolean(stopped) && !text}
         startedAt={startedAt}
+        onOpenFullResult={onOpenFullResult}
       />
       {text && (
         <div className={streaming ? "answer typing" : "answer"}>

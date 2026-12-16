@@ -182,7 +182,13 @@ export const api = {
   reviewReject: (id: string) => actOk(() => libraryReviewReject({ ...opts, body: { id } })),
 
   search: (q: string, limit = 8) => actOk(() => searchQuery({ ...opts, body: { q, limit } })),
-  run: (id: string) => actOk(() => runsGet({ ...opts, body: { id } })),
+  run: (id: string, fullStep?: number) =>
+    actOk(() =>
+      runsGet({
+        ...opts,
+        body: { id, ...(fullStep === undefined ? {} : { full_step: fullStep }) },
+      }),
+    ),
 
   tasks: (body: TasksListInput = {}) => actOk(() => boardTasksList({ ...opts, body })),
   task: (id: string) => actOk(() => boardTasksGet({ ...opts, body: { id } })),

@@ -52,12 +52,22 @@ function StatusIcon({ state, working }: { state: ToolStep["state"]; working: boo
 }
 
 /** One tool call: its plain name, id and short result, with the call and result behind a button. */
-function ToolRow({ step, working }: { step: ToolStep; working: boolean }) {
+function ToolRow({
+  step,
+  working,
+  onOpenFullResult,
+}: {
+  step: ToolStep;
+  working: boolean;
+  onOpenFullResult?: (runId: string, step: number) => void;
+}) {
   const [open, setOpen] = useState(false);
   const detailId = useId();
   const running = step.state === "running";
   const unfinished = running && !working; // the turn ended before this call came back
   const result = running ? null : shortResult(step.output);
+  const runId = step.runId;
+  const resultStep = step.resultStep;
   return (
     <li className="tool-row" data-state={step.state}>
       <div className="tool-main">
@@ -93,7 +103,15 @@ function ToolRow({ step, working }: { step: ToolStep; working: boolean }) {
           <pre className="step-detail">{prettyJson(step.input) || "nothing"}</pre>
           <p className="muted sm">The model got back</p>
           <pre className="step-detail">{prettyJson(step.output) || "nothing"}</pre>
-          {/* The full stored result opens in the side panel from here. */}
+          {step.hasFull && runId && resultStep && onOpenFullResult && (
+            <button
+              type="button"
+              className="btn sm tool-full-result"
+              onClick={() => onOpenFullResult(runId, resultStep)}
+            >
+              Open full result
+            </button>
+          )}
         </div>
       )}
     </li>
@@ -165,6 +183,7 @@ type Props = {
   stoppedAt?: number;
   /** When the turn was sent (ms). Without it there is no clock. */
   startedAt?: number;
+  onOpenFullResult?: (runId: string, step: number) => void;
 };
 
 /**
@@ -181,6 +200,7 @@ export function ThinkingBox({
   working = live,
   stoppedAt,
   startedAt,
+  onOpenFullResult,
 }: Props) {
   const bodyId = useId();
   const now = useNow(live);
@@ -261,7 +281,12 @@ export function ThinkingBox({
             <ul className="tool-list" aria-label="Steps the agent took">
               {steps.map((step) =>
                 step.kind === "tool" ? (
-                  <ToolRow key={step.id} step={step} working={working} />
+                  <ToolRow
+                    key={step.id}
+                    step={step}
+                    working={working}
+                    onOpenFullResult={onOpenFullResult}
+                  />
                 ) : step.kind === "approval" ? (
                   <ApprovalStep key={step.id} approvalId={step.approvalId} action={step.action} />
                 ) : (

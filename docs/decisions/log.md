@@ -33,3 +33,4 @@ changes one; each row says where to look.
 | 2026-12-15 | `call_id` is nullable and is not back-filled | Old steps never recorded it and cannot be recovered; the order fallback is the best guess for them | Builder | #34 |
 | 2026-12-15 | The browser-test log skips a reset only when the `asyncio` logger reports a `ConnectionResetError` | A match on the Windows error text also hid a provider connection reset, a real failure | Builder | #34 |
 | 2026-12-15 | A failed turn sets the hidden status line to Failed | It stayed on Working, which told a screen reader user the turn was still going | Builder | #34 |
+| 2026-12-15 | Remember the workspace panel app-wide in local storage; fetch one full result on demand under a distinct run-query key | The panel preference follows the owner across chats, and a full payload must not replace the cached small run summary | Builder | Task D |

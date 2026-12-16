@@ -21,6 +21,7 @@ type Props = {
   /** Sent once when the thread is empty (a test run), then cleared by the caller. */
   starter?: string;
   onStarterUsed: () => void;
+  onOpenFullResult?: (runId: string, step: number) => void;
 };
 
 /**
@@ -29,7 +30,7 @@ type Props = {
  * on the server. When an answer ends the stored thread is reloaded, which brings the sources and
  * the run trace.
  */
-export function Conversation({ detail, agents, starter, onStarterUsed }: Props) {
+export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFullResult }: Props) {
   const client = useQueryClient();
   const threadId = detail.thread.id;
   const [agentId, setAgentId] = useState(detail.thread.agent_id);
@@ -152,6 +153,7 @@ export function Conversation({ detail, agents, starter, onStarterUsed }: Props) 
               fallbackAgent={agentId}
               streaming={busy && last && message.role === "assistant"}
               startedAt={last ? sentAt.current : undefined}
+              onOpenFullResult={onOpenFullResult}
             />
           );
         })}

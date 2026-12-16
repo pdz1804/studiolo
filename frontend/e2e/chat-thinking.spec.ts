@@ -94,7 +94,7 @@ test("thinking streams live in a box with a clock, then folds when the answer st
   // It opens again: the thinking and the tool row, and the call's details.
   await folded.click();
   await expect(page.getByText(/keeping it short and citing the note/)).toBeVisible();
-  await expect(page.getByText("search.query")).toBeVisible();
+  await expect(page.getByRole("log", { name: "Messages" }).getByText("search.query")).toBeVisible();
   await page.getByRole("button", { name: "View details of search.query" }).click();
   await expect(page.getByText("Asked for")).toBeVisible();
   await expect(page.getByText("The model got back")).toBeVisible();
@@ -192,6 +192,8 @@ test("an old answer with no thinking says only how many tools it used, after a r
   await expect(row).toBeVisible();
   await expect(page.getByText(/Thought for/)).toHaveCount(0);
   await row.click();
-  await expect(page.getByText("Searched your notes")).toBeVisible();
+  await expect(
+    page.getByRole("log", { name: "Messages" }).getByText("Searched your notes"),
+  ).toBeVisible();
   await shot(page, "reloaded");
 });
