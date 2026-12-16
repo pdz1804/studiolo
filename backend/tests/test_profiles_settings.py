@@ -186,8 +186,8 @@ def test_model_profile_dataclass_stays_compatible() -> None:
         ("google", "gemini-unheard-of", None, False),
         # A known id counts only for its own provider.
         ("openai", "claude-sonnet-5-5", None, False),
-        ("openai", "my-model", "http://localhost:9/v1", False),
-        ("anthropic", "my-model", "http://localhost:9/v1", False),
+        ("openai", "gpt-4o", "http://localhost:9/v1", False),
+        ("anthropic", "claude-sonnet-5-5", "http://localhost:9/v1", False),
         ("openai_compatible", "my-model", "http://localhost:9/v1", False),
         ("ollama", "llava", None, False),
     ],
@@ -223,7 +223,7 @@ def test_the_owners_choice_about_images_wins(
     # A save that does not mention it keeps the choice while the model is the same one.
     kept = dump(call(kernel, "profiles.save", {**body, "temperature": 0.5}))
     assert kept["can_read_images_set"] is choice
-    # Sending "no choice" hands the question back to the model library.
+    # Sending "no choice" hands the question back to the catalogue.
     cleared = dump(call(kernel, "profiles.save", {**body, "can_read_images": None}))
     assert cleared["can_read_images_set"] is None
 
