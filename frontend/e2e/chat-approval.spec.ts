@@ -172,7 +172,7 @@ test("Deny never runs the change, and the card folds to a line", async ({ page }
   const card = changeCard(page);
   await expect(card).toBeVisible({ timeout: 20_000 });
   await card.getByRole("button", { name: "Deny" }).click();
-  await expect(page.getByText(/You declined “change T-\d+:/)).toBeVisible();
+  await expect(page.getByText(/You denied “change T-\d+:/)).toBeVisible();
   await expect(card).toHaveCount(0);
   const after = await taskNow(page, task.id);
   expect(after.description).toBe(OLD_TEXT);
@@ -234,7 +234,7 @@ test("a task that changed since the request is flagged and cannot be approved bl
 
   // The owner can still say no, and the edit they made stays.
   await card.getByRole("button", { name: "Deny" }).click();
-  await expect(page.getByText(/You declined “change T-\d+:/)).toBeVisible();
+  await expect(page.getByText(/You denied “change T-\d+:/)).toBeVisible();
   expect((await taskNow(page, task.id)).description).toBe("Read all of the outline.");
 });
 

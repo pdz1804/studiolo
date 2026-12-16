@@ -132,6 +132,16 @@ describe("ApprovalCard", () => {
     expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
   });
 
+  it("folds a denied request to a line that says denied, like the button", async () => {
+    stubApi({
+      "approvals.list": () => ({
+        approvals: [record({ status: "denied", decided_at: "2026-12-16T10:05:00Z" })],
+      }),
+    });
+    renderWithProviders(<ApprovalCard approvalId="ap-1" action="board.tasks.update" />);
+    expect(await screen.findByText(/You denied “change T-0004/)).toBeInTheDocument();
+  });
+
   it("keeps the card and tells the owner when the gate refuses", async () => {
     stubApi({
       "approvals.list": () => ({ approvals: [record()] }),

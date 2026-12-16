@@ -76,7 +76,7 @@ export function ApprovalCard({ approvalId, action }: { approvalId: string; actio
   if (!record) return <p className="muted sm">Loading the request.</p>;
   const summary = summaryOf(record, action);
   if (!pending) {
-    const verb = record.status === "approved" ? "approved" : "declined";
+    const verb = record.status === "approved" ? "approved" : "denied";
     return (
       <p className="q-record" ref={line} tabIndex={-1}>
         {CHECK}

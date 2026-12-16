@@ -1,25 +1,36 @@
 import type { ApprovalPreview, FieldChange } from "../../api/actions";
 import "./approvals.css";
 
+/** White space on its own would show nothing: draw it as dots and line-break marks, and name it. */
+function blank(text: string): { mark: string; say: string } | null {
+  if (text.trim() !== "") return null;
+  const breaks = text.includes("\n");
+  return {
+    mark: text.replaceAll("\n", "⏎").replace(/[^⏎]/g, "·"),
+    say: breaks ? "a line break" : text.length > 1 ? "spaces" : "a space",
+  };
+}
+
 /** Removed words are struck through and added words underlined, with a word for readers who hear. */
 function Diff({ pieces }: { pieces: NonNullable<FieldChange["diff"]> }) {
   return (
     <span className="chg-text">
       {pieces.map((piece, index) => {
         const key = `${index}-${piece.op}`;
+        const space = piece.op === "keep" ? null : blank(piece.text);
         if (piece.op === "del") {
           return (
             <del key={key}>
-              <span className="sr">removed: </span>
-              {piece.text}
+              <span className="sr">removed: {space?.say}</span>
+              <span aria-hidden={space ? "true" : undefined}>{space?.mark ?? piece.text}</span>
             </del>
           );
         }
         if (piece.op === "add") {
           return (
             <ins key={key}>
-              <span className="sr">added: </span>
-              {piece.text}
+              <span className="sr">added: {space?.say}</span>
+              <span aria-hidden={space ? "true" : undefined}>{space?.mark ?? piece.text}</span>
             </ins>
           );
         }

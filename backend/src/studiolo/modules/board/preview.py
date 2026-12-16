@@ -18,11 +18,13 @@ from studiolo.contracts.board import (
 )
 from studiolo.contracts.errors import AppError
 from studiolo.kernel import ActionContext, ActionRegistry
-from studiolo.kernel.change_preview import word_diff
+from studiolo.kernel.change_preview import shortened, word_diff
 from studiolo.modules.board import store
+from studiolo.storage import note_index
 
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 NONE = "none"
+NOTE_GONE = "A note it should link to is gone or in the Trash, so the request cannot be applied."
 GONE = "This task no longer exists, so the request cannot be applied."
 CHANGED = (
     "This task changed after the agent asked. Its fields below are as they are now, so approving "
@@ -118,8 +120,9 @@ def _field(key: str, label: str, before: str | None, after: str | None) -> Field
 
 def _text_field(key: str, label: str, before: str, after: str) -> FieldChange:
     return FieldChange(
-        key=key, label=label, before=before, after=after, diff=word_diff(before, after)
-    )
+        key=key, label=label, before=shortened(before), after=shortened(after),
+        diff=word_diff(before, after),
+    )  # fmt: skip
 
 
 def _name(task: TaskDetail) -> str:
@@ -170,7 +173,7 @@ def _preview_update(
     stale = pending and current.version != data.expected_version
     return ApprovalPreview(
         kind="update", summary=summary, target=_name(current),
-        fields=_update_fields(current, data),
+        fields=_update_fields(current, data) if pending else [],
         stale=stale, stale_reason=CHANGED if stale else None, can_apply=not stale,
     )  # fmt: skip
 
@@ -182,19 +185,24 @@ def _preview_move(
     if current is None:
         return _gone("move", summary, pending)
     fields: list[FieldChange] = []
-    if data.column is not current.column:
-        fields.append(
-            _field("column", "Column", COLUMN_LABELS[current.column], COLUMN_LABELS[data.column])
-        )
     stale_reason: str | None = None
-    where = "At the end of the column"
-    if data.before_id is not None:
-        anchor = _live(ctx, data.before_id)
-        if anchor is None or anchor.column is not data.column or data.before_id == data.id:
-            stale_reason = "The card it should go before is no longer in that column."
-        else:
-            where = f"Before {_name(anchor)}"
-    fields.append(_field("position", "Place", None, where))
+    if not pending or data.before_id == data.id:
+        pass  # decided, or dropped onto itself (the gate leaves the card as it is): no change
+    else:
+        if data.column is not current.column:
+            fields.append(
+                _field(
+                    "column", "Column", COLUMN_LABELS[current.column], COLUMN_LABELS[data.column]
+                )
+            )
+        where = "At the end of the column"
+        if data.before_id is not None:
+            anchor = _live(ctx, data.before_id)
+            if anchor is None or anchor.column is not data.column:
+                stale_reason = "The card it should go before is no longer in that column."
+            else:
+                where = f"Before {_name(anchor)}"
+        fields.append(_field("position", "Place", None, where))
     stale = pending and stale_reason is not None
     return ApprovalPreview(
         kind="move", summary=summary, target=_name(current), fields=fields,
@@ -202,7 +210,11 @@ def _preview_move(
     )  # fmt: skip
 
 
-def _preview_create(data: TaskCreateInput, summary: str) -> ApprovalPreview:
+def _preview_create(
+    ctx: ActionContext, data: TaskCreateInput, summary: str, pending: bool
+) -> ApprovalPreview:
+    if not pending:
+        return ApprovalPreview(kind="create", summary=summary, target="A new task")
     fields = [
         _field("title", "Title", None, data.title),
         _field("column", "Column", None, COLUMN_LABELS[data.column]),
@@ -213,11 +225,24 @@ def _preview_create(data: TaskCreateInput, summary: str) -> ApprovalPreview:
     if data.owner.strip():
         fields.append(_field("owner", "Owner", None, data.owner.strip()))
     if data.description:
-        fields.append(_field("description", "Description", None, data.description))
+        fields.append(_field("description", "Description", None, shortened(data.description)))
     lines = [line.strip() for line in data.checklist if line.strip()]
     if lines:
         fields.append(_field("checklist", "Checklist", None, "\n".join(lines)))
-    return ApprovalPreview(kind="create", summary=summary, target="A new task", fields=fields)
+    titles: list[str] = []
+    missing = False
+    for note_id in dict.fromkeys(data.note_ids):
+        note = note_index.get_by_id(ctx.session, note_id)
+        if note is None or note.deleted_at is not None:
+            missing = True  # linking it would be refused as not found
+        else:
+            titles.append(note.title)
+    if titles:
+        fields.append(_field("notes", "Notes", None, "\n".join(titles)))
+    return ApprovalPreview(
+        kind="create", summary=summary, target="A new task", fields=fields,
+        stale=missing, stale_reason=NOTE_GONE if missing else None, can_apply=not missing,
+    )  # fmt: skip
 
 
 def _preview_comment(
@@ -228,7 +253,7 @@ def _preview_comment(
         return _gone("comment", summary, pending)
     return ApprovalPreview(
         kind="comment", summary=summary, target=_name(current),
-        fields=[_field("comment", "Comment", None, data.body)],
+        fields=[_field("comment", "Comment", None, data.body)] if pending else [],
     )  # fmt: skip
 
 
@@ -249,8 +274,10 @@ def register(registry: ActionRegistry) -> None:
         return _preview_move(ctx, data, summary_of(ctx, "board.tasks.move", held(data)), pending)
 
     @registry.previewer("board.tasks.create")
-    def create(ctx: ActionContext, data: TaskCreateInput, _pending: bool) -> ApprovalPreview:
-        return _preview_create(data, summary_of(ctx, "board.tasks.create", held(data)))
+    def create(ctx: ActionContext, data: TaskCreateInput, pending: bool) -> ApprovalPreview:
+        return _preview_create(
+            ctx, data, summary_of(ctx, "board.tasks.create", held(data)), pending
+        )
 
     @registry.previewer("board.comments.add")
     def comment(ctx: ActionContext, data: CommentAddInput, pending: bool) -> ApprovalPreview:
