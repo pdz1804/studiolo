@@ -6,6 +6,7 @@ from typing import TypeVar, cast
 
 from pydantic import BaseModel
 
+from studiolo.contracts.approvals import ApprovalPreview
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.permissions import Permission, Surface
 from studiolo.kernel.context import ActionContext
@@ -13,6 +14,20 @@ from studiolo.kernel.context import ActionContext
 Handler = Callable[[ActionContext, BaseModel], BaseModel]
 In = TypeVar("In", bound=BaseModel)
 Out = TypeVar("Out", bound=BaseModel)
+PreviewFn = TypeVar("PreviewFn", bound=Callable[..., ApprovalPreview])
+
+
+@dataclass(frozen=True)
+class Previewer:
+    """How a held invocation describes itself, against the data as it is now. Both only read.
+
+    `summary` is the one line lists show, so it must stay cheap. `preview` is the field-by-field
+    view of one request; its last argument is False for a request already decided: the data has
+    moved on, so only the summary is meaningful then.
+    """
+
+    summary: Callable[[ActionContext, BaseModel], str]
+    preview: Callable[[ActionContext, BaseModel, bool], ApprovalPreview]
 
 
 @dataclass(frozen=True)
@@ -42,6 +57,7 @@ class ActionRegistry:
     def __init__(self) -> None:
         """Start empty."""
         self._actions: dict[str, ActionSpec] = {}
+        self._previewers: dict[str, Previewer] = {}
 
     def register(self, spec: ActionSpec) -> None:
         """Add an action; duplicate names are a programming error."""
@@ -82,6 +98,24 @@ class ActionRegistry:
             return fn
 
         return decorate
+
+    def previewer(
+        self, name: str, summary: Callable[[ActionContext, BaseModel], str]
+    ) -> Callable[[PreviewFn], PreviewFn]:
+        """Attach a read-only description of what a held `name` would change (approval cards)."""
+        spec = self.get(name)
+
+        def decorate(fn: PreviewFn) -> PreviewFn:
+            # Safe: both run on input already validated against the action's input model.
+            preview = cast(Callable[[ActionContext, BaseModel, bool], ApprovalPreview], fn)
+            self._previewers[spec.name] = Previewer(summary, preview)
+            return fn
+
+        return decorate
+
+    def preview_of(self, name: str) -> Previewer | None:
+        """Return the previewer of an action, or None when it has none."""
+        return self._previewers.get(name)
 
     def get(self, name: str) -> ActionSpec:
         """Look an action up by name."""

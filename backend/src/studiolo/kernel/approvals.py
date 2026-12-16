@@ -4,16 +4,20 @@ import json
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from studiolo.contracts.approvals import ApprovalRecord, ApprovalRequired, ApprovalStatus
+from studiolo.contracts.approvals import (
+    ApprovalRecord,
+    ApprovalRequired,
+    ApprovalStatus,
+)
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.ids import new_id, utc_now_iso
 from studiolo.contracts.permissions import Permission
-from studiolo.kernel.context import CallerContext
-from studiolo.kernel.registry import ActionSpec
+from studiolo.kernel.context import ActionContext, CallerContext
+from studiolo.kernel.registry import ActionSpec, Previewer
 from studiolo.storage.outbox import enqueue
 from studiolo.storage.sqlutil import execute_dml
 
@@ -137,3 +141,35 @@ def store_result(session: Session, approval_id: UUID, result_json: str) -> None:
         text("UPDATE approvals SET result_json = :r WHERE id = :i"),
         {"r": result_json, "i": str(approval_id)},
     )
+
+
+def _describable(ctx: ActionContext, record: ApprovalRecord) -> tuple[Previewer, BaseModel] | None:
+    """Return the action's describer and the held input, or None when it cannot say."""
+    previewer = ctx.kernel.registry.preview_of(record.action)
+    if previewer is None:
+        return None
+    spec = ctx.kernel.registry.get(record.action)
+    try:
+        return previewer, spec.input_model.model_validate(record.input)
+    except ValidationError:
+        return None  # the stored input no longer fits; the card falls back to the plain input
+
+
+def with_summaries(ctx: ActionContext, records: list[ApprovalRecord]) -> list[ApprovalRecord]:
+    """Return the same records, each saying in words what it asks. Cheap: no text is compared."""
+    out: list[ApprovalRecord] = []
+    for record in records:
+        found = _describable(ctx, record)
+        summary = None if found is None else found[0].summary(ctx, found[1])
+        out.append(record.model_copy(update={"summary": summary}))
+    return out
+
+
+def with_preview(ctx: ActionContext, record: ApprovalRecord) -> ApprovalRecord:
+    """Return one record with its summary and what it would change, field by field."""
+    found = _describable(ctx, record)
+    if found is None:
+        return record
+    previewer, parsed = found
+    preview = previewer.preview(ctx, parsed, record.status is ApprovalStatus.PENDING)
+    return record.model_copy(update={"summary": preview.summary, "preview": preview})

@@ -1,5 +1,15 @@
+import { useId } from "react";
 import type { TaskProposal } from "../../api/actions";
 import { shortenIds } from "../../ui/format";
+import {
+  ChangeView,
+  isUnpinpointed,
+  PreviewWait,
+  StaleNote,
+  UnpinpointedNote,
+} from "../approvals/change-view";
+import { useApprovalPreview } from "../approvals/use-approval-preview";
+import { reveal, spell } from "../approvals/visible-text";
 import { useDecideProposal } from "./use-task-mutations";
 
 /** "agent:board-keeper" reads as "@board-keeper"; a run id is shortened like everywhere else. */
@@ -18,20 +28,37 @@ export function ProposalLine({ proposal, onOpen }: LineProps) {
   const decide = useDecideProposal();
   const act = (decision: "approve" | "deny") =>
     decide.mutate({ approvalId: proposal.approval_id, decision, summary: proposal.summary });
+  const { ready, preview, tainted, failed, retry } = useApprovalPreview(proposal.approval_id);
+  const blocked = !ready || preview?.can_apply === false;
+  const unpinnedId = useId();
+  const staleId = useId();
+  const why = [preview?.stale && staleId, isUnpinpointed(preview) && unpinnedId]
+    .filter(Boolean)
+    .join(" ");
   return (
     <li className="prop-line">
-      <span className="prop-text">
-        <b>Agent</b> wants to {proposal.summary}.{" "}
+      <div className="prop-text">
+        <b>Agent</b> wants to <bdi>{reveal(proposal.summary)}</bdi>.{" "}
         <span className="muted sm">
           Asked by {proposerName(proposal.actor)}. Nothing changes until you decide.
         </span>
-      </span>
+        {!ready && <PreviewWait failed={failed} retry={retry} />}
+        {preview && <StaleNote preview={preview} id={staleId} />}
+        <UnpinpointedNote preview={preview} tainted={tainted} id={unpinnedId} />
+        {preview && (
+          <details className="prop-changes">
+            <summary>What changes</summary>
+            <ChangeView preview={preview} />
+          </details>
+        )}
+      </div>
       <span className="row-acts">
         <button
           className="btn primary sm"
           type="button"
-          disabled={decide.isPending}
-          aria-label={`Approve: ${proposal.summary}`}
+          disabled={decide.isPending || blocked}
+          aria-label={`Approve: ${spell(proposal.summary)}`}
+          aria-describedby={why || undefined}
           onClick={() => act("approve")}
         >
           Approve
@@ -40,7 +67,7 @@ export function ProposalLine({ proposal, onOpen }: LineProps) {
           className="btn ghost sm"
           type="button"
           disabled={decide.isPending}
-          aria-label={`Reject: ${proposal.summary}`}
+          aria-label={`Reject: ${spell(proposal.summary)}`}
           onClick={() => act("deny")}
         >
           Reject

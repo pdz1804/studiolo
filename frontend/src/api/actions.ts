@@ -29,6 +29,7 @@ import {
   agentsSave,
   agentsSetEnabled,
   approvalsDecide,
+  approvalsGet,
   approvalsList,
   automationsDelete,
   automationsList,
@@ -105,6 +106,7 @@ import {
 export type {
   AgentRecord,
   AgentsListOutput,
+  ApprovalPreview,
   ApprovalRecord,
   AutomationRecord,
   AutomationRun,
@@ -117,6 +119,8 @@ export type {
   CollectionRecord,
   CollectionsListOutput,
   Column,
+  DiffPiece,
+  FieldChange,
   GrantableAction,
   LinkedNote,
   LinkedTask,
@@ -218,6 +222,8 @@ export const api = {
   unlinkNote: (id: string, noteId: string) =>
     actOk(() => boardNotesUnlink({ ...opts, body: { id, note_id: noteId } })),
   proposals: () => actOk(() => boardProposalsList({ ...opts, body: {} })),
+  /** One request with what it would change; lists leave that out. */
+  approval: (id: string) => actOk(() => approvalsGet({ ...opts, body: { approval_id: id } })),
   decideApproval: (body: ApprovalDecideInput) => actOk(() => approvalsDecide({ ...opts, body })),
 
   captureSubmit: (body: CaptureSubmitInput) => actOk(() => captureSubmit({ ...opts, body })),

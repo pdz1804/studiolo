@@ -240,6 +240,58 @@ export type ApprovalDecideOutput = {
 };
 
 /**
+ * ApprovalGetInput
+ *
+ * Which approval `approvals.get` reads.
+ */
+export type ApprovalGetInput = {
+    /**
+     * Approval Id
+     */
+    approval_id: string;
+};
+
+/**
+ * ApprovalPreview
+ *
+ * What a held write would do, read against the data as it is when the card is drawn.
+ *
+ * `stale` means the target changed or went away after the request was made; the fields then show
+ * the current values next to the proposed ones, and `can_apply` says whether the gate would still
+ * run the request as written.
+ */
+export type ApprovalPreview = {
+    /**
+     * Kind
+     */
+    kind: 'create' | 'update' | 'move' | 'comment';
+    /**
+     * Summary
+     */
+    summary: string;
+    /**
+     * Target
+     */
+    target?: string | null;
+    /**
+     * Fields
+     */
+    fields?: Array<FieldChange>;
+    /**
+     * Stale
+     */
+    stale?: boolean;
+    /**
+     * Stale Reason
+     */
+    stale_reason?: string | null;
+    /**
+     * Can Apply
+     */
+    can_apply?: boolean;
+};
+
+/**
  * ApprovalRecord
  *
  * A stored approval request.
@@ -298,6 +350,11 @@ export type ApprovalRecord = {
     result?: {
         [key: string]: unknown;
     } | null;
+    /**
+     * Summary
+     */
+    summary?: string | null;
+    preview?: ApprovalPreview | null;
 };
 
 /**
@@ -1091,6 +1148,22 @@ export type CommentAddInput = {
 };
 
 /**
+ * DiffPiece
+ *
+ * One run of words in a text change: kept as it is, added, or removed.
+ */
+export type DiffPiece = {
+    /**
+     * Op
+     */
+    op: 'keep' | 'add' | 'del';
+    /**
+     * Text
+     */
+    text: string;
+};
+
+/**
  * Empty
  *
  * An action that takes no arguments.
@@ -1105,6 +1178,41 @@ export type Empty = {
  * Stable machine-readable codes; clients may switch on these, never on messages.
  */
 export type ErrorCode = 'invalid_input' | 'unauthorized' | 'forbidden_origin' | 'surface_not_exposed' | 'tainted_context' | 'action_not_found' | 'not_found' | 'conflict' | 'idempotency_conflict' | 'approval_already_decided' | 'approval_stale' | 'invalid_path' | 'reindex_refused' | 'vault_error' | 'model_unavailable' | 'capture_rejected' | 'fetch_failed' | 'migration_error' | 'internal_error';
+
+/**
+ * FieldChange
+ *
+ * One field a held write would change, as it is now and as it would be.
+ *
+ * `before` is empty for a field that does not exist yet (a new item). `diff` is set for long
+ * text, so a reader can see which words go and which stay.
+ */
+export type FieldChange = {
+    /**
+     * Key
+     */
+    key: string;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Before
+     */
+    before?: string | null;
+    /**
+     * After
+     */
+    after?: string | null;
+    /**
+     * Diff
+     */
+    diff?: Array<DiffPiece> | null;
+    /**
+     * Pinpointed
+     */
+    pinpointed?: boolean;
+};
 
 /**
  * GrantableAction
@@ -3688,6 +3796,47 @@ export type ApprovalsDecideResponses = {
 };
 
 export type ApprovalsDecideResponse = ApprovalsDecideResponses[keyof ApprovalsDecideResponses];
+
+export type ApprovalsGetData = {
+    body: ApprovalGetInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/approvals.get';
+};
+
+export type ApprovalsGetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ApprovalsGetError = ApprovalsGetErrors[keyof ApprovalsGetErrors];
+
+export type ApprovalsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ApprovalRecord;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type ApprovalsGetResponse = ApprovalsGetResponses[keyof ApprovalsGetResponses];
 
 export type ApprovalsListData = {
     body: ApprovalsListInput;

@@ -1,6 +1,7 @@
 import { useDraggable } from "@dnd-kit/core";
 import type { KeyboardEvent } from "react";
 import type { TaskProposal, TaskSummary } from "../../api/actions";
+import { reveal } from "../approvals/visible-text";
 import { checklistLabel, columnLabel, dueState, formatDue, priorityLabel } from "./board-logic";
 
 type Props = {
@@ -41,7 +42,7 @@ export function CardBody({ task, proposal, now }: Pick<Props, "task" | "proposal
       {task.column === "blocked" && <div className="card-flag">Blocked</div>}
       {proposal && (
         <div className="card-flag">
-          Agent wants to {proposal.summary}. Waiting for your approval.
+          Agent wants to <bdi>{reveal(proposal.summary)}</bdi>. Waiting for your approval.
         </div>
       )}
     </>

@@ -1,0 +1,95 @@
+/* What a held write would change: shared by the chat card and the Board red pen. */
+.chg {
+  margin: 0;
+  display: grid;
+  gap: 0;
+}
+.chg-row {
+  display: grid;
+  grid-template-columns: minmax(7em, 10em) minmax(0, 1fr);
+  gap: 4px 14px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.chg-row:first-child {
+  border-top: 0;
+}
+.chg dt {
+  color: var(--muted);
+  font-weight: 600;
+}
+.chg dd {
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+.chg-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+/* Right-to-left text in one piece must not move the text of the next. */
+.chg-text,
+.chg-text > * {
+  unicode-bidi: isolate;
+}
+.chg-code {
+  padding: 0 2px;
+  border: 1px dashed currentColor;
+  border-radius: var(--r-sm);
+  font-size: 0.85em;
+  font-weight: 400;
+  unicode-bidi: isolate;
+}
+.chg-before {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.chg-arrow {
+  color: var(--muted);
+}
+.chg-after {
+  font-weight: 600;
+}
+.chg del {
+  color: var(--danger);
+  text-decoration: line-through;
+  background: var(--danger-soft);
+}
+.chg ins {
+  color: var(--ok);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-style: double;
+  text-underline-offset: 3px;
+  background: var(--ok-soft);
+}
+.chg-none {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.chg-stale,
+.chg-unpinned {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--warn);
+  border-radius: var(--r-sm);
+  background: var(--warn-soft);
+  color: var(--ink);
+  font-size: 14px;
+}
+.chg-stale b,
+.chg-unpinned b {
+  color: var(--warn);
+}
+@media (max-width: 560px) {
+  .chg-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
