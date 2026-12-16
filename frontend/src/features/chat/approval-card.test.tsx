@@ -162,9 +162,9 @@ describe("ApprovalCard", () => {
       }),
     });
     renderWithProviders(<ApprovalCard approvalId="ap-1" action="board.tasks.update" />);
-    expect(
-      await screen.findByText(/You approved “change T-0004: edit its description”/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/You approved/)).toHaveTextContent(
+      "You approved “change T-0004: edit its description”",
+    );
     expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
   });
 
@@ -175,7 +175,7 @@ describe("ApprovalCard", () => {
       }),
     });
     renderWithProviders(<ApprovalCard approvalId="ap-1" action="board.tasks.update" />);
-    expect(await screen.findByText(/You denied “change T-0004/)).toBeInTheDocument();
+    expect(await screen.findByText(/You denied/)).toHaveTextContent("You denied “change T-0004");
   });
 
   it("keeps the card and tells the owner when the gate refuses", async () => {
@@ -217,5 +217,28 @@ describe("ApprovalCard", () => {
     const approve = await approveButton();
     expect(screen.queryByText("The exact change could not be found.")).not.toBeInTheDocument();
     expect(approve).not.toHaveAccessibleDescription();
+  });
+
+  it("writes out unseen characters in the title, the target and a request shown as input", async () => {
+    stubApi(
+      served({
+        ...withPreview({ target: "T-0004 Read\u202E outline" }),
+        summary: "add “Do\u200B it”",
+      }),
+    );
+    renderWithProviders(<ApprovalCard approvalId="ap-1" action="board.tasks.update" />);
+    const card = await screen.findByRole("region", { name: /Add “Do.*U\+200B.* it”\?/ });
+    await approveButton();
+    expect(card).toHaveTextContent("⟨U+202E⟩");
+    expect(card.textContent).not.toMatch(/[\u200B\u202E]/);
+  });
+
+  it("writes them out in the plain input of a request that cannot describe itself", async () => {
+    const one = record({ summary: null, preview: null, input: { title: "note\u{E0041}" } });
+    stubApi(served(one));
+    renderWithProviders(<ApprovalCard approvalId="ap-1" action="test.write_note" />);
+    const card = await screen.findByRole("region", { name: "Allow test.write_note?" });
+    expect(card).toHaveTextContent("⟨U+E0041⟩");
+    expect(card.textContent).not.toMatch(/\u{E0041}/u);
   });
 });

@@ -1,9 +1,10 @@
 import type { ApprovalPreview, FieldChange } from "../../api/actions";
 import "./approvals.css";
+import { reveal } from "./visible-text";
 
 /** White space on its own would show nothing: draw it as dots and line-break marks, and name it. */
 function blank(text: string): { mark: string; say: string } | null {
-  if (text.trim() !== "") return null;
+  if (!/^[ \t\n\u3000]*$/.test(text)) return null; // other blanks are written out
   const breaks = text.includes("\n");
   return {
     mark: text.replaceAll("\n", "⏎").replace(/[^⏎]/g, "·"),
@@ -22,7 +23,9 @@ function Diff({ pieces }: { pieces: NonNullable<FieldChange["diff"]> }) {
           return (
             <del key={key}>
               <span className="sr">removed: {space?.say}</span>
-              <span aria-hidden={space ? "true" : undefined}>{space?.mark ?? piece.text}</span>
+              <span aria-hidden={space ? "true" : undefined}>
+                {space?.mark ?? reveal(piece.text, true)}
+              </span>
             </del>
           );
         }
@@ -30,11 +33,13 @@ function Diff({ pieces }: { pieces: NonNullable<FieldChange["diff"]> }) {
           return (
             <ins key={key}>
               <span className="sr">added: {space?.say}</span>
-              <span aria-hidden={space ? "true" : undefined}>{space?.mark ?? piece.text}</span>
+              <span aria-hidden={space ? "true" : undefined}>
+                {space?.mark ?? reveal(piece.text, true)}
+              </span>
             </ins>
           );
         }
-        return <span key={key}>{piece.text}</span>;
+        return <span key={key}>{reveal(piece.text)}</span>;
       })}
     </span>
   );
@@ -43,20 +48,20 @@ function Diff({ pieces }: { pieces: NonNullable<FieldChange["diff"]> }) {
 function Value({ field }: { field: FieldChange }) {
   if (field.diff) return <Diff pieces={field.diff} />;
   if (field.before == null) {
-    return <span className="chg-after chg-text">{field.after}</span>;
+    return <span className="chg-after chg-text">{reveal(field.after ?? "")}</span>;
   }
   return (
     <>
       <span className="chg-before chg-text">
         <span className="sr">now: </span>
-        {field.before}
+        {reveal(field.before)}
       </span>
       <span className="chg-arrow" aria-hidden="true">
         →
       </span>
       <span className="chg-after chg-text">
         <span className="sr">will become: </span>
-        {field.after}
+        {reveal(field.after ?? "")}
       </span>
     </>
   );

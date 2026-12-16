@@ -163,6 +163,33 @@ describe("agent proposals", () => {
     expect(approve).toHaveAccessibleDescription(/Read the new text in full/);
   });
 
+  it("says why Approve is off on the line itself when the task moved on", async () => {
+    const one = request();
+    const reason = "This task changed after the agent asked.";
+    stubApi({
+      "approvals.get": () => ({
+        ...one,
+        preview: { ...one.preview, stale: true, stale_reason: reason, can_apply: false },
+      }),
+    });
+    renderWithProviders(<ProposalStrip proposals={[proposal]} onOpen={() => undefined} />);
+    const note = await screen.findByText(reason, { exact: false });
+    expect(note).toBeVisible();
+    expect(note.closest("details")).toBeNull();
+    const approve = screen.getByRole("button", { name: /^Approve/ });
+    expect(approve).toBeDisabled();
+    expect(approve).toHaveAccessibleDescription(/Out of date/);
+  });
+
+  it("writes out unseen characters on the proposal line", async () => {
+    stubApi(served);
+    const hidden = { ...proposal, summary: "add “Pay\u202E me”" };
+    renderWithProviders(<ProposalStrip proposals={[hidden]} onOpen={() => undefined} />);
+    const approve = await button("Approve: add “Pay⟨U+202E⟩ me”");
+    expect(approve.closest("li")).toHaveTextContent("wants to add “Pay⟨U+202E⟩");
+    expect(approve.closest("li")?.textContent).not.toContain("\u202E");
+  });
+
   it("keeps the changes folded and warns of nothing when each was found", async () => {
     stubApi(served);
     renderWithProviders(<ProposalStrip proposals={[proposal]} onOpen={() => undefined} />);

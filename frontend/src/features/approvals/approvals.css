@@ -32,6 +32,19 @@
   overflow-wrap: anywhere;
   min-width: 0;
 }
+/* Right-to-left text in one piece must not move the text of the next. */
+.chg-text,
+.chg-text > * {
+  unicode-bidi: isolate;
+}
+.chg-code {
+  padding: 0 2px;
+  border: 1px dashed currentColor;
+  border-radius: var(--r-sm);
+  font-size: 0.85em;
+  font-weight: 400;
+  unicode-bidi: isolate;
+}
 .chg-before {
   color: var(--muted);
   text-decoration: line-through;

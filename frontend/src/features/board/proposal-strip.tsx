@@ -9,6 +9,7 @@ import {
   UnpinpointedNote,
 } from "../approvals/change-view";
 import { useApprovalPreview } from "../approvals/use-approval-preview";
+import { reveal, spell } from "../approvals/visible-text";
 import { useDecideProposal } from "./use-task-mutations";
 
 /** "agent:board-keeper" reads as "@board-keeper"; a run id is shortened like everywhere else. */
@@ -30,19 +31,23 @@ export function ProposalLine({ proposal, onOpen }: LineProps) {
   const { ready, preview, tainted, failed, retry } = useApprovalPreview(proposal.approval_id);
   const blocked = !ready || preview?.can_apply === false;
   const unpinnedId = useId();
+  const staleId = useId();
+  const why = [preview?.stale && staleId, isUnpinpointed(preview) && unpinnedId]
+    .filter(Boolean)
+    .join(" ");
   return (
     <li className="prop-line">
       <div className="prop-text">
-        <b>Agent</b> wants to {proposal.summary}.{" "}
+        <b>Agent</b> wants to <bdi>{reveal(proposal.summary)}</bdi>.{" "}
         <span className="muted sm">
           Asked by {proposerName(proposal.actor)}. Nothing changes until you decide.
         </span>
         {!ready && <PreviewWait failed={failed} retry={retry} />}
+        {preview && <StaleNote preview={preview} id={staleId} />}
         <UnpinpointedNote preview={preview} tainted={tainted} id={unpinnedId} />
         {preview && (
           <details className="prop-changes">
             <summary>What changes</summary>
-            <StaleNote preview={preview} />
             <ChangeView preview={preview} />
           </details>
         )}
@@ -52,8 +57,8 @@ export function ProposalLine({ proposal, onOpen }: LineProps) {
           className="btn primary sm"
           type="button"
           disabled={decide.isPending || blocked}
-          aria-label={`Approve: ${proposal.summary}`}
-          aria-describedby={isUnpinpointed(preview) ? unpinnedId : undefined}
+          aria-label={`Approve: ${spell(proposal.summary)}`}
+          aria-describedby={why || undefined}
           onClick={() => act("approve")}
         >
           Approve
@@ -62,7 +67,7 @@ export function ProposalLine({ proposal, onOpen }: LineProps) {
           className="btn ghost sm"
           type="button"
           disabled={decide.isPending}
-          aria-label={`Reject: ${proposal.summary}`}
+          aria-label={`Reject: ${spell(proposal.summary)}`}
           onClick={() => act("deny")}
         >
           Reject

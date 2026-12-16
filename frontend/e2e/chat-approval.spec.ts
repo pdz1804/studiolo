@@ -350,3 +350,24 @@ test("a change that cannot be narrowed down says so in the chat and on the Board
   await expect(page.getByText(/^Rejected: /).first()).toBeVisible();
   expect((await taskNow(page, task.id)).version).toBe(1);
 });
+
+test("characters that cannot be seen are written out on the card", async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 900 });
+  const title = `Unseen ${unique()}`;
+  // A right-to-left override, a zero-width space and a no-break space in the text that goes.
+  await makeTask(page, title, "Read chapter\u00A01 of the\u200B outline.\u202E");
+  await newChatWithProposer(page);
+  await ask(page, `PROPOSE-UPDATE-E2E:${title}`);
+  const card = changeCard(page);
+  await expect(card).toBeVisible({ timeout: 20_000 });
+  const description = card.locator(".chg-row", { hasText: "Description" });
+  await expect(description).toContainText("⟨NBSP⟩");
+  await expect(description).toContainText("⟨U+200B⟩");
+  await expect(description).toContainText("⟨U+202E⟩");
+  expect(await card.textContent()).not.toMatch(/[\u00A0\u200B\u202E]/);
+  await expectNoAxeViolations(page);
+  await description.scrollIntoViewIfNeeded();
+  await shot(page, "approval-unseen-820");
+  await card.getByRole("button", { name: "Deny" }).click();
+  await expect(page.getByText(/You denied “change T-\d+:/)).toBeVisible();
+});

@@ -13,6 +13,7 @@ import {
   UnpinpointedNote,
 } from "../approvals/change-view";
 import { useApprovalPreview } from "../approvals/use-approval-preview";
+import { reveal } from "../approvals/visible-text";
 
 const TIME = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
 
@@ -88,7 +89,7 @@ export function ApprovalCard({ approvalId, action }: { approvalId: string; actio
       <p className="q-record" ref={line} tabIndex={-1}>
         {CHECK}
         <span>
-          You {verb} “{summary}”{timeOf(record.decided_at)}
+          You {verb} “<bdi>{reveal(summary)}</bdi>”{timeOf(record.decided_at)}
         </span>
       </p>
     );
@@ -100,7 +101,9 @@ export function ApprovalCard({ approvalId, action }: { approvalId: string; actio
   return (
     <section className="ap-card" aria-labelledby={titleId}>
       <div className="q-head">
-        <b id={titleId}>{described ? `${sentence(summary)}?` : `Allow ${action}?`}</b>
+        <b id={titleId}>
+          <bdi>{described ? reveal(sentence(summary)) : `Allow ${action}`}</bdi>?
+        </b>
         <span className="q-tag">Needs your OK</span>
       </div>
       {record.tainted && (
@@ -108,7 +111,11 @@ export function ApprovalCard({ approvalId, action }: { approvalId: string; actio
       )}
       {preview ? (
         <>
-          {preview.target && <p className="ap-target">{preview.target}</p>}
+          {preview.target && (
+            <p className="ap-target">
+              <bdi>{reveal(preview.target)}</bdi>
+            </p>
+          )}
           <StaleNote preview={preview} id={staleId} />
           <UnpinpointedNote preview={preview} tainted={record.tainted} id={unpinnedId} />
           <ChangeView preview={preview} />
@@ -116,7 +123,7 @@ export function ApprovalCard({ approvalId, action }: { approvalId: string; actio
       ) : described && !ready ? (
         <PreviewWait failed={failed} retry={retry} />
       ) : (
-        <pre className="step-detail">{JSON.stringify(record.input, null, 2)}</pre>
+        <pre className="step-detail">{reveal(JSON.stringify(record.input, null, 2))}</pre>
       )}
       <div className="row-acts">
         <button

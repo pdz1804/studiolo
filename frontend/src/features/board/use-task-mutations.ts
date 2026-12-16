@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, type TasksListOutput } from "../../api/actions";
 import { toApiError } from "../../api/client";
 import { useToast } from "../../ui/toast";
+import { spell } from "../approvals/visible-text";
 import { applyMove, type MovePlan } from "./board-logic";
 import { focusAfterRemoval, neighbourTaskId } from "./focus";
 import { boardKeys, refreshBoard } from "./queries";
@@ -93,7 +94,9 @@ export function useDecideProposal() {
     onSuccess: async (_out, input) => {
       await refreshBoard(client);
       toast(
-        input.decision === "approve" ? `Approved: ${input.summary}` : `Rejected: ${input.summary}`,
+        input.decision === "approve"
+          ? `Approved: ${spell(input.summary)}`
+          : `Rejected: ${spell(input.summary)}`,
       );
     },
     onError: async (e) => {
