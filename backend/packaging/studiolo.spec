@@ -26,6 +26,7 @@ datas = [
     *copy_metadata("studiolo", recursive=True),
     *collect_data_files("genai_prices"),
     *collect_data_files("trafilatura"),  # settings.cfg: the page reader fails without it
+    *collect_data_files("docx"),  # python-docx's blank document and its default parts
     # `studiolo doctor` (run by smoke.ps1 on the built sidecar) fails if any of these is missing.
 ]
 
@@ -37,6 +38,9 @@ a = Analysis(  # noqa: F821
     # tokenizers only needs huggingface_hub to download, and the app has its own pinned download.
     excludes=["tkinter", "pytest", "huggingface_hub", "hf_xet"],
 )
+# python-docx ships an unpacked copy of its blank template that nothing reads. It holds a file
+# named [Content_Types].xml, and build.ps1 cannot hash a path with square brackets.
+a.datas = [entry for entry in a.datas if "default-docx-template" not in entry[0]]
 pyz = PYZ(a.pure)  # noqa: F821
 exe = EXE(  # noqa: F821
     pyz, a.scripts, [], exclude_binaries=True, name="studiolo", console=True,
