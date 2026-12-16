@@ -1,11 +1,15 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useCallback, useState } from "react";
+import { type DragEvent, useCallback, useRef, useState } from "react";
+import { api } from "../../api/actions";
 import { toApiError } from "../../api/client";
+import { useToast } from "../../ui/toast";
 import { useAgents } from "../agents/queries";
+import { AttachmentsContext, FILE_KINDS, FilePicker, useUploads } from "./attachments";
 import "./chat.css";
 import { DEFAULT_AGENT } from "./chat-logic";
 import { Conversation } from "./conversation";
-import { useThread } from "./queries";
+import { refreshThreads, useThread } from "./queries";
 import { ThreadRail } from "./thread-rail";
 import { defaultWorkspaceOpen, saveWorkspaceOpen, Workspace } from "./workspace";
 
@@ -16,6 +20,8 @@ const text = (value: unknown) => (typeof value === "string" && value !== "" ? va
 export function validateChatSearch(raw: Record<string, unknown>): ChatSearch {
   return { thread: text(raw.thread), starter: text(raw.starter) };
 }
+
+const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes("Files");
 
 /** Chat: threads on the left, the open conversation on the right. */
 export function ChatPage() {
@@ -66,55 +72,130 @@ export function ChatPage() {
     [navigate],
   );
 
+  const client = useQueryClient();
+  const toast = useToast();
+  const { uploads, add, dismiss, remove, sent } = useUploads();
+  const openId = thread.data?.thread.id;
+
+  // Files given before any chat is open start one; files that follow quickly join it.
+  const starting = useRef<Promise<string> | null>(null);
+  async function startChatWith(files: File[]) {
+    starting.current ??= api.createThread(DEFAULT_AGENT).then(async (created) => {
+      await refreshThreads(client);
+      select(created.id);
+      return created.id;
+    });
+    try {
+      add(await starting.current, files);
+    } catch (e) {
+      toast(toApiError(e).message);
+    } finally {
+      starting.current = null;
+    }
+  }
+
+  // Entering and leaving fire for every child the pointer crosses, so they are counted.
+  const depth = useRef(0);
+  const [dragging, setDragging] = useState(false);
+  const canDrop = Boolean(openId) || !search.thread;
+
+  function onDrag(event: DragEvent, step: 1 | -1) {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    depth.current = Math.max(0, depth.current + step);
+    setDragging(depth.current > 0);
+  }
+
+  function onDrop(event: DragEvent) {
+    if (!hasFiles(event)) return;
+    // Always: otherwise the browser leaves the app to show the file.
+    event.preventDefault();
+    depth.current = 0;
+    setDragging(false);
+    const files = [...event.dataTransfer.files];
+    if (files.length === 0) return;
+    if (openId) add(openId, files);
+    else if (!search.thread) void startChatWith(files);
+  }
+
+  const attachments = openId
+    ? {
+        threadId: openId,
+        uploads: uploads.filter((u) => u.threadId === openId),
+        add: (files: File[]) => add(openId, files),
+        dismiss,
+        remove: (fileId: string) => remove(openId, fileId),
+        sent: () => sent(openId),
+      }
+    : null;
+
   return (
-    <div className={workspaceOpen && thread.data ? "chat workspace-visible" : "chat"}>
-      <ThreadRail selected={search.thread} onSelect={select} newChatAgent={DEFAULT_AGENT} />
-      <section className="convo" aria-label="Conversation">
-        {!search.thread && (
-          <div className="empty">
-            <b>No chat open.</b>
-            <p>Pick a chat on the left, or press New chat.</p>
-          </div>
-        )}
-        {search.thread && thread.isPending && <p className="muted">Loading the chat</p>}
-        {search.thread && thread.isError && (
-          <p className="err" role="alert">
-            {toApiError(thread.error).message}
-          </p>
-        )}
-        {thread.data && (
-          <>
-            <div className="convo-h">
-              <h1 className="view-title">{thread.data.thread.title}</h1>
-              {thread.data.thread.tainted && (
-                <span className="tag web">Web content seen: writes always ask you</span>
-              )}
-              {!workspaceOpen && (
-                <button type="button" className="btn sm workspace-reopen" onClick={openWorkspace}>
-                  Open workspace
-                </button>
-              )}
+    <AttachmentsContext.Provider value={attachments}>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: dropping is a shortcut; the Attach buttons do the same from the keyboard */}
+      <div
+        className={workspaceOpen && thread.data ? "chat workspace-visible" : "chat"}
+        onDragEnter={(event) => onDrag(event, 1)}
+        onDragLeave={(event) => onDrag(event, -1)}
+        onDragOver={(event) => {
+          if (hasFiles(event)) event.preventDefault();
+        }}
+        onDrop={onDrop}
+      >
+        <ThreadRail selected={search.thread} onSelect={select} newChatAgent={DEFAULT_AGENT} />
+        <section className="convo" aria-label="Conversation">
+          {dragging && canDrop && (
+            <div className="drop-zone">
+              <b>Drop files to attach them to this chat</b>
+              <span>{FILE_KINDS}</span>
             </div>
-            <Conversation
-              key={thread.data.thread.id}
-              detail={thread.data}
-              agents={agents.data?.agents ?? []}
-              starter={search.starter}
-              onStarterUsed={clearStarter}
-              onOpenFullResult={openFullResult}
-            />
-          </>
+          )}
+          {!search.thread && (
+            <div className="empty">
+              <b>No chat open.</b>
+              <p>Pick a chat on the left, or press New chat. A file you attach starts a new one.</p>
+              <FilePicker label="Attach a file" onFiles={(files) => void startChatWith(files)} />
+            </div>
+          )}
+          {search.thread && thread.isPending && <p className="muted">Loading the chat</p>}
+          {search.thread && thread.isError && (
+            <p className="err" role="alert">
+              {toApiError(thread.error).message}
+            </p>
+          )}
+          {thread.data && (
+            <>
+              <div className="convo-h">
+                <h1 className="view-title">{thread.data.thread.title}</h1>
+                {thread.data.thread.tainted && (
+                  <span className="tag web">Web content seen: writes always ask you</span>
+                )}
+                {!workspaceOpen && (
+                  <button type="button" className="btn sm workspace-reopen" onClick={openWorkspace}>
+                    Open workspace
+                  </button>
+                )}
+              </div>
+              <Conversation
+                key={thread.data.thread.id}
+                detail={thread.data}
+                agents={agents.data?.agents ?? []}
+                starter={search.starter}
+                onStarterUsed={clearStarter}
+                onOpenFullResult={openFullResult}
+              />
+            </>
+          )}
+        </section>
+        {thread.data && (
+          <Workspace
+            detail={thread.data}
+            open={workspaceOpen}
+            onClose={closeWorkspace}
+            selected={selectedResult?.threadId === search.thread ? selectedResult : null}
+            onSelectResult={selectResult}
+          />
         )}
-      </section>
-      {thread.data && (
-        <Workspace
-          detail={thread.data}
-          open={workspaceOpen}
-          onClose={closeWorkspace}
-          selected={selectedResult?.threadId === search.thread ? selectedResult : null}
-          onSelectResult={selectResult}
-        />
-      )}
-    </div>
+      </div>
+    </AttachmentsContext.Provider>
   );
 }

@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import {
   type ChangeEvent,
+  type ClipboardEvent,
   type KeyboardEvent,
   type RefObject,
   useId,
@@ -8,6 +9,7 @@ import {
   useState,
 } from "react";
 import type { AgentRecord, SkillRecord } from "../../api/actions";
+import { FilePicker, UploadList, useAttachments } from "./attachments";
 import { findTrigger, pickableAgents, pickableSkills } from "./chat-logic";
 
 const NEW_AGENT = "new-agent";
@@ -49,6 +51,7 @@ export function Composer({
   blocked,
 }: Props) {
   const navigate = useNavigate();
+  const attachments = useAttachments();
   const id = useId();
   const listId = `${id}-list`;
   const ownInput = useRef<HTMLTextAreaElement>(null);
@@ -122,6 +125,7 @@ export function Composer({
     const text = value.trim() || (skill ? `Use the ${skill} skill.` : "");
     if (!text || busy || blocked) return;
     onSend(text, skill ?? undefined);
+    attachments?.sent();
     setSkill(null);
     setValue("");
     setCaret(0);
@@ -155,6 +159,14 @@ export function Composer({
       event.preventDefault();
       submit();
     }
+  }
+
+  function onPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
+    const { files, types } = event.clipboardData;
+    // Copying from an office app puts a picture beside the text; that paste stays a text paste.
+    if (!attachments || files.length === 0 || types.includes("text/plain")) return;
+    event.preventDefault();
+    attachments.add([...files]);
   }
 
   const open = Boolean(trigger);
@@ -205,6 +217,7 @@ export function Composer({
           {blocked}
         </p>
       )}
+      {attachments && <UploadList attachments={attachments} />}
       <textarea
         ref={input}
         className="cinput"
@@ -223,8 +236,10 @@ export function Composer({
         onChange={(event: ChangeEvent<HTMLTextAreaElement>) => sync(event.target)}
         onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
         onKeyDown={onKeyDown}
+        onPaste={onPaste}
       />
       <div className="crow">
+        {attachments && <FilePicker label="Attach" onFiles={attachments.add} />}
         <span>
           Answers from <span className="tok">@{selected?.spec?.name ?? agentId}</span>
         </span>
@@ -241,31 +256,32 @@ export function Composer({
             </button>
           </span>
         )}
-        <span className="grow" />
-        <span className="kbd">Enter</span> sends
-        {busy ? (
-          <button type="button" className="btn sm" onClick={onStop}>
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="currentColor"
-              aria-hidden="true"
-              focusable="false"
+        <span className="send-group">
+          <span className="kbd">Enter</span> sends
+          {busy ? (
+            <button type="button" className="btn sm" onClick={onStop}>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <rect x="6" y="6" width="12" height="12" rx="1.5" />
+              </svg>
+              Stop
+            </button>
+          ) : (
+            <button
+              type="submit"
+              className="btn primary sm"
+              disabled={Boolean(blocked) || (!value.trim() && !skill)}
             >
-              <rect x="6" y="6" width="12" height="12" rx="1.5" />
-            </svg>
-            Stop
-          </button>
-        ) : (
-          <button
-            type="submit"
-            className="btn primary sm"
-            disabled={Boolean(blocked) || (!value.trim() && !skill)}
-          >
-            Send
-          </button>
-        )}
+              Send
+            </button>
+          )}
+        </span>
       </div>
     </form>
   );

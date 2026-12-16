@@ -23,7 +23,7 @@ export type TrashRow = {
   title: string;
   /** When it was deleted; agents live in files and have no timestamp. */
   deletedAt: string | null;
-  /** Only Library items (notes, collections, tasks) can be deleted for good from here. */
+  /** Library items (notes, collections, tasks) and chats can be deleted for good from here. */
   canPurge: boolean;
 };
 
@@ -62,7 +62,7 @@ export function useTrashRows(): { rows: TrashRow[]; isPending: boolean; error: u
       id: t.id,
       title: t.title,
       deletedAt: t.deleted_at ?? null,
-      canPurge: false,
+      canPurge: true,
     })),
     ...(agents.data?.trashed ?? []).map((a) => ({
       key: `agent-${a.id}`,
@@ -125,7 +125,7 @@ export async function refreshTrashSources(client: QueryClient): Promise<void> {
   ]);
 }
 
-/** The Library trash target for a row that can be deleted for good, or null for chats, agents, skills and automations. */
+/** The Library trash target of a row, or null for chats, agents, skills and automations. */
 export function libraryTarget(row: TrashRow): { kind: LibraryTrashKind; id: string } | null {
   return row.kind === "thread" ||
     row.kind === "agent" ||
@@ -133,4 +133,16 @@ export function libraryTarget(row: TrashRow): { kind: LibraryTrashKind; id: stri
     row.kind === "automation"
     ? null
     : { kind: row.kind, id: row.id };
+}
+
+/** Delete a row for good. A chat takes its messages and files with it, by its own action. */
+export async function purgeRow(row: TrashRow, client: QueryClient): Promise<void> {
+  if (row.kind === "thread") {
+    await api.purgeThread(row.id);
+    client.removeQueries({ queryKey: chatKeys.thread(row.id) });
+  } else {
+    const target = libraryTarget(row);
+    if (target) await api.purgeFromTrash(target);
+  }
+  await refreshTrashSources(client);
 }

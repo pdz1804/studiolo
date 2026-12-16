@@ -1,23 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { api } from "../../api/actions";
 import { toApiError } from "../../api/client";
 import { formatDateTime, shortId } from "../../ui/format";
 import { useToast } from "../../ui/toast";
-import {
-  KIND_LABEL,
-  libraryTarget,
-  refreshTrashSources,
-  restoreRow,
-  type TrashRow,
-  useTrashRows,
-} from "./trash-rows";
+import { KIND_LABEL, purgeRow, restoreRow, type TrashRow, useTrashRows } from "./trash-rows";
 
 function TrashLine({ item }: { item: TrashRow }) {
   const client = useQueryClient();
   const toast = useToast();
   const [confirming, setConfirming] = useState(false);
-  const target = libraryTarget(item);
 
   const restore = useMutation({
     mutationFn: () => restoreRow(item, client),
@@ -26,11 +17,8 @@ function TrashLine({ item }: { item: TrashRow }) {
   });
 
   const purge = useMutation({
-    mutationFn: async () => {
-      if (target) await api.purgeFromTrash(target);
-    },
-    onSuccess: async () => {
-      await refreshTrashSources(client);
+    mutationFn: () => purgeRow(item, client),
+    onSuccess: () => {
       toast(`"${item.title}" deleted for good`);
     },
     onError: (e) => {
@@ -49,7 +37,11 @@ function TrashLine({ item }: { item: TrashRow }) {
       <td>
         {confirming ? (
           <span className="row-acts" role="alert">
-            <span className="sm">Delete forever? This cannot be undone.</span>
+            <span className="sm">
+              {item.kind === "thread"
+                ? "Delete this chat forever? Its messages and files go too. This cannot be undone."
+                : "Delete forever? This cannot be undone."}
+            </span>
             <button
               className="btn danger sm"
               type="button"
