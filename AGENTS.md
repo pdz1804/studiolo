@@ -112,4 +112,5 @@ UI work follows `PRODUCT.md`, `DESIGN.md` (direction: Vở Ô Li Notebook, light
   - `phase-NN-*.md`, each with frontmatter `status: pending | in-progress | completed`.
 - Update a phase's `status` in the same commit that finishes it.
 - `/plans-kanban` renders these files as a board, so stale frontmatter means a wrong board.
+- Release tasks live in `plans/vX.Y.Z/plan.md` and are tracked as GitHub issues: `pdz track status` says what is ready, `pdz track move <n> in-progress` before starting, and the pull request says `Closes #<n>`.
 - One `/cook` runs one phase. Report after each phase. The owner may authorize a self-paced loop over several phases; a "stop" always halts it.

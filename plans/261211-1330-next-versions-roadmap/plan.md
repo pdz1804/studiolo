@@ -49,7 +49,7 @@ Every version ships with release notes and a retest of the installed app. The ow
 
 ## How the tasks in phases 4 to 8 run
 
-Each phase file has a Tasks table. One task = one Sonnet worker, one worktree from `main`, one PR, a Sonnet review, green CI, squash merge.
+Each release has a task table in `plans/vX.Y.Z/plan.md`, mirrored as GitHub issues with `pdz track`. One task = one Sonnet worker, one worktree from `main`, one PR, a Sonnet review, green CI, squash merge.
 
 - **Shared:** M = adds a migration, O = changes the OpenAPI contract and the generated client (and adds the wrappers for its new actions to `frontend/src/api/actions.ts`, so UI tasks never edit that file), T = changes `system/tools.yaml`, `system/tool_index.json`, `backend/evals/tool_questions.json` or `frontend/src/features/chat/tool-labels.ts`. Two tasks that share a flag or a file never run at the same time. Migrations take the next free number when the task starts.
 - **"After"** lists the tasks that must be merged first. Tasks with nothing in common may run side by side.

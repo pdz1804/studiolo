@@ -25,16 +25,7 @@ No drawn design. Today and the digest button use only `DESIGN.md` tokens and com
 
 ## Tasks
 
-| # | Task | Files and areas | Proved by | Flags | After |
-|---|---|---|---|---|---|
-| 1 | One Markdown renderer for answers and notes: tables, task lists, clickable links; no raw HTML; only `http` and `https` links (the desktop window drops every other scheme), opened outside the app with `noopener noreferrer`; pictures stay links and never load | move `features/chat/answer-markdown.tsx` to `ui/`, delete `ui/markdown.tsx`, `features/library/note-reader.tsx` | vitest (from `markdown.test.tsx` and `answer-markdown.test.tsx`): `javascript:`, `file:`, `data:` and relative links render as plain text; a table renders | | |
-| 2 | Captured pages keep their links, made absolute against the page address; any other scheme is dropped. GitHub repository pages keep their README (three saved pages as fixtures) | `modules/capture/extract.py` | `test_capture_links.py`: a page with `javascript:` and relative links stores only absolute web links; each GitHub fixture's draft source holds the README's headings | | |
-| 3 | Capture PDFs (and arXiv `/pdf/` links) up to 20 MB through the v0.4 reader; arXiv `/abs/` pages keep their title and authors | `modules/capture/fetch.py`, `modules/capture/pipeline.py` | `test_capture_pdf.py` with a local PDF server: text and title captured; 20 MB + 1 byte refused; `test_fetch_ssrf.py` still passes | | 2 |
-| 4 | Board list filter "due on or before"; a week count action: notes accepted (`review_items.decided_at`) and reviews finished (`recall.graded` events, kept 14 days by `kernel/events.py:20`) in the last 7 days; no migration | `contracts/board.py`, `modules/board/task_actions.py`, `modules/library/` | `test_board.py`, `test_recall.py` on the fake clock | O | |
-| 5 | Today page: notes due for review, tasks due, drafts waiting, approvals waiting (each opens where it is decided), and the week's counts; first item in the sidebar | new `features/today/`, `app/router.tsx`, `app/nav-items.ts` | vitest; Playwright `today.spec.ts` | | 1, 4 |
-| 6 | Weekly digest in one click: Today and Automations offer "Turn on weekly digest", which creates the automation from the existing skill; shows "On" when it exists | `features/today/`, `features/automations/automation-logic.ts` | vitest; Playwright: one click creates exactly one automation, a second click creates none | | 5 |
-| 7 | A test week on the fake clock: 10 captures from fixtures, 10 accepted, 5 reviews graded, the week counts show 10 and 5 | new `backend/tests/test_daily_loop_week.py` | the test itself | | 3, 4 |
-| 8 | Release v0.6.0 | `package.json`, `backend/pyproject.toml`, `docs/releases/v0.6.0.md`, this file | "Done when" in the installed app | | 1-7 |
+The task table is in [plans/v0.6.0/plan.md](../v0.6.0/plan.md); the GitHub issues it names hold each task's state.
 
 Tasks 1, 2 and 4 run side by side.
 
