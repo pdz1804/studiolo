@@ -43,6 +43,39 @@ class ChatMessage(BaseModel):
     created: str
 
 
+QuestionStyle = Literal["buttons", "checkboxes", "text"]
+
+
+class QuestionAnswer(BaseModel):
+    """What the owner answered: the options they picked, words they typed, or "you decide"."""
+
+    choices: list[str] = Field(default_factory=lambda: list[str](), max_length=8)
+    text: str = Field(default="", max_length=2000)
+    you_decide: bool = False
+
+
+class QuestionAnswerRequest(QuestionAnswer):
+    """The owner's answer to the waiting question, sent with the next chat turn."""
+
+    question_id: UUID
+
+
+class ChatQuestion(BaseModel):
+    """A question the assistant asked the owner, waiting or answered."""
+
+    id: UUID
+    # The run that asked, and the model's id for the call: the answer resumes exactly that call.
+    run_id: UUID
+    call_id: str
+    question: str
+    style: QuestionStyle
+    options: list[str]
+    # Empty until the run that used the answer has been saved.
+    answer: QuestionAnswer | None
+    created: str
+    answered_at: str | None
+
+
 class ThreadsListInput(BaseModel):
     """No filter."""
 
@@ -79,3 +112,5 @@ class ThreadDetail(BaseModel):
 
     thread: ThreadRecord
     messages: list[ChatMessage]
+    # Every question the assistant asked in this thread, oldest first.
+    questions: list[ChatQuestion]

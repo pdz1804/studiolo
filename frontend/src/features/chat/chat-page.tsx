@@ -1,5 +1,5 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { toApiError } from "../../api/client";
 import { useAgents } from "../agents/queries";
 import "./chat.css";
@@ -31,13 +31,15 @@ export function ChatPage() {
     hasFull?: boolean;
   } | null>(null);
 
-  useEffect(() => saveWorkspaceOpen(workspaceOpen), [workspaceOpen]);
-
   const closeWorkspace = useCallback(() => {
     setWorkspaceOpen(false);
+    saveWorkspaceOpen(false);
     setSelectedResult(null);
   }, []);
-  const openWorkspace = useCallback(() => setWorkspaceOpen(true), []);
+  const openWorkspace = useCallback(() => {
+    setWorkspaceOpen(true);
+    saveWorkspaceOpen(true);
+  }, []);
   const openFullResult = useCallback(
     (runId: string, step: number) => {
       if (!search.thread) return;
@@ -101,16 +103,18 @@ export function ChatPage() {
               onStarterUsed={clearStarter}
               onOpenFullResult={openFullResult}
             />
-            <Workspace
-              detail={thread.data}
-              open={workspaceOpen}
-              onClose={closeWorkspace}
-              selected={selectedResult?.threadId === search.thread ? selectedResult : null}
-              onSelectResult={selectResult}
-            />
           </>
         )}
       </section>
+      {thread.data && (
+        <Workspace
+          detail={thread.data}
+          open={workspaceOpen}
+          onClose={closeWorkspace}
+          selected={selectedResult?.threadId === search.thread ? selectedResult : null}
+          onSelectResult={selectResult}
+        />
+      )}
     </div>
   );
 }

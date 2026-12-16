@@ -28,6 +28,8 @@ type Props = {
   inputRef?: RefObject<HTMLTextAreaElement | null>;
   /** True while an answer is being written. */
   busy: boolean;
+  /** Why nothing can be sent right now (a question waits for its answer), or undefined. */
+  blocked?: string;
 };
 
 /**
@@ -44,6 +46,7 @@ export function Composer({
   onStop,
   inputRef,
   busy,
+  blocked,
 }: Props) {
   const navigate = useNavigate();
   const id = useId();
@@ -117,7 +120,7 @@ export function Composer({
   function submit() {
     // A skill alone is a request too: the model is told which skill to follow.
     const text = value.trim() || (skill ? `Use the ${skill} skill.` : "");
-    if (!text || busy) return;
+    if (!text || busy || blocked) return;
     onSend(text, skill ?? undefined);
     setSkill(null);
     setValue("");
@@ -197,12 +200,19 @@ export function Composer({
           )}
         </div>
       )}
+      {blocked && (
+        <p id={`${id}-blocked`} className="composer-note">
+          {blocked}
+        </p>
+      )}
       <textarea
         ref={input}
         className="cinput"
         name="message"
         rows={2}
         placeholder="Ask about your notes and tasks. Type @ for an agent, / for a skill"
+        disabled={Boolean(blocked)}
+        aria-describedby={blocked ? `${id}-blocked` : undefined}
         aria-label="Message"
         role="combobox"
         aria-expanded={open && options.length > 0}
@@ -248,7 +258,11 @@ export function Composer({
             Stop
           </button>
         ) : (
-          <button type="submit" className="btn primary sm" disabled={!value.trim() && !skill}>
+          <button
+            type="submit"
+            className="btn primary sm"
+            disabled={Boolean(blocked) || (!value.trim() && !skill)}
+          >
             Send
           </button>
         )}

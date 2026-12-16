@@ -4,6 +4,7 @@ A run must never hold a write transaction open while the model thinks, so every 
 writes and commits immediately (and then relays the outbox so the UI sees the step at once).
 """
 
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -43,16 +44,20 @@ def start_run(
     subject: str,
     model_profile: str,
     exclusive: bool = False,
+    check: Callable[[Session], None] | None = None,
 ) -> UUID:
     """Create a `running` run row and announce it.
 
     With `exclusive`, a live run of the same trigger and subject is a CONFLICT (checked in the
-    same write transaction, so two requests cannot both pass).
+    same write transaction, so two requests cannot both pass). `check` runs in that transaction too
+    and may raise to refuse the run.
     """
     run_id = new_id()
     with kernel.uow() as uow:
         if exclusive and _has_live_run(uow.session, trigger, subject):
             raise AppError(ErrorCode.CONFLICT, "this chat is already answering: wait for it")
+        if check is not None:
+            check(uow.session)
         uow.session.execute(
             text(
                 "INSERT INTO runs (id, trigger, status, agent_id, subject, model_profile, "

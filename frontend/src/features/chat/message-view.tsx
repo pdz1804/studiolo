@@ -1,9 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { UIMessage } from "ai";
-import { api, type ChatMessage, type ChatSource } from "../../api/actions";
+import {
+  api,
+  type ChatMessage,
+  type ChatQuestion,
+  type ChatSource,
+  type QuestionAnswer,
+} from "../../api/actions";
 import { agentKeys } from "../agents/queries";
 import { AnswerMarkdown } from "./answer-markdown";
+import { QuestionCard } from "./question-card";
 import { reasoningOf, stepsFromParts, stepsFromRun } from "./steps";
 import { ThinkingBox } from "./thinking-box";
 
@@ -12,6 +19,8 @@ function textOf(message: UIMessage): string {
 }
 
 const NO_SOURCES: ChatSource[] = [];
+const NO_QUESTIONS: ChatQuestion[] = [];
+const NO_ANSWERS: ReadonlyMap<string, QuestionAnswer> = new Map();
 
 type Props = {
   message: UIMessage;
@@ -25,6 +34,13 @@ type Props = {
   /** When the owner sent the question this answers (ms); the thinking clock counts from it. */
   startedAt?: number;
   onOpenFullResult?: (runId: string, step: number) => void;
+  /** Every question the thread's assistants asked; the ones this answer's run asked show here. */
+  questions?: ChatQuestion[];
+  /** What the owner just answered, by question id, before the server has saved it. */
+  answers?: ReadonlyMap<string, QuestionAnswer>;
+  /** True while an answer is on its way. */
+  answering?: boolean;
+  onAnswer?: (question: ChatQuestion, answer: QuestionAnswer) => void;
 };
 
 /** One message: the owner's words, or an agent's answer with its sources and run trace. */
@@ -36,6 +52,10 @@ export function MessageView({
   stopped,
   startedAt,
   onOpenFullResult,
+  questions,
+  answers,
+  answering,
+  onAnswer,
 }: Props) {
   const text = textOf(message);
   if (message.role === "user") {
@@ -56,6 +76,10 @@ export function MessageView({
         stopped,
         startedAt,
         onOpenFullResult,
+        questions,
+        answers,
+        answering,
+        onAnswer,
       }}
     />
   );
@@ -70,6 +94,10 @@ function AgentMessage({
   stopped,
   startedAt,
   onOpenFullResult,
+  questions = NO_QUESTIONS,
+  answers = NO_ANSWERS,
+  answering,
+  onAnswer,
 }: Props & { text: string }) {
   // Once the answer is saved, its run is the record of the tool calls (and of anything held for
   // approval); while it streams, the tool calls come in with the message itself.
@@ -81,6 +109,7 @@ function AgentMessage({
     // A finished run never changes (a decision on a held write refreshes it by key).
     staleTime: Number.POSITIVE_INFINITY,
   });
+  const asked = runId === null ? NO_QUESTIONS : questions.filter((q) => q.run_id === runId);
   const steps = !streaming && run.data ? stepsFromRun(run.data) : stepsFromParts(message);
   return (
     <div className="msg agent">
@@ -97,6 +126,17 @@ function AgentMessage({
         startedAt={startedAt}
         onOpenFullResult={onOpenFullResult}
       />
+      {!streaming &&
+        onAnswer &&
+        asked.map((q) => (
+          <QuestionCard
+            key={q.id}
+            question={q}
+            answered={answers.get(q.id)}
+            disabled={answering}
+            onAnswer={onAnswer}
+          />
+        ))}
       {text && (
         <div className={streaming ? "answer typing" : "answer"}>
           <AnswerMarkdown text={text} sources={saved?.sources ?? NO_SOURCES} />

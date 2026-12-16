@@ -21,6 +21,7 @@ from pydantic_ai.messages import ModelMessage, ModelRequest, ToolCallPart, UserP
 from pydantic_ai.tools import ToolDefinition
 
 from studiolo.agents import skills
+from studiolo.agents.ask import ASK_TOOL
 from studiolo.agents.tool_guides import SKILL_OPENER, SKILL_PREFIX
 from studiolo.agents.tool_index import ToolIndex, Vectors, load_index, rank
 from studiolo.agents.tools import RunDeps, tool_name
@@ -150,7 +151,10 @@ async def _hide_the_rest(
     if picks is None:
         return defs
     shown = {tool_name(n) for n in picks.tools}
-    return [d if d.name in shown else replace(d, defer_loading=True) for d in defs]
+    # Asking back needs no search to find it: whatever the message, the model may need to ask.
+    return [
+        d if d.name in shown or d.name == ASK_TOOL else replace(d, defer_loading=True) for d in defs
+    ]
 
 
 async def _find_more(

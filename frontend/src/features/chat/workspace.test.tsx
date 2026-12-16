@@ -105,6 +105,10 @@ describe("Workspace", () => {
     expect(await screen.findByText("Notes used in answers will appear here.")).toBeVisible();
     expect(screen.queryByText(/Attachments|Remembered/)).toBeNull();
 
+    // Nothing chosen yet: the panel opens only in a window wide enough to hold it.
+    vi.stubGlobal("innerWidth", 1280);
+    expect(defaultWorkspaceOpen()).toBe(false);
+    vi.stubGlobal("innerWidth", 1440);
     expect(defaultWorkspaceOpen()).toBe(true);
     saveWorkspaceOpen(false);
     expect(defaultWorkspaceOpen()).toBe(false);

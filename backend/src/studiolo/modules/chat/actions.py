@@ -13,7 +13,7 @@ from studiolo.contracts.chat import (
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.permissions import Permission, Surface
 from studiolo.kernel import ActionContext, ActionRegistry
-from studiolo.modules.chat import store
+from studiolo.modules.chat import questions, store
 
 HUMAN = frozenset({Surface.UI, Surface.CLI})
 
@@ -52,7 +52,11 @@ def register_chat_actions(registry: ActionRegistry) -> None:
     def threads_get(ctx: ActionContext, data: ThreadIdInput) -> ThreadDetail:
         """Open a thread with all its messages."""
         thread = store.get_thread(ctx.session, data.id)
-        return ThreadDetail(thread=thread, messages=store.messages(ctx.session, data.id))
+        return ThreadDetail(
+            thread=thread,
+            messages=store.messages(ctx.session, data.id),
+            questions=questions.for_thread(ctx.session, data.id),
+        )
 
     @registry.action(
         name="chat.threads.rename", input=ThreadRenameInput, output=ThreadRecord,

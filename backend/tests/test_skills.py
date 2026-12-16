@@ -13,6 +13,7 @@ from tests.lib_helpers import call, streaming_model
 from tests.test_chat_runtime import action, body_for, new_thread
 
 from studiolo.agents import skills
+from studiolo.agents.ask import ASK_TOOL
 from studiolo.agents.runtime import compose
 from studiolo.api import create_app
 from studiolo.contracts.agents import AgentSpec
@@ -225,7 +226,7 @@ def chat(registry: ActionRegistry, seen: list[dict[str, Any]]) -> Iterator[TestC
         seen.append(
             {
                 "instructions": info.instructions or "",
-                "tools": sorted(t.name for t in info.function_tools),
+                "tools": sorted(t.name for t in info.function_tools if t.name != ASK_TOOL),
             }
         )
         return ModelResponse(parts=[TextPart("ok")])

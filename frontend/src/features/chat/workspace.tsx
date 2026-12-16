@@ -280,12 +280,18 @@ export function Workspace({ detail, open, onClose, selected, onSelectResult }: P
   );
 }
 
+/** Below this window width the panel cannot sit beside the conversation without squeezing it. */
+export const WORKSPACE_MIN_WIDTH = 1400;
+
+/** The owner's choice if they made one; otherwise open only where the window has room for it. */
 export function defaultWorkspaceOpen(): boolean {
   try {
-    return window.localStorage.getItem(WORKSPACE_KEY) !== "closed";
+    const chosen = window.localStorage.getItem(WORKSPACE_KEY);
+    if (chosen !== null) return chosen !== "closed";
   } catch {
-    return true;
+    // No storage: fall back to the width.
   }
+  return window.innerWidth >= WORKSPACE_MIN_WIDTH;
 }
 
 export function saveWorkspaceOpen(open: boolean): void {

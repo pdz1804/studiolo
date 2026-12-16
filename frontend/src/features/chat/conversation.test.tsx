@@ -17,9 +17,26 @@ const detail = {
     deleted_at: null,
   },
   messages: [],
+  questions: [],
 } as unknown as ThreadDetail;
 
 const encoder = new TextEncoder();
+
+const RUN = {
+  id: "r1",
+  trigger: "chat",
+  status: "succeeded",
+  agent_id: "studiolo",
+  subject: "t1",
+  model_profile: "fast",
+  steps: 0,
+  input_tokens: 0,
+  output_tokens: 0,
+  started_at: "x",
+  finished_at: "x",
+  error: null,
+  step_log: [],
+};
 
 /** A chat endpoint the test drives by hand: it sends what the test pushes and ends when aborted. */
 function stubStream() {
@@ -30,6 +47,7 @@ function stubStream() {
       const url = input instanceof Request ? input.url : String(input);
       const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
       const path = new URL(url, "http://localhost").pathname;
+      if (path.endsWith("/runs.get")) return Response.json(RUN);
       if (!path.startsWith("/api/chat/")) return Response.json({ skills: [] });
       let controller!: ReadableStreamDefaultController<Uint8Array>;
       const turn = {
@@ -63,9 +81,9 @@ function stubStream() {
 
 const agents = [] as AgentRecord[];
 
-function show() {
+function show(shown: ThreadDetail = detail) {
   return renderWithProviders(
-    <Conversation detail={detail} agents={agents} onStarterUsed={() => undefined} />,
+    <Conversation detail={shown} agents={agents} onStarterUsed={() => undefined} />,
   );
 }
 
@@ -189,5 +207,98 @@ describe("Conversation: a turn with thinking", () => {
     turns[0]?.push({ type: "error", errorText: "The provider is down." });
     await waitFor(() => expect(document.querySelector(".sr")).toHaveTextContent("Failed."));
     expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+  });
+});
+
+describe("Conversation: a question waits for its answer", () => {
+  const asking = {
+    ...detail,
+    messages: [
+      {
+        id: "m1",
+        seq: 1,
+        role: "user",
+        text: "Paint something",
+        agent_id: null,
+        run_id: null,
+        sources: [],
+        created: "x",
+      },
+      {
+        id: "m2",
+        seq: 2,
+        role: "assistant",
+        text: "",
+        agent_id: "studiolo",
+        run_id: "r1",
+        sources: [],
+        created: "x",
+      },
+    ],
+    questions: [
+      {
+        id: "q1",
+        run_id: "r1",
+        call_id: "call_1",
+        question: "Which colour?",
+        style: "buttons",
+        options: ["Red", "Blue"],
+        answer: null,
+        created: "x",
+        answered_at: null,
+      },
+    ],
+  } as unknown as ThreadDetail;
+
+  it("shows the card after a reload, holds the message box, and resumes with the answer", async () => {
+    const turns = stubStream();
+    const sent: { body: string }[] = [];
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: Request | string | URL, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (url.includes("/api/chat/")) {
+        const body = input instanceof Request ? await input.clone().text() : String(init?.body);
+        sent.push({ body });
+      }
+      return real(input, init);
+    });
+    show(asking);
+
+    expect(await screen.findByText("Which colour?")).toBeInTheDocument();
+    const box = screen.getByRole("combobox", { name: "Message" });
+    expect(box).toBeDisabled();
+    const note = screen.getByText("Answer the question above to carry on.");
+    expect(note).toBeVisible();
+    expect(box).toHaveAttribute("aria-describedby", note.id);
+
+    fireEvent.click(screen.getByRole("button", { name: "Blue" }));
+    // The card folds at once; the owner's answer is not shown as a message of their own.
+    expect(await screen.findByText("You answered: Blue")).toBeInTheDocument();
+    expect(screen.queryByText("answer")).toBeNull();
+    await waitFor(() => expect(turns).toHaveLength(1));
+    const request = JSON.parse(sent[0]?.body ?? "{}");
+    expect(request.answer).toEqual({
+      question_id: "q1",
+      choices: ["Blue"],
+      text: "",
+      you_decide: false,
+    });
+    expect(request.messages).toEqual([]);
+
+    turns[0]?.push({ type: "start", messageId: "a9" });
+    turns[0]?.push({ type: "text-start", id: "x1" });
+    turns[0]?.push({ type: "text-delta", id: "x1", delta: "Blue it is." });
+    expect(await screen.findByText("Blue it is.")).toBeInTheDocument();
+  });
+
+  it("shows the card again when the answer did not get through", async () => {
+    const turns = stubStream();
+    show(asking);
+    fireEvent.click(await screen.findByRole("button", { name: "Red" }));
+    await waitFor(() => expect(turns).toHaveLength(1));
+    turns[0]?.push({ type: "start", messageId: "a1" });
+    turns[0]?.push({ type: "error", errorText: "The provider is down." });
+    expect(await screen.findByRole("button", { name: "Red" })).toBeInTheDocument();
+    expect(screen.queryByText(/You answered/)).toBeNull();
   });
 });

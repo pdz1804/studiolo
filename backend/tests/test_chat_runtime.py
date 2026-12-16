@@ -19,6 +19,7 @@ from tests.conftest import LiveServer
 from tests.lib_helpers import call, dump, scripted_model, streaming_model
 
 from studiolo.agents import specs
+from studiolo.agents.ask import ASK_TOOL
 from studiolo.agents.distiller import INSTRUCTIONS
 from studiolo.api import create_app
 from studiolo.contracts.approvals import ApprovalStatus
@@ -113,7 +114,7 @@ def tool_then_text(
 
     def respond(_messages: list[ModelMessage], n: int, info: AgentInfo) -> ModelResponse:
         if seen is not None:
-            seen.append(sorted(t.name for t in info.function_tools))
+            seen.append(sorted(t.name for t in info.function_tools if t.name != ASK_TOOL))
         if n <= len(calls):
             name, args = calls[n - 1]
             return ModelResponse(parts=[ToolCallPart(name, args)])

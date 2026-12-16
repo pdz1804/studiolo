@@ -1,3 +1,4 @@
+import type { UIMessage } from "ai";
 import type { AgentRecord, ChatMessage, ChatSource, SkillRecord } from "../../api/actions";
 
 /** The assistant a new chat starts with: it can use every tool. Others are picked with "@". */
@@ -70,7 +71,7 @@ export function pickableSkills(skills: SkillRecord[], query: string): SkillRecor
 }
 
 /** Persisted messages as the AI SDK's UI messages, so `useChat` can continue the thread. */
-export function toUiMessages(messages: ChatMessage[]) {
+export function toUiMessages(messages: ChatMessage[]): UIMessage[] {
   return messages.map((m) => ({
     id: m.id,
     role: m.role,

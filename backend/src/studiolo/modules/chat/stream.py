@@ -13,12 +13,19 @@ import logging
 import re
 from collections.abc import AsyncGenerator, AsyncIterator, Callable
 from dataclasses import dataclass
+from typing import Any, cast
 from uuid import UUID
 
 import anyio
 from fastapi import Request
 from pydantic import ValidationError
-from pydantic_ai import Agent, FunctionToolCallEvent, FunctionToolResultEvent
+from pydantic_ai import (
+    Agent,
+    DeferredToolRequests,
+    DeferredToolResults,
+    FunctionToolCallEvent,
+    FunctionToolResultEvent,
+)
 from pydantic_ai.messages import ModelMessage, ModelRequest, UserPromptPart
 from pydantic_ai.models import Model
 from pydantic_ai.run import AgentRunResult, AgentRunResultEvent
@@ -26,21 +33,23 @@ from pydantic_ai.settings import ModelSettings
 from pydantic_ai.ui import NativeEvent
 from pydantic_ai.ui.vercel_ai import VercelAIAdapter
 from pydantic_ai.usage import RunUsage, UsageLimits
+from sqlalchemy.orm import Session
 from starlette.responses import Response
 
 from studiolo.agents import run_store, specs
+from studiolo.agents.ask import ASK_TOOL, answer_for_model
 from studiolo.agents.profile_actions import plain_failure
 from studiolo.agents.profile_store import build_model, settings_for
-from studiolo.agents.runtime import Composed, build_agent, compose
+from studiolo.agents.runtime import Composed, build_chat_agent, compose
 from studiolo.agents.spec_actions import agent_enabled
 from studiolo.agents.tool_picker import pick_for_run
 from studiolo.agents.tools import RunDeps, Source
 from studiolo.contracts.agents import AgentSpec
-from studiolo.contracts.chat import ChatSource
+from studiolo.contracts.chat import ChatQuestion, ChatSource, QuestionAnswer, QuestionAnswerRequest
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.runs import RunStatus
 from studiolo.kernel import Kernel
-from studiolo.modules.chat import store
+from studiolo.modules.chat import questions, store
 
 log = logging.getLogger(__name__)
 # One answer needs a few model requests and a few tool calls; this stops loops.
@@ -68,9 +77,11 @@ class Prepared:
     history: list[ModelMessage]
     deps: RunDeps
     composed: Composed
-    agent: Agent[RunDeps, str]
+    agent: Agent[RunDeps, str | DeferredToolRequests]
     run_id: UUID
     tainted: bool
+    # The question this turn answers (the turn then has no new message from the owner).
+    answering: ChatQuestion | None = None
 
 
 def _user_text(messages: list[ModelMessage]) -> str:
@@ -89,16 +100,29 @@ def _user_text(messages: list[ModelMessage]) -> str:
 
 
 def prepare(
-    kernel: Kernel, thread_id: UUID, agent_override: str | None, skill: str | None = None
+    kernel: Kernel,
+    thread_id: UUID,
+    agent_override: str | None,
+    skill: str | None = None,
+    answer: QuestionAnswerRequest | None = None,
 ) -> Prepared:
-    """Check the thread, the agent and its model, then start the run (blocking; run in a thread)."""
+    """Check the thread, the agent and its model, then start the run (blocking; run in a thread).
+
+    A thread with a question waiting takes only its answer: the model history ends with the
+    unanswered call, and a provider refuses a new message after that.
+    """
     with kernel.uow(write=False) as uow:
         thread = store.get_thread(uow.session, thread_id, live_only=True)
         history = store.history(uow.session, thread_id)
         earlier = store.thread_sources(uow.session, thread_id)
+        waiting = questions.pending(uow.session, thread_id)
         agent_id = agent_override or thread.agent_id
         record = specs.find(kernel.home, agent_id)
         enabled = agent_enabled(uow.session, agent_id)
+    if answer is not None:
+        if waiting is None or waiting.id != answer.question_id:
+            raise AppError(ErrorCode.CONFLICT, "that question is not waiting for an answer")
+        questions.check_answer(waiting, answer)
     spec = record.spec
     if spec is None:
         raise AppError(ErrorCode.INVALID_INPUT, f"the agent '{agent_id}' has a broken file")
@@ -108,9 +132,19 @@ def prepare(
         raise AppError(ErrorCode.CONFLICT, f"'{spec.name}' is turned off: turn it on in Agents")
     composed = compose(kernel, spec, skill)  # a bad /skill fails before any run starts
     model = build_model(kernel, spec.profile, thinking=True)
+    # Said last, so a broken agent or model is reported as the cause even to a typed message.
+    if answer is None and waiting is not None:
+        raise AppError(ErrorCode.CONFLICT, "answer the question above first")
+
+    def still_waiting(session: Session) -> None:
+        """Claim the question: the first answer to start a run wins, a second one is refused."""
+        now = questions.pending(session, thread_id)
+        if waiting is not None and answer is not None and (now is None or now.id != waiting.id):
+            raise AppError(ErrorCode.CONFLICT, "that question was already answered")
+
     run_id = run_store.start_run(
         kernel, trigger="chat", agent_id=spec.id, subject=str(thread_id),
-        model_profile=spec.profile, exclusive=True,
+        model_profile=spec.profile, exclusive=True, check=still_waiting,
     )  # fmt: skip
     deps = RunDeps(kernel=kernel, spec=spec, run_id=run_id, tainted=thread.tainted)
     deps.skills = composed.open_skills
@@ -123,10 +157,11 @@ def prepare(
     deps.on_step = note_step
     if skill is not None:
         run_store.record_step(kernel, run_id, "skill", skill, ", ".join(composed.withheld_actions))
-    agent = build_agent(model, spec, composed)
+    agent = build_chat_agent(model, spec, composed)
     return Prepared(
         spec=spec, model=model, settings=settings_for(kernel, spec.profile), history=history,
         deps=deps, composed=composed, agent=agent, run_id=run_id, tainted=thread.tainted,
+        answering=waiting if answer is not None else None,
     )  # fmt: skip
 
 
@@ -183,7 +218,13 @@ class _Recorder:
         """Yield every event as it arrives; note tool calls and results in the run log."""
         try:
             async for event in events:
-                if isinstance(event, FunctionToolCallEvent):
+                if isinstance(event, FunctionToolResultEvent) and event.part.tool_name == ASK_TOOL:
+                    # The answer to a question that an earlier message of the screen asked: this
+                    # new message holds no such tool call, and the browser would refuse the result.
+                    continue
+                if isinstance(event, FunctionToolCallEvent) and event.part.tool_name == ASK_TOOL:
+                    pass  # a question is recorded as a question step, not as a tool call
+                elif isinstance(event, FunctionToolCallEvent):
                     args = event.part.args
                     shown = args if isinstance(args, str) else str(args)
                     await asyncio.to_thread(
@@ -214,6 +255,34 @@ class _Recorder:
             self.finish(RunStatus.STOPPED)
 
 
+async def _answer_of(request: Request) -> QuestionAnswerRequest | None:
+    """Return the owner's answer to a waiting question, when this turn carries one."""
+    try:
+        payload = await request.json()
+    except ValueError:
+        return None  # not JSON: the adapter below refuses the request in its own words
+    raw: object = (
+        cast("dict[str, Any]", payload).get("answer") if isinstance(payload, dict) else None
+    )
+    if raw is None:
+        return None
+    try:
+        return QuestionAnswerRequest.model_validate(raw)
+    except ValidationError as exc:
+        raise AppError(ErrorCode.INVALID_INPUT, "that answer could not be read") from exc
+
+
+def _asked_question(output: DeferredToolRequests) -> tuple[str, dict[str, Any]]:
+    """Return the one question a run stopped on: the call id and the question as it was kept."""
+    asked = [
+        call for call in output.calls
+        if call.tool_name == ASK_TOOL and output.kind(call.tool_call_id) == "question"
+    ]  # fmt: skip
+    if len(asked) != 1 or output.approvals or len(output.calls) != 1:
+        raise AppError(ErrorCode.INTERNAL, "the run stopped on something other than one question")
+    return asked[0].tool_call_id, output.metadata[asked[0].tool_call_id]
+
+
 async def chat_response(
     request: Request,
     kernel: Kernel,
@@ -224,12 +293,14 @@ async def chat_response(
     """Answer one chat turn as a Vercel AI SSE stream (real streaming, no buffering).
 
     `skill` is the `/skill` the owner picked for this message; it only chooses which instructions
-    and grants the run starts with.
+    and grants the run starts with. A turn that carries `answer` is the owner answering the
+    question the assistant asked: it resumes that run instead of adding a message.
     """
-    prepared = await asyncio.to_thread(prepare, kernel, thread_id, agent_override, skill)
+    answer = await _answer_of(request)
+    prepared = await asyncio.to_thread(prepare, kernel, thread_id, agent_override, skill, answer)
     recorder = _Recorder(kernel, prepared.run_id, prepared.deps)
     try:
-        adapter = await VercelAIAdapter[RunDeps, str].from_request(
+        adapter = await VercelAIAdapter[RunDeps, str | DeferredToolRequests].from_request(
             request, agent=prepared.agent, sdk_version=SDK_VERSION, manage_message_history="server"
         )
     except ValidationError as exc:
@@ -238,27 +309,36 @@ async def chat_response(
     except Exception:
         recorder.finish(RunStatus.FAILED, error="the request could not be read")
         raise
-    question = _user_text(adapter.messages)
-    if not question.strip():
-        recorder.finish(RunStatus.FAILED, error="empty message")
-        raise AppError(ErrorCode.INVALID_INPUT, "write a message first")
-    try:
-        await asyncio.to_thread(
-            store.add_message, kernel, thread_id, role="user", body=question,
-            agent_id=prepared.spec.id, set_agent=True,
-        )  # fmt: skip
-    except Exception:
-        log.exception("could not save the message of run %s", prepared.run_id)
-        recorder.finish(RunStatus.FAILED, error="Your message could not be saved.")
-        raise
+    results: DeferredToolResults | None = None
+    if answer is not None and prepared.answering is not None:
+        question = answer_for_model(answer)
+        results = DeferredToolResults(calls={prepared.answering.call_id: question})
+    else:
+        question = _user_text(adapter.messages)
+        if not question.strip():
+            recorder.finish(RunStatus.FAILED, error="empty message")
+            raise AppError(ErrorCode.INVALID_INPUT, "write a message first")
+        try:
+            await asyncio.to_thread(
+                store.add_message, kernel, thread_id, role="user", body=question,
+                agent_id=prepared.spec.id, set_agent=True,
+            )  # fmt: skip
+        except Exception:
+            log.exception("could not save the message of run %s", prepared.run_id)
+            recorder.finish(RunStatus.FAILED, error="Your message could not be saved.")
+            raise
 
     prepared.deps.picks = await asyncio.to_thread(
         pick_for_run, kernel, prepared.composed.granted, prepared.composed.open_skills, question,
         prepared.history,
     )  # fmt: skip
 
-    async def on_complete(result: AgentRunResult[str]) -> None:
-        used = cited_numbers(result.output)
+    async def on_complete(result: AgentRunResult[str | DeferredToolRequests]) -> None:
+        output = result.output
+        asked = _asked_question(output) if isinstance(output, DeferredToolRequests) else None
+        answered = prepared.answering
+        text = result.response.text or "" if asked is not None else str(output)
+        used = cited_numbers(text)
         sources = [
             ChatSource(n=n, note_id=s.note_id, title=s.title)
             for n, s in sorted(prepared.deps.sources.items())
@@ -266,10 +346,31 @@ async def chat_response(
         ]
 
         def save() -> None:
+            def together(session: Session) -> None:
+                if answered is not None and answer is not None:
+                    questions.settle(
+                        session,
+                        answered.id,
+                        QuestionAnswer(**answer.model_dump(exclude={"question_id"})),
+                    )
+                if asked is not None:
+                    call_id, kept = asked
+                    questions.add(
+                        session,
+                        thread_id,
+                        prepared.run_id,
+                        call_id,
+                        kept["question"],
+                        kept["style"],
+                        kept["options"],
+                    )
+
+            if asked is not None:
+                run_store.record_step(kernel, prepared.run_id, "question", asked[1]["question"])
             store.add_message(
-                kernel, thread_id, role="assistant", body=result.output,
+                kernel, thread_id, role="assistant", body=text,
                 agent_id=prepared.spec.id, run_id=prepared.run_id, sources=sources,
-                new_history=result.all_messages(),
+                new_history=result.all_messages(), also=together,
             )  # fmt: skip
 
         await recorder.complete(save, result.usage)
@@ -277,6 +378,7 @@ async def chat_response(
     native = adapter.run_stream_native(
         message_history=prepared.history, deps=prepared.deps, model=prepared.model,
         model_settings=prepared.settings, usage_limits=BUDGET, usage=recorder.usage,
+        deferred_tool_results=results,
     )  # fmt: skip
     events = adapter.transform_stream(recorder.watch(native), on_complete=on_complete)
     response = adapter.streaming_response(events)
