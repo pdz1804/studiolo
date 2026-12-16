@@ -5,6 +5,7 @@ object: `{"pages": [...]}`, or `{"reason": ..., "cause": ...}` for a file that c
 """
 
 import codecs
+import contextlib
 import csv
 import io
 import json
@@ -14,7 +15,7 @@ import re
 import sys
 import time
 import zipfile
-from collections.abc import Iterable, Iterator
+from collections.abc import Generator, Iterable, Iterator
 from io import BytesIO
 from typing import Any
 
@@ -52,24 +53,53 @@ def extract_pages(data: bytes, suffix: str) -> list[str]:
     Only the child process and the tests call this: nothing here can stop a library that runs on.
     """
     deadline = time.monotonic() + limits.MAX_SECONDS
-    try:
-        if suffix == ".pdf":
-            pages = _pdf_pages(data, deadline)
-        elif suffix == ".docx":
-            pages = _paginate(_docx_blocks(data, deadline))
-        elif suffix == ".csv":
-            records = _csv_records(_decode(data))
-            pages = _paginate(records[1:], records[0] if records else "")
-        else:
-            pages = _paginate(_decode(data).splitlines())
-    except AppError:
-        raise
-    except (LimitReachedError, MemoryError) as exc:  # pypdf's own guard, or the memory cap
-        raise DocumentReadError("too_large") from exc
-    except Exception as exc:  # a damaged file fails in the libraries in many ways
-        raise DocumentReadError("unreadable") from exc
+    with _memory_watch() as ran_out:
+        try:
+            pages = _parse(data, suffix, deadline)
+        except AppError:
+            raise
+        except (LimitReachedError, MemoryError) as exc:  # pypdf's guard, or the memory cap
+            raise DocumentReadError("too_large") from exc
+        except Exception as exc:  # a damaged file fails in the libraries in many ways
+            raise DocumentReadError("too_large" if ran_out[0] else "unreadable") from exc
+        # A library may catch the MemoryError and carry on without the text it was reading.
+        if ran_out[0]:
+            raise DocumentReadError("too_large")
     # Broken files can yield lone surrogates, which cannot be stored or sent.
     return [page.encode("utf-8", "replace").decode("utf-8") for page in pages]
+
+
+@contextlib.contextmanager
+def _memory_watch() -> Generator[list[bool]]:
+    """Note whether a MemoryError was raised anywhere, including one that was caught again."""
+    seen = [False]  # set in place, which needs no memory
+    monitoring = sys.monitoring
+
+    def raised(_code: object, _offset: int, error: BaseException) -> None:
+        if isinstance(error, MemoryError):
+            seen[0] = True
+
+    tool = monitoring.PROFILER_ID
+    monitoring.use_tool_id(tool, "studiolo-memory")
+    try:
+        monitoring.register_callback(tool, monitoring.events.RAISE, raised)
+        monitoring.set_events(tool, monitoring.events.RAISE)
+        yield seen
+    finally:
+        monitoring.set_events(tool, monitoring.events.NO_EVENTS)
+        monitoring.register_callback(tool, monitoring.events.RAISE, None)
+        monitoring.free_tool_id(tool)
+
+
+def _parse(data: bytes, suffix: str, deadline: float) -> list[str]:
+    if suffix == ".pdf":
+        return _pdf_pages(data, deadline)
+    if suffix == ".docx":
+        return _paginate(_docx_blocks(data, deadline))
+    if suffix == ".csv":
+        records = _csv_records(_decode(data))
+        return _paginate(records[1:], records[0] if records else "")
+    return _paginate(_decode(data).splitlines())
 
 
 def _check_time(deadline: float) -> None:

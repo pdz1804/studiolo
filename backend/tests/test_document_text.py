@@ -415,6 +415,22 @@ def test_text_pypdf_drops_for_a_limit_refuses_the_file(monkeypatch, message):
     assert reason(TWELVE, "a.pdf") == "too_large"
 
 
+@pytest.mark.parametrize("then", ["carries on", "raises something else"])
+def test_memory_running_out_inside_pypdf_refuses_the_file(monkeypatch, then):
+    extract = PageObject.extract_text
+
+    def run_out_and_hide_it(page, **visitors):
+        try:
+            raise MemoryError
+        except MemoryError:
+            if then != "carries on":
+                raise ValueError("error reading the file") from None
+        return extract(page, **visitors)
+
+    monkeypatch.setattr(PageObject, "extract_text", run_out_and_hide_it)
+    assert reason(TWELVE, "a.pdf") == "too_large"
+
+
 def test_a_zip_bomb_is_refused_before_it_is_unpacked():
     bomb = rezip(word("a"), {"word/media/big.bin": bytes(document_text.MAX_DOCX_BYTES + 1)})
     assert len(bomb) < 200_000
