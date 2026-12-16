@@ -320,6 +320,8 @@ def test_a_file_held_open_while_removed_is_swept_later(
 
     with (isolated_home / "attachments" / file).open("rb"):
         action(client, "chat.files.remove", {"thread_id": thread, "id": file})
+        if os.name == "nt":  # elsewhere an open file can be deleted
+            assert on_disk(isolated_home) == [file]
     files.sweep(kernel_of(client))
 
     assert on_disk(isolated_home) == []

@@ -99,6 +99,8 @@ def register_chat_actions(registry: ActionRegistry) -> None:
     )  # fmt: skip
     def threads_purge(ctx: ActionContext, data: ThreadIdInput) -> ThreadPurgedOutput:
         """Delete a trashed chat forever: its messages, its files and its run log."""
+        if store.get_thread(ctx.session, data.id).deleted_at is None:
+            raise AppError(ErrorCode.NOT_FOUND, "that chat is not in the trash")
         store.purge_run_log(ctx.session, data.id, ctx.caller.actor)
         store.purge_thread(ctx.session, data.id)
         kernel = ctx.kernel
