@@ -1,8 +1,12 @@
-# Use Studiolo from Claude Code, Codex and other MCP clients
+# Use Studiolo from any coding agent
 
-Studiolo ships an MCP server (`studiolo mcp`) and a scripting CLI. Both call the same Action
-Registry as the web UI (ADR 0005), so an outside agent can search and add to your notes without a
-second code path.
+Studiolo ships an MCP server (`studiolo mcp`) and a scripting CLI. Any coding agent that speaks MCP
+(Claude Code, Codex, OpenCode, Cursor and others) or can run a command can use them. Both call the
+same Action Registry as the web UI (ADR 0005), so an outside agent can search and add to your notes
+without a second code path.
+
+The sections below show Claude Code and Codex. Any other MCP client takes the same command,
+`studiolo mcp` over stdio, in its own MCP settings.
 
 ## What an agent can do
 
