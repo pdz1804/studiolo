@@ -5,7 +5,13 @@ import { api } from "../../api/actions";
 import { toApiError } from "../../api/client";
 import { useToast } from "../../ui/toast";
 import { useAgents } from "../agents/queries";
-import { AttachmentsContext, FILE_KINDS, FilePicker, useUploads } from "./attachments";
+import {
+  AttachmentsContext,
+  FILE_KINDS,
+  FilePicker,
+  UploadStatus,
+  useUploads,
+} from "./attachments";
 import "./chat.css";
 import { DEFAULT_AGENT } from "./chat-logic";
 import { Conversation } from "./conversation";
@@ -116,6 +122,8 @@ export function ChatPage() {
     if (files.length === 0) return;
     if (openId) add(openId, files);
     else if (!search.thread) void startChatWith(files);
+    else if (thread.isError) toast("This chat could not be opened, so nothing was attached.");
+    else toast("This chat is still loading. Attach the file again in a moment.");
   }
 
   const attachments = openId
@@ -124,7 +132,7 @@ export function ChatPage() {
         uploads: uploads.filter((u) => u.threadId === openId),
         add: (files: File[]) => add(openId, files),
         dismiss,
-        remove: (fileId: string) => remove(openId, fileId),
+        remove: (fileId: string, name: string) => remove(openId, fileId, name),
         sent: () => sent(openId),
       }
     : null;
@@ -141,6 +149,7 @@ export function ChatPage() {
         }}
         onDrop={onDrop}
       >
+        <UploadStatus />
         <ThreadRail selected={search.thread} onSelect={select} newChatAgent={DEFAULT_AGENT} />
         <section className="convo" aria-label="Conversation">
           {dragging && canDrop && (

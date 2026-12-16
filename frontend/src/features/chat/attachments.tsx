@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createContext, useCallback, useContext, useRef, useState } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useRef, useState } from "react";
 import { api, type ChatFile, chatFileUrl, uploadChatFile } from "../../api/actions";
 import { toApiError } from "../../api/client";
 import { useToast } from "../../ui/toast";
@@ -33,15 +33,17 @@ export function formatSize(bytes: number): string {
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/**
- * Every upload of the page, each tied to its chat. It lives above the conversation, so changing
- * chats neither loses an upload nor shows it in the wrong one.
- */
-export function useUploads() {
+function useUploadStore() {
   const client = useQueryClient();
   const toast = useToast();
   const [uploads, setUploads] = useState<Upload[]>([]);
   const nextKey = useRef(0);
+  const [announcement, setAnnouncement] = useState("");
+
+  // The same words twice would not be read again, so a repeat differs by a space nobody hears.
+  const announce = useCallback((words: string) => {
+    setAnnouncement((before) => (before === words ? `${words}\u00a0` : words));
+  }, []);
 
   const patch = useCallback((key: number, change: Partial<Upload>) => {
     setUploads((all) => all.map((u) => (u.key === key ? { ...u, ...change } : u)));
@@ -65,33 +67,47 @@ export function useUploads() {
             reason: tooBig ? "The file is larger than 20 MB" : undefined,
           },
         ]);
-        if (tooBig) continue;
+        if (tooBig) {
+          announce(`${file.name} not added. The file is larger than 20 MB`);
+          continue;
+        }
         uploadChatFile(threadId, file, (percent) => patch(key, { percent }))
           .then((saved) => {
             patch(key, { state: "added", fileId: saved.id, name: saved.name });
+            announce(`${saved.name} added.`);
             return client.invalidateQueries({ queryKey: filesKey(threadId) });
           })
-          .catch((e) => patch(key, { state: "failed", reason: capital(toApiError(e).message) }));
+          .catch((e) => {
+            const reason = capital(toApiError(e).message);
+            patch(key, { state: "failed", reason });
+            announce(`${file.name} not added. ${reason}`);
+          });
       }
     },
-    [client, patch],
+    [announce, client, patch],
   );
 
-  const dismiss = useCallback((key: number) => {
-    setUploads((all) => all.filter((u) => u.key !== key));
-  }, []);
+  /** Drop the row of a file that was not added. */
+  const dismiss = useCallback(
+    (key: number, name: string) => {
+      setUploads((all) => all.filter((u) => u.key !== key));
+      announce(`${name} removed.`);
+    },
+    [announce],
+  );
 
   const remove = useCallback(
-    async (threadId: string, fileId: string) => {
+    async (threadId: string, fileId: string, name: string) => {
       try {
         await api.removeChatFile(threadId, fileId);
         setUploads((all) => all.filter((u) => u.fileId !== fileId));
+        announce(`${name} removed.`);
       } catch (e) {
         toast(toApiError(e).message);
       }
       await client.invalidateQueries({ queryKey: filesKey(threadId) });
     },
-    [client, toast],
+    [announce, client, toast],
   );
 
   /** A message was sent: finished rows leave the message box; uploads still running stay. */
@@ -99,7 +115,36 @@ export function useUploads() {
     setUploads((all) => all.filter((u) => u.threadId !== threadId || u.state === "uploading"));
   }, []);
 
-  return { uploads, add, dismiss, remove, sent };
+  return { uploads, add, dismiss, remove, sent, announcement };
+}
+
+const UploadsContext = createContext<ReturnType<typeof useUploadStore> | null>(null);
+
+/**
+ * Every upload of the app, each tied to its chat. It sits above the pages, so changing chats or
+ * leaving Chat neither loses an upload or its error, nor shows it in the wrong chat.
+ */
+export function UploadsProvider({ children }: { children: ReactNode }) {
+  const store = useUploadStore();
+  return <UploadsContext.Provider value={store}>{children}</UploadsContext.Provider>;
+}
+
+export function useUploads() {
+  const store = useContext(UploadsContext);
+  if (!store) throw new Error("useUploads needs an UploadsProvider above it");
+  return store;
+}
+
+/**
+ * Says what happened to a file. The chat page keeps it mounted, so a screen reader already listens
+ * when the words change. It is not app-wide: other pages have a status line of their own.
+ */
+export function UploadStatus() {
+  return (
+    <p className="sr" role="status">
+      {useUploads().announcement}
+    </p>
+  );
 }
 
 /** What the message box and the workspace can do with the open chat's files. */
@@ -107,8 +152,8 @@ export type ChatAttachments = {
   threadId: string;
   uploads: Upload[];
   add: (files: File[]) => void;
-  dismiss: (key: number) => void;
-  remove: (fileId: string) => Promise<void>;
+  dismiss: (key: number, name: string) => void;
+  remove: (fileId: string, name: string) => Promise<void>;
   sent: () => void;
 };
 
@@ -123,9 +168,32 @@ function FileIcon() {
   );
 }
 
+/**
+ * The pressed button is about to go: give the keyboard the next row's Remove, else the one before,
+ * else the button that attaches.
+ */
+function moveFocusFrom(button: HTMLElement) {
+  const row = button.closest("li");
+  const rows = [...(row?.parentElement?.children ?? [])];
+  const at = row ? rows.indexOf(row) : -1;
+  const neighbour = [...rows.slice(at + 1), ...rows.slice(0, at).reverse()]
+    .map((other) => other.querySelector("button"))
+    .find(Boolean);
+  const attach = button.closest("form, section")?.querySelector<HTMLElement>(".attach-btn");
+  (neighbour ?? attach)?.focus();
+}
+
 function RemoveButton({ name, onClick }: { name: string; onClick: () => void }) {
   return (
-    <button type="button" className="icon-btn" aria-label={`Remove ${name}`} onClick={onClick}>
+    <button
+      type="button"
+      className="icon-btn"
+      aria-label={`Remove ${name}`}
+      onClick={(event) => {
+        moveFocusFrom(event.currentTarget);
+        onClick();
+      }}
+    >
       <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
         <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.5" />
       </svg>
@@ -171,45 +239,36 @@ export function FilePicker({
 export function UploadList({ attachments }: { attachments: ChatAttachments }) {
   const { uploads } = attachments;
   if (uploads.length === 0) return null;
-  const last = [...uploads].reverse().find((u) => u.state !== "uploading");
   return (
-    <>
-      <ul className="uploads" aria-label="Files being attached">
-        {uploads.map((upload) => (
-          <li key={upload.key}>
-            <FileIcon />
-            <span className="file-text">
-              <b>{upload.name}</b>
-              {upload.state === "uploading" ? (
-                <>
-                  <small>Adding, {upload.percent}% sent</small>
-                  <progress max={100} value={upload.percent} aria-label={`Adding ${upload.name}`} />
-                </>
-              ) : (
-                <small>{upload.state === "failed" ? upload.reason : formatSize(upload.size)}</small>
-              )}
-            </span>
-            {upload.state === "added" && <span className="tag ok">Added</span>}
-            {upload.state === "failed" && <span className="tag web">Not added</span>}
-            {upload.state !== "uploading" && (
-              <RemoveButton
-                name={upload.name}
-                onClick={() => {
-                  if (upload.fileId) void attachments.remove(upload.fileId);
-                  else attachments.dismiss(upload.key);
-                }}
-              />
+    <ul className="uploads" aria-label="Files being attached">
+      {uploads.map((upload) => (
+        <li key={upload.key}>
+          <FileIcon />
+          <span className="file-text">
+            <b>{upload.name}</b>
+            {upload.state === "uploading" ? (
+              <>
+                <small>Adding, {upload.percent}% sent</small>
+                <progress max={100} value={upload.percent} aria-label={`Adding ${upload.name}`} />
+              </>
+            ) : (
+              <small>{upload.state === "failed" ? upload.reason : formatSize(upload.size)}</small>
             )}
-          </li>
-        ))}
-      </ul>
-      <p className="sr" role="status">
-        {last &&
-          (last.state === "added"
-            ? `${last.name} added.`
-            : `${last.name} not added. ${last.reason}`)}
-      </p>
-    </>
+          </span>
+          {upload.state === "added" && <span className="tag ok">Added</span>}
+          {upload.state === "failed" && <span className="tag web">Not added</span>}
+          {upload.state !== "uploading" && (
+            <RemoveButton
+              name={upload.name}
+              onClick={() => {
+                if (upload.fileId) void attachments.remove(upload.fileId, upload.name);
+                else attachments.dismiss(upload.key, upload.name);
+              }}
+            />
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -246,7 +305,10 @@ export function AttachmentsSection() {
                   </a>
                   <small>{formatSize(file.size_bytes)}</small>
                 </span>
-                <RemoveButton name={file.name} onClick={() => void attachments.remove(file.id)} />
+                <RemoveButton
+                  name={file.name}
+                  onClick={() => void attachments.remove(file.id, file.name)}
+                />
               </li>
             ))}
           </ul>

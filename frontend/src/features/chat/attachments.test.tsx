@@ -3,7 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { uploadChatFile } from "../../api/actions";
 import { ApiError } from "../../api/client";
 import { renderWithProviders, stubApi } from "../../test/api-stub";
-import { AttachmentsContext, AttachmentsSection, MAX_FILE_BYTES, useUploads } from "./attachments";
+import {
+  AttachmentsContext,
+  AttachmentsSection,
+  MAX_FILE_BYTES,
+  UploadStatus,
+  UploadsProvider,
+  useUploads,
+} from "./attachments";
 import { Composer } from "./composer";
 
 vi.mock("../../api/actions", async (original) => ({
@@ -38,7 +45,7 @@ function Harness({ onSend }: { onSend: () => void }) {
         uploads,
         add: (files) => add("t-1", files),
         dismiss,
-        remove: (id) => remove("t-1", id),
+        remove: (id, name) => remove("t-1", id, name),
         sent: () => sent("t-1"),
       }}
     >
@@ -52,6 +59,7 @@ function Harness({ onSend }: { onSend: () => void }) {
         busy={false}
       />
       <AttachmentsSection />
+      <UploadStatus />
     </AttachmentsContext.Provider>
   );
 }
@@ -66,7 +74,11 @@ async function setup() {
     },
   });
   const onSend = vi.fn();
-  const view = renderWithProviders(<Harness onSend={onSend} />);
+  const view = renderWithProviders(
+    <UploadsProvider>
+      <Harness onSend={onSend} />
+    </UploadsProvider>,
+  );
   const box = await screen.findByRole("combobox", { name: "Message" });
   const input = view.container.querySelector<HTMLInputElement>('form input[type="file"]');
   if (!input) throw new Error("no file input");
@@ -157,5 +169,58 @@ describe("attaching files", () => {
     fireEvent.keyDown(box, { key: "Enter" });
     expect(onSend).toHaveBeenCalled();
     expect(screen.queryByRole("list", { name: "Files being attached" })).toBeNull();
+  });
+
+  it("announces each outcome in a status line that is there from the start", async () => {
+    const { pick, store } = await setup();
+    const spoken = () => screen.getAllByRole("status").map((line) => line.textContent);
+    expect(spoken()).toContain("");
+    upload.mockRejectedValueOnce(new ApiError("invalid_input", "the file is empty", 422));
+    pick(pdf());
+    await waitFor(() => expect(spoken()).toContain("outline.pdf not added. The file is empty"));
+    const big = new File(["x"], "huge.pdf");
+    Object.defineProperty(big, "size", { value: MAX_FILE_BYTES + 1 });
+    pick(big);
+    await waitFor(() =>
+      expect(spoken()).toContain("huge.pdf not added. The file is larger than 20 MB"),
+    );
+    upload.mockImplementation(async () => {
+      store();
+      return saved;
+    });
+    pick(pdf());
+    await waitFor(() => expect(spoken()).toContain("outline.pdf added."));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove huge.pdf" }));
+    await waitFor(() => expect(spoken()).toContain("huge.pdf removed."));
+  });
+
+  it("keeps the keyboard in the list after Remove, then on the Attach button", async () => {
+    const { pick } = await setup();
+    upload.mockRejectedValue(new ApiError("invalid_input", "the file is empty", 422));
+    pick(new File(["x"], "a.txt"));
+    pick(new File(["x"], "b.txt"));
+    await waitFor(() => expect(screen.getAllByText("Not added")).toHaveLength(2));
+    const press = (name: string) => {
+      const button = screen.getByRole("button", { name });
+      button.focus();
+      fireEvent.click(button);
+    };
+    press("Remove a.txt");
+    expect(screen.getByRole("button", { name: "Remove b.txt" })).toHaveFocus();
+    press("Remove b.txt");
+    expect(screen.getByRole("button", { name: "Attach" })).toHaveFocus();
+  });
+
+  it("moves to Add a file when the workspace list empties", async () => {
+    const { pick, store } = await setup();
+    upload.mockImplementation(async () => {
+      store();
+      return saved;
+    });
+    pick(pdf());
+    const panel = (await screen.findByRole("link", { name: "outline.pdf" })).closest("section");
+    if (!panel) throw new Error("no panel");
+    fireEvent.click(within(panel).getByRole("button", { name: "Remove outline.pdf" }));
+    expect(within(panel).getByRole("button", { name: "Add a file" })).toHaveFocus();
   });
 });
