@@ -1,6 +1,6 @@
 ---
 title: "v0.3: a chat that shows its work"
-status: in-progress
+status: completed
 priority: P1
 ---
 
@@ -53,3 +53,32 @@ Thinking summaries do stream through the Responses API: 90 pieces, the first aft
 - A question card and an approval card survive an app restart.
 - Works with OpenAI, Anthropic, Google and Ollama, or says clearly what is missing.
 - Retested in the installed app.
+
+## Released and retested (2026-12-17)
+
+v0.3.0 was tagged on `adb4599` and published. Its retest found that live thinking never appeared with `gpt-5.4-mini`, which only thinks when asked. Fixed in #41 and released as v0.3.1 on `c5167ad`. The installed v0.3.0 updated itself in 32 seconds, with every table's row count and the notes vault unchanged.
+
+| Check, on the installed 0.3.1 | Result |
+|---|---|
+| "anything urgent" typed in the app | "Thinking" at once, then "Thought for 4 seconds, used 5 tools", with the summary and each tool's details |
+| Thinking before the answer, in the live stream | first thinking at 3.7 s, first answer word at 7.4 s |
+| Approval card | before and after shown; nothing changed until approved; other fields kept |
+| Approval and question across a restart | both still waiting; the answer resumed the run |
+| Chat saved before the Responses API | opened and continued |
+| OpenAI, Anthropic, Google, Ollama (run on the 0.3.1 code before its installer existed) | OpenAI works; Anthropic and Google name the missing key; Ollama not running says the provider cannot be reached. None of the three was tried with a working server or key |
+| All 7 screens | no page or console errors, no second scrollbar |
+
+`pnpm answers:check` on `main`: 24 of 25 (96%).
+
+Found before release and fixed: with OpenAI's own tool search the answers check fell to 21 of 25 (#39).
+
+## Left for a later version
+
+- The thinking summary shows Markdown marks such as `**` as text.
+- A reopened chat keeps the tool rows but not the thinking text.
+- One question can list the board several times with different search words.
+- "What should I revise today?" can also propose a new task, which waits for approval.
+- "Next Monday" can make the assistant ask which date is meant.
+- Approval cards: some emoji made of several parts are written out as hidden characters; a change with tens of thousands of hidden characters is slow; right-to-left text around a change can read in the wrong order.
+- The thinking box and View details do not write hidden characters out.
+
