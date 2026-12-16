@@ -107,6 +107,46 @@ class ThreadIdInput(BaseModel):
     id: UUID
 
 
+class ChatFile(BaseModel):
+    """A file attached to a chat. Its bytes are kept under `id`; `name` is only shown."""
+
+    id: UUID
+    thread_id: UUID
+    name: str
+    media_type: str
+    size_bytes: int
+    # Empty until the document has been read.
+    pages: int | None
+    # The message the file was sent with, empty until it is sent.
+    message_id: UUID | None
+    created: str
+
+
+class ThreadFilesInput(BaseModel):
+    """The chat whose files are wanted."""
+
+    thread_id: UUID
+
+
+class ThreadFilesOutput(BaseModel):
+    """A chat's files, oldest first."""
+
+    files: list[ChatFile]
+
+
+class ChatFileInput(BaseModel):
+    """Target one file of one chat."""
+
+    thread_id: UUID
+    id: UUID
+
+
+class ThreadPurgedOutput(BaseModel):
+    """The chat that was deleted for good."""
+
+    id: UUID
+
+
 class ThreadDetail(BaseModel):
     """A thread with every message."""
 

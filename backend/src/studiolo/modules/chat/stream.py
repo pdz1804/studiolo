@@ -137,7 +137,10 @@ def prepare(
         raise AppError(ErrorCode.CONFLICT, "answer the question above first")
 
     def still_waiting(session: Session) -> None:
-        """Claim the question: the first answer to start a run wins, a second one is refused."""
+        """Refuse a chat trashed meanwhile, and claim the question: the first answer wins."""
+        # Under the run's own write lock: a chat trashed and purged while this turn was being
+        # prepared must not get a run, which would outlive it.
+        store.get_thread(session, thread_id, live_only=True)
         now = questions.pending(session, thread_id)
         if waiting is not None and answer is not None and (now is None or now.id != waiting.id):
             raise AppError(ErrorCode.CONFLICT, "that question was already answered")

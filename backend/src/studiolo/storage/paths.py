@@ -41,11 +41,16 @@ class StudioloHome:
         return self.root / "backups"
 
     @property
+    def attachments_dir(self) -> Path:
+        """Files attached to chats, each stored under its generated id."""
+        return self.root / "attachments"
+
+    @property
     def token_path(self) -> Path:
         """Per-launch API token, readable only by the current user where the OS allows."""
         return self.root / "session.token"
 
     def ensure(self) -> None:
         """Create the directory tree."""
-        for directory in (self.root, self.vault_dir, self.backups_dir):
+        for directory in (self.root, self.vault_dir, self.backups_dir, self.attachments_dir):
             directory.mkdir(parents=True, exist_ok=True)

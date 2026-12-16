@@ -34,6 +34,7 @@ from studiolo.modules.board import register_board_actions
 from studiolo.modules.capture import register_capture_actions
 from studiolo.modules.capture.fetch import Fetcher, HttpFetcher
 from studiolo.modules.capture.pipeline import CapturePipeline, CaptureWorker, ModelFactory
+from studiolo.modules.chat import files as chat_files
 from studiolo.modules.chat import register_chat_actions
 from studiolo.modules.library import register_library_actions
 from studiolo.modules.skills import register_skill_actions
@@ -97,6 +98,10 @@ def create_app(
         kernel = Kernel(data_home, registry, embedder, clock)
         write_token_file(data_home.token_path, token)
         app.state.kernel = kernel
+        try:
+            chat_files.sweep(kernel)  # files a crash or a held-open delete left behind
+        except Exception:
+            log.exception("could not sweep the attachments folder")
         kernel.model_resolver = model_resolver
         kernel.model_catalog = model_catalog
         pipeline = CapturePipeline(
