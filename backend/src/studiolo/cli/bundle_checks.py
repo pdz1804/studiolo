@@ -6,9 +6,11 @@ one does not fail at start; it fails later inside a feature, so `studiolo doctor
 """
 
 import importlib
+from io import BytesIO
 from zoneinfo import ZoneInfo
 
 import tzlocal
+from docx import Document
 
 from studiolo.agents.skills import system_skills
 from studiolo.agents.specs import system_agents
@@ -19,6 +21,7 @@ from studiolo.contracts.errors import AppError
 from studiolo.modules.capture.extract import extract_readable
 from studiolo.modules.capture.fetch import FetchedPage
 from studiolo.storage.doctor import Check
+from studiolo.storage.document_text import read_pages
 from studiolo.storage.local_model import LocalEmbedder, model_dir
 from studiolo.storage.paths import StudioloHome
 
@@ -29,11 +32,19 @@ SAMPLE_PAGE = (
     b"<h1>Write-ahead logging</h1><p>Readers do not block writers and a writer does not block "
     b"readers, so reading and writing can proceed at the same time.</p></article></body></html>"
 )
+SAMPLE_WORDS = "Write-ahead logging"
 
 
 def run_bundle_checks(home: StudioloHome) -> list[Check]:
-    """Probe system agents, skills, the tool finder, the page reader and time-zone data."""
-    return [_agents(), _skills(), _tool_finder(home), _page_reader(), _time_zones()]
+    """Probe system agents, skills, the tool finder, the readers and time-zone data."""
+    return [
+        _agents(),
+        _skills(),
+        _tool_finder(home),
+        _page_reader(),
+        _file_reader(),
+        _time_zones(),
+    ]
 
 
 def _agents() -> Check:
@@ -80,6 +91,50 @@ def _page_reader() -> Check:
     except Exception as exc:  # a broken install fails in many ways; report any of them
         return Check("page reader", "fail", f"{type(exc).__name__}: {exc}")
     return Check("page reader", "ok", f"read a sample page ({len(extracted.text)} characters)")
+
+
+def _sample_pdf() -> bytes:
+    """Build a one-page PDF saying SAMPLE_WORDS."""
+    stream = f"BT /F1 12 Tf 72 720 Td ({SAMPLE_WORDS}) Tj ET".encode()
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R "
+        b"/Resources << /Font << /F1 5 0 R >> >> >>",
+        b"<< /Length %d >>\nstream\n%s\nendstream" % (len(stream), stream),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    pdf, offsets = bytearray(b"%PDF-1.4\n"), [0]
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(pdf))
+        pdf += b"%d 0 obj\n%s\nendobj\n" % (number, body)
+    table = len(pdf)
+    pdf += b"xref\n0 %d\n0000000000 65535 f \n" % len(offsets)
+    pdf += b"".join(b"%010d 00000 n \n" % offset for offset in offsets[1:])
+    pdf += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(offsets), table)
+    return bytes(pdf)
+
+
+def _sample_docx() -> bytes:
+    """Build a Word file saying SAMPLE_WORDS from the template python-docx ships."""
+    document = Document()
+    document.add_paragraph(SAMPLE_WORDS)
+    out = BytesIO()
+    document.save(out)
+    return out.getvalue()
+
+
+def _file_reader() -> Check:
+    name = "file reader"
+    try:
+        for filename, data in (("sample.pdf", _sample_pdf()), ("sample.docx", _sample_docx())):
+            if read_pages(data, filename) != [SAMPLE_WORDS]:
+                return Check(name, "fail", f"{filename} was not read correctly")
+    except AppError as exc:
+        return Check(name, "fail", f"{exc.message} ({exc.__cause__})")
+    except Exception as exc:  # a broken install fails in many ways; report any of them
+        return Check(name, "fail", f"{type(exc).__name__}: {exc}")
+    return Check(name, "ok", "read a sample PDF and Word file")
 
 
 def _time_zones() -> Check:

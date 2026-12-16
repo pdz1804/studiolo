@@ -25,6 +25,9 @@ Listed for transparency; licenses are read from each package's installed metadat
 | onnxruntime | 1.32.0 | MIT | Runs the local model that finds tools |
 | tokenizers | 0.23.3 | Apache-2.0 | Text preparation for the local model |
 | numpy | 2.5.5 | BSD-3-Clause | Vector maths for the tool index |
+| pypdf (with the crypto extra) | 7.4.0 | BSD-3-Clause | Text of attached PDF files |
+| python-docx | 1.2.0 | MIT | Text of attached Word files |
+| lxml | 6.2.1 | BSD-3-Clause; its wheels bundle libxml2 and libxslt (MIT), zlib (Zlib) and iconv (LGPL-2.1) | XML parsing under python-docx and trafilatura |
 
 ## Downloaded by the app (not in the repo or the installer)
 
