@@ -4051,7 +4051,7 @@
           "chat"
         ],
         "summary": "chat.threads.purge",
-        "description": "Delete a trashed chat forever: its messages and its files.",
+        "description": "Delete a trashed chat forever: its messages, its files and its run log.",
         "operationId": "chatThreadsPurge",
         "requestBody": {
           "content": {

@@ -685,7 +685,7 @@ export const chatThreadsList = <ThrowOnError extends boolean = false>(options: O
 /**
  * chat.threads.purge
  *
- * Delete a trashed chat forever: its messages and its files.
+ * Delete a trashed chat forever: its messages, its files and its run log.
  */
 export const chatThreadsPurge = <ThrowOnError extends boolean = false>(options: Options<ChatThreadsPurgeData, ThrowOnError>): RequestResult<ChatThreadsPurgeResponses, ChatThreadsPurgeErrors, ThrowOnError> => (options.client ?? client).post<ChatThreadsPurgeResponses, ChatThreadsPurgeErrors, ThrowOnError>({
     url: '/api/actions/chat.threads.purge',

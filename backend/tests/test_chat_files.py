@@ -1,5 +1,6 @@
 """Files of a chat: the byte limit, the allowed types, and no way to reach another chat's file."""
 
+import os
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, cast
@@ -9,10 +10,18 @@ from uuid import UUID, uuid4
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from pydantic_ai.models.test import TestModel
 from sqlalchemy import text
 from tests.conftest import LiveServer
 
-from studiolo.modules.chat import files
+from studiolo.agents import run_store
+from studiolo.api import create_app
+from studiolo.api.app import default_registry
+from studiolo.contracts.errors import AppError
+from studiolo.contracts.permissions import Surface
+from studiolo.contracts.runs import RunStatus
+from studiolo.kernel import CallerContext, Kernel, invoke
+from studiolo.modules.chat import files, stream
 from studiolo.storage.uow import unit_of_work
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 32
@@ -297,3 +306,106 @@ def test_a_failing_task_after_commit_undoes_nothing(client: TestClient, tmp_path
         uow.after_commit(fail)
 
     assert written.read_bytes() == b"kept"
+
+
+def kernel_of(client: TestClient) -> Kernel:
+    return cast(Any, client.app).state.kernel
+
+
+def test_a_file_held_open_while_removed_is_swept_later(
+    client: TestClient, isolated_home: Path
+) -> None:
+    thread = new_chat(client)
+    file = added(client, thread)
+
+    with (isolated_home / "attachments" / file).open("rb"):
+        action(client, "chat.files.remove", {"thread_id": thread, "id": file})
+    files.sweep(kernel_of(client))
+
+    assert on_disk(isolated_home) == []
+
+
+def test_startup_sweeps_what_a_crash_left(client: TestClient, isolated_home: Path) -> None:
+    kept = added(client, new_chat(client))
+    folder = isolated_home / "attachments"
+    orphan, old_part, new_part = str(uuid4()), f".{uuid4()}.part", f".{uuid4()}.part"
+    for name in (orphan, old_part, new_part, "not-ours.txt"):
+        (folder / name).write_bytes(b"x")
+    os.utime(folder / old_part, (0, 0))
+
+    with TestClient(create_app(registry=default_registry())):
+        pass
+
+    assert on_disk(isolated_home) == sorted([kept, new_part, "not-ours.txt"])
+
+
+def chat_run(kernel: Kernel, thread: str) -> UUID:
+    return run_store.start_run(
+        kernel, trigger="chat", agent_id="librarian", subject=thread, model_profile="fast"
+    )
+
+
+def rows(kernel: Kernel, table: str) -> int:
+    with kernel.uow(write=False) as uow:
+        return int(uow.session.execute(text(f"SELECT COUNT(*) FROM {table}")).scalar_one())
+
+
+def test_delete_for_good_takes_the_run_log_and_what_it_asked(client: TestClient) -> None:
+    kernel = kernel_of(client)
+    thread = new_chat(client)
+    run = chat_run(kernel, thread)
+    run_store.record_step(kernel, run, "tool_result", "files.read", "secret", "secret" * 999)
+    asked = CallerContext(surface=Surface.AGENT, actor="agent:librarian", run_id=run)
+    held = []
+    for path in ("a.md", "b.md"):
+        note = {"path": path, "title": "secret", "body": "secret"}
+        result = invoke(kernel, "test.write_note", note, asked)
+        assert result.approval is not None
+        held.append(str(result.approval.approval_id))
+    action(client, "approvals.decide", {"approval_id": held[0], "decision": "approve"})
+    run_store.finish_run(kernel, run, RunStatus.SUCCEEDED)
+    action(client, "chat.threads.delete", {"id": thread})
+
+    action(client, "chat.threads.purge", {"id": thread})
+
+    assert rows(kernel, "runs") == 0
+    assert rows(kernel, "run_steps") == 0
+    after = action(client, "approvals.list", {})["approvals"]
+    assert {a["id"]: a["status"] for a in after} == {held[0]: "approved", held[1]: "denied"}
+    assert "secret" not in str(after)
+    for approval in held:
+        action(client, "approvals.get", {"approval_id": approval})
+
+
+def test_delete_for_good_waits_for_a_run_that_is_going(
+    client: TestClient, isolated_home: Path
+) -> None:
+    kernel = kernel_of(client)
+    thread = new_chat(client)
+    file = added(client, thread)
+    chat_run(kernel, thread)
+    action(client, "chat.threads.delete", {"id": thread})
+
+    action(client, "chat.threads.purge", {"id": thread}, status=409)
+
+    assert rows(kernel, "runs") == 1
+    assert on_disk(isolated_home) == [file]
+
+
+def test_a_turn_being_prepared_gets_no_run_for_a_purged_chat(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    kernel = kernel_of(client)
+    thread = new_chat(client)
+
+    def purge_meanwhile(*_: object, **__: object) -> TestModel:
+        action(client, "chat.threads.delete", {"id": thread})
+        action(client, "chat.threads.purge", {"id": thread})
+        return TestModel()
+
+    monkeypatch.setattr(stream, "build_model", purge_meanwhile)
+
+    with pytest.raises(AppError, match="not found"):
+        stream.prepare(kernel, UUID(thread), None)
+
+    assert rows(kernel, "runs") == 0

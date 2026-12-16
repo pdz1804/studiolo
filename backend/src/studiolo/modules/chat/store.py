@@ -1,6 +1,7 @@
 """Chat threads and messages in SQLite. Each call is one short transaction."""
 
 from collections.abc import Callable
+from datetime import UTC, datetime
 from uuid import UUID
 
 from pydantic import TypeAdapter
@@ -8,10 +9,12 @@ from pydantic_ai.messages import ModelMessage, ModelMessagesTypeAdapter
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from studiolo.agents.run_store import STALE_AFTER
+from studiolo.contracts.approvals import ApprovalStatus
 from studiolo.contracts.chat import DEFAULT_TITLE, ChatMessage, ChatSource, ThreadRecord
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.ids import new_id, utc_now_iso
-from studiolo.kernel import Kernel
+from studiolo.kernel import Kernel, approvals
 from studiolo.storage.sqlutil import execute_dml
 
 TITLE_CHARS = 48
@@ -96,6 +99,38 @@ def purge_thread(session: Session, thread_id: UUID) -> None:
     )
     if done.rowcount != 1:
         raise AppError(ErrorCode.NOT_FOUND, "that chat is not in the trash")
+
+
+def purge_run_log(session: Session, thread_id: UUID, actor: str) -> None:
+    """Delete the chat's runs and their steps, which hold the chat's text.
+
+    Refused while a run is going. What those runs asked to approve is denied if still waiting; the
+    approval stays as a record of the decision, without the input or the result.
+    """
+    runs = session.execute(
+        text(
+            "SELECT id, status, started_at FROM runs "
+            "WHERE subject = :t AND trigger IN ('chat', 'chat.summary')"
+        ),
+        {"t": str(thread_id)},
+    ).all()
+    cutoff = datetime.now(UTC) - STALE_AFTER
+    if any(r[1] == "running" and datetime.fromisoformat(str(r[2])) > cutoff for r in runs):
+        raise AppError(ErrorCode.CONFLICT, "this chat is still answering: try again after it")
+    for run in runs:
+        of_run = {"r": str(run[0])}
+        waiting = session.execute(
+            text("SELECT id FROM approvals WHERE run_id = :r AND status = 'pending'"), of_run
+        ).all()
+        for row in waiting:
+            approvals.claim(
+                session, UUID(str(row[0])), ApprovalStatus.DENIED, actor, "the chat was deleted"
+            )
+        session.execute(
+            text("UPDATE approvals SET input_json = '{}', result_json = NULL WHERE run_id = :r"),
+            of_run,
+        )
+        session.execute(text("DELETE FROM runs WHERE id = :r"), of_run)
 
 
 def messages(session: Session, thread_id: UUID) -> list[ChatMessage]:

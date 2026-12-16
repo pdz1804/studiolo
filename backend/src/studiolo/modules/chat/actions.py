@@ -98,11 +98,11 @@ def register_chat_actions(registry: ActionRegistry) -> None:
         permission=Permission.DANGEROUS, surfaces=HUMAN,
     )  # fmt: skip
     def threads_purge(ctx: ActionContext, data: ThreadIdInput) -> ThreadPurgedOutput:
-        """Delete a trashed chat forever: its messages and its files."""
-        ids = [file.id for file in files.list_files(ctx.session, data.id)]
+        """Delete a trashed chat forever: its messages, its files and its run log."""
+        store.purge_run_log(ctx.session, data.id, ctx.caller.actor)
         store.purge_thread(ctx.session, data.id)
-        home = ctx.kernel.home
-        ctx.uow.after_commit(lambda: files.delete_bytes(home, ids))
+        kernel = ctx.kernel
+        ctx.uow.after_commit(lambda: files.sweep(kernel))
         ctx.emit("chat.thread_changed", {"thread_id": str(data.id)})
         return ThreadPurgedOutput(id=data.id)
 
@@ -124,7 +124,7 @@ def register_chat_actions(registry: ActionRegistry) -> None:
         store.get_thread(ctx.session, data.thread_id, live_only=True)
         file = files.get_file(ctx.session, data.thread_id, data.id)
         files.delete_row(ctx.session, data.thread_id, data.id)
-        home = ctx.kernel.home
-        ctx.uow.after_commit(lambda: files.delete_bytes(home, [data.id]))
+        kernel = ctx.kernel
+        ctx.uow.after_commit(lambda: files.sweep(kernel))
         ctx.emit("chat.thread_changed", {"thread_id": str(data.thread_id)})
         return file

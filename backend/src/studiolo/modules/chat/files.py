@@ -1,12 +1,14 @@
 """A chat's files: rows in SQLite, bytes in `<data>/attachments/<id>`.
 
 The owner's file name is only ever shown, never used as a path. A file is reached through its chat:
-every query names both ids, so another chat's file id is simply not found.
+every query names both ids, so another chat's file id is simply not found. A file without a row
+is rubbish (removed, or left by a crash), and `sweep` deletes it.
 """
 
 import asyncio
+import time
 import unicodedata
-from collections.abc import AsyncIterator, Iterable
+from collections.abc import AsyncIterator
 from pathlib import Path, PurePosixPath
 from uuid import UUID
 
@@ -55,6 +57,8 @@ _SIGNATURES: dict[str, tuple[tuple[int, bytes], ...]] = {
     "image/webp": ((8, b"WEBP"),),
 }
 _HEAD_BYTES = 16
+# A part file older than this belongs to no upload still running: a crash left it.
+STALE_PART_SECONDS = 60 * 60
 _COLUMNS = "id, thread_id, name, media_type, size_bytes, pages, message_id, created"
 
 
@@ -96,10 +100,40 @@ def path_of(home: StudioloHome, file_id: UUID) -> Path:
     return home.attachments_dir / str(file_id)
 
 
-def delete_bytes(home: StudioloHome, file_ids: Iterable[UUID]) -> None:
-    """Delete the bytes of files whose rows are gone."""
-    for file_id in file_ids:
-        remove_file(path_of(home, file_id))
+def _is_file_id(name: str) -> bool:
+    try:
+        return str(UUID(name)) == name
+    except ValueError:
+        return False
+
+
+def _is_stale_part(path: Path) -> bool:
+    name = path.name
+    if not (name.startswith(".") and name.endswith(".part") and _is_file_id(name[1:-5])):
+        return False
+    try:
+        return time.time() - path.stat().st_mtime > STALE_PART_SECONDS
+    except OSError:
+        return False  # it just moved or went away
+
+
+def sweep(kernel: Kernel) -> None:
+    """Delete every attachment no row points at, and part files a crash left behind.
+
+    Run at startup and after a removal, so a file that could not be deleted then (still open in a
+    download or a virus scanner) is tried again.
+    """
+    # The write lock: an upload moves its file into place while it holds it, so a file seen here
+    # without a row is not one that is about to get its row.
+    with kernel.uow() as uow:
+        kept = {str(r[0]) for r in uow.session.execute(text("SELECT id FROM chat_files")).all()}
+        rubbish = [
+            path
+            for path in kernel.home.attachments_dir.iterdir()
+            if (_is_file_id(path.name) and path.name not in kept) or _is_stale_part(path)
+        ]
+    for path in rubbish:  # outside the lock: deleting a held file waits and retries
+        remove_file(path)
 
 
 def open_file(kernel: Kernel, thread_id: UUID, file_id: UUID) -> tuple[ChatFile, Path]:
