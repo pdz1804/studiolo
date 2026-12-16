@@ -7,11 +7,14 @@ The file is outside content and may be hostile. The libraries that parse it can 
 time and memory inside a single call, so `read_pages` parses in a child process
 (`document_extract`) that is capped at `MAX_MEMORY` and killed after `MAX_SECONDS`. The other
 limits below refuse a file early, with a clearer reason.
+
+Each reading child may take `MAX_MEMORY`, so at most `MAX_READS` run at once; the rest wait.
 """
 
 import json
 import subprocess
 import sys
+import threading
 from pathlib import PurePath
 from typing import Literal, get_args
 
@@ -20,6 +23,7 @@ from studiolo.contracts.errors import AppError, ErrorCode
 PAGE_CHARS = 3_000
 MAX_BYTES = 20 * 1024 * 1024
 MAX_SECONDS = 60.0
+MAX_READS = 2
 MAX_MEMORY = 1024 * 1024 * 1024  # of the reading process
 # PDF and Word text can be far larger than the file; plain text cannot.
 MAX_CHARS = 5_000_000
@@ -47,6 +51,7 @@ LIMITS = (
 CHILD_FLAG = "--read-document"  # how the frozen app is asked to be the child process
 _CHILD_MODULE = "studiolo.storage.document_extract"
 _SUFFIXES = {".pdf", ".docx", ".txt", ".md", ".markdown", ".csv"}
+_reading = threading.BoundedSemaphore(MAX_READS)
 
 Reason = Literal["unsupported", "unreadable", "encrypted", "too_large", "too_slow"]
 _MESSAGES: dict[Reason, str] = {
@@ -71,7 +76,8 @@ def read_pages(data: bytes, filename: str) -> list[str]:
     """Return the text of each page. The type comes from the file name's ending.
 
     Raises `DocumentReadError`. A PDF page without text (a scan) is an empty string. Blocks for as
-    long as the reading takes, so call it from a worker thread.
+    long as the reading takes, and before that while `MAX_READS` others are reading, so call it
+    from a worker thread.
     """
     suffix = PurePath(filename).suffix.lower()
     if suffix not in _SUFFIXES:
@@ -81,6 +87,8 @@ def read_pages(data: bytes, filename: str) -> list[str]:
     request = {"suffix": suffix, "limits": {name: globals()[name] for name in LIMITS}}
     # A frozen app has no Python to run a module with, so it is asked to start as the child.
     target = [CHILD_FLAG] if getattr(sys, "frozen", False) else ["-I", "-m", _CHILD_MODULE]
+    if not _reading.acquire(timeout=MAX_SECONDS):
+        raise DocumentReadError("too_slow")
     try:
         child = subprocess.run(
             [sys.executable, *target],
@@ -93,6 +101,8 @@ def read_pages(data: bytes, filename: str) -> list[str]:
         )
     except subprocess.TimeoutExpired as exc:
         raise DocumentReadError("too_slow") from exc
+    finally:
+        _reading.release()
     try:
         answer = json.loads(child.stdout)
         if "pages" in answer:

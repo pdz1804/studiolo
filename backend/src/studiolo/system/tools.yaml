@@ -175,6 +175,25 @@ board.tasks.update:
     - "hạ độ ưu tiên của việc #17 xuống thấp"
     - "đổi tên việc #40"
 
+files.read:
+  what: Read pages of a document attached to this chat (PDF, Word, text, Markdown or CSV).
+  when: The owner asks about a file, handout or slides they attached, dropped in or sent here.
+  not_for: Their saved notes (search.query, library.notes.get), tasks, or pictures, which you see.
+  vi: Đọc các trang của tài liệu, tệp, file, slide, đề hoặc giáo trình đính kèm trong cuộc trò chuyện.
+  examples:
+    - summarise the file I just attached
+    - what does the PDF say about deadlines
+    - read page five of that document
+    - check the uploaded spreadsheet for the total
+    - go through the slides I shared here
+    - according to the attachment, who is responsible
+    - tóm tắt tệp mình vừa đính kèm
+    - trong file pdf này có nói gì về học phí không
+    - đọc trang hai của tài liệu mình gửi
+    - dựa vào slide đính kèm, giải thích khái niệm này
+    - doc giup minh file word vua tai len
+    - đề cương mình gửi có bao nhiêu chương
+
 library.collections.list:
   what: List the collections (folders) notes are filed in, with how many notes each has.
   when: The owner asks which folders or collections exist or how their notes are organised.

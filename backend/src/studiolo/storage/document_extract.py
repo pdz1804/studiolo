@@ -45,6 +45,7 @@ _DECLARED_ENCODING = re.compile(rb"""encoding\s*=\s*["']([^"']*)""")
 _EBCDIC_XML = b"\x4c\x6f\xa7\x94"
 # Everything from "<" up to the ">" that closes the tag; quoted values may hold ">".
 _TAG_BODY = re.compile(rb"""(?:[^>"']|"[^"]*"|'[^']*')*+""")
+_QUOTED_VALUE = re.compile(rb""""[^"]*"|'[^']*'""")
 
 
 def extract_pages(data: bytes, suffix: str) -> list[str]:
@@ -282,7 +283,12 @@ def _unpacked(data: bytes, deadline: float) -> BytesIO:
 
 
 def _check_xml(content: bytes) -> None:
-    """Refuse an XML part with an oversized tag, or in an encoding that would hide one."""
+    """Refuse an XML part with too much on one tag, or in an encoding that would hide one.
+
+    Parsing slows with the square of the number of attributes, not with the length of their
+    values, so a tag is measured with its values left out. Word puts 100 KB and more in the one
+    `o:gfxdata` value of a drawn shape.
+    """
     if content.startswith(_EBCDIC_XML):
         raise DocumentReadError("unreadable")
     start = content[:400].replace(b"\x00", b"").lstrip(codecs.BOM_UTF8 + b"\xff\xfe \t\r\n")
@@ -292,6 +298,9 @@ def _check_xml(content: bytes) -> None:
             raise DocumentReadError("unreadable")
     if len(content) <= limits.MAX_DOCX_TAG_BYTES:
         return
+    if b"\x00" in content[:400]:
+        # UTF-16: a character can hold a quote byte and pass for a value, so measure it as UTF-8.
+        content = content.decode("utf-16", "replace").encode("utf-8")
     # "<" cannot appear inside a tag, so each tag lies between one "<" and the next.
     for segment in content.split(b"<"):
         if len(segment) <= limits.MAX_DOCX_TAG_BYTES or segment.startswith((b"!", b"?")):
@@ -299,7 +308,9 @@ def _check_xml(content: bytes) -> None:
         tag = _TAG_BODY.match(segment)
         end = tag.end() if tag else 0
         # In a part that is not XML, "<" is a chance byte and no ">" need follow.
-        if end > limits.MAX_DOCX_TAG_BYTES and segment[end : end + 1] == b">":
+        if end <= limits.MAX_DOCX_TAG_BYTES or segment[end : end + 1] != b">":
+            continue
+        if len(_QUOTED_VALUE.sub(b'""', segment[:end])) > limits.MAX_DOCX_TAG_BYTES:
             raise DocumentReadError("too_large")
 
 

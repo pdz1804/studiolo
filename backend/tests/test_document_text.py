@@ -454,3 +454,23 @@ def test_doctor_reads_a_sample_of_each(monkeypatch):
     assert bundle_checks._file_reader().level == "ok"
     monkeypatch.setattr(bundle_checks, "read_pages", lambda *_: [])
     assert bundle_checks._file_reader().level == "fail"
+
+
+def test_a_drawn_shape_with_a_large_data_attribute_is_read():
+    # Word writes the whole shape as one attribute of 100 KB and more.
+    data = "UEsDBBQABgAIAAAAIQC2&#xA;" * 4_500
+    shape = (
+        '<w:p><w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml" '
+        f'xmlns:o="urn:schemas-microsoft-com:office:office" o:gfxdata="{data}"/></w:pict></w:r>'
+        f"{run('beside the drawing')}</w:p>"
+    )
+    assert len(data) > document_text.MAX_DOCX_TAG_BYTES
+    assert "beside the drawing" in pages_of(docx_with(shape), "a.docx")[0]
+
+
+def test_quote_bytes_in_a_utf16_name_do_not_hide_attributes(monkeypatch):
+    monkeypatch.setattr(document_text, "MAX_DOCX_TAG_BYTES", 2_000)
+    # U+0122 holds the byte of a double quote in UTF-16.
+    attributes = " ".join(f'aĢ{n}=""' for n in range(400))
+    part = f'<?xml version="1.0" encoding="UTF-16"?><a {attributes}/>'.encode("utf-16")
+    assert reason(docx_with("", **{"word/extra.xml": part}), "a.docx") == "too_large"

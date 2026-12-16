@@ -4,6 +4,8 @@ from studiolo.agents import specs
 from studiolo.contracts.chat import (
     ChatFile,
     ChatFileInput,
+    FileReadInput,
+    FileReadOutput,
     ThreadCreateInput,
     ThreadDetail,
     ThreadFilesInput,
@@ -18,7 +20,7 @@ from studiolo.contracts.chat import (
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.permissions import Permission, Surface
 from studiolo.kernel import ActionContext, ActionRegistry
-from studiolo.modules.chat import files, questions, store
+from studiolo.modules.chat import files, questions, reading, store
 
 HUMAN = frozenset({Surface.UI, Surface.CLI})
 
@@ -130,3 +132,11 @@ def register_chat_actions(registry: ActionRegistry) -> None:
         ctx.uow.after_commit(lambda: files.sweep(kernel))
         ctx.emit("chat.thread_changed", {"thread_id": str(data.thread_id)})
         return file
+
+    @registry.action(
+        name="files.read", input=FileReadInput, output=FileReadOutput,
+        permission=Permission.READ, surfaces=frozenset({Surface.AGENT}),
+    )  # fmt: skip
+    def files_read(ctx: ActionContext, data: FileReadInput) -> FileReadOutput:
+        """Read pages of a document attached to this chat."""
+        return reading.read(ctx, data)
