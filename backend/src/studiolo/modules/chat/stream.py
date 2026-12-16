@@ -119,8 +119,6 @@ def prepare(
         agent_id = agent_override or thread.agent_id
         record = specs.find(kernel.home, agent_id)
         enabled = agent_enabled(uow.session, agent_id)
-    if answer is None and waiting is not None:
-        raise AppError(ErrorCode.CONFLICT, "answer the question above first")
     if answer is not None:
         if waiting is None or waiting.id != answer.question_id:
             raise AppError(ErrorCode.CONFLICT, "that question is not waiting for an answer")
@@ -134,9 +132,19 @@ def prepare(
         raise AppError(ErrorCode.CONFLICT, f"'{spec.name}' is turned off: turn it on in Agents")
     composed = compose(kernel, spec, skill)  # a bad /skill fails before any run starts
     model = build_model(kernel, spec.profile, thinking=True)
+    # Said last, so a broken agent or model is reported as the cause even to a typed message.
+    if answer is None and waiting is not None:
+        raise AppError(ErrorCode.CONFLICT, "answer the question above first")
+
+    def still_waiting(session: Session) -> None:
+        """Claim the question: the first answer to start a run wins, a second one is refused."""
+        now = questions.pending(session, thread_id)
+        if waiting is not None and answer is not None and (now is None or now.id != waiting.id):
+            raise AppError(ErrorCode.CONFLICT, "that question was already answered")
+
     run_id = run_store.start_run(
         kernel, trigger="chat", agent_id=spec.id, subject=str(thread_id),
-        model_profile=spec.profile, exclusive=True,
+        model_profile=spec.profile, exclusive=True, check=still_waiting,
     )  # fmt: skip
     deps = RunDeps(kernel=kernel, spec=spec, run_id=run_id, tainted=thread.tainted)
     deps.skills = composed.open_skills

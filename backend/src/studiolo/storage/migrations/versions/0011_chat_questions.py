@@ -28,7 +28,7 @@ STATEMENTS = [
         created TEXT NOT NULL,
         answered_at TEXT
     )""",
-    "CREATE UNIQUE INDEX ux_chat_questions_call ON chat_questions(thread_id, call_id)",
+    "CREATE UNIQUE INDEX ux_chat_questions_run ON chat_questions(thread_id, run_id)",
     "CREATE INDEX ix_chat_questions_open ON chat_questions(thread_id, answered_at)",
 ]
 

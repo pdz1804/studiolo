@@ -1,5 +1,6 @@
 """The assistant asks the owner a question mid-turn and waits: ask, survive a restart, resume."""
 
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -303,3 +304,85 @@ def test_an_agent_with_no_tools_still_sends_none(chat: TestClient, script: Scrip
     )  # fmt: skip
     say(chat, new_thread(chat, bare), "hello")
     assert listed == [[]]
+
+
+def test_two_answers_at_once_run_the_model_only_once(chat: TestClient, script: Script) -> None:
+    thread = new_thread(chat)
+    script.model = asking_model(PICK_ONE)
+    say(chat, thread, "Paint something for me")
+    [asked] = detail(chat, thread)["questions"]
+    calls: list[int] = []
+
+    def slow(messages: list[ModelMessage], _info: AgentInfo) -> ModelResponse:
+        calls.append(1)
+        return ModelResponse(parts=[TextPart("Noted.")])
+
+    script.model = streaming_model(slow, delay=0.3)
+    codes: list[int] = []
+
+    def answer(choice: str) -> None:
+        res = chat.post(
+            f"/api/chat/{thread}/stream", json=answer_body(asked["id"], choices=[choice])
+        )
+        codes.append(res.status_code)
+
+    racers = [threading.Thread(target=answer, args=(c,)) for c in ("Red", "Blue")]
+    for racer in racers:
+        racer.start()
+    for racer in racers:
+        racer.join()
+    assert sorted(codes) == [200, 409] and len(calls) == 1
+    # A late second answer, after the first has settled, is refused as well.
+    late = chat.post(f"/api/chat/{thread}/stream", json=answer_body(asked["id"], choices=["Red"]))
+    assert late.status_code == 409 and len(calls) == 1
+
+
+def test_a_waiting_question_survives_an_agent_turned_off(chat: TestClient, script: Script) -> None:
+    script.model = asking_model(PICK_ONE)
+    thread = new_thread(chat)
+    say(chat, thread, "Paint something for me")
+    [asked] = detail(chat, thread)["questions"]
+    agent = detail(chat, thread)["thread"]["agent_id"]
+
+    action(chat, "agents.set_enabled", {"id": agent, "enabled": False})
+    for body in (answer_body(asked["id"], choices=["Red"]), body_for("never mind")):
+        res = chat.post(f"/api/chat/{thread}/stream", json=body)
+        assert res.status_code == 409 and "turned off" in res.text
+    assert detail(chat, thread)["questions"][0]["answer"] is None
+
+    action(chat, "agents.set_enabled", {"id": agent, "enabled": True})
+    res = chat.post(f"/api/chat/{thread}/stream", json=answer_body(asked["id"], choices=["Red"]))
+    assert res.status_code == 200 and "Red" in said(res)
+    assert detail(chat, thread)["questions"][0]["answer"]["choices"] == ["Red"]
+
+
+def test_a_waiting_question_survives_a_removed_model(
+    registry: ActionRegistry, isolated_home: Path, script: Script
+) -> None:
+    from studiolo.contracts.errors import AppError, ErrorCode
+
+    present = {"model": True}
+
+    def resolve(name: str) -> Any:
+        if not present["model"]:
+            raise AppError(ErrorCode.MODEL_UNAVAILABLE, f"the '{name}' profile is not set up")
+        return script.resolve(name)
+
+    script.model = asking_model(PICK_ONE)
+    app = create_app(registry=registry, model_resolver=resolve)
+    with TestClient(app, base_url="http://localhost") as client:
+        client.headers["Authorization"] = f"Bearer {app.state.token}"
+        thread = new_thread(client)
+        say(client, thread, "Paint something for me")
+        [asked] = detail(client, thread)["questions"]
+        present["model"] = False
+        res = client.post(
+            f"/api/chat/{thread}/stream", json=answer_body(asked["id"], choices=["Red"])
+        )
+        assert res.status_code >= 400 and "not set up" in res.text
+        assert detail(client, thread)["questions"][0]["answer"] is None
+        present["model"] = True
+        res = client.post(
+            f"/api/chat/{thread}/stream", json=answer_body(asked["id"], choices=["Red"])
+        )
+        assert res.status_code == 200 and "Red" in said(res)

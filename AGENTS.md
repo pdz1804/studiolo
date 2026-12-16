@@ -62,6 +62,7 @@ concept/    design concepts (not shipped)
 4. **The model decides intent.** No regex or keyword routing of user intent. `@agent` and `/skill` only pick who or what starts.
    - The tool finder only narrows what the model reads, by meaning, never by keywords. The model can always look for more.
    - **A new agent tool or System skill** needs a guide in `system/tools.yaml`, at least five test questions in `backend/evals/tool_questions.json` written by someone who has not seen the guide, then `pnpm tools:index` and `pnpm tools:check` (95% or more, also in pre-push and CI).
+   - A runtime-only chat tool that is not a registry action, grants no authority, is never hidden or ranked by the finder and is never given to automations (today only `ask_user`, offered only to chat agents that have tools) needs no guide or finder questions; `pnpm answers:check` still applies.
    - Before a release that touches agents, tools or instructions, run `pnpm answers:check`. It uses the real model and costs tokens.
 5. **Writes go through the approval gate.** Writes influenced by untrusted web content always ask the user.
 6. **Notes go to the vault only through the write service:**
