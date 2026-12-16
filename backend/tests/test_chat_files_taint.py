@@ -5,7 +5,6 @@ and no picture is kept in the chat's history.
 """
 
 import asyncio
-import base64
 import json
 import subprocess
 import threading
@@ -21,6 +20,7 @@ from fastapi.testclient import TestClient
 from pydantic_ai import BinaryContent
 from pydantic_ai.messages import (
     ModelMessage,
+    ModelMessagesTypeAdapter,
     ModelResponse,
     TextPart,
     ToolCallPart,
@@ -148,6 +148,18 @@ def history(client: TestClient, thread: str) -> str:
                 text("SELECT history_json FROM chat_threads WHERE id = :i"), {"i": thread}
             ).scalar_one()
         )
+
+
+def kept_pictures(client: TestClient, thread: str) -> list[BinaryContent]:
+    """The pictures saved in the chat's model history."""
+    return [
+        item
+        for message in ModelMessagesTypeAdapter.validate_json(history(client, thread))
+        for part in message.parts
+        if isinstance(part, UserPromptPart) and not isinstance(part.content, str)
+        for item in part.content
+        if isinstance(item, BinaryContent)
+    ]
 
 
 def test_what_is_asked_after_reading_a_file_waits_and_is_marked_tainted(
@@ -346,7 +358,7 @@ def test_a_model_that_reads_images_sees_them_and_the_run_is_tainted(
     assert [(p.data, p.media_type) for p in script.pictures()] == [(PNG, "image/png")]
     assert tainted(chat, thread)
     assert [a["tainted"] for a in held(chat)] == [True]
-    assert base64.b64encode(PNG).decode() not in history(chat, thread)  # no picture is kept
+    assert kept_pictures(chat, thread) == []
     script.calls = []
     say(chat, thread, "and now?")
     assert len(script.pictures()) == 1  # shown again, from the file, once
@@ -418,7 +430,7 @@ def test_a_picture_the_client_puts_in_the_message_never_reaches_the_model(
 
     assert res.status_code == 200, res.text
     assert script.pictures() == []
-    assert "image/png" not in history(chat, thread)
+    assert kept_pictures(chat, thread) == []
 
 
 def test_no_more_than_two_documents_are_read_at_once(monkeypatch: pytest.MonkeyPatch) -> None:

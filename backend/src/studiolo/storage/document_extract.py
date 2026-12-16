@@ -43,6 +43,13 @@ _DROPPED_FOR_A_LIMIT = re.compile(r"(?i)maximum|exceed|limit|XFormObject \S+: $"
 _XML_ENCODINGS = {b"utf-8", b"utf-16", b"us-ascii", b"ascii"}
 _DECLARED_ENCODING = re.compile(rb"""encoding\s*=\s*["']([^"']*)""")
 _EBCDIC_XML = b"\x4c\x6f\xa7\x94"
+# A byte-order mark, or "<?" without one.
+_UTF16_STARTS = (
+    (codecs.BOM_UTF16_LE, "utf-16"),
+    (codecs.BOM_UTF16_BE, "utf-16"),
+    (b"<\x00?\x00", "utf-16-le"),
+    (b"\x00<\x00?", "utf-16-be"),
+)
 # Everything from "<" up to the ">" that closes the tag; quoted values may hold ">".
 _TAG_BODY = re.compile(rb"""(?:[^>"']|"[^"]*"|'[^']*')*+""")
 _QUOTED_VALUE = re.compile(rb""""[^"]*"|'[^']*'""")
@@ -298,9 +305,12 @@ def _check_xml(content: bytes) -> None:
             raise DocumentReadError("unreadable")
     if len(content) <= limits.MAX_DOCX_TAG_BYTES:
         return
-    if b"\x00" in content[:400]:
-        # UTF-16: a character can hold a quote byte and pass for a value, so measure it as UTF-8.
-        content = content.decode("utf-16", "replace").encode("utf-8")
+    # In UTF-16 a character can hold a quote byte and pass for a value, so measure it as UTF-8.
+    # Only what starts like UTF-16 XML: a picture read so loses its "<" and looks like one tag.
+    for start_bytes, encoding in _UTF16_STARTS:
+        if content.startswith(start_bytes):
+            content = content.decode(encoding, "replace").encode("utf-8")
+            break
     # "<" cannot appear inside a tag, so each tag lies between one "<" and the next.
     for segment in content.split(b"<"):
         if len(segment) <= limits.MAX_DOCX_TAG_BYTES or segment.startswith((b"!", b"?")):

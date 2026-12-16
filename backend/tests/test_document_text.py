@@ -1,6 +1,7 @@
 import codecs
 import json
 import logging
+import random
 import subprocess
 import sys
 import zipfile
@@ -473,4 +474,18 @@ def test_quote_bytes_in_a_utf16_name_do_not_hide_attributes(monkeypatch):
     # U+0122 holds the byte of a double quote in UTF-16.
     attributes = " ".join(f'aĢ{n}=""' for n in range(400))
     part = f'<?xml version="1.0" encoding="UTF-16"?><a {attributes}/>'.encode("utf-16")
+    assert reason(docx_with("", **{"word/extra.xml": part}), "a.docx") == "too_large"
+
+
+def test_a_picture_inside_a_word_file_is_not_mistaken_for_markup():
+    picture = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + random.Random(1).randbytes(3_000_000)
+    data = docx_with(f"<w:p>{run('with a photo')}</w:p>", **{"word/media/image1.png": picture})
+    assert "with a photo" in pages_of(data, "a.docx")[0]
+
+
+@pytest.mark.parametrize("encoding", ["utf-16-le", "utf-16-be"])
+def test_a_utf16_part_without_a_byte_order_mark_is_still_checked(monkeypatch, encoding):
+    monkeypatch.setattr(document_text, "MAX_DOCX_TAG_BYTES", 2_000)
+    attributes = " ".join(f'a{n}="x"' for n in range(400))
+    part = f'<?xml version="1.0" encoding="UTF-16"?><a {attributes}/>'.encode(encoding)
     assert reason(docx_with("", **{"word/extra.xml": part}), "a.docx") == "too_large"
