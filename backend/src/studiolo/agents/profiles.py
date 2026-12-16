@@ -15,7 +15,7 @@ import re
 from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import keyring
 from keyring.errors import KeyringError, PasswordDeleteError
@@ -28,6 +28,9 @@ from pydantic_ai.models.wrapper import WrapperModel
 from pydantic_ai.settings import ModelSettings, ThinkingEffort
 
 from studiolo.contracts.errors import AppError, ErrorCode
+
+if TYPE_CHECKING:
+    from pydantic_ai.profiles import ModelProfile as ProviderProfile
 
 log = logging.getLogger(__name__)
 KEYRING_SERVICE = "studiolo"
@@ -317,6 +320,16 @@ def _ask_then_plain(
     )
 
 
+def _without_native_tool_search(profile: "ProviderProfile") -> "ProviderProfile":
+    """Keep hidden tools behind our own `search_tools` function, not OpenAI's `tool_search`.
+
+    With the native one the model often called one read tool again and again and never answered.
+    """
+    tools = profile.get("supported_native_tools", frozenset())
+    kept = frozenset(t for t in tools if t.__name__ != "ToolSearchTool")
+    return {**profile, "supported_native_tools": kept}
+
+
 def resolve_model(
     profile: ModelProfile, env: Mapping[str, str] | None = None, *, thinking: bool = False
 ) -> Model:
@@ -372,7 +385,9 @@ def resolve_model(
         # fallback's): OpenAI answers 400 to a summary request from an unverified organization,
         # and only that refusal retries the same request without the summary.
         return _ask_then_plain(
-            lambda s: OpenAIResponsesModel(profile.model, provider=openai, settings=s),
+            lambda s: OpenAIResponsesModel(
+                profile.model, provider=openai, settings=s, profile=_without_native_tool_search
+            ),
             OpenAIResponsesModelSettings(openai_store=False), asks, summary_refused, refusal_key,
         )  # fmt: skip
     return OpenAIChatModel(profile.model, provider=openai)
