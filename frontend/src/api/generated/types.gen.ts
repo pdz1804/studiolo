@@ -1830,6 +1830,10 @@ export type ProfileSaveInput = {
      * Max Tokens
      */
     max_tokens?: number | null;
+    /**
+     * Can Read Images
+     */
+    can_read_images?: boolean | null;
 };
 
 /**
@@ -1882,6 +1886,14 @@ export type ProfileView = {
      * Max Tokens
      */
     max_tokens?: number | null;
+    /**
+     * Can Read Images
+     */
+    can_read_images?: boolean;
+    /**
+     * Can Read Images Set
+     */
+    can_read_images_set?: boolean | null;
     /**
      * Source
      */
