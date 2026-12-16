@@ -162,7 +162,7 @@ describe("TrashPage", () => {
     expect(screen.getByText("Study buddy")).toBeInTheDocument();
     expect(screen.getByText("Chat")).toBeInTheDocument();
     expect(screen.getByText("Agent")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /forever/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete Study buddy forever" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Restore Old chat" }));
     await waitFor(() =>
       expect(calls.find((c) => c.action === "chat.threads.restore")?.body).toEqual({ id: "t-1" }),
@@ -173,5 +173,26 @@ describe("TrashPage", () => {
         id: "study-buddy",
       }),
     );
+  });
+
+  it("deletes a chat forever only after a confirm that says its files go too", async () => {
+    const calls = stubApi({
+      ...none,
+      "library.trash.list": () => ({ items: [] }),
+      "chat.threads.list": () => ({
+        threads: [],
+        trashed: [{ id: "t-1", title: "Old chat", deleted_at: "2026-12-02T09:00:00Z" }],
+      }),
+      "chat.threads.purge": () => ({ id: "t-1" }),
+    });
+    renderWithProviders(<TrashPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Delete Old chat forever" }));
+    expect(screen.getByText(/messages and files go too/)).toBeInTheDocument();
+    expect(calls.some((c) => c.action === "chat.threads.purge")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Delete forever" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.action === "chat.threads.purge")?.body).toEqual({ id: "t-1" }),
+    );
+    expect(calls.some((c) => c.action === "library.trash.purge")).toBe(false);
   });
 });

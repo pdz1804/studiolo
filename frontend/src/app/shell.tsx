@@ -2,6 +2,7 @@ import { Link, Outlet } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { CaptureProvider, useCaptures } from "../features/capture/capture-context";
 import { CaptureForm, CaptureStrip } from "../features/capture/capture-form";
+import { UploadsProvider } from "../features/chat/attachments";
 import { Palette } from "../features/palette/palette";
 import { useToReviewCount } from "../features/review/failed-captures-data";
 import { ToastProvider } from "../ui/toast";
@@ -56,6 +57,24 @@ function ShellBody() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // A file dropped where nothing takes it must not make the browser leave the app to show it.
+  useEffect(() => {
+    function refuse(event: DragEvent) {
+      if (!event.dataTransfer?.types.includes("Files")) return;
+      // Where a page already takes the file, the pointer keeps saying so.
+      if (event.type === "dragover" && !event.defaultPrevented) {
+        event.dataTransfer.dropEffect = "none";
+      }
+      event.preventDefault();
+    }
+    window.addEventListener("dragover", refuse);
+    window.addEventListener("drop", refuse);
+    return () => {
+      window.removeEventListener("dragover", refuse);
+      window.removeEventListener("drop", refuse);
+    };
+  }, []);
+
   return (
     <div className="app">
       <aside className="side">
@@ -95,7 +114,9 @@ export function Shell() {
   return (
     <ToastProvider>
       <CaptureProvider>
-        <ShellBody />
+        <UploadsProvider>
+          <ShellBody />
+        </UploadsProvider>
       </CaptureProvider>
     </ToastProvider>
   );

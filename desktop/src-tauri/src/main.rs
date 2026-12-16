@@ -169,6 +169,8 @@ fn create_window(app: &tauri::App) -> tauri::Result<()> {
         .title(WINDOW_TITLE)
         .inner_size(1280.0, 840.0)
         .min_inner_size(900.0, 600.0)
+        // The page takes dropped files itself; the native handler would swallow the drop.
+        .disable_drag_drop_handler()
         .on_navigation(navigation_guard)
         // target=_blank and window.open never create a webview window.
         .on_new_window(|url, _features| {
