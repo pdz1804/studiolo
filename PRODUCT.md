@@ -15,7 +15,7 @@ TypeScript monorepo (pnpm + Turborepo): a Node 22 + Hono server bound to 127.0.0
 ## Users
 
 - **Primary: a learner-engineer** (the owner, an AI engineer in Ho Chi Minh City). Reads a lot of technical material through the day, often by handing links to coding agents. Needs to keep what was learned, come back to it, and turn it into tasks. Works on a Windows desktop with a large monitor, in long focused sessions *(inferred)*.
-- **Coding agents** (Claude Code, Codex, any MCP client). Read and write notes and tasks through MCP and the CLI, never through the UI.
+- **Coding agents** (any agent that speaks MCP or can run a command: Claude Code, Codex, OpenCode, Cursor and others). Read and write notes and tasks through MCP and the CLI, never through the UI.
 - **Contributors** after the MIT release. Add modules, skills and automations without touching the core.
 
 ## Product Purpose
@@ -24,7 +24,7 @@ Studiolo is one local place for three things that are usually scattered: what yo
 - 10 or more captures per week;
 - 70% of captures end in an accepted note;
 - 40% of tasks are linked to a note;
-- 20% of new notes are written by agents over MCP;
+- 20% of new notes are written by agents over MCP or the CLI;
 - the weekly digest runs 4 out of 4 times.
 
 ## Positioning
