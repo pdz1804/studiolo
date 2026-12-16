@@ -513,6 +513,28 @@ def test_openai_finds_hidden_tools_with_our_own_search_tool(
     assert sent == [("function", "search_tools")]
 
 
+@pytest.mark.parametrize(
+    ("model", "sent"),
+    [
+        # Reasons only when told to: without an effort there is no thinking to show.
+        ("gpt-5.4-mini", {"effort": "low", "summary": "auto"}),
+        # Reasons by itself: its own effort is left alone.
+        ("gpt-6.1-sol", {"summary": "auto"}),
+        ("gpt-4o", {}),
+    ],
+)
+def test_openai_chat_asks_each_kind_of_model_to_think_as_it_can(
+    monkeypatch: pytest.MonkeyPatch, model: str, sent: dict[str, str]
+) -> None:
+    bodies = serve(monkeypatch, "openai", lambda _: answer("openai"))
+    built = profiles.resolve_model(
+        ModelProfile("fast", "openai", model), {"OPENAI_API_KEY": "k"}, thinking=True
+    )
+    asyncio.run(Agent(built).run("hi"))
+    reasoning = bodies[0].get("reasoning") or {}
+    assert {k: v for k, v in reasoning.items() if k in ("effort", "summary")} == sent
+
+
 def test_a_second_turn_replays_the_reasoning_by_value_not_by_stored_id(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
