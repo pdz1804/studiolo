@@ -1,6 +1,7 @@
 """Files of a chat, facts remembered between chats, chat summaries and app settings.
 
 A file's bytes live on disk under its generated id, never under its name, so no path is stored.
+`message_id` is the message a file was sent with, empty until it is sent.
 A remembered fact belongs to the owner, not to a chat: deleting the chat it came from keeps it.
 `origin` keeps saying a chat suggested it after that chat is gone. `memory_uses` has one row per
 chat that was given a fact.
@@ -31,9 +32,11 @@ STATEMENTS = [
         media_type TEXT NOT NULL,
         size_bytes INTEGER NOT NULL,
         pages INTEGER,
+        message_id TEXT REFERENCES chat_messages(id) ON DELETE SET NULL,
         created TEXT NOT NULL
     )""",
     "CREATE INDEX ix_chat_files_thread ON chat_files(thread_id, created)",
+    "CREATE INDEX ix_chat_files_message ON chat_files(message_id)",
     """CREATE TABLE memory_facts (
         id TEXT PRIMARY KEY,
         text TEXT NOT NULL,

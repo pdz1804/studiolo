@@ -180,6 +180,18 @@ def test_purging_a_thread_removes_its_rows_and_keeps_remembered_facts(kernel: Ke
         conn.exec_driver_sql("DELETE FROM memory_facts WHERE id = 'k-t1'")
     assert query("SELECT thread_id, fact_id FROM memory_uses") == [("t2", "k-t2")]
 
+    # A file is shown on the message it was sent with, and outlives that message.
+    with kernel.db.engine.begin() as conn:
+        conn.exec_driver_sql(
+            "INSERT INTO chat_messages (id, thread_id, seq, role, text, created) "
+            "VALUES ('m1','t2',1,'user','hi','now')"
+        )
+        conn.exec_driver_sql("UPDATE chat_files SET message_id = 'm1' WHERE id = 'f-t2'")
+    assert query("SELECT message_id FROM chat_files") == [("m1",)]
+    with kernel.db.engine.begin() as conn:
+        conn.exec_driver_sql("DELETE FROM chat_messages WHERE id = 'm1'")
+    assert query("SELECT id, message_id FROM chat_files") == [("f-t2", None)]
+
 
 def test_failed_migration_raises_typed_error(tmp_path: Path) -> None:
     import pytest
