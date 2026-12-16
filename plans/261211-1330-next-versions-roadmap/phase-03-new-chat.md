@@ -65,7 +65,7 @@ v0.3.0 was tagged on `adb4599` and published. Its retest found that live thinkin
 | Approval card | before and after shown; nothing changed until approved; other fields kept |
 | Approval and question across a restart | both still waiting; the answer resumed the run |
 | Chat saved before the Responses API | opened and continued |
-| OpenAI, Anthropic, Google, Ollama | OpenAI works; Anthropic and Google name the missing key; Ollama not running says the provider cannot be reached. None of the three was tried with a working server or key |
+| OpenAI, Anthropic, Google, Ollama (run on the 0.3.1 code before its installer existed) | OpenAI works; Anthropic and Google name the missing key; Ollama not running says the provider cannot be reached. None of the three was tried with a working server or key |
 | All 7 screens | no page or console errors, no second scrollbar |
 
 `pnpm answers:check` on `main`: 24 of 25 (96%).
