@@ -4,15 +4,20 @@ import json
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from studiolo.contracts.approvals import ApprovalRecord, ApprovalRequired, ApprovalStatus
+from studiolo.contracts.approvals import (
+    ApprovalPreview,
+    ApprovalRecord,
+    ApprovalRequired,
+    ApprovalStatus,
+)
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.ids import new_id, utc_now_iso
 from studiolo.contracts.permissions import Permission
-from studiolo.kernel.context import CallerContext
+from studiolo.kernel.context import ActionContext, CallerContext
 from studiolo.kernel.registry import ActionSpec
 from studiolo.storage.outbox import enqueue
 from studiolo.storage.sqlutil import execute_dml
@@ -137,3 +142,21 @@ def store_result(session: Session, approval_id: UUID, result_json: str) -> None:
         text("UPDATE approvals SET result_json = :r WHERE id = :i"),
         {"r": result_json, "i": str(approval_id)},
     )
+
+
+def preview_of(ctx: ActionContext, record: ApprovalRecord) -> ApprovalPreview | None:
+    """Describe what the held request would change now; None when its action cannot say."""
+    previewer = ctx.kernel.registry.preview_of(record.action)
+    if previewer is None:
+        return None
+    spec = ctx.kernel.registry.get(record.action)
+    try:
+        parsed = spec.input_model.model_validate(record.input)
+    except ValidationError:
+        return None  # the stored input no longer fits; the card falls back to the plain input
+    return previewer(ctx, parsed, record.status is ApprovalStatus.PENDING)
+
+
+def with_previews(ctx: ActionContext, records: list[ApprovalRecord]) -> list[ApprovalRecord]:
+    """Return the same records, each with the preview of what it would change."""
+    return [r.model_copy(update={"preview": preview_of(ctx, r)}) for r in records]

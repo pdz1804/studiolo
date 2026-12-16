@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { ApprovalStep } from "./approval-step";
 import { prettyJson, type Step, shortResult, type ToolStep } from "./steps";
 import { toolId, toolLabel } from "./tool-labels";
 
@@ -194,7 +193,7 @@ type Props = {
  */
 export function ThinkingBox({
   reasoning,
-  steps,
+  steps: allSteps,
   live,
   stopped,
   working = live,
@@ -214,6 +213,8 @@ export function ThinkingBox({
   }, [live, endedAt]);
 
   const shared = reasoning?.filter((block) => block.trim()) ?? [];
+  // A held write is a card in the conversation, never a row in here.
+  const steps = allSteps.filter((s) => s.kind !== "approval");
   const tools = steps.filter((s) => s.kind === "tool").length;
   const thought = reasoning !== null;
   if (!live && !thought && steps.length === 0 && !stopped) return null;
@@ -287,8 +288,6 @@ export function ThinkingBox({
                     working={working}
                     onOpenFullResult={onOpenFullResult}
                   />
-                ) : step.kind === "approval" ? (
-                  <ApprovalStep key={step.id} approvalId={step.approvalId} action={step.action} />
                 ) : (
                   <li key={step.id} className="tool-row">
                     <div className="tool-main">

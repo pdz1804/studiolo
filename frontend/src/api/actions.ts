@@ -105,6 +105,7 @@ import {
 export type {
   AgentRecord,
   AgentsListOutput,
+  ApprovalPreview,
   ApprovalRecord,
   AutomationRecord,
   AutomationRun,
@@ -117,6 +118,8 @@ export type {
   CollectionRecord,
   CollectionsListOutput,
   Column,
+  DiffPiece,
+  FieldChange,
   GrantableAction,
   LinkedNote,
   LinkedTask,
