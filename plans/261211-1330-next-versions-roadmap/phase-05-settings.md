@@ -36,18 +36,7 @@ Design: the five `design/Settings*.dc.html` files.
 
 ## Tasks
 
-| # | Task | Files and areas | Proved by | Flags | After |
-|---|---|---|---|---|---|
-| 1 | Every colour comes from a token, including the brand label | `ui/tokens.css`, `ui/shell.css`, every `features/*/*.css` | vitest guard: no hex, `rgb(` or named colour in any CSS file except `tokens.css`; `pnpm design-check` | | |
-| 2 | Saved look: theme, ink colour, title font, text font, text size, spacing, grid paper; the server writes the theme into the page it serves | `modules/` settings actions, `api/static.py`, `contracts/` | `test_appearance.py`: saved, read back, survives a restart of the server; the served page carries it | O | |
-| 3 | Four themes (Vở Ô Li, Giấy ngà, Xanh lá, Bảng đen dark) as token sets; every font bundled with Vietnamese subsets; `DESIGN.md` and `AGENTS.md` drop "light only" in the same PR | `ui/tokens.css`, `ui/fonts.ts`, `frontend/package.json`, `DESIGN.md`, `AGENTS.md` | vitest: every text and background pair in every theme is 4.5:1 or more; "Quản lý ghi chú" renders in every font with no fallback (Playwright font check) | | 1 |
-| 4 | Models section from `SettingsModels.dc.html`: providers and keys, which profile does what, how much to think, show thinking in chat | `features/settings/`, `agents/profile_store.py`, `contracts/profiles.py`, next migration (how much to think is a profile column; show thinking is an app setting) | `test_profiles_settings.py`; vitest; a chat with thinking hidden shows no thinking box | O, M | 2 |
-| 5 | Appearance section from `SettingsAppearance.dc.html` with live preview | `features/settings/appearance-page.tsx`, the section list in `features/settings/settings-page.tsx` | vitest; Playwright: change theme, every screen restyles at once, restart, still applied | | 3, 4 |
-| 6 | Tool check score saved by `pnpm tools:index`; Agents & tools section from `SettingsAgents.dc.html`: every tool's id, description and the saved score | `backend/evals/tool_check.py`, new score file in `system/`, a read action, `features/settings/agents-page.tsx`, the section list | `test_eval_output.py`; vitest | O, T | 5 |
-| 7 | Usage and storage: tokens per week or month by kind of work from `runs`; sizes of vault, attachments and database; Backup; a monthly token limit that refuses new runs with a plain message and a way to raise it, and never stops an answer already streaming | `agents/run_store.py`, `modules/chat/stream.py`, `agents/headless.py`, `agents/distiller.py`, a usage action | `test_usage.py`: totals equal a SQL sum over `runs`; at the limit a new chat, automation and capture are refused, a streaming answer finishes | O | 6 |
-| 8 | Usage & storage and About sections from `SettingsUsage.dc.html` | `features/settings/usage-page.tsx`, `features/settings/about-page.tsx`, the section list | vitest | | 7 |
-| 9 | Every screen in every theme | `frontend/e2e/themes.spec.ts` | Playwright with axe colour contrast on all screens in four themes; screenshots kept as CI artifacts and looked at before release | | 5, 8 |
-| 10 | Release v0.5.0 | `package.json`, `backend/pyproject.toml`, `docs/releases/v0.5.0.md`, this file | "Done when" in the installed app | | 1-9 |
+The task table is in [plans/v0.5.0/plan.md](../v0.5.0/plan.md); the GitHub issues it names hold each task's state.
 
 Tasks 1 and 2 run side by side; so do 3 and 4. The Settings pages come one after another because each adds itself to the section list.
 
