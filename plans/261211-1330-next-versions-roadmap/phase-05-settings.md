@@ -22,7 +22,7 @@ Design: the five `design/Settings*.dc.html` files.
 - Every theme passes the 4.5:1 text contrast check, and Vietnamese accents are checked in every font. All fonts ship with the app and work offline.
 - `DESIGN.md` and `AGENTS.md` say "light only" today. Update both in the same change, because the owner asked for themes on 2026-12-11.
 - Usage shows tokens and money ([spec 0001](../../docs/specs/0001-cost-context-and-compaction.md)). Every amount is labelled an estimate, in US dollars. A run is priced when it finishes and the amount is stored, so past amounts never move. Unknown is never $0.
-- Prices come from pydantic-ai's `RunUsage.cost`. There is no second price calculation; the owner's own price fills in only for a model it can't price.
+- Prices come from pydantic-ai's `RunUsage.cost`. There is no second price calculation: the owner's price for a model it doesn't know is added to the genai-prices data that pydantic-ai reads.
 - The monthly budget, in money or tokens, warns at 80% and asks before new runs at 100%. It never cuts an answer in half.
 
 ## In the chat
@@ -64,7 +64,7 @@ Tasks 1 and 2 run side by side; so do 3 and 4. The Settings pages come one after
 | A font misses Vietnamese marks | Bundled subsets only; the font check in task 3 |
 | The budget stops a run that is half done | The check runs only when a run starts |
 | An estimate is read as the bill | Labelled an estimate everywhere; unknown is never $0 |
-| The owner's own price becomes a second pricing path | It only fills a cost pydantic-ai left empty; `test_profile_prices.py` checks that a priced model keeps `RunUsage.cost` |
+| The owner's own price becomes a second pricing path | It goes into the price data pydantic-ai reads; `test_profile_prices.py` checks the cost arrives in `RunUsage.cost` and a known model keeps the shipped price |
 | A queued message is sent at the wrong moment | Every pause case is a test in the queue task |
 | Closing the desktop window skips the close warning | Checked in the queue task, on the built app |
 
