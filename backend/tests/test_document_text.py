@@ -505,3 +505,49 @@ def test_a_utf32_part_is_refused_before_it_is_parsed(mark, encoding):
     attributes = " ".join(f'a\u2200{n}="\u2700"' for n in range(50))
     part = mark + f"<a {attributes}/>".encode(encoding)
     assert reason(docx_with("", **{"word/document.xml": part}), "a.docx") == "unreadable"
+
+
+UTF7_DECLARATION = b'<?xml version="1.0"' + b" " * 500 + b'encoding="UTF-7"?>'
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        # Padding pushes the encoding out of reach, and UTF-7 spells "<" as "+ADw-".
+        UTF7_DECLARATION + b"+ADw-a x=+ACI-1+ACI-/+AD4-",
+        b'<?xml version="1.0"' + b" " * 500 + b"?><a/>",
+        b'<?xml version="1.0" x="?>" encoding="UTF-7"?><a/>',
+        b'<?xml version="1.0" encoding="us-ascii"?><a/>',
+        codecs.BOM_UTF8 + b'<?xml version="1.0" encoding="UTF-16"?><a/>',
+        '<?xml version="1.0" encoding="UTF-8"?><a/>'.encode("utf-16"),
+        codecs.BOM_UTF16_LE + '<?xml version="1.0" encoding="UTF-16BE"?><a/>'.encode("utf-16-le"),
+        "<a/>".encode("utf-16-le"),
+    ],
+    ids=[
+        "padded utf-7",
+        "declaration too long",
+        "quoted end mark",
+        "ascii",
+        "utf-8 mark, utf-16 name",
+        "utf-16 mark, utf-8 name",
+        "byte orders differ",
+        "utf-16 with no mark or name",
+    ],
+)
+def test_a_part_whose_encoding_is_not_certain_is_refused(part):
+    assert reason(docx_with("", **{"word/extra.xml": part}), "a.docx") == "unreadable"
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        b'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<a/>',
+        codecs.BOM_UTF8 + b"<?xml version='1.0' encoding = 'utf-8' ?><a/>",
+        '<?xml version="1.0" encoding="UTF-16"?><a>chào</a>'.encode("utf-16"),
+        b"\r\n <a/>",
+    ],
+    ids=["as Word writes it", "mark and single quotes", "utf-16", "leading white space"],
+)
+def test_a_utf8_or_utf16_part_is_accepted(part):
+    data = docx_with(f"<w:p>{run('still read')}</w:p>", **{"word/extra.xml": part})
+    assert "still read" in pages_of(data, "a.docx")[0]
