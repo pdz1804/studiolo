@@ -44,7 +44,7 @@ The owner pays their own model provider. Today Studiolo shows no sign of what a 
 - A run is priced when it finishes, and the amount and price-data version are stored. Past amounts never move.
 - Unknown is never $0: "price unknown" (with a link to set it), "local, no charge" for Ollama, "before cost tracking" for old runs. Totals say how many runs they leave out.
 - A money budget cannot count unknown amounts, so it says so and the token limit still applies.
-- Ollama and an address on this computer read "local, no charge". Any other custom address is "price unknown" unless the owner typed a price on that profile; it applies to that address, not to every model with the same name.
+- Ollama and an address on this computer (loopback: `localhost`, `127.0.0.0/8`, `::1`) read "local, no charge", even if a price is typed on the profile. Any other custom address is "price unknown" unless the owner typed a price on that profile; it applies to that address, not to every model with the same name.
 - Currency is US dollars, the currency providers bill in.
 
 ## At 100% of the budget

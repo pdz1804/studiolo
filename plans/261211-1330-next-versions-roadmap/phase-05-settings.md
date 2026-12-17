@@ -50,6 +50,7 @@ Tasks 1 and 2 run side by side; so do 3 and 4. The Settings pages come one after
 
 - Changing the theme restyles every screen at once and survives a restart.
 - Usage totals by day, week, month and year match the `runs` table, and every amount reads as an estimate.
+- A run at a custom address with no own price shows "price unknown"; an Ollama run shows "local, no charge".
 - The ring and an answer's hover show tokens and cost; a chat's cost equals the sum of its runs.
 - The budget warns at 80%; at 100% a chat send asks, unattended work waits and catches up once the month is allowed; CSV export matches the records.
 - A message typed during an answer is queued and sent afterwards; after Stop nothing is sent until Resume.

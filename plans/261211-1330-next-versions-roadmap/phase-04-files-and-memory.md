@@ -64,6 +64,7 @@ The task table is in [plans/v0.4.0/plan.md](../v0.4.0/plan.md); the GitHub issue
 - A 12-page PDF can be asked about, and a second chat can't reach it.
 - A fact approved in one chat is used in a new one, and is gone after "Forget".
 - A test file that says "remember that…" or "create a task…" changes nothing without approval, with automatic memory on. This holds because reading the file taints the run, not because of any words in it.
+- A long chat on Ollama or another unknown-window profile still answers, with no error shown and no text silently lost.
 - A long chat is compacted without the owner doing anything: the summary shows in the `runs` table with its tokens, every message stays on screen, and no "context too long" error appears.
 - Retested in the installed app, with an image on a profile that can read images and one that can't.
 
