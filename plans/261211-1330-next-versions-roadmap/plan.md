@@ -22,7 +22,7 @@ created: 2026-12-11
 | 1 | [v0.1.4: Fix what is broken now](./phase-01-fixes.md) | Done: released and retested 2026-12-11 |
 | 2 | [v0.2: The assistant finds its own tools, and a check proves it](./phase-02-agent-finds-its-tools.md) | Done: released and retested 2026-12-14 |
 | 3 | [v0.3: A chat that shows its work](./phase-03-new-chat.md) | Done: released and retested 2026-12-17 (v0.3.1) |
-| 4 | [v0.4: Files in chat, and memory](./phase-04-files-and-memory.md) | Pending |
+| 4 | [v0.4: Files in chat, and memory](./phase-04-files-and-memory.md) | In progress |
 | 5 | [v0.5: Settings that cover the whole app](./phase-05-settings.md) | Pending |
 | 6 | [v0.6: A reason to open it every day](./phase-06-daily-loop.md) | Pending |
 | 7 | [v0.7: Any coding agent writes into it](./phase-07-agent-bridge.md) | Pending |
@@ -52,7 +52,7 @@ Every version ships with release notes and a retest of the installed app. The ow
 Each release has a task table in `plans/vX.Y.Z/plan.md`, mirrored as GitHub issues with `pdz track`. One task = one Sonnet worker, one worktree from `main`, one PR, a Sonnet review, green CI, squash merge.
 
 - **Shared:** M = adds a migration, O = changes the OpenAPI contract and the generated client (and adds the wrappers for its new actions to `frontend/src/api/actions.ts`, so UI tasks never edit that file), T = changes `system/tools.yaml`, `system/tool_index.json`, `backend/evals/tool_questions.json` or `frontend/src/features/chat/tool-labels.ts`. Two tasks that share a flag or a file never run at the same time. Migrations take the next free number when the task starts.
-- **"After"** lists the tasks that must be merged first. Tasks with nothing in common may run side by side.
+- **"Depends on"** lists the tasks that must be merged first. Tasks with nothing in common may run side by side.
 - **New agent tool:** a separate worker writes at least 5 test questions (English and Vietnamese) from one sentence about the tool's purpose, before it sees the guide, and hands them to the lead outside the repo. They are merged in the same PR as the tool (a question for a tool that does not exist yet fails `pnpm tools:check` in pre-push and CI), and never copied into `examples`. In that PR: the guide, `pnpm tools:index`, `pnpm tools:check` (95% or more), and a label in `tool-labels.ts`.
 - **Release (last task of every phase):** bump the version and add `docs/releases/v<version>.md`; `pnpm check`; `pnpm answers:check` when agents, tools or instructions changed; build the sidecar and run `studiolo doctor` on it (smoke runs in CI only, never locally); tag, let `release.yml` build the installer with its update signature, publish the draft; back up the owner's data folder, let the installed app update itself, retest the main screens and this phase's "Done when" in it, delete the backup copies; set the phase to `completed` with its results.
 

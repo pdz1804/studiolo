@@ -19,7 +19,7 @@ Flags and how tasks run: [plan.md](../261211-1330-next-versions-roadmap/plan.md#
 | 4 | Capture bookmarklet | `features/settings/connect-page.tsx` | 3 | vitest: the bookmarklet only builds the `studiolo://` link from `location.href`; manual check in Edge and Chrome on the installed app | - | #97 |
 | 5 | Installer checksums and dormant signing step | `.github/workflows/release.yml`, `docs/desktop.md` | - | a release-workflow dry run (`workflow_dispatch`) uploads the hash; the build passes with no certificate secret | - | #98 |
 | 6 | Public trademark search | new `docs/name-search.md` | - | review | - | #99 |
-| 7 | Release v0.8.0 | `package.json`, `backend/pyproject.toml`, `docs/releases/v0.8.0.md`, this file | 1, 2, 3, 4, 5, 6 | "Done when" in the installed app | - | #100 |
+| 7 | Release v0.8.0 | `package.json`, `backend/pyproject.toml`, `docs/releases/v0.8.0.md`, `plans/261211-1330-next-versions-roadmap/phase-08-ready-for-others.md` | 1, 2, 3, 4, 5, 6 | "Done when" in phase-08-ready-for-others.md, checked in the installed app | - | #100 |
 
 ## Task details
 

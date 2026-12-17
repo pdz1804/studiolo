@@ -20,7 +20,7 @@ Flags and how tasks run: [plan.md](../261211-1330-next-versions-roadmap/plan.md#
 | 5 | Today page | new `features/today/`, `app/router.tsx`, `app/nav-items.ts` | 1, 4 | vitest; Playwright `today.spec.ts` | - | #77 |
 | 6 | Weekly digest in one click | `features/today/`, `features/automations/automation-logic.ts` | 5 | vitest; Playwright: one click creates exactly one automation, a second click creates none | - | #78 |
 | 7 | A simulated week of notes and reviews | new `backend/tests/test_daily_loop_week.py` | 3, 4 | the test itself | - | #79 |
-| 8 | Release v0.6.0 | `package.json`, `backend/pyproject.toml`, `docs/releases/v0.6.0.md`, this file | 1, 2, 3, 4, 5, 6, 7 | "Done when" in the installed app | - | #80 |
+| 8 | Release v0.6.0 | `package.json`, `backend/pyproject.toml`, `docs/releases/v0.6.0.md`, `plans/261211-1330-next-versions-roadmap/phase-06-daily-loop.md` | 1, 2, 3, 4, 5, 6, 7 | "Done when" in phase-06-daily-loop.md, checked in the installed app | - | #80 |
 
 ## Task details
 

@@ -22,7 +22,7 @@ Flags and how tasks run: [plan.md](../261211-1330-next-versions-roadmap/plan.md#
 | 7 | Usage, storage, backup and monthly limit | `agents/run_store.py`, `modules/chat/stream.py`, `agents/headless.py`, `agents/distiller.py`, a usage action | 6 | `test_usage.py`: totals equal a SQL sum over `runs`; at the limit a new chat, automation and capture are refused, a streaming answer finishes | O | #68 |
 | 8 | Usage, storage and About sections | `features/settings/usage-page.tsx`, `features/settings/about-page.tsx`, the section list | 7 | vitest | - | #69 |
 | 9 | Check every screen in every theme | `frontend/e2e/themes.spec.ts` | 5, 8 | Playwright with axe colour contrast on all screens in four themes; screenshots kept as CI artifacts and looked at before release | - | #70 |
-| 10 | Release v0.5.0 | `package.json`, `backend/pyproject.toml`, `docs/releases/v0.5.0.md`, this file | 1, 2, 3, 4, 5, 6, 7, 8, 9 | "Done when" in the installed app | - | #71 |
+| 10 | Release v0.5.0 | `package.json`, `backend/pyproject.toml`, `docs/releases/v0.5.0.md`, `plans/261211-1330-next-versions-roadmap/phase-05-settings.md` | 1, 2, 3, 4, 5, 6, 7, 8, 9 | "Done when" in phase-05-settings.md, checked in the installed app | - | #71 |
 
 ## Task details
 

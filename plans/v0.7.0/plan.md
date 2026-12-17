@@ -23,7 +23,7 @@ Flags and how tasks run: [plan.md](../261211-1330-next-versions-roadmap/plan.md#
 | 8 | Search by meaning | `kernel/kernel.py`, `kernel/embedding_worker.py`, `storage/embeddings.py`, a settings action, `features/settings/usage-page.tsx` | 6 | `test_meaning_search.py` with a stub embedder: on, notes embedded with the new model id, hybrid results; off, keyword only; a real-model check (local, not CI) finds an English note from a Vietnamese question | O | #89 |
 | 9 | Count new notes by who wrote them | the usage action from v0.5, `features/settings/usage-page.tsx` | 8 | `test_usage.py` | O | #90 |
 | 10 | MCP setup for each client | `docs/mcp.md`, `README.md` | 1, 3 | review | - | #91 |
-| 11 | Release v0.7.0 | `package.json`, `backend/pyproject.toml`, `docs/releases/v0.7.0.md`, this file | 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 | "Done when" in the installed app | - | #92 |
+| 11 | Release v0.7.0 | `package.json`, `backend/pyproject.toml`, `docs/releases/v0.7.0.md`, `plans/261211-1330-next-versions-roadmap/phase-07-agent-bridge.md` | 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 | "Done when" in phase-07-agent-bridge.md, checked in the installed app | - | #92 |
 
 ## Task details
 

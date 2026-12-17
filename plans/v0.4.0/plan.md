@@ -23,7 +23,7 @@ Flags and how tasks run: [plan.md](../261211-1330-next-versions-roadmap/plan.md#
 | 8 | Summarise long chats in the background | `modules/chat/stream.py`, `modules/chat/store.py`, new `modules/chat/summary.py` | 7 | `test_chat_summary.py` with a scripted model: run row and tokens recorded; history after the cut is valid for the provider; nothing summarised while a question waits | - | #58 |
 | 9 | Attach files in chat | `features/chat/composer.tsx`, `features/chat/workspace.tsx`, new `features/chat/attachments.tsx`, `features/chat/chat.css`, `features/trash/` | 4 | vitest; Playwright `chat-files.spec.ts`: attach a PDF, ask, remove; second chat can't open it | - | done |
 | 10 | Memory settings page and remembered facts panel | `features/settings/`, new `features/settings/memory-page.tsx`, `features/chat/workspace.tsx`, `app/router.tsx` | 7, 9 | vitest; Playwright `memory.spec.ts`: approve a fact in one chat, see it used in a new one, forget it, gone next turn | - | #59 |
-| 11 | Release v0.4.0 | `package.json`, `backend/pyproject.toml`, `docs/releases/v0.4.0.md`, this file | 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 | the "Done when" list below, in the installed app | - | #60 |
+| 11 | Release v0.4.0 | `package.json`, `backend/pyproject.toml`, `docs/releases/v0.4.0.md`, `plans/261211-1330-next-versions-roadmap/phase-04-files-and-memory.md` | 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 | the "Done when" list in phase-04-files-and-memory.md, in the installed app | - | #60 |
 
 ## Task details
 
