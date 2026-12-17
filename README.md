@@ -1,5 +1,7 @@
 # Studiolo
 
+## What it is
+
 A local-first private study. It joins three things that are usually scattered:
 
 - a **Library** of what you learned (Markdown notes in a vault);
@@ -10,7 +12,7 @@ Every capability is a typed action in one Action Registry. The web UI, the built
 
 > Status: repo foundation. The skeleton builds, tests and runs; product features arrive phase by phase (see `plans/`).
 
-## Quick start
+## Install
 
 Requirements: [uv](https://docs.astral.sh/uv/), Node 22+, [pnpm](https://pnpm.io/). No Docker.
 
@@ -20,7 +22,7 @@ uv sync --directory backend  # Python 3.12 env + deps
 pnpm dev                     # API on 127.0.0.1:8000, UI on 127.0.0.1:5173
 ```
 
-## Commands
+## Run
 
 | Command | What it does |
 |---|---|
@@ -31,6 +33,10 @@ pnpm dev                     # API on 127.0.0.1:8000, UI on 127.0.0.1:5173
 | `pnpm export-openapi` | Regenerate `backend/openapi.json` and the TypeScript client |
 | `pnpm check:openapi-drift` | Fail if the committed contract differs from the API |
 | `uv run --directory backend studiolo serve` | Run only the API |
+
+## Test
+
+Run `pnpm check` for the complete local check suite and `pnpm e2e` for Playwright journeys.
 
 First e2e run needs the browser: `pnpm --dir frontend exec playwright install chromium`.
 
