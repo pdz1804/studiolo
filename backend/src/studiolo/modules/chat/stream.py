@@ -50,7 +50,7 @@ from studiolo.contracts.chat import ChatQuestion, ChatSource, QuestionAnswer, Qu
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.runs import RunStatus
 from studiolo.kernel import Kernel
-from studiolo.modules.chat import attached, questions, store
+from studiolo.modules.chat import attached, memory, questions, store
 
 log = logging.getLogger(__name__)
 # One answer needs a few model requests and a few tool calls; this stops loops.
@@ -369,6 +369,13 @@ async def chat_response(
         recorder.finish(RunStatus.FAILED, error="The chat's files could not be opened.")
         raise
 
+    try:
+        remembered = await asyncio.to_thread(memory.for_turn, kernel, thread_id)
+    except Exception:
+        log.exception("could not load the memory for run %s", prepared.run_id)
+        recorder.finish(RunStatus.FAILED, error="Remembered facts could not be loaded.")
+        raise
+
     picks = await asyncio.to_thread(
         pick_for_run, kernel, prepared.composed.granted, prepared.composed.open_skills, question,
         prepared.history,
@@ -415,7 +422,8 @@ async def chat_response(
             store.add_message(
                 kernel, thread_id, role="assistant", body=text,
                 agent_id=prepared.spec.id, run_id=prepared.run_id, sources=sources,
-                new_history=result.all_messages(), also=together,
+                new_history=memory.without_instructions(result.all_messages(), remembered),
+                also=together,
             )  # fmt: skip
 
         await recorder.complete(save, result.usage)
@@ -423,7 +431,8 @@ async def chat_response(
     native = adapter.run_stream_native(
         message_history=prepared.history, deps=prepared.deps, model=prepared.model,
         model_settings=prepared.settings, usage_limits=BUDGET, usage=recorder.usage,
-        deferred_tool_results=results, instructions=files.listing or None,
+        deferred_tool_results=results,
+        instructions=[block for block in (files.listing, remembered) if block],
         capabilities=[attached.ShowImages(files.images)] if files.images else None,
     )  # fmt: skip
     events = adapter.transform_stream(recorder.watch(native), on_complete=on_complete)

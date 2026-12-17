@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, ServerSentEventsResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AgentsDeleteData, AgentsDeleteErrors, AgentsDeleteResponses, AgentsDuplicateData, AgentsDuplicateErrors, AgentsDuplicateResponses, AgentsListData, AgentsListErrors, AgentsListResponses, AgentsRestoreData, AgentsRestoreErrors, AgentsRestoreResponses, AgentsSaveData, AgentsSaveErrors, AgentsSaveResponses, AgentsSetEnabledData, AgentsSetEnabledErrors, AgentsSetEnabledResponses, ApprovalsDecideData, ApprovalsDecideErrors, ApprovalsDecideResponses, ApprovalsGetData, ApprovalsGetErrors, ApprovalsGetResponses, ApprovalsListData, ApprovalsListErrors, ApprovalsListResponses, AutomationsDeleteData, AutomationsDeleteErrors, AutomationsDeleteResponses, AutomationsListData, AutomationsListErrors, AutomationsListResponses, AutomationsRestoreData, AutomationsRestoreErrors, AutomationsRestoreResponses, AutomationsRunNowData, AutomationsRunNowErrors, AutomationsRunNowResponses, AutomationsRunsData, AutomationsRunsErrors, AutomationsRunsResponses, AutomationsSaveData, AutomationsSaveErrors, AutomationsSaveResponses, AutomationsSetEnabledData, AutomationsSetEnabledErrors, AutomationsSetEnabledResponses, BoardChecklistAddData, BoardChecklistAddErrors, BoardChecklistAddResponses, BoardChecklistEditData, BoardChecklistEditErrors, BoardChecklistEditResponses, BoardChecklistRemoveData, BoardChecklistRemoveErrors, BoardChecklistRemoveResponses, BoardChecklistToggleData, BoardChecklistToggleErrors, BoardChecklistToggleResponses, BoardCommentsAddData, BoardCommentsAddErrors, BoardCommentsAddResponses, BoardNotesLinkData, BoardNotesLinkErrors, BoardNotesLinkResponses, BoardNotesUnlinkData, BoardNotesUnlinkErrors, BoardNotesUnlinkResponses, BoardProposalsListData, BoardProposalsListErrors, BoardProposalsListResponses, BoardTasksCreateData, BoardTasksCreateErrors, BoardTasksCreateResponses, BoardTasksDeleteData, BoardTasksDeleteErrors, BoardTasksDeleteResponses, BoardTasksDuplicateData, BoardTasksDuplicateErrors, BoardTasksDuplicateResponses, BoardTasksForNoteData, BoardTasksForNoteErrors, BoardTasksForNoteResponses, BoardTasksGetData, BoardTasksGetErrors, BoardTasksGetResponses, BoardTasksListData, BoardTasksListErrors, BoardTasksListResponses, BoardTasksMoveData, BoardTasksMoveErrors, BoardTasksMoveResponses, BoardTasksPurgeData, BoardTasksPurgeErrors, BoardTasksPurgeResponses, BoardTasksRestoreData, BoardTasksRestoreErrors, BoardTasksRestoreResponses, BoardTasksUpdateData, BoardTasksUpdateErrors, BoardTasksUpdateResponses, CaptureDismissData, CaptureDismissErrors, CaptureDismissResponses, CaptureGetData, CaptureGetErrors, CaptureGetResponses, CaptureListData, CaptureListErrors, CaptureListResponses, CaptureRetryData, CaptureRetryErrors, CaptureRetryResponses, CaptureSubmitData, CaptureSubmitErrors, CaptureSubmitResponses, CaptureUndismissData, CaptureUndismissErrors, CaptureUndismissResponses, ChatFilesListData, ChatFilesListErrors, ChatFilesListResponses, ChatFilesRemoveData, ChatFilesRemoveErrors, ChatFilesRemoveResponses, ChatThreadsCreateData, ChatThreadsCreateErrors, ChatThreadsCreateResponses, ChatThreadsDeleteData, ChatThreadsDeleteErrors, ChatThreadsDeleteResponses, ChatThreadsGetData, ChatThreadsGetErrors, ChatThreadsGetResponses, ChatThreadsListData, ChatThreadsListErrors, ChatThreadsListResponses, ChatThreadsPurgeData, ChatThreadsPurgeErrors, ChatThreadsPurgeResponses, ChatThreadsRenameData, ChatThreadsRenameErrors, ChatThreadsRenameResponses, ChatThreadsRestoreData, ChatThreadsRestoreErrors, ChatThreadsRestoreResponses, GetHealthData, GetHealthResponses, LibraryCollectionsCreateData, LibraryCollectionsCreateErrors, LibraryCollectionsCreateResponses, LibraryCollectionsDeleteData, LibraryCollectionsDeleteErrors, LibraryCollectionsDeleteResponses, LibraryCollectionsListData, LibraryCollectionsListErrors, LibraryCollectionsListResponses, LibraryCollectionsRestoreData, LibraryCollectionsRestoreErrors, LibraryCollectionsRestoreResponses, LibraryCollectionsUpdateData, LibraryCollectionsUpdateErrors, LibraryCollectionsUpdateResponses, LibraryNotesCreateData, LibraryNotesCreateErrors, LibraryNotesCreateResponses, LibraryNotesDeleteData, LibraryNotesDeleteErrors, LibraryNotesDeleteResponses, LibraryNotesDuplicateData, LibraryNotesDuplicateErrors, LibraryNotesDuplicateResponses, LibraryNotesGetData, LibraryNotesGetErrors, LibraryNotesGetResponses, LibraryNotesListData, LibraryNotesListErrors, LibraryNotesListResponses, LibraryNotesPurgeData, LibraryNotesPurgeErrors, LibraryNotesPurgeResponses, LibraryNotesRestoreData, LibraryNotesRestoreErrors, LibraryNotesRestoreResponses, LibraryNotesRestoreVersionData, LibraryNotesRestoreVersionErrors, LibraryNotesRestoreVersionResponses, LibraryNotesUpdateData, LibraryNotesUpdateErrors, LibraryNotesUpdateResponses, LibraryRecallDueData, LibraryRecallDueErrors, LibraryRecallDueResponses, LibraryRecallGetData, LibraryRecallGetErrors, LibraryRecallGetResponses, LibraryRecallGradeData, LibraryRecallGradeErrors, LibraryRecallGradeResponses, LibraryReviewAcceptData, LibraryReviewAcceptErrors, LibraryReviewAcceptResponses, LibraryReviewListData, LibraryReviewListErrors, LibraryReviewListResponses, LibraryReviewRejectData, LibraryReviewRejectErrors, LibraryReviewRejectResponses, LibraryTagsListData, LibraryTagsListErrors, LibraryTagsListResponses, LibraryTrashListData, LibraryTrashListErrors, LibraryTrashListResponses, LibraryTrashPurgeData, LibraryTrashPurgeErrors, LibraryTrashPurgeResponses, LibraryTrashRestoreData, LibraryTrashRestoreErrors, LibraryTrashRestoreResponses, ProfilesDeleteData, ProfilesDeleteErrors, ProfilesDeleteResponses, ProfilesKeyClearData, ProfilesKeyClearErrors, ProfilesKeyClearResponses, ProfilesKeySetData, ProfilesKeySetErrors, ProfilesKeySetResponses, ProfilesListData, ProfilesListErrors, ProfilesListResponses, ProfilesModelsListData, ProfilesModelsListErrors, ProfilesModelsListResponses, ProfilesSaveData, ProfilesSaveErrors, ProfilesSaveResponses, ProfilesTestData, ProfilesTestErrors, ProfilesTestResponses, RunsGetData, RunsGetErrors, RunsGetResponses, RunsListData, RunsListErrors, RunsListResponses, SearchQueryData, SearchQueryErrors, SearchQueryResponses, SkillsDeleteData, SkillsDeleteErrors, SkillsDeleteResponses, SkillsDuplicateData, SkillsDuplicateErrors, SkillsDuplicateResponses, SkillsListData, SkillsListErrors, SkillsListResponses, SkillsRestoreData, SkillsRestoreErrors, SkillsRestoreResponses, SkillsSaveData, SkillsSaveErrors, SkillsSaveResponses, StreamEventsData, StreamEventsErrors, StreamEventsResponse, StreamEventsResponses, SystemInfoData, SystemInfoErrors, SystemInfoResponses, VaultReindexData, VaultReindexErrors, VaultReindexResponses } from './types.gen';
+import type { AgentsDeleteData, AgentsDeleteErrors, AgentsDeleteResponses, AgentsDuplicateData, AgentsDuplicateErrors, AgentsDuplicateResponses, AgentsListData, AgentsListErrors, AgentsListResponses, AgentsRestoreData, AgentsRestoreErrors, AgentsRestoreResponses, AgentsSaveData, AgentsSaveErrors, AgentsSaveResponses, AgentsSetEnabledData, AgentsSetEnabledErrors, AgentsSetEnabledResponses, ApprovalsDecideData, ApprovalsDecideErrors, ApprovalsDecideResponses, ApprovalsGetData, ApprovalsGetErrors, ApprovalsGetResponses, ApprovalsListData, ApprovalsListErrors, ApprovalsListResponses, AutomationsDeleteData, AutomationsDeleteErrors, AutomationsDeleteResponses, AutomationsListData, AutomationsListErrors, AutomationsListResponses, AutomationsRestoreData, AutomationsRestoreErrors, AutomationsRestoreResponses, AutomationsRunNowData, AutomationsRunNowErrors, AutomationsRunNowResponses, AutomationsRunsData, AutomationsRunsErrors, AutomationsRunsResponses, AutomationsSaveData, AutomationsSaveErrors, AutomationsSaveResponses, AutomationsSetEnabledData, AutomationsSetEnabledErrors, AutomationsSetEnabledResponses, BoardChecklistAddData, BoardChecklistAddErrors, BoardChecklistAddResponses, BoardChecklistEditData, BoardChecklistEditErrors, BoardChecklistEditResponses, BoardChecklistRemoveData, BoardChecklistRemoveErrors, BoardChecklistRemoveResponses, BoardChecklistToggleData, BoardChecklistToggleErrors, BoardChecklistToggleResponses, BoardCommentsAddData, BoardCommentsAddErrors, BoardCommentsAddResponses, BoardNotesLinkData, BoardNotesLinkErrors, BoardNotesLinkResponses, BoardNotesUnlinkData, BoardNotesUnlinkErrors, BoardNotesUnlinkResponses, BoardProposalsListData, BoardProposalsListErrors, BoardProposalsListResponses, BoardTasksCreateData, BoardTasksCreateErrors, BoardTasksCreateResponses, BoardTasksDeleteData, BoardTasksDeleteErrors, BoardTasksDeleteResponses, BoardTasksDuplicateData, BoardTasksDuplicateErrors, BoardTasksDuplicateResponses, BoardTasksForNoteData, BoardTasksForNoteErrors, BoardTasksForNoteResponses, BoardTasksGetData, BoardTasksGetErrors, BoardTasksGetResponses, BoardTasksListData, BoardTasksListErrors, BoardTasksListResponses, BoardTasksMoveData, BoardTasksMoveErrors, BoardTasksMoveResponses, BoardTasksPurgeData, BoardTasksPurgeErrors, BoardTasksPurgeResponses, BoardTasksRestoreData, BoardTasksRestoreErrors, BoardTasksRestoreResponses, BoardTasksUpdateData, BoardTasksUpdateErrors, BoardTasksUpdateResponses, CaptureDismissData, CaptureDismissErrors, CaptureDismissResponses, CaptureGetData, CaptureGetErrors, CaptureGetResponses, CaptureListData, CaptureListErrors, CaptureListResponses, CaptureRetryData, CaptureRetryErrors, CaptureRetryResponses, CaptureSubmitData, CaptureSubmitErrors, CaptureSubmitResponses, CaptureUndismissData, CaptureUndismissErrors, CaptureUndismissResponses, ChatFilesListData, ChatFilesListErrors, ChatFilesListResponses, ChatFilesRemoveData, ChatFilesRemoveErrors, ChatFilesRemoveResponses, ChatThreadsCreateData, ChatThreadsCreateErrors, ChatThreadsCreateResponses, ChatThreadsDeleteData, ChatThreadsDeleteErrors, ChatThreadsDeleteResponses, ChatThreadsGetData, ChatThreadsGetErrors, ChatThreadsGetResponses, ChatThreadsListData, ChatThreadsListErrors, ChatThreadsListResponses, ChatThreadsPurgeData, ChatThreadsPurgeErrors, ChatThreadsPurgeResponses, ChatThreadsRenameData, ChatThreadsRenameErrors, ChatThreadsRenameResponses, ChatThreadsRestoreData, ChatThreadsRestoreErrors, ChatThreadsRestoreResponses, GetHealthData, GetHealthResponses, LibraryCollectionsCreateData, LibraryCollectionsCreateErrors, LibraryCollectionsCreateResponses, LibraryCollectionsDeleteData, LibraryCollectionsDeleteErrors, LibraryCollectionsDeleteResponses, LibraryCollectionsListData, LibraryCollectionsListErrors, LibraryCollectionsListResponses, LibraryCollectionsRestoreData, LibraryCollectionsRestoreErrors, LibraryCollectionsRestoreResponses, LibraryCollectionsUpdateData, LibraryCollectionsUpdateErrors, LibraryCollectionsUpdateResponses, LibraryNotesCreateData, LibraryNotesCreateErrors, LibraryNotesCreateResponses, LibraryNotesDeleteData, LibraryNotesDeleteErrors, LibraryNotesDeleteResponses, LibraryNotesDuplicateData, LibraryNotesDuplicateErrors, LibraryNotesDuplicateResponses, LibraryNotesGetData, LibraryNotesGetErrors, LibraryNotesGetResponses, LibraryNotesListData, LibraryNotesListErrors, LibraryNotesListResponses, LibraryNotesPurgeData, LibraryNotesPurgeErrors, LibraryNotesPurgeResponses, LibraryNotesRestoreData, LibraryNotesRestoreErrors, LibraryNotesRestoreResponses, LibraryNotesRestoreVersionData, LibraryNotesRestoreVersionErrors, LibraryNotesRestoreVersionResponses, LibraryNotesUpdateData, LibraryNotesUpdateErrors, LibraryNotesUpdateResponses, LibraryRecallDueData, LibraryRecallDueErrors, LibraryRecallDueResponses, LibraryRecallGetData, LibraryRecallGetErrors, LibraryRecallGetResponses, LibraryRecallGradeData, LibraryRecallGradeErrors, LibraryRecallGradeResponses, LibraryReviewAcceptData, LibraryReviewAcceptErrors, LibraryReviewAcceptResponses, LibraryReviewListData, LibraryReviewListErrors, LibraryReviewListResponses, LibraryReviewRejectData, LibraryReviewRejectErrors, LibraryReviewRejectResponses, LibraryTagsListData, LibraryTagsListErrors, LibraryTagsListResponses, LibraryTrashListData, LibraryTrashListErrors, LibraryTrashListResponses, LibraryTrashPurgeData, LibraryTrashPurgeErrors, LibraryTrashPurgeResponses, LibraryTrashRestoreData, LibraryTrashRestoreErrors, LibraryTrashRestoreResponses, MemoryAddData, MemoryAddErrors, MemoryAddResponses, MemoryEditData, MemoryEditErrors, MemoryEditResponses, MemoryForgetAllData, MemoryForgetAllErrors, MemoryForgetAllResponses, MemoryForgetData, MemoryForgetErrors, MemoryForgetResponses, MemoryListData, MemoryListErrors, MemoryListResponses, MemorySearchData, MemorySearchErrors, MemorySearchResponses, MemorySettingsGetData, MemorySettingsGetErrors, MemorySettingsGetResponses, MemorySettingsSetData, MemorySettingsSetErrors, MemorySettingsSetResponses, ProfilesDeleteData, ProfilesDeleteErrors, ProfilesDeleteResponses, ProfilesKeyClearData, ProfilesKeyClearErrors, ProfilesKeyClearResponses, ProfilesKeySetData, ProfilesKeySetErrors, ProfilesKeySetResponses, ProfilesListData, ProfilesListErrors, ProfilesListResponses, ProfilesModelsListData, ProfilesModelsListErrors, ProfilesModelsListResponses, ProfilesSaveData, ProfilesSaveErrors, ProfilesSaveResponses, ProfilesTestData, ProfilesTestErrors, ProfilesTestResponses, RunsGetData, RunsGetErrors, RunsGetResponses, RunsListData, RunsListErrors, RunsListResponses, SearchQueryData, SearchQueryErrors, SearchQueryResponses, SkillsDeleteData, SkillsDeleteErrors, SkillsDeleteResponses, SkillsDuplicateData, SkillsDuplicateErrors, SkillsDuplicateResponses, SkillsListData, SkillsListErrors, SkillsListResponses, SkillsRestoreData, SkillsRestoreErrors, SkillsRestoreResponses, SkillsSaveData, SkillsSaveErrors, SkillsSaveResponses, StreamEventsData, StreamEventsErrors, StreamEventsResponse, StreamEventsResponses, SystemInfoData, SystemInfoErrors, SystemInfoResponses, VaultReindexData, VaultReindexErrors, VaultReindexResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -1053,6 +1053,118 @@ export const libraryTrashPurge = <ThrowOnError extends boolean = false>(options:
  */
 export const libraryTrashRestore = <ThrowOnError extends boolean = false>(options: Options<LibraryTrashRestoreData, ThrowOnError>): RequestResult<LibraryTrashRestoreResponses, LibraryTrashRestoreErrors, ThrowOnError> => (options.client ?? client).post<LibraryTrashRestoreResponses, LibraryTrashRestoreErrors, ThrowOnError>({
     url: '/api/actions/library.trash.restore',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * memory.add
+ *
+ * Add a fact to memory.
+ */
+export const memoryAdd = <ThrowOnError extends boolean = false>(options: Options<MemoryAddData, ThrowOnError>): RequestResult<MemoryAddResponses, MemoryAddErrors, ThrowOnError> => (options.client ?? client).post<MemoryAddResponses, MemoryAddErrors, ThrowOnError>({
+    url: '/api/actions/memory.add',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * memory.edit
+ *
+ * Edit the text of a remembered fact.
+ */
+export const memoryEdit = <ThrowOnError extends boolean = false>(options: Options<MemoryEditData, ThrowOnError>): RequestResult<MemoryEditResponses, MemoryEditErrors, ThrowOnError> => (options.client ?? client).post<MemoryEditResponses, MemoryEditErrors, ThrowOnError>({
+    url: '/api/actions/memory.edit',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * memory.forget
+ *
+ * Forget one remembered fact.
+ */
+export const memoryForget = <ThrowOnError extends boolean = false>(options: Options<MemoryForgetData, ThrowOnError>): RequestResult<MemoryForgetResponses, MemoryForgetErrors, ThrowOnError> => (options.client ?? client).post<MemoryForgetResponses, MemoryForgetErrors, ThrowOnError>({
+    url: '/api/actions/memory.forget',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * memory.forget_all
+ *
+ * Forget all remembered facts.
+ */
+export const memoryForgetAll = <ThrowOnError extends boolean = false>(options: Options<MemoryForgetAllData, ThrowOnError>): RequestResult<MemoryForgetAllResponses, MemoryForgetAllErrors, ThrowOnError> => (options.client ?? client).post<MemoryForgetAllResponses, MemoryForgetAllErrors, ThrowOnError>({
+    url: '/api/actions/memory.forget_all',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * memory.list
+ *
+ * List remembered facts, optionally limited to the facts a chat used.
+ */
+export const memoryList = <ThrowOnError extends boolean = false>(options: Options<MemoryListData, ThrowOnError>): RequestResult<MemoryListResponses, MemoryListErrors, ThrowOnError> => (options.client ?? client).post<MemoryListResponses, MemoryListErrors, ThrowOnError>({
+    url: '/api/actions/memory.list',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * memory.search
+ *
+ * Find remembered facts by text.
+ */
+export const memorySearch = <ThrowOnError extends boolean = false>(options: Options<MemorySearchData, ThrowOnError>): RequestResult<MemorySearchResponses, MemorySearchErrors, ThrowOnError> => (options.client ?? client).post<MemorySearchResponses, MemorySearchErrors, ThrowOnError>({
+    url: '/api/actions/memory.search',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * memory.settings.get
+ *
+ * Read the Ask before remembering setting.
+ */
+export const memorySettingsGet = <ThrowOnError extends boolean = false>(options: Options<MemorySettingsGetData, ThrowOnError>): RequestResult<MemorySettingsGetResponses, MemorySettingsGetErrors, ThrowOnError> => (options.client ?? client).post<MemorySettingsGetResponses, MemorySettingsGetErrors, ThrowOnError>({
+    url: '/api/actions/memory.settings.get',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * memory.settings.set
+ *
+ * Set whether a chat asks before remembering a fact.
+ */
+export const memorySettingsSet = <ThrowOnError extends boolean = false>(options: Options<MemorySettingsSetData, ThrowOnError>): RequestResult<MemorySettingsSetResponses, MemorySettingsSetErrors, ThrowOnError> => (options.client ?? client).post<MemorySettingsSetResponses, MemorySettingsSetErrors, ThrowOnError>({
+    url: '/api/actions/memory.settings.set',
     ...options,
     headers: {
         'Content-Type': 'application/json',

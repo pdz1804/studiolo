@@ -193,6 +193,56 @@ def test_purging_a_thread_removes_its_rows_and_keeps_remembered_facts(kernel: Ke
     assert query("SELECT id, message_id FROM chat_files") == [("f-t2", None)]
 
 
+def test_memory_file_history_upgrade_and_sticky_marker(tmp_path: Path) -> None:
+    db = Database(tmp_path / "s.db")
+    migrate(db.engine, db.path, tmp_path / "backups", _scripts_up_to(tmp_path, "0012"))
+    with db.engine.begin() as conn:
+        for thread in ("removed", "attached", "unknown"):
+            conn.exec_driver_sql(
+                "INSERT INTO chat_threads (id, title, agent_id, created, updated) "
+                "VALUES (?, 'x', 'studiolo', 'now', 'now')",
+                (thread,),
+            )
+        for thread in ("removed", "attached"):
+            conn.exec_driver_sql(
+                "INSERT INTO chat_files (id, thread_id, name, media_type, size_bytes, created) "
+                "VALUES (?, ?, 'file.txt', 'text/plain', 1, 'now')",
+                (thread, thread),
+            )
+        conn.exec_driver_sql("DELETE FROM chat_files WHERE id = 'removed'")
+    backup = migrate(db.engine, db.path, tmp_path / "backups")
+    assert backup is not None
+    with db.engine.begin() as conn:
+        # The old schema cannot prove that an existing chat never had a file.
+        assert conn.exec_driver_sql("SELECT has_had_files FROM chat_threads").all() == [
+            (1,),
+            (1,),
+            (1,),
+        ]
+        conn.exec_driver_sql(
+            "INSERT INTO chat_threads (id, title, agent_id, created, updated) "
+            "VALUES ('new', 'x', 'studiolo', 'now', 'now')"
+        )
+        assert (
+            conn.exec_driver_sql(
+                "SELECT has_had_files FROM chat_threads WHERE id = 'new'"
+            ).scalar_one()
+            == 0
+        )
+        conn.exec_driver_sql(
+            "INSERT INTO chat_files (id, thread_id, name, media_type, size_bytes, created) "
+            "VALUES ('new', 'new', 'file.txt', 'text/plain', 1, 'now')"
+        )
+        conn.exec_driver_sql("DELETE FROM chat_files WHERE id = 'new'")
+        assert (
+            conn.exec_driver_sql(
+                "SELECT has_had_files FROM chat_threads WHERE id = 'new'"
+            ).scalar_one()
+            == 1
+        )
+    db.dispose()
+
+
 def test_failed_migration_raises_typed_error(tmp_path: Path) -> None:
     import pytest
 

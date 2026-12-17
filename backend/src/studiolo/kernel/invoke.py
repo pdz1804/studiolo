@@ -75,7 +75,7 @@ def run_in_uow(
                 )
             stored = spec.output_model.model_validate_json(row[2])
             return InvokeResult(output=stored, replayed=True)
-    if not approved and approvals.needs_approval(spec, caller):
+    if not approved and approvals.needs_approval(spec, caller, uow.session):
         return InvokeResult(approval=approvals.create_pending(uow.session, spec, parsed, caller))
     output = spec.handler(ActionContext(caller, kernel, uow), parsed)
     if not isinstance(output, spec.output_model):

@@ -142,6 +142,18 @@ def test_a_message_starts_with_the_closest_tools(
     assert everything - seen[0], "nothing was left out"
 
 
+def test_a_plain_statement_starts_with_memory_proposals(
+    chat: TestClient, script: Script, words: WordModel, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    use(chat, words)
+    monkeypatch.setattr(tool_picker, "PICKS", 0)
+    seen: list[set[str]] = []
+    script.model = spy(seen)
+    ask(chat, new_thread(chat, "studiolo"), "I moved to Hanoi last week.")
+    assert "memory_propose" in seen[0]
+    assert "board_comments_add" not in seen[0]
+
+
 def test_hidden_tools_are_found_during_the_answer(
     chat: TestClient, script: Script, words: WordModel, monkeypatch: pytest.MonkeyPatch
 ) -> None:
