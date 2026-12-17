@@ -1,0 +1,11 @@
+name: Feature request
+description: Suggest a change to Studiolo
+title: "feature: "
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What should improve?
+      description: Describe the user need and the result you want.
+    validations:
+      required: true
