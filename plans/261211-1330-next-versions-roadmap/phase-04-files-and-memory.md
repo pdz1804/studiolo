@@ -37,6 +37,8 @@ Design: `design/ChatFiles.dc.html`, `design/SettingsMemory.dc.html`, and the rig
 
 - In the background after an answer, when the context passes 70% of the model's window or 100,000 tokens, whichever is smaller.
 - As a guard before sending: if the next request would not fit, compact first and show "Tidying up this chat…".
+- An unknown window (Ollama, custom or OpenAI-compatible address, a model genai-prices doesn't know) counts as 8,192 tokens, compacted at the same 70%. Ollama is told to use it. The instructions plus the picked tools must leave usable room in it, or the default is raised.
+- On "context too long": compact and send once more, then send without the oldest whole turns.
 - If summarising fails, send without the oldest whole turns and try again next turn. The screen keeps every message.
 - Never cut while a question waits, or between a tool call and its result. A summary of a tainted chat leaves the chat tainted.
 - Each run also records its last request's input tokens.
@@ -71,6 +73,7 @@ The task table is in [plans/v0.4.0/plan.md](../v0.4.0/plan.md); the GitHub issue
 |---|---|
 | A new reader is missing from the built sidecar | Reader check in `studiolo doctor`, run on the built sidecar before tagging |
 | A summary breaks the model history and the provider refuses the thread | Cut only at a whole turn; test against a waiting question and a tool call |
+| Ollama ignores the window size it is sent and silently drops text | Checked on a real Ollama in task 8 |
 | The summary fails or comes too late and the chat no longer fits | The guard before sending; without a summary, send without the oldest whole turns |
 | A plain-word password ("my wifi password is …") has no shape to refuse | The tool guide tells the model never to propose secrets; in a tainted chat the owner still approves |
 

@@ -22,8 +22,8 @@ Design: the five `design/Settings*.dc.html` files.
 - Every theme passes the 4.5:1 text contrast check, and Vietnamese accents are checked in every font. All fonts ship with the app and work offline.
 - `DESIGN.md` and `AGENTS.md` say "light only" today. Update both in the same change, because the owner asked for themes on 2026-12-11.
 - Usage shows tokens and money ([spec 0001](../../docs/specs/0001-cost-context-and-compaction.md)). Every amount is labelled an estimate, in US dollars. A run is priced when it finishes and the amount is stored, so past amounts never move. Unknown is never $0.
-- Prices come from pydantic-ai's `RunUsage.cost`. There is no second price calculation: the owner's price for a model it doesn't know is added to the genai-prices data that pydantic-ai reads.
-- The monthly budget, in money or tokens, warns at 80% and asks before new runs at 100%. It never cuts an answer in half.
+- Prices come from pydantic-ai's `RunUsage.cost`. There is no second price calculation: the owner's price is added to the genai-prices data that pydantic-ai reads, matched by the profile's address. A custom address, Ollama or an OpenAI-compatible server never uses a shipped price: Ollama and an address on this computer read "local, no charge", any other is unknown without an own price. Each run stores the profile's provider.
+- The monthly budget, in money or tokens, warns at 80%. At 100% a chat send asks "Send this one" or "Allow until the end of the month"; automations wait and web capture saves the raw page marked "waiting for budget", both catching up later; the compaction summary still runs. The allowance is also a switch in Settings > Usage, follows local time and resets itself. It never cuts an answer in half.
 
 ## In the chat
 
@@ -51,7 +51,7 @@ Tasks 1 and 2 run side by side; so do 3 and 4. The Settings pages come one after
 - Changing the theme restyles every screen at once and survives a restart.
 - Usage totals by day, week, month and year match the `runs` table, and every amount reads as an estimate.
 - The ring and an answer's hover show tokens and cost; a chat's cost equals the sum of its runs.
-- The budget warns at 80% and asks at 100%; CSV export matches the records.
+- The budget warns at 80%; at 100% a chat send asks, unattended work waits and catches up once the month is allowed; CSV export matches the records.
 - A message typed during an answer is queued and sent afterwards; after Stop nothing is sent until Resume.
 - Screenshots of every screen in every theme are checked.
 - Retested in the installed app.
@@ -63,6 +63,8 @@ Tasks 1 and 2 run side by side; so do 3 and 4. The Settings pages come one after
 | The dark theme breaks a screen nobody opened | Task 9 visits every screen in every theme with axe |
 | A font misses Vietnamese marks | Bundled subsets only; the font check in task 3 |
 | The budget stops a run that is half done | The check runs only when a run starts |
+| Waiting automations and captures are forgotten | `test_budget.py` checks they catch up |
+| A local proxy that forwards to a paid service reads "local, no charge" | A known limit of judging by address; the provider's bill is the truth |
 | An estimate is read as the bill | Labelled an estimate everywhere; unknown is never $0 |
 | The owner's own price becomes a second pricing path | It goes into the price data pydantic-ai reads; `test_profile_prices.py` checks the cost arrives in `RunUsage.cost` and a known model keeps the shipped price |
 | A queued message is sent at the wrong moment | Every pause case is a test in the queue task |

@@ -2,7 +2,7 @@
 id: "0002"
 title: "Queue messages while an answer is being written"
 status: accepted
-version: "1.0"
+version: "1.1"
 created: 2026-12-17
 updated: 2026-12-17
 target_release: "v0.5.0"
@@ -25,7 +25,7 @@ While an answer streams, Enter does nothing and Send is replaced by Stop. A foll
 | 5 | not have messages sent into the wrong moment | the queue pauses, says why, and offers Resume (stories 6 to 8) |
 | 6 | stop safely | after Stop or a failed answer, nothing more is sent until Resume |
 | 7 | decide first | while a question or an approval waits, nothing is sent; it resumes when answered |
-| 8 | stay within budget | at the monthly limit the queue pauses with the budget message |
+| 8 | stay within budget | at the monthly limit the queue pauses with the budget message, unless the rest of the month is allowed |
 | 9 | switch to another chat and back | the queue is still there, paused; nothing is sent to a chat that is not open |
 
 ## Rules
@@ -49,3 +49,8 @@ While an answer streams, Enter does nothing and Send is replaced by Stop. A foll
 ## Open for the owner
 
 Nothing.
+
+## Changes
+
+- 1.0 (2026-12-17): first version.
+- 1.1 (2026-12-17): an allowed month does not pause the queue.
