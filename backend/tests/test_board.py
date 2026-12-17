@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from typing import Any
 from uuid import UUID
 
@@ -29,6 +30,13 @@ def error_code(kernel: Kernel, name: str, payload: object, **kwargs: Any) -> Err
     with pytest.raises(AppError) as err:
         call(kernel, name, payload, **kwargs)
     return err.value.code
+
+
+def tie_timestamps(monkeypatch: pytest.MonkeyPatch, module: str, numbers: Iterable[int]) -> None:
+    """Stop `module`'s clock and take ids from `numbers`, chosen to sort against insert order."""
+    ids = (UUID(int=n) for n in numbers)
+    monkeypatch.setattr(f"{module}.utc_now_iso", lambda: "2026-01-01T00:00:00.000Z")
+    monkeypatch.setattr(f"{module}.new_id", lambda: next(ids))
 
 
 # --- create, read, update -------------------------------------------------------------------
@@ -338,6 +346,33 @@ def test_comment_author_comes_from_the_caller_not_the_payload(kernel: Kernel) ->
     )
     final = call(kernel, "board.tasks.get", {"id": task.id})
     assert final.comments[2].author == "agent:board-keeper"
+
+
+def test_comments_made_in_the_same_millisecond_keep_the_order_they_were_added(
+    kernel: Kernel, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    task = make(kernel, "Fast talk")
+    tie_timestamps(monkeypatch, "studiolo.modules.board.detail_actions", (3, 2, 1))
+    for body in ("one", "two", "three"):
+        call(kernel, "board.comments.add", {"id": task.id, "body": body})
+    comments = call(kernel, "board.tasks.get", {"id": task.id}).comments
+    assert [c.body for c in comments] == ["one", "two", "three"]
+
+
+def test_approvals_held_in_the_same_millisecond_are_listed_newest_first(
+    kernel: Kernel, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    task = make(kernel, "Busy agent")
+    tie_timestamps(monkeypatch, "studiolo.kernel.approvals", (1, 2, 3))
+    held: list[UUID] = []
+    for body in ("one", "two", "three"):
+        result = invoke(kernel, "board.comments.add", {"id": task.id, "body": body}, AGENT)
+        assert result.approval is not None
+        held.append(result.approval.approval_id)
+    newest_first = held[::-1]
+    assert [a.id for a in call(kernel, "approvals.list", {}).approvals] == newest_first
+    proposals = call(kernel, "board.proposals.list", {}).proposals
+    assert [p.approval_id for p in proposals] == newest_first
 
 
 # --- notes <-> tasks --------------------------------------------------------------------------
