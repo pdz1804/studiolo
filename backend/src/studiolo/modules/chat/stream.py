@@ -12,7 +12,7 @@ import asyncio
 import logging
 import re
 from collections.abc import AsyncGenerator, AsyncIterator, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, cast
 from uuid import UUID
 
@@ -39,17 +39,18 @@ from starlette.responses import Response
 from studiolo.agents import run_store, specs
 from studiolo.agents.ask import ASK_TOOL, answer_for_model
 from studiolo.agents.profile_actions import plain_failure
-from studiolo.agents.profile_store import build_model, settings_for
+from studiolo.agents.profile_store import build_model, resolve_profile, settings_for
+from studiolo.agents.profiles import ModelProfile
 from studiolo.agents.runtime import Composed, build_chat_agent, compose
 from studiolo.agents.spec_actions import agent_enabled
 from studiolo.agents.tool_picker import pick_for_run
-from studiolo.agents.tools import RunDeps, Source
+from studiolo.agents.tools import RunDeps, Source, granted_actions
 from studiolo.contracts.agents import AgentSpec
 from studiolo.contracts.chat import ChatQuestion, ChatSource, QuestionAnswer, QuestionAnswerRequest
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.runs import RunStatus
 from studiolo.kernel import Kernel
-from studiolo.modules.chat import questions, store
+from studiolo.modules.chat import attached, questions, store
 
 log = logging.getLogger(__name__)
 # One answer needs a few model requests and a few tool calls; this stops loops.
@@ -80,8 +81,23 @@ class Prepared:
     agent: Agent[RunDeps, str | DeferredToolRequests]
     run_id: UUID
     tainted: bool
+    # What answers this turn, for what only some models can take; None when it is not set up.
+    profile: ModelProfile | None = None
     # The question this turn answers (the turn then has no new message from the owner).
     answering: ChatQuestion | None = None
+
+
+def _keep_text_only(messages: list[ModelMessage]) -> None:
+    """Drop anything but text from what the client sent.
+
+    A file reaches the model only through the chat's own files: that is where it is checked
+    against the model and where the run is marked untrusted.
+    """
+    for message in messages:
+        if isinstance(message, ModelRequest):
+            for part in message.parts:
+                if isinstance(part, UserPromptPart) and not isinstance(part.content, str):
+                    part.content = " ".join(c for c in part.content if isinstance(c, str))
 
 
 def _user_text(messages: list[ModelMessage]) -> str:
@@ -119,6 +135,7 @@ def prepare(
         agent_id = agent_override or thread.agent_id
         record = specs.find(kernel.home, agent_id)
         enabled = agent_enabled(uow.session, agent_id)
+        found = None if record.spec is None else resolve_profile(uow.session, record.spec.profile)
     if answer is not None:
         if waiting is None or waiting.id != answer.question_id:
             raise AppError(ErrorCode.CONFLICT, "that question is not waiting for an answer")
@@ -165,6 +182,7 @@ def prepare(
         spec=spec, model=model, settings=settings_for(kernel, spec.profile), history=history,
         deps=deps, composed=composed, agent=agent, run_id=run_id, tainted=thread.tainted,
         answering=waiting if answer is not None else None,
+        profile=None if found is None else found[0],
     )  # fmt: skip
 
 
@@ -312,6 +330,7 @@ async def chat_response(
     except Exception:
         recorder.finish(RunStatus.FAILED, error="the request could not be read")
         raise
+    _keep_text_only(adapter.messages)
     results: DeferredToolResults | None = None
     if answer is not None and prepared.answering is not None:
         question = answer_for_model(answer)
@@ -331,10 +350,33 @@ async def chat_response(
             recorder.finish(RunStatus.FAILED, error="Your message could not be saved.")
             raise
 
-    prepared.deps.picks = await asyncio.to_thread(
+    reads_files = attached.READ_ACTION in prepared.composed.granted
+    left_out_by_skill = (
+        skill is not None
+        and not reads_files
+        and attached.READ_ACTION in granted_actions(kernel.registry, prepared.spec)
+    )
+    try:
+        files = await asyncio.to_thread(
+            attached.load, kernel, thread_id, prepared.profile,
+            reads_files=reads_files, left_out_by_skill=left_out_by_skill,
+        )  # fmt: skip
+        if files.images:
+            # Before the model can see one: what it then asks to change is marked untrusted.
+            await asyncio.to_thread(prepared.deps.taint)
+    except Exception:
+        log.exception("could not attach the files of run %s", prepared.run_id)
+        recorder.finish(RunStatus.FAILED, error="The chat's files could not be opened.")
+        raise
+
+    picks = await asyncio.to_thread(
         pick_for_run, kernel, prepared.composed.granted, prepared.composed.open_skills, question,
         prepared.history,
     )  # fmt: skip
+    if picks is not None and files.listing and reads_files:
+        # A chat with files can always open them, whatever this message is about.
+        picks = replace(picks, tools=picks.tools | {attached.READ_ACTION})
+    prepared.deps.picks = picks
 
     async def on_complete(result: AgentRunResult[str | DeferredToolRequests]) -> None:
         output = result.output
@@ -381,7 +423,8 @@ async def chat_response(
     native = adapter.run_stream_native(
         message_history=prepared.history, deps=prepared.deps, model=prepared.model,
         model_settings=prepared.settings, usage_limits=BUDGET, usage=recorder.usage,
-        deferred_tool_results=results,
+        deferred_tool_results=results, instructions=files.listing or None,
+        capabilities=[attached.ShowImages(files.images)] if files.images else None,
     )  # fmt: skip
     events = adapter.transform_stream(recorder.watch(native), on_complete=on_complete)
     response = adapter.streaming_response(events)

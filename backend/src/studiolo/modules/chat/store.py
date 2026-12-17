@@ -15,6 +15,7 @@ from studiolo.contracts.chat import DEFAULT_TITLE, ChatMessage, ChatSource, Thre
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.ids import new_id, utc_now_iso
 from studiolo.kernel import Kernel, approvals
+from studiolo.storage.outbox import enqueue
 from studiolo.storage.sqlutil import execute_dml
 
 TITLE_CHARS = 48
@@ -186,12 +187,14 @@ def add_message(
     new_history: list[ModelMessage] | None = None,
     set_agent: bool = False,
     also: Callable[[Session], None] | None = None,
-) -> None:
+) -> UUID:
     """Append a message (and optionally replace the model history) in one transaction.
 
     `also` runs in that same transaction, for what must be saved together with the message.
+    A message of the owner takes the chat's files that no earlier message took. Returns its id.
     """
     now = utc_now_iso()
+    message_id = new_id()
     with kernel.uow() as uow:
         session = uow.session
         seq = int(
@@ -205,7 +208,7 @@ def add_message(
                 "INSERT INTO chat_messages (id, thread_id, seq, role, text, agent_id, run_id, "
                 "sources_json, created) VALUES (:i, :t, :s, :r, :x, :a, :u, :j, :c)"
             ),
-            {"i": str(new_id()), "t": str(thread_id), "s": seq, "r": role, "x": body,
+            {"i": str(message_id), "t": str(thread_id), "s": seq, "r": role, "x": body,
              "a": agent_id, "u": None if run_id is None else str(run_id),
              "j": _SOURCES.dump_json(sources or []).decode(), "c": now},
         )  # fmt: skip
@@ -214,6 +217,13 @@ def add_message(
             {"c": now, "t": str(thread_id)},
         )
         if role == "user":
+            sent = execute_dml(
+                session,
+                "UPDATE chat_files SET message_id = :i WHERE thread_id = :t AND message_id IS NULL",
+                {"i": str(message_id), "t": str(thread_id)},
+            )
+            if sent.rowcount:
+                enqueue(session, "chat.thread_changed", {"thread_id": str(thread_id)})
             # The first question names the thread, unless the owner already named it.
             session.execute(
                 text("UPDATE chat_threads SET title = :n WHERE id = :t AND title = :d"),
@@ -236,6 +246,7 @@ def add_message(
         if also is not None:
             also(session)
     kernel.bus.relay()
+    return message_id
 
 
 def mark_tainted(kernel: Kernel, thread_id: UUID) -> None:

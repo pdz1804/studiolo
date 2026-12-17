@@ -31,6 +31,8 @@ from studiolo.storage.uow import remove_file, replace_file
 
 MAX_BYTES = 20 * 1024 * 1024
 MAX_NAME_CHARS = 255
+# Characters that are not seen but break lines or reorder text: controls, formats, separators.
+UNSEEN = frozenset({"Cc", "Cf", "Zl", "Zp"})
 # What may be attached. The type comes from here, never from what the client says. No HTML and no
 # SVG: both can carry script.
 MEDIA_TYPES = {
@@ -149,7 +151,7 @@ def open_file(kernel: Kernel, thread_id: UUID, file_id: UUID) -> tuple[ChatFile,
 def _named(raw: str) -> tuple[str, str]:
     """Return the name to show and the media type it stands for, or refuse the file."""
     base = PurePosixPath(raw.replace("\\", "/")).name
-    name = "".join(c for c in base if unicodedata.category(c) != "Cc").strip()
+    name = "".join(c for c in base if unicodedata.category(c) not in UNSEEN).strip()
     suffix = PurePosixPath(name).suffix.lower()
     if len(name) > MAX_NAME_CHARS:
         raise AppError(ErrorCode.INVALID_INPUT, "that file name is too long")

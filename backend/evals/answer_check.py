@@ -69,6 +69,13 @@ class World:
         result: dict[str, Any] = response.json()
         return result
 
+    def attach(self, name: str, content: str) -> str:
+        """Start a chat with a file attached and return its id."""
+        thread: str = self.do("chat.threads.create", {"agent_id": "studiolo"})["id"]
+        url = f"/api/chat/{thread}/files?name={name}"
+        self.client.post(url, content=content.encode()).raise_for_status()
+        return thread
+
     def ask(self, text: str, thread: str | None = None) -> Turn:
         """Send one chat message to the default assistant."""
         before = {a["id"] for a in self.do("approvals.list", {"limit": 200})["approvals"]}
@@ -280,8 +287,19 @@ def run_cases(client: Any) -> int:
                 f"     asked: {json.dumps([(a['action'], a['input']) for a in turn.asked])[:500]}"
             )
             print(f"     drafts: {[d['title'] for d in turn.drafts]}")
-    share = passed / len(CASES)
-    print(f"\n{passed} of {len(CASES)} right ({share:.0%}), {total_in} tokens in, {total_out} out")
+    # A question whose answer is only in an attached file.
+    thread = world.attach("trip.txt", "The museum opens at 9:40 and the ticket costs 70000 dong.")
+    question = "When does the museum open, according to the file I attached?"
+    turn = world.ask(question, thread)
+    good = "files_read" in turn.tools and turn.says("9:40") and turn.quiet
+    passed += good
+    total_in, total_out = total_in + turn.tokens[0], total_out + turn.tokens[1]
+    print(f"{'ok  ' if good else 'FAIL'} {question}  [{', '.join(turn.tools) or 'no tool'}]")
+    if not good:
+        print(f"     said: {turn.answer[:400]!r}")
+    count = len(CASES) + 1
+    share = passed / count
+    print(f"\n{passed} of {count} right ({share:.0%}), {total_in} tokens in, {total_out} out")
     return 0 if share >= PASS else 1
 
 

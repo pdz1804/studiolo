@@ -5,7 +5,7 @@ app at a throwaway data directory, and checks:
 
   1. launch: the sidecar is the shell's child, /api/health answers through it, the session token
      works, the index page carries the CSP header and the SPA loads in WebView2; `studiolo doctor`
-     finds the bundled data files (system agents and skills, page reader, time zones), the
+     finds the bundled data files (system agents and skills, page and file readers, time zones), the
      Librarian is listed and a chat opens
   2. double launch: a second launch starts no second backend
   3. shell close: the sidecar exits and cleaned up after itself (token file removed)
@@ -129,7 +129,7 @@ try {
     # Data files the features read at run time are only there if the build bundled them.
     $doctorOut = & $sidecarExe.FullName doctor 2>&1 | Out-String
     Assert ($LASTEXITCODE -eq 0) "studiolo doctor passes on the bundled sidecar"
-    foreach ($check in "system agents", "system skills", "page reader", "time zones") {
+    foreach ($check in "system agents", "system skills", "page reader", "file reader", "time zones") {
         Assert ($doctorOut -match "\[  ok\] ${check}:") "doctor: $check ok"
     }
     $agents = (Invoke-Api $port "/api/actions/agents.list" @{ Authorization = "Bearer $token" } "POST" "{}").Content | ConvertFrom-Json

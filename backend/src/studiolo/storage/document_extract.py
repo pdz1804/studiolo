@@ -20,6 +20,8 @@ from io import BytesIO
 from typing import Any
 
 from docx import Document
+from docx.opc.packuri import PackURI
+from docx.opc.pkgreader import _ContentTypeMap  # pyright: ignore[reportPrivateUsage]
 from docx.oxml.ns import qn
 from pypdf import PdfReader
 from pypdf.errors import LimitReachedError
@@ -29,6 +31,9 @@ from studiolo.storage import document_text as limits
 from studiolo.storage.document_text import DocumentReadError
 from studiolo.storage.process_limits import limit_process
 
+_CONTENT_TYPES = "[Content_Types].xml"
+# Content types the library never parses; these often name a document type.
+_BYTE_TYPES = ("image/", "text/html", "application/xhtml+xml")
 _OLE_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"  # a password-protected .docx is an OLE file
 _MATH = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
 _FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
@@ -39,12 +44,27 @@ _MARK_TAGS = {qn("w:tab"): "\t", qn("w:br"): "\n", qn("w:cr"): "\n", qn("w:noBre
 # pypdf logs, and then drops the text, when a form inside a page is over one of its limits.
 # An empty reason after the form's name is how a MemoryError shows up.
 _DROPPED_FOR_A_LIMIT = re.compile(r"(?i)maximum|exceed|limit|XFormObject \S+: $")
-# Encodings in which a tag is visible to the byte checks below.
-_XML_ENCODINGS = {b"utf-8", b"utf-16", b"us-ascii", b"ascii"}
-_DECLARED_ENCODING = re.compile(rb"""encoding\s*=\s*["']([^"']*)""")
 _EBCDIC_XML = b"\x4c\x6f\xa7\x94"
+# A byte-order mark, or "<?" without one; the codec; and the byte order as a declaration names it.
+_UTF16_STARTS = (
+    (codecs.BOM_UTF16_LE, "utf-16-le", b"le"),
+    (codecs.BOM_UTF16_BE, "utf-16-be", b"be"),
+    (b"<\x00?\x00", "utf-16-le", b"le"),
+    (b"\x00<\x00?", "utf-16-be", b"be"),
+)
+_SPACE = b" \t\r\n"  # what XML counts as white space
+_DECLARES = re.compile(rb"[ \t\r\n]*<\?xml[ \t\r\n?]")
+# The whole XML declaration, so that nothing in it can be read two ways.
+_DECLARATION = re.compile(
+    rb"""<\?xml[ \t\r\n]+version[ \t\r\n]*=[ \t\r\n]*(?:"1\.[0-9]+"|'1\.[0-9]+')"""
+    rb"""(?:[ \t\r\n]+encoding[ \t\r\n]*=[ \t\r\n]*(["'])(?P<encoding>[A-Za-z0-9._-]+)\1)?"""
+    rb"""(?:[ \t\r\n]+standalone[ \t\r\n]*=[ \t\r\n]*(["'])(?:yes|no)\3)?"""
+    rb"""[ \t\r\n]*\?>"""
+)
+_MAX_DECLARATION = 200  # bytes; Word's is under 60
 # Everything from "<" up to the ">" that closes the tag; quoted values may hold ">".
 _TAG_BODY = re.compile(rb"""(?:[^>"']|"[^"]*"|'[^']*')*+""")
+_QUOTED_VALUE = re.compile(rb""""[^"]*"|'[^']*'""")
 
 
 def extract_pages(data: bytes, suffix: str) -> list[str]:
@@ -262,44 +282,128 @@ def _unpacked(data: bytes, deadline: float) -> BytesIO:
             raise DocumentReadError("too_large")
         if len({e.filename for e in entries}) != len(entries):
             raise DocumentReadError("unreadable")
-        with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as copy:
-            for entry in entries:
-                _check_time(deadline)
-                if entry.flag_bits & 0x1:
-                    raise DocumentReadError("encrypted")
-                # Only these two can be inflated a limited amount at a time.
-                if entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
-                    raise DocumentReadError("unreadable")
-                with source.open(entry) as part:
-                    content = part.read(entry.file_size)
-                markup += content.count(b"<")
-                if markup > limits.MAX_DOCX_MARKUP:
-                    raise DocumentReadError("too_large")
+        parts: dict[str, bytes] = {}
+        for entry in entries:
+            _check_time(deadline)
+            if entry.flag_bits & 0x1:
+                raise DocumentReadError("encrypted")
+            # Only these two can be inflated a limited amount at a time.
+            if entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                raise DocumentReadError("unreadable")
+            with source.open(entry) as part:
+                content = part.read(entry.file_size)
+            markup += content.count(b"<")
+            if markup > limits.MAX_DOCX_MARKUP:
+                raise DocumentReadError("too_large")
+            parts[entry.filename] = content
+    # The library reads this list to choose what to parse, so it is checked before it is read.
+    listed = parts.get(_CONTENT_TYPES, b"")
+    _check_xml(listed)
+    types = _ContentTypeMap.from_xml(listed)  # pyright: ignore[reportUnknownMemberType]
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as copy:
+        for name, content in parts.items():
+            _check_time(deadline)
+            if not _is_kept_as_bytes(name, types):
                 _check_xml(content)
-                copy.writestr(entry.filename, content)
+            copy.writestr(name, content)
     out.seek(0)
     return out
 
 
-def _check_xml(content: bytes) -> None:
-    """Refuse an XML part with an oversized tag, or in an encoding that would hide one."""
-    if content.startswith(_EBCDIC_XML):
+def _is_kept_as_bytes(name: str, types: Any) -> bool:
+    """Whether the library keeps this entry as bytes: its content type is a picture or a web page.
+
+    The type is looked up as the library does it. The file's own name says nothing: a main part
+    may be called anything. The lists of links are parsed by their place, whatever their type.
+    """
+    if name == _CONTENT_TYPES or name.endswith(".rels"):
+        return False
+    try:
+        kind = types[PackURI(f"/{name}")] or ""  # a list may give an extension no type
+    except KeyError:
+        return False
+    return kind.startswith(_BYTE_TYPES)
+
+
+def _is_utf32(content: bytes) -> bool:
+    """Whether a part starts like UTF-32: a byte-order mark, or "<" without one.
+
+    Word writes none, and its characters can hold quote bytes that hide attributes.
+    """
+    starts = (codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE, b"\x00\x00\x00<\x00\x00\x00")
+    return content.startswith(starts) or (
+        content[:4] == b"<\x00\x00\x00" and content[5:8] == b"\x00\x00\x00"
+    )
+
+
+def _as_utf8(content: bytes) -> bytes | None:
+    """Return an XML part as UTF-8, or None for a part no XML parser can read.
+
+    Any other XML part is refused: it must be UTF-8 or UTF-16, with a byte-order mark and a
+    declaration that agree. In another encoding a tag need not look like one to the byte checks.
+    """
+    if content.startswith(_EBCDIC_XML) or _is_utf32(content):
         raise DocumentReadError("unreadable")
-    start = content[:400].replace(b"\x00", b"").lstrip(codecs.BOM_UTF8 + b"\xff\xfe \t\r\n")
-    if start.startswith(b"<?xml"):
-        declared = _DECLARED_ENCODING.search(start.split(b"?>", 1)[0])
-        if declared and declared.group(1).lower() not in _XML_ENCODINGS:
+    unmarked = content
+    for mark in (codecs.BOM_UTF8, codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE):
+        unmarked = unmarked.removeprefix(mark)
+    # XML starts with "<", after white space at most. A picture or a font does not.
+    if not unmarked.lstrip(b"\x00" + _SPACE).startswith(b"<"):
+        return None
+    names, must_declare = (b"utf-8",), False
+    text = content.removeprefix(codecs.BOM_UTF8)
+    for start, codec, order in _UTF16_STARTS:
+        if content.startswith(start):
+            marked = start in (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)
+            names, must_declare = (b"utf-16", b"utf-16" + order), not marked
+            raw = content[len(start) :] if marked else content
+            text = raw.decode(codec, "replace").encode("utf-8")
+            if raw != text.decode("utf-8").encode(codec):  # it was not UTF-16 after all
+                raise DocumentReadError("unreadable")
+            break
+    else:
+        try:
+            text.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise DocumentReadError("unreadable") from exc
+    if b"\x00" in text:
+        raise DocumentReadError("unreadable")
+    declared = None
+    if _DECLARES.match(text):
+        declaration = _DECLARATION.match(text[:_MAX_DECLARATION])
+        if declaration is None:
             raise DocumentReadError("unreadable")
-    if len(content) <= limits.MAX_DOCX_TAG_BYTES:
+        declared = declaration["encoding"]
+    if (declared is None and must_declare) or (declared and declared.lower() not in names):
+        raise DocumentReadError("unreadable")
+    return text
+
+
+def _check_xml(content: bytes) -> None:
+    """Refuse an XML part with too much on one tag, or written so that this could not be seen.
+
+    Parsing slows with the square of the number of attributes, not with the length of their
+    values, so a tag is measured with its values left out. Word puts 100 KB and more in the one
+    `o:gfxdata` value of a drawn shape.
+    """
+    text = _as_utf8(content)
+    if text is None:
+        return
+    # A DTD can spell tags inside entity values, and Word files may not have one.
+    if b"<!DOCTYPE" in text:
+        raise DocumentReadError("unreadable")
+    if len(text) <= limits.MAX_DOCX_TAG_BYTES:
         return
     # "<" cannot appear inside a tag, so each tag lies between one "<" and the next.
-    for segment in content.split(b"<"):
+    for segment in text.split(b"<"):
         if len(segment) <= limits.MAX_DOCX_TAG_BYTES or segment.startswith((b"!", b"?")):
             continue
         tag = _TAG_BODY.match(segment)
         end = tag.end() if tag else 0
-        # In a part that is not XML, "<" is a chance byte and no ">" need follow.
-        if end > limits.MAX_DOCX_TAG_BYTES and segment[end : end + 1] == b">":
+        # In a part that is broken XML, no ">" need follow.
+        if end <= limits.MAX_DOCX_TAG_BYTES or segment[end : end + 1] != b">":
+            continue
+        if len(_QUOTED_VALUE.sub(b'""', segment[:end])) > limits.MAX_DOCX_TAG_BYTES:
             raise DocumentReadError("too_large")
 
 
