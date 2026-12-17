@@ -629,3 +629,17 @@ def rezip_over(data: bytes, name: str, content: bytes) -> bytes:
         for n in source.namelist():
             target.writestr(n, content if n == name else source.read(n))
     return out.getvalue()
+
+
+@pytest.mark.parametrize("content_type", ["text/html", "application/xhtml+xml"])
+def test_an_embedded_web_page_with_a_document_type_does_not_stop_the_reading(content_type):
+    page = b"<!DOCTYPE html>\n<html><body>chunk</body></html>"
+    data = docx_with(f"<w:p>{run('beside the chunk')}</w:p>", **{"word/chunk.html": page})
+    data = typed(data, f'<Default Extension="html" ContentType="{content_type}"/>')
+    assert "beside the chunk" in pages_of(data, "a.docx")[0]
+
+
+def test_a_content_type_left_empty_does_not_stop_the_reading():
+    data = docx_with(f"<w:p>{run('still read')}</w:p>", **{"word/x.bin": b"\x00\x01"})
+    data = typed(data, '<Default Extension="bin"/>')
+    assert "still read" in pages_of(data, "a.docx")[0]

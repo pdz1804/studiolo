@@ -32,6 +32,8 @@ from studiolo.storage.document_text import DocumentReadError
 from studiolo.storage.process_limits import limit_process
 
 _CONTENT_TYPES = "[Content_Types].xml"
+# Content types the library never parses; these often name a document type.
+_BYTE_TYPES = ("image/", "text/html", "application/xhtml+xml")
 _OLE_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"  # a password-protected .docx is an OLE file
 _MATH = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
 _FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
@@ -301,15 +303,15 @@ def _unpacked(data: bytes, deadline: float) -> BytesIO:
     with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as copy:
         for name, content in parts.items():
             _check_time(deadline)
-            if not _is_picture(name, types):
+            if not _is_kept_as_bytes(name, types):
                 _check_xml(content)
             copy.writestr(name, content)
     out.seek(0)
     return out
 
 
-def _is_picture(name: str, types: Any) -> bool:
-    """Whether the library keeps this entry as bytes because its content type is a picture.
+def _is_kept_as_bytes(name: str, types: Any) -> bool:
+    """Whether the library keeps this entry as bytes: its content type is a picture or a web page.
 
     The type is looked up as the library does it. The file's own name says nothing: a main part
     may be called anything. The lists of links are parsed by their place, whatever their type.
@@ -317,9 +319,10 @@ def _is_picture(name: str, types: Any) -> bool:
     if name == _CONTENT_TYPES or name.endswith(".rels"):
         return False
     try:
-        return types[PackURI(f"/{name}")].startswith("image/")
+        kind = types[PackURI(f"/{name}")] or ""  # a list may give an extension no type
     except KeyError:
         return False
+    return kind.startswith(_BYTE_TYPES)
 
 
 def _is_utf32(content: bytes) -> bool:
