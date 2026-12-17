@@ -20,6 +20,8 @@ from io import BytesIO
 from typing import Any
 
 from docx import Document
+from docx.opc.packuri import PackURI
+from docx.opc.pkgreader import _ContentTypeMap  # pyright: ignore[reportPrivateUsage]
 from docx.oxml.ns import qn
 from pypdf import PdfReader
 from pypdf.errors import LimitReachedError
@@ -29,6 +31,7 @@ from studiolo.storage import document_text as limits
 from studiolo.storage.document_text import DocumentReadError
 from studiolo.storage.process_limits import limit_process
 
+_CONTENT_TYPES = "[Content_Types].xml"
 _OLE_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"  # a password-protected .docx is an OLE file
 _MATH = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
 _FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
@@ -277,23 +280,46 @@ def _unpacked(data: bytes, deadline: float) -> BytesIO:
             raise DocumentReadError("too_large")
         if len({e.filename for e in entries}) != len(entries):
             raise DocumentReadError("unreadable")
-        with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as copy:
-            for entry in entries:
-                _check_time(deadline)
-                if entry.flag_bits & 0x1:
-                    raise DocumentReadError("encrypted")
-                # Only these two can be inflated a limited amount at a time.
-                if entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
-                    raise DocumentReadError("unreadable")
-                with source.open(entry) as part:
-                    content = part.read(entry.file_size)
-                markup += content.count(b"<")
-                if markup > limits.MAX_DOCX_MARKUP:
-                    raise DocumentReadError("too_large")
+        parts: dict[str, bytes] = {}
+        for entry in entries:
+            _check_time(deadline)
+            if entry.flag_bits & 0x1:
+                raise DocumentReadError("encrypted")
+            # Only these two can be inflated a limited amount at a time.
+            if entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                raise DocumentReadError("unreadable")
+            with source.open(entry) as part:
+                content = part.read(entry.file_size)
+            markup += content.count(b"<")
+            if markup > limits.MAX_DOCX_MARKUP:
+                raise DocumentReadError("too_large")
+            parts[entry.filename] = content
+    # The library reads this list to choose what to parse, so it is checked before it is read.
+    listed = parts.get(_CONTENT_TYPES, b"")
+    _check_xml(listed)
+    types = _ContentTypeMap.from_xml(listed)  # pyright: ignore[reportUnknownMemberType]
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as copy:
+        for name, content in parts.items():
+            _check_time(deadline)
+            if not _is_picture(name, types):
                 _check_xml(content)
-                copy.writestr(entry.filename, content)
+            copy.writestr(name, content)
     out.seek(0)
     return out
+
+
+def _is_picture(name: str, types: Any) -> bool:
+    """Whether the library keeps this entry as bytes because its content type is a picture.
+
+    The type is looked up as the library does it. The file's own name says nothing: a main part
+    may be called anything. The lists of links are parsed by their place, whatever their type.
+    """
+    if name == _CONTENT_TYPES or name.endswith(".rels"):
+        return False
+    try:
+        return types[PackURI(f"/{name}")].startswith("image/")
+    except KeyError:
+        return False
 
 
 def _is_utf32(content: bytes) -> bool:

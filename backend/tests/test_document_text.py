@@ -557,3 +557,75 @@ def test_a_part_with_a_document_type_is_refused():
 def test_a_utf8_or_utf16_part_is_accepted(part):
     data = docx_with(f"<w:p>{run('still read')}</w:p>", **{"word/extra.xml": part})
     assert "still read" in pages_of(data, "a.docx")[0]
+
+
+SVG_DOCTYPE = (
+    b'<?xml version="1.0" encoding="UTF-8"?>\n'
+    b'<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" '
+    b'"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">\n'
+    b'<svg xmlns="http://www.w3.org/2000/svg"/>'
+)
+DOCTYPE_PART = b'<!DOCTYPE a [<!ENTITY e "x">]>'
+
+
+def typed(data: bytes, entry: str) -> bytes:
+    """`data` with one more `entry` in its list of content types."""
+    with zipfile.ZipFile(BytesIO(data)) as source:
+        parts = {n: source.read(n) for n in source.namelist()}
+    types = parts["[Content_Types].xml"]
+    parts["[Content_Types].xml"] = types.replace(b"</Types>", entry.encode() + b"</Types>")
+    out = BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as target:
+        for name, content in parts.items():
+            target.writestr(name, content)
+    return out.getvalue()
+
+
+def test_a_picture_with_a_document_type_does_not_stop_the_reading():
+    # LibreOffice stores an SVG as it is, and these often name a document type.
+    data = docx_with(f"<w:p>{run('beside the drawing')}</w:p>", **{"word/media/a.svg": SVG_DOCTYPE})
+    data = typed(data, '<Default Extension="SVG" ContentType="image/svg+xml"/>')
+    assert "beside the drawing" in pages_of(data, "a.docx")[0]
+
+
+def test_a_main_part_named_like_a_picture_is_still_checked():
+    main = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
+    with zipfile.ZipFile(BytesIO(word("a"))) as source:
+        parts = {n: source.read(n) for n in source.namelist()}
+    xml = parts.pop("word/document.xml")
+    parts["word/document.svg"] = xml.replace(b"?>", b"?>" + DOCTYPE_PART.replace(b"a", b"w"), 1)
+    for name in ("[Content_Types].xml", "_rels/.rels"):
+        parts[name] = parts[name].replace(b"word/document.xml", b"word/document.svg")
+    assert main.encode() in parts["[Content_Types].xml"]
+    out = BytesIO()
+    with zipfile.ZipFile(out, "w") as target:
+        for name, content in parts.items():
+            target.writestr(name, content)
+    assert reason(out.getvalue(), "a.docx") == "unreadable"
+
+
+@pytest.mark.parametrize("name", ["_rels/.rels", "word/_rels/document.xml.rels"])
+def test_a_list_of_links_typed_as_a_picture_is_still_checked(name):
+    # These are parsed by their place in the file, whatever type they are given.
+    with zipfile.ZipFile(BytesIO(word("a"))) as source:
+        links = source.read(name).replace(b"?>", b"?>" + DOCTYPE_PART, 1)
+    data = typed(
+        docx_with("", **{name: links}), f'<Override PartName="/{name}" ContentType="image/png"/>'
+    )
+    assert reason(data, "a.docx") == "unreadable"
+
+
+def test_the_list_of_content_types_is_always_checked():
+    data = typed(word("a"), '<Override PartName="/[Content_Types].xml" ContentType="image/png"/>')
+    with zipfile.ZipFile(BytesIO(data)) as source:
+        types = source.read("[Content_Types].xml").replace(b"?>", b"?>" + DOCTYPE_PART, 1)
+    assert reason(rezip_over(data, "[Content_Types].xml", types), "a.docx") == "unreadable"
+
+
+def rezip_over(data: bytes, name: str, content: bytes) -> bytes:
+    """`data` with one entry replaced."""
+    out = BytesIO()
+    with zipfile.ZipFile(BytesIO(data)) as source, zipfile.ZipFile(out, "w") as target:
+        for n in source.namelist():
+            target.writestr(n, content if n == name else source.read(n))
+    return out.getvalue()
