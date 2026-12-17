@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from typing import TypeVar, cast
 
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
 from studiolo.contracts.approvals import ApprovalPreview
 from studiolo.contracts.errors import AppError, ErrorCode
@@ -49,6 +50,8 @@ class ActionSpec:
     # it can only insert a pending review row and never touches the vault or the notes index).
     gated: bool = True
     description: str = ""
+    # The gate checks caller provenance first. This callback only checks the owner's setting.
+    automatic_chat_write: Callable[[Session], bool] | None = None
 
 
 class ActionRegistry:
@@ -63,6 +66,13 @@ class ActionRegistry:
         """Add an action; duplicate names are a programming error."""
         if spec.name in self._actions:
             raise ValueError(f"action already registered: {spec.name}")
+        if spec.name == "memory.propose":
+            if not spec.gated or spec.permission is not Permission.WRITE:
+                raise ValueError("memory.propose must be a gated write")
+            if spec.surfaces != frozenset({Surface.AGENT}):
+                raise ValueError("memory.propose must be agent-only")
+        elif spec.automatic_chat_write is not None:
+            raise ValueError("only memory.propose may opt into automatic chat writes")
         self._actions[spec.name] = spec
 
     def action(
@@ -76,6 +86,7 @@ class ActionRegistry:
         idempotent: bool = False,
         version: int = 1,
         gated: bool = True,
+        automatic_chat_write: Callable[[Session], bool] | None = None,
     ) -> Callable[[Callable[[ActionContext, In], Out]], Callable[[ActionContext, In], Out]]:
         """Register via decorator; the handler's docstring becomes the description."""
 
@@ -93,6 +104,7 @@ class ActionRegistry:
                     version=version,
                     gated=gated,
                     description=(fn.__doc__ or "").strip(),
+                    automatic_chat_write=automatic_chat_write,
                 )
             )
             return fn

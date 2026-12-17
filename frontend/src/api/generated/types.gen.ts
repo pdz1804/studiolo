@@ -1236,6 +1236,46 @@ export type Empty = {
 export type ErrorCode = 'invalid_input' | 'unauthorized' | 'forbidden_origin' | 'surface_not_exposed' | 'tainted_context' | 'action_not_found' | 'not_found' | 'conflict' | 'idempotency_conflict' | 'approval_already_decided' | 'approval_stale' | 'invalid_path' | 'reindex_refused' | 'vault_error' | 'model_unavailable' | 'capture_rejected' | 'fetch_failed' | 'migration_error' | 'internal_error';
 
 /**
+ * FactEdit
+ *
+ * Replace a remembered fact's text.
+ */
+export type FactEdit = {
+    /**
+     * Text
+     */
+    text: string;
+    /**
+     * Id
+     */
+    id: string;
+};
+
+/**
+ * FactId
+ *
+ * The id of a remembered fact.
+ */
+export type FactId = {
+    /**
+     * Id
+     */
+    id: string;
+};
+
+/**
+ * FactText
+ *
+ * The short fact to remember.
+ */
+export type FactText = {
+    /**
+     * Text
+     */
+    text: string;
+};
+
+/**
  * FieldChange
  *
  * One field a held write would change, as it is now and as it would be.
@@ -1268,6 +1308,18 @@ export type FieldChange = {
      * Pinpointed
      */
     pinpointed?: boolean;
+};
+
+/**
+ * ForgottenMemory
+ *
+ * The number of forgotten facts.
+ */
+export type ForgottenMemory = {
+    /**
+     * Count
+     */
+    count: number;
 };
 
 /**
@@ -1390,6 +1442,90 @@ export type LinkedTask = {
      * Column
      */
     column: string;
+};
+
+/**
+ * MemoryFact
+ *
+ * A remembered fact and its provenance.
+ */
+export type MemoryFact = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Text
+     */
+    text: string;
+    /**
+     * Origin
+     */
+    origin: 'owner' | 'chat';
+    /**
+     * Thread Id
+     */
+    thread_id: string | null;
+    /**
+     * Created
+     */
+    created: string;
+    /**
+     * Updated
+     */
+    updated: string;
+};
+
+/**
+ * MemoryList
+ *
+ * The matching remembered facts.
+ */
+export type MemoryList = {
+    /**
+     * Facts
+     */
+    facts: Array<MemoryFact>;
+};
+
+/**
+ * MemoryListInput
+ *
+ * List all facts, or the facts supplied to one chat.
+ */
+export type MemoryListInput = {
+    /**
+     * Thread Id
+     */
+    thread_id?: string | null;
+};
+
+/**
+ * MemorySearchInput
+ *
+ * Find facts containing this text.
+ */
+export type MemorySearchInput = {
+    /**
+     * Thread Id
+     */
+    thread_id?: string | null;
+    /**
+     * Query
+     */
+    query: string;
+};
+
+/**
+ * MemorySetting
+ *
+ * Whether a chat must ask the owner before remembering a fact.
+ */
+export type MemorySetting = {
+    /**
+     * Ask Before Remembering
+     */
+    ask_before_remembering: boolean;
 };
 
 /**
@@ -6618,6 +6754,340 @@ export type LibraryTrashRestoreResponses = {
 };
 
 export type LibraryTrashRestoreResponse = LibraryTrashRestoreResponses[keyof LibraryTrashRestoreResponses];
+
+export type MemoryAddData = {
+    body: FactText;
+    headers?: {
+        /**
+         * Idempotency-Key
+         */
+        'Idempotency-Key'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/actions/memory.add';
+};
+
+export type MemoryAddErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type MemoryAddError = MemoryAddErrors[keyof MemoryAddErrors];
+
+export type MemoryAddResponses = {
+    /**
+     * Successful Response
+     */
+    200: MemoryFact;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type MemoryAddResponse = MemoryAddResponses[keyof MemoryAddResponses];
+
+export type MemoryEditData = {
+    body: FactEdit;
+    path?: never;
+    query?: never;
+    url: '/api/actions/memory.edit';
+};
+
+export type MemoryEditErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type MemoryEditError = MemoryEditErrors[keyof MemoryEditErrors];
+
+export type MemoryEditResponses = {
+    /**
+     * Successful Response
+     */
+    200: MemoryFact;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type MemoryEditResponse = MemoryEditResponses[keyof MemoryEditResponses];
+
+export type MemoryForgetData = {
+    body: FactId;
+    path?: never;
+    query?: never;
+    url: '/api/actions/memory.forget';
+};
+
+export type MemoryForgetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type MemoryForgetError = MemoryForgetErrors[keyof MemoryForgetErrors];
+
+export type MemoryForgetResponses = {
+    /**
+     * Successful Response
+     */
+    200: FactId;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type MemoryForgetResponse = MemoryForgetResponses[keyof MemoryForgetResponses];
+
+export type MemoryForgetAllData = {
+    body: Empty;
+    path?: never;
+    query?: never;
+    url: '/api/actions/memory.forget_all';
+};
+
+export type MemoryForgetAllErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type MemoryForgetAllError = MemoryForgetAllErrors[keyof MemoryForgetAllErrors];
+
+export type MemoryForgetAllResponses = {
+    /**
+     * Successful Response
+     */
+    200: ForgottenMemory;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type MemoryForgetAllResponse = MemoryForgetAllResponses[keyof MemoryForgetAllResponses];
+
+export type MemoryListData = {
+    body: MemoryListInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/memory.list';
+};
+
+export type MemoryListErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type MemoryListError = MemoryListErrors[keyof MemoryListErrors];
+
+export type MemoryListResponses = {
+    /**
+     * Successful Response
+     */
+    200: MemoryList;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type MemoryListResponse = MemoryListResponses[keyof MemoryListResponses];
+
+export type MemorySearchData = {
+    body: MemorySearchInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/memory.search';
+};
+
+export type MemorySearchErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type MemorySearchError = MemorySearchErrors[keyof MemorySearchErrors];
+
+export type MemorySearchResponses = {
+    /**
+     * Successful Response
+     */
+    200: MemoryList;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type MemorySearchResponse = MemorySearchResponses[keyof MemorySearchResponses];
+
+export type MemorySettingsGetData = {
+    body: Empty;
+    path?: never;
+    query?: never;
+    url: '/api/actions/memory.settings.get';
+};
+
+export type MemorySettingsGetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type MemorySettingsGetError = MemorySettingsGetErrors[keyof MemorySettingsGetErrors];
+
+export type MemorySettingsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: MemorySetting;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type MemorySettingsGetResponse = MemorySettingsGetResponses[keyof MemorySettingsGetResponses];
+
+export type MemorySettingsSetData = {
+    body: MemorySetting;
+    path?: never;
+    query?: never;
+    url: '/api/actions/memory.settings.set';
+};
+
+export type MemorySettingsSetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type MemorySettingsSetError = MemorySettingsSetErrors[keyof MemorySettingsSetErrors];
+
+export type MemorySettingsSetResponses = {
+    /**
+     * Successful Response
+     */
+    200: MemorySetting;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type MemorySettingsSetResponse = MemorySettingsSetResponses[keyof MemorySettingsSetResponses];
 
 export type ProfilesDeleteData = {
     body: ProfileNameInput;

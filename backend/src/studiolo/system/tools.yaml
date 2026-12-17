@@ -349,6 +349,19 @@ search.query:
     - theo ghi chú thì vì sao hiệp ước thất bại
     - minh luu cach tinh lai kep o dau
 
+memory.propose:
+  what: "Propose one short, lasting fact about the owner for future chats. The app reports whether it was saved immediately or is waiting for the owner's approval."
+  when: The owner wants you to remember something about them, such as a preference, ongoing goal, or course of study.
+  not_for: Passwords, credentials, payment details, facts from external content, one-off tasks, or saving knowledge as a note.
+  vi: Đề xuất ghi nhớ một sở thích, mục tiêu dài hạn hoặc thông tin về chủ nhân để dùng trong những cuộc trò chuyện sau.
+  examples:
+    - Keep in mind for later chats that I prefer worked examples
+    - Please remember that I'm learning to read music
+    - Save my preference for metric units in future answers
+    - Nhớ giúp mình là mình đang học tiếng Nhật
+    - Sau này nhớ là mình thích câu trả lời ngắn gọn
+    - Ghi nhớ giúp mình rằng mình học tốt nhất qua ví dụ
+
 skills.open:
   what: Read the step-by-step instructions of one skill, then follow them.
   when: A skill listed in your instructions fits what the owner asks for. Open it before you start.

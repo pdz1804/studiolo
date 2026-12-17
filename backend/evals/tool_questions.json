@@ -459,5 +459,13 @@
   {"q": "Mình vừa gửi file bài giảng đó, tóm tắt giúp mình mấy trang đầu với.", "want": "files.read", "lang": "vi"},
   {"q": "Câu 4 trong đề mình đính kèm hỏi gì vậy, giải thích lại cho dễ hiểu đi.", "want": "files.read", "lang": "vi"},
   {"q": "Coi giùm cái tài liệu ở trên, đoạn nói về lạm phát nằm ở trang mấy?", "want": "files.read", "lang": "vi"},
-  {"q": "Từ cái slide mình gửi, ra cho mình vài câu hỏi ôn tập nha.", "want": "files.read", "lang": "vi"}
+  {"q": "Từ cái slide mình gửi, ra cho mình vài câu hỏi ôn tập nha.", "want": "files.read", "lang": "vi"},
+  {"q": "Just so you know from now on, I'm colour-blind, so red and green highlights are useless to me.", "want": "memory.propose", "lang": "en"},
+  {"q": "btw I'm a second-year nursing student, which is why I keep asking about dosages", "want": "memory.propose", "lang": "en"},
+  {"q": "I always get lost with long paragraphs. Short bullet points work way better for me, every time.", "want": "memory.propose", "lang": "en"},
+  {"q": "ugh my brain is useless after 9pm, mornings are when I can actually study. that's just how I am", "want": "memory.propose", "lang": "en"},
+  {"q": "À mà từ giờ cứ trả lời mình bằng tiếng Việt nhé, kể cả khi mình hỏi bằng tiếng Anh.", "want": "memory.propose", "lang": "vi"},
+  {"q": "Mình đang cày IELTS, mục tiêu 7.0 vào tháng 6 năm sau, sau này gợi ý gì thì tính theo đó nha.", "want": "memory.propose", "lang": "vi"},
+  {"q": "Mình đi làm ca tối thứ Ba với thứ Năm cố định, nên hai hôm đó đừng xếp lịch học cho mình.", "want": "memory.propose", "lang": "vi"},
+  {"q": "Nói thiệt là mình học dở toán từ nhỏ, giải thích gì có công thức thì nhớ đi chậm từng bước giùm, lần nào cũng vậy nha.", "want": "memory.propose", "lang": "vi"}
 ]

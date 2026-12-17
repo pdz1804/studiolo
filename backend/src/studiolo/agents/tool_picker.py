@@ -29,10 +29,11 @@ from studiolo.kernel import Kernel
 from studiolo.storage.embeddings import Embedder
 
 log = logging.getLogger(__name__)
-# Reading the two main places, and the two things people ask for most.
+# Reading the two main places, and the two things people ask for most. Memory is always loaded so
+# a lasting fact mentioned in passing can be proposed even when the message is not a request.
 ALWAYS = (
     "search.query", "library.notes.get", "board.tasks.list", "board.tasks.get",
-    "board.tasks.create", "library.draft",
+    "board.tasks.create", "library.draft", "memory.propose",
 )  # fmt: skip
 _CLAUSE_END = re.compile(r"[:.;]\s")
 # Quotation marks, not the apostrophe inside a word ("don't").

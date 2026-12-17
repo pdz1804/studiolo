@@ -15,7 +15,7 @@ from studiolo.contracts.approvals import (
 )
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.ids import new_id, utc_now_iso
-from studiolo.contracts.permissions import Permission
+from studiolo.contracts.permissions import Permission, Surface
 from studiolo.kernel.context import ActionContext, CallerContext
 from studiolo.kernel.registry import ActionSpec, Previewer
 from studiolo.storage.outbox import enqueue
@@ -28,11 +28,31 @@ _COLUMNS = (
 _INSERT_COLUMNS = f"{_COLUMNS}, run_id"
 
 
-def needs_approval(spec: ActionSpec, caller: CallerContext) -> bool:
+def needs_approval(spec: ActionSpec, caller: CallerContext, session: Session | None = None) -> bool:
     """Decide whether writes wait for the owner (agent caller or untrusted content involved)."""
     if not spec.gated or spec.permission is Permission.READ:
         return False
-    return caller.outside_principal or caller.tainted
+    if caller.tainted:
+        return True
+    if not caller.outside_principal:
+        return False
+    if (
+        session is None
+        or caller.surface is not Surface.AGENT
+        or caller.run_id is None
+        or spec.automatic_chat_write is None
+    ):
+        return True
+    eligible = session.execute(
+        text(
+            "SELECT 1 FROM runs r JOIN chat_threads t ON t.id = r.subject "
+            "WHERE r.id = :run AND r.trigger = 'chat' AND r.status = 'running' "
+            "AND t.tainted = 0 AND t.deleted_at IS NULL "
+            "AND NOT EXISTS (SELECT 1 FROM chat_files f WHERE f.thread_id = t.id)"
+        ),
+        {"run": str(caller.run_id)},
+    ).scalar_one_or_none()
+    return eligible is None or not spec.automatic_chat_write(session)
 
 
 def create_pending(

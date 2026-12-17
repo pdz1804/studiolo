@@ -18,6 +18,7 @@ const LABELS: Record<string, readonly [string, string]> = {
   "board.tasks.move": ["Proposing to move a task", "Proposed moving a task"],
   "board.comments.add": ["Proposing a comment", "Proposed a comment"],
   "files.read": ["Reading a file", "Read a file"],
+  "memory.propose": ["Proposing a fact to remember", "Proposed a fact to remember"],
   "skills.open": ["Opening a skill", "Opened a skill"],
 };
 

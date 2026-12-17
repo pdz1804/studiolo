@@ -31,6 +31,7 @@ The repo is no longer docs-only: the phase 3 skeleton, the phase 4 kernel and th
 | [0010](docs/adr/0010-desktop-shell.md) | Desktop shell: Tauri 2 around a pinned PyInstaller sidecar | Accepted |
 | [0011](docs/adr/0011-tick-driven-automation-scheduler.md) | A tick-driven in-process scheduler for automations, on an injected clock | Accepted |
 | [0012](docs/adr/0012-tools-found-by-meaning.md) | Tools are found by meaning on every message, with a small local model, and a 95% test guards it | Accepted |
+| [0013](docs/adr/0013-automatic-memory-approval.md) | Automatic memory may save immediately in an untainted chat with no files | Proposed |
 
 To add a decision, copy `docs/adr/0000-template.md` to the next number. Never edit an Accepted ADR to reverse it; write a new one that supersedes it.
 
