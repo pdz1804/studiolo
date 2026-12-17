@@ -451,5 +451,13 @@
   {"q": "Tổng hợp tuần này từ ghi chú mới và những thẻ mình đã hoàn thành nhé.", "want": "skill:weekly-digest", "lang": "vi"},
   {"q": "Viết bản nhìn lại một tuần, kết hợp kiến thức vừa lưu với công việc đã xong.", "want": "skill:weekly-digest", "lang": "vi"},
   {"q": "Cho mình bản điểm lại tuần này: đã ghi thêm gì và hoàn tất những việc nào.", "want": "skill:weekly-digest", "lang": "vi"},
-  {"q": "tong ket tuan nay tu note moi va cac task da lam xong giup minh", "want": "skill:weekly-digest", "lang": "vi"}
+  {"q": "tong ket tuan nay tu note moi va cac task da lam xong giup minh", "want": "skill:weekly-digest", "lang": "vi"},
+  {"q": "What does page 3 of the PDF I just dropped in actually say about osmosis?", "want": "files.read", "lang": "en"},
+  {"q": "ok I attached the syllabus, when's the midterm? can't be bothered scrolling", "want": "files.read", "lang": "en"},
+  {"q": "That handout up there — walk me through the second half, it lost me.", "want": "files.read", "lang": "en"},
+  {"q": "Does the thing I sent you mention anywhere how the final grade is weighted?", "want": "files.read", "lang": "en"},
+  {"q": "Mình vừa gửi file bài giảng đó, tóm tắt giúp mình mấy trang đầu với.", "want": "files.read", "lang": "vi"},
+  {"q": "Câu 4 trong đề mình đính kèm hỏi gì vậy, giải thích lại cho dễ hiểu đi.", "want": "files.read", "lang": "vi"},
+  {"q": "Coi giùm cái tài liệu ở trên, đoạn nói về lạm phát nằm ở trang mấy?", "want": "files.read", "lang": "vi"},
+  {"q": "Từ cái slide mình gửi, ra cho mình vài câu hỏi ôn tập nha.", "want": "files.read", "lang": "vi"}
 ]

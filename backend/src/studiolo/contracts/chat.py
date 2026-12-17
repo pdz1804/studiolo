@@ -141,6 +141,40 @@ class ChatFileInput(BaseModel):
     id: UUID
 
 
+class FileReadInput(BaseModel):
+    """Which pages of which attached file to read."""
+
+    file_id: UUID = Field(description="The id from the list of files attached to this chat.")
+    first_page: int = Field(default=1, ge=1, description="The first page to read, from 1.")
+    last_page: int | None = Field(
+        default=None, ge=1, description="The last page to read; leave empty for a few pages."
+    )
+    start_char: int = Field(
+        default=0, ge=0, description="Where to go on inside first_page: the next_char you got."
+    )
+
+
+class FilePage(BaseModel):
+    """The text of one page."""
+
+    page: int
+    text: str
+
+
+class FileReadOutput(BaseModel):
+    """Pages of an attached file. It is outside content, like a web page."""
+
+    name: str
+    page_count: int | None = None
+    pages: list[FilePage] = Field(default_factory=lambda: list[FilePage]())
+    # Where to go on, when the file has more than was returned.
+    next_page: int | None = None
+    next_char: int = 0
+    note: str = ""
+    # Always true: it marks the run as influenced by untrusted content.
+    tainted: bool = True
+
+
 class ThreadPurgedOutput(BaseModel):
     """The chat that was deleted for good."""
 

@@ -1,6 +1,7 @@
 import codecs
 import json
 import logging
+import random
 import subprocess
 import sys
 import zipfile
@@ -454,3 +455,191 @@ def test_doctor_reads_a_sample_of_each(monkeypatch):
     assert bundle_checks._file_reader().level == "ok"
     monkeypatch.setattr(bundle_checks, "read_pages", lambda *_: [])
     assert bundle_checks._file_reader().level == "fail"
+
+
+def test_a_drawn_shape_with_a_large_data_attribute_is_read():
+    # Word writes the whole shape as one attribute of 100 KB and more.
+    data = "UEsDBBQABgAIAAAAIQC2&#xA;" * 4_500
+    shape = (
+        '<w:p><w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml" '
+        f'xmlns:o="urn:schemas-microsoft-com:office:office" o:gfxdata="{data}"/></w:pict></w:r>'
+        f"{run('beside the drawing')}</w:p>"
+    )
+    assert len(data) > document_text.MAX_DOCX_TAG_BYTES
+    assert "beside the drawing" in pages_of(docx_with(shape), "a.docx")[0]
+
+
+def test_quote_bytes_in_a_utf16_name_do_not_hide_attributes(monkeypatch):
+    monkeypatch.setattr(document_text, "MAX_DOCX_TAG_BYTES", 2_000)
+    # U+0122 holds the byte of a double quote in UTF-16.
+    attributes = " ".join(f'aĢ{n}=""' for n in range(400))
+    part = f'<?xml version="1.0" encoding="UTF-16"?><a {attributes}/>'.encode("utf-16")
+    assert reason(docx_with("", **{"word/extra.xml": part}), "a.docx") == "too_large"
+
+
+def test_a_picture_inside_a_word_file_is_not_mistaken_for_markup():
+    picture = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + random.Random(1).randbytes(3_000_000)
+    data = docx_with(f"<w:p>{run('with a photo')}</w:p>", **{"word/media/image1.png": picture})
+    assert "with a photo" in pages_of(data, "a.docx")[0]
+
+
+@pytest.mark.parametrize("encoding", ["utf-16-le", "utf-16-be"])
+def test_a_utf16_part_without_a_byte_order_mark_is_still_checked(monkeypatch, encoding):
+    monkeypatch.setattr(document_text, "MAX_DOCX_TAG_BYTES", 2_000)
+    attributes = " ".join(f'a{n}="x"' for n in range(400))
+    part = f'<?xml version="1.0" encoding="UTF-16"?><a {attributes}/>'.encode(encoding)
+    assert reason(docx_with("", **{"word/extra.xml": part}), "a.docx") == "too_large"
+
+
+@pytest.mark.parametrize(
+    ("mark", "encoding"),
+    [
+        (codecs.BOM_UTF32_LE, "utf-32-le"),
+        (codecs.BOM_UTF32_BE, "utf-32-be"),
+        (b"", "utf-32-le"),
+        (b"", "utf-32-be"),
+    ],
+)
+def test_a_utf32_part_is_refused_before_it_is_parsed(mark, encoding):
+    # U+2200 and U+2700 hold quote bytes, which would pass attribute names off as values.
+    attributes = " ".join(f'a\u2200{n}="\u2700"' for n in range(50))
+    part = mark + f"<a {attributes}/>".encode(encoding)
+    assert reason(docx_with("", **{"word/document.xml": part}), "a.docx") == "unreadable"
+
+
+UTF7_DECLARATION = b'<?xml version="1.0"' + b" " * 500 + b'encoding="UTF-7"?>'
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        # Padding pushes the encoding out of reach, and UTF-7 spells "<" as "+ADw-".
+        UTF7_DECLARATION + b"+ADw-a x=+ACI-1+ACI-/+AD4-",
+        b'<?xml version="1.0"' + b" " * 500 + b"?><a/>",
+        b'<?xml version="1.0" x="?>" encoding="UTF-7"?><a/>',
+        b'<?xml version="1.0" encoding="us-ascii"?><a/>',
+        codecs.BOM_UTF8 + b'<?xml version="1.0" encoding="UTF-16"?><a/>',
+        '<?xml version="1.0" encoding="UTF-8"?><a/>'.encode("utf-16"),
+        codecs.BOM_UTF16_LE + '<?xml version="1.0" encoding="UTF-16BE"?><a/>'.encode("utf-16-le"),
+        "<a/>".encode("utf-16-le"),
+    ],
+    ids=[
+        "padded utf-7",
+        "declaration too long",
+        "quoted end mark",
+        "ascii",
+        "utf-8 mark, utf-16 name",
+        "utf-16 mark, utf-8 name",
+        "byte orders differ",
+        "utf-16 with no mark or name",
+    ],
+)
+def test_a_part_whose_encoding_is_not_certain_is_refused(part):
+    assert reason(docx_with("", **{"word/extra.xml": part}), "a.docx") == "unreadable"
+
+
+def test_a_part_with_a_document_type_is_refused():
+    # An entity value can hold a whole tag, spelled so that no byte check sees it.
+    part = b"<!DOCTYPE a [<!ENTITY e \"&#60;b x='1'/>\">]><a>&e;</a>"
+    assert reason(docx_with("", **{"word/extra.xml": part}), "a.docx") == "unreadable"
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        b'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<a/>',
+        codecs.BOM_UTF8 + b"<?xml version='1.0' encoding = 'utf-8' ?><a/>",
+        '<?xml version="1.0" encoding="UTF-16"?><a>chào</a>'.encode("utf-16"),
+        b"\r\n <a/>",
+    ],
+    ids=["as Word writes it", "mark and single quotes", "utf-16", "leading white space"],
+)
+def test_a_utf8_or_utf16_part_is_accepted(part):
+    data = docx_with(f"<w:p>{run('still read')}</w:p>", **{"word/extra.xml": part})
+    assert "still read" in pages_of(data, "a.docx")[0]
+
+
+SVG_DOCTYPE = (
+    b'<?xml version="1.0" encoding="UTF-8"?>\n'
+    b'<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" '
+    b'"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">\n'
+    b'<svg xmlns="http://www.w3.org/2000/svg"/>'
+)
+DOCTYPE_PART = b'<!DOCTYPE a [<!ENTITY e "x">]>'
+
+
+def typed(data: bytes, entry: str) -> bytes:
+    """`data` with one more `entry` in its list of content types."""
+    with zipfile.ZipFile(BytesIO(data)) as source:
+        parts = {n: source.read(n) for n in source.namelist()}
+    types = parts["[Content_Types].xml"]
+    parts["[Content_Types].xml"] = types.replace(b"</Types>", entry.encode() + b"</Types>")
+    out = BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as target:
+        for name, content in parts.items():
+            target.writestr(name, content)
+    return out.getvalue()
+
+
+def test_a_picture_with_a_document_type_does_not_stop_the_reading():
+    # LibreOffice stores an SVG as it is, and these often name a document type.
+    data = docx_with(f"<w:p>{run('beside the drawing')}</w:p>", **{"word/media/a.svg": SVG_DOCTYPE})
+    data = typed(data, '<Default Extension="SVG" ContentType="image/svg+xml"/>')
+    assert "beside the drawing" in pages_of(data, "a.docx")[0]
+
+
+def test_a_main_part_named_like_a_picture_is_still_checked():
+    main = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
+    with zipfile.ZipFile(BytesIO(word("a"))) as source:
+        parts = {n: source.read(n) for n in source.namelist()}
+    xml = parts.pop("word/document.xml")
+    parts["word/document.svg"] = xml.replace(b"?>", b"?>" + DOCTYPE_PART.replace(b"a", b"w"), 1)
+    for name in ("[Content_Types].xml", "_rels/.rels"):
+        parts[name] = parts[name].replace(b"word/document.xml", b"word/document.svg")
+    assert main.encode() in parts["[Content_Types].xml"]
+    out = BytesIO()
+    with zipfile.ZipFile(out, "w") as target:
+        for name, content in parts.items():
+            target.writestr(name, content)
+    assert reason(out.getvalue(), "a.docx") == "unreadable"
+
+
+@pytest.mark.parametrize("name", ["_rels/.rels", "word/_rels/document.xml.rels"])
+def test_a_list_of_links_typed_as_a_picture_is_still_checked(name):
+    # These are parsed by their place in the file, whatever type they are given.
+    with zipfile.ZipFile(BytesIO(word("a"))) as source:
+        links = source.read(name).replace(b"?>", b"?>" + DOCTYPE_PART, 1)
+    data = typed(
+        docx_with("", **{name: links}), f'<Override PartName="/{name}" ContentType="image/png"/>'
+    )
+    assert reason(data, "a.docx") == "unreadable"
+
+
+def test_the_list_of_content_types_is_always_checked():
+    data = typed(word("a"), '<Override PartName="/[Content_Types].xml" ContentType="image/png"/>')
+    with zipfile.ZipFile(BytesIO(data)) as source:
+        types = source.read("[Content_Types].xml").replace(b"?>", b"?>" + DOCTYPE_PART, 1)
+    assert reason(rezip_over(data, "[Content_Types].xml", types), "a.docx") == "unreadable"
+
+
+def rezip_over(data: bytes, name: str, content: bytes) -> bytes:
+    """`data` with one entry replaced."""
+    out = BytesIO()
+    with zipfile.ZipFile(BytesIO(data)) as source, zipfile.ZipFile(out, "w") as target:
+        for n in source.namelist():
+            target.writestr(n, content if n == name else source.read(n))
+    return out.getvalue()
+
+
+@pytest.mark.parametrize("content_type", ["text/html", "application/xhtml+xml"])
+def test_an_embedded_web_page_with_a_document_type_does_not_stop_the_reading(content_type):
+    page = b"<!DOCTYPE html>\n<html><body>chunk</body></html>"
+    data = docx_with(f"<w:p>{run('beside the chunk')}</w:p>", **{"word/chunk.html": page})
+    data = typed(data, f'<Default Extension="html" ContentType="{content_type}"/>')
+    assert "beside the chunk" in pages_of(data, "a.docx")[0]
+
+
+def test_a_content_type_left_empty_does_not_stop_the_reading():
+    data = docx_with(f"<w:p>{run('still read')}</w:p>", **{"word/x.bin": b"\x00\x01"})
+    data = typed(data, '<Default Extension="bin"/>')
+    assert "still read" in pages_of(data, "a.docx")[0]
