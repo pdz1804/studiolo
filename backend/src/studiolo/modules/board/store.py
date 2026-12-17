@@ -134,7 +134,7 @@ def detail(session: Session, task_id: UUID, *, allow_trashed: bool = False) -> T
         for r in session.execute(
             text(
                 "SELECT id, author, body, created FROM task_comments WHERE task_id = :i "
-                "ORDER BY created, id"
+                "ORDER BY created, rowid"
             ),
             key,
         )

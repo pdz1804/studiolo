@@ -112,7 +112,10 @@ def list_records(
         params["p"] = action_prefix
     where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = session.execute(
-        text(f"SELECT {_COLUMNS} FROM approvals {where} ORDER BY created_at DESC, id LIMIT :n"),
+        text(
+            f"SELECT {_COLUMNS} FROM approvals {where} "
+            "ORDER BY created_at DESC, rowid DESC LIMIT :n"
+        ),
         params,
     ).all()
     return [_record(r) for r in rows]
