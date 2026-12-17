@@ -23,15 +23,7 @@ No drawn design. The guide uses only `DESIGN.md` tokens and components.
 
 ## Tasks
 
-| # | Task | Files and areas | Proved by | Flags | After |
-|---|---|---|---|---|---|
-| 1 | Guide state: whether the guide was finished or dismissed, saved in the database | settings action, `contracts/system.py` | `test_first_run.py` | O | |
-| 2 | First-run guide: shown when no model works yet or the library is empty and it was not dismissed; steps key (the profile form), first link (the capture field), first draft (the review inbox); each step ticks itself when done | new `features/first-run/`, `app/shell.tsx` | vitest; Playwright `first-run.spec.ts` on an empty data folder with no key, using the e2e server's scripted model, reaches an accepted first note | | 1 |
-| 3 | `studiolo://capture?url=` deep link: only `http`/`https` addresses up to 2,000 characters; the window opens `/capture?url=…` on its own origin; the page fills the capture field and never submits by itself | `desktop/src-tauri/` (`Cargo.toml`, `src/main.rs`, new `src/deep_link.rs`, `tauri.conf.json`), `features/capture/`, `app/router.tsx` | Rust unit tests: `javascript:`, `file:`, long and malformed addresses are dropped; vitest: the field is filled and nothing is sent until Capture | | |
-| 4 | "Save from your browser": a bookmarklet the owner drags to the bookmarks bar, shown in Settings > Connect an agent | `features/settings/connect-page.tsx` | vitest: the bookmarklet only builds the `studiolo://` link from `location.href`; manual check in Edge and Chrome on the installed app | | 3 |
-| 5 | Installer trust without a certificate: publish a SHA-256 file with each installer; `docs/desktop.md` explains the warning and how to check the hash; `release.yml` signs the installer only when a certificate secret exists, and skips that step otherwise | `.github/workflows/release.yml`, `docs/desktop.md` | a release-workflow dry run (`workflow_dispatch`) uploads the hash; the build passes with no certificate secret | | |
-| 6 | Name search record: free public trademark searches for "Studiolo" (WIPO Global Brand Database, USPTO), date and results, marked "not legal advice". `PRODUCT.md` keeps the name "Undecided" | new `docs/name-search.md` | review | | |
-| 7 | Release v0.8.0 | `package.json`, `backend/pyproject.toml`, `docs/releases/v0.8.0.md`, this file | "Done when" in the installed app | | 1-6 |
+The task table is in [plans/v0.8.0/plan.md](../v0.8.0/plan.md); the GitHub issues it names hold each task's state.
 
 Tasks 1, 3, 5 and 6 run side by side.
 

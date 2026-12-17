@@ -1,5 +1,6 @@
 {
   "kind": "app",
+  "tracker": "github",
   "requiredChecks": [
     "backend (ubuntu-latest)", "backend (windows-latest)",
     "frontend (ubuntu-latest)", "frontend (windows-latest)",
