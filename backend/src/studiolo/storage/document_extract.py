@@ -360,6 +360,9 @@ def _check_xml(content: bytes) -> None:
     text = _as_utf8(content)
     if text is None:
         return
+    # A DTD can spell tags inside entity values, and Word files may not have one.
+    if b"<!DOCTYPE" in text:
+        raise DocumentReadError("unreadable")
     if len(text) <= limits.MAX_DOCX_TAG_BYTES:
         return
     # "<" cannot appear inside a tag, so each tag lies between one "<" and the next.

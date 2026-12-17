@@ -538,6 +538,12 @@ def test_a_part_whose_encoding_is_not_certain_is_refused(part):
     assert reason(docx_with("", **{"word/extra.xml": part}), "a.docx") == "unreadable"
 
 
+def test_a_part_with_a_document_type_is_refused():
+    # An entity value can hold a whole tag, spelled so that no byte check sees it.
+    part = b"<!DOCTYPE a [<!ENTITY e \"&#60;b x='1'/>\">]><a>&e;</a>"
+    assert reason(docx_with("", **{"word/extra.xml": part}), "a.docx") == "unreadable"
+
+
 @pytest.mark.parametrize(
     "part",
     [
