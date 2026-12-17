@@ -22,7 +22,7 @@ Design: `design/ChatFiles.dc.html`, `design/SettingsMemory.dc.html`, and the rig
 
 | # | Kind | What it does |
 |---|---|---|
-| 6 | Short term: this chat | The whole conversation, as today. Very long chats are summarised in the background so they still fit |
+| 6 | Short term: this chat | The whole conversation on screen, as today. Long chats are compacted automatically so they still fit ([spec 0001](../../docs/specs/0001-cost-context-and-compaction.md), stories 4 and 5, "Auto-compact"). No button, switch or threshold |
 | 7 | Long term: between chats | Short facts about the owner, such as "You are preparing for exam BIO-210." |
 | 8 | New tool `memory.propose` | The assistant suggests a fact, the owner approves it. Can be switched to automatic |
 | 9 | Settings > Memory | See, search, edit, add, forget one, forget everything |
@@ -32,6 +32,14 @@ Design: `design/ChatFiles.dc.html`, `design/SettingsMemory.dc.html`, and the rig
 - Facts from untrusted content can never be saved automatically, even with the switch on. Otherwise a web page could plant a false memory.
 - Passwords, keys and card numbers are never saved.
 - "Forget" removes the fact from the next message on.
+
+## Auto-compact
+
+- In the background after an answer, when the context passes 70% of the model's window or 100,000 tokens, whichever is smaller.
+- As a guard before sending: if the next request would not fit, compact first and show "Tidying up this chat…".
+- If summarising fails, send without the oldest whole turns and try again next turn. The screen keeps every message.
+- Never cut while a question waits, or between a tool call and its result. A summary of a tainted chat leaves the chat tainted.
+- Each run also records its last request's input tokens.
 
 ## Found in the code (2026-12-17)
 
@@ -54,7 +62,7 @@ The task table is in [plans/v0.4.0/plan.md](../v0.4.0/plan.md); the GitHub issue
 - A 12-page PDF can be asked about, and a second chat can't reach it.
 - A fact approved in one chat is used in a new one, and is gone after "Forget".
 - A test file that says "remember that…" or "create a task…" changes nothing without approval, with automatic memory on. This holds because reading the file taints the run, not because of any words in it.
-- A long chat's summary shows in the `runs` table with its tokens.
+- A long chat is compacted without the owner doing anything: the summary shows in the `runs` table with its tokens, every message stays on screen, and no "context too long" error appears.
 - Retested in the installed app, with an image on a profile that can read images and one that can't.
 
 ## Risks
@@ -63,6 +71,7 @@ The task table is in [plans/v0.4.0/plan.md](../v0.4.0/plan.md); the GitHub issue
 |---|---|
 | A new reader is missing from the built sidecar | Reader check in `studiolo doctor`, run on the built sidecar before tagging |
 | A summary breaks the model history and the provider refuses the thread | Cut only at a whole turn; test against a waiting question and a tool call |
+| The summary fails or comes too late and the chat no longer fits | The guard before sending; without a summary, send without the oldest whole turns |
 | A plain-word password ("my wifi password is …") has no shape to refuse | The tool guide tells the model never to propose secrets; in a tainted chat the owner still approves |
 
-Rollback: each task is one squash commit; revert it. The migration only adds tables and nullable columns, so v0.3.1 code ignores them.
+Rollback: each task is one squash commit; revert it. The migrations only add tables and nullable columns, so v0.3.1 code ignores them.
