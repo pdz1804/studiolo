@@ -352,7 +352,7 @@ def test_comments_made_in_the_same_millisecond_keep_the_order_they_were_added(
     kernel: Kernel, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     task = make(kernel, "Fast talk")
-    tie_timestamps(monkeypatch, "studiolo.modules.board.detail_actions", (3, 2, 1))
+    tie_timestamps(monkeypatch, "studiolo.modules.board.detail_actions", (2, 3, 1))
     for body in ("one", "two", "three"):
         call(kernel, "board.comments.add", {"id": task.id, "body": body})
     comments = call(kernel, "board.tasks.get", {"id": task.id}).comments
@@ -363,7 +363,7 @@ def test_approvals_held_in_the_same_millisecond_are_listed_newest_first(
     kernel: Kernel, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     task = make(kernel, "Busy agent")
-    tie_timestamps(monkeypatch, "studiolo.kernel.approvals", (1, 2, 3))
+    tie_timestamps(monkeypatch, "studiolo.kernel.approvals", (2, 3, 1))
     held: list[UUID] = []
     for body in ("one", "two", "three"):
         result = invoke(kernel, "board.comments.add", {"id": task.id, "body": body}, AGENT)
