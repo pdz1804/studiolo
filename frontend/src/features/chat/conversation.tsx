@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { AgentRecord, ChatQuestion, QuestionAnswer, ThreadDetail } from "../../api/actions";
 import { refreshAgents } from "../agents/queries";
 import { useSkills } from "../skills/queries";
-import { describeChatError, pairAnswers, toUiMessages } from "./chat-logic";
+import { chatStreamPhase, describeChatError, pairAnswers, toUiMessages } from "./chat-logic";
 import { Composer } from "./composer";
 import { MessageView } from "./message-view";
 import { refreshThreads } from "./queries";
@@ -74,6 +74,7 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
   // Answers the owner stopped: partial text that the server never saved.
   const [stopped, setStopped] = useState<ReadonlySet<string>>(new Set());
   const [announce, setAnnounce] = useState("");
+  const [tidying, setTidying] = useState(false);
   // Answers just given, by question id, until the server has saved the run that used them.
   const [given, setGiven] = useState<ReadonlyMap<string, QuestionAnswer>>(new Map());
   const storedIds = useRef(new Set<string>());
@@ -84,7 +85,12 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
     id: threadId,
     messages: toUiMessages(detail.messages),
     transport,
+    onData: (part) => {
+      const phase = chatStreamPhase(part);
+      if (phase) setTidying(phase === "compacting");
+    },
     onFinish: ({ message, isAbort, isError }) => {
+      setTidying(false);
       if (isAbort) setStopped((prev) => new Set(prev).add(message.id));
       // A turn that did not finish leaves its question open: show it again.
       if (isAbort || isError) setGiven(new Map());
@@ -96,6 +102,7 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
       void client.invalidateQueries({ queryKey: ["notes"] });
     },
     onError: () => {
+      setTidying(false);
       dropPartial.current(); // a failed turn leaves no half answer behind; the alert says why
       setGiven(new Map());
       setAnnounce("Failed.");
@@ -197,7 +204,12 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
             />
           );
         })}
-        {chat.status === "submitted" && (
+        {busy && tidying && (
+          <p className="msg agent muted sm" role="status">
+            Tidying up this chat…
+          </p>
+        )}
+        {chat.status === "submitted" && !tidying && (
           <div className="msg agent">
             <div className="who">
               <b>@{agentId}</b> · working

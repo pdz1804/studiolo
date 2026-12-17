@@ -12,6 +12,7 @@ import asyncio
 import logging
 import re
 from collections.abc import AsyncGenerator, AsyncIterator, Callable
+from contextlib import aclosing
 from dataclasses import dataclass, replace
 from typing import Any, cast
 from uuid import UUID
@@ -26,31 +27,49 @@ from pydantic_ai import (
     FunctionToolCallEvent,
     FunctionToolResultEvent,
 )
-from pydantic_ai.messages import ModelMessage, ModelRequest, UserPromptPart
+from pydantic_ai.messages import (
+    BaseToolCallPart,
+    ModelMessage,
+    ModelRequest,
+    PartDeltaEvent,
+    PartStartEvent,
+    TextPart,
+    TextPartDelta,
+    ToolCallEvent,
+    UserPromptPart,
+)
 from pydantic_ai.models import Model
 from pydantic_ai.run import AgentRunResult, AgentRunResultEvent
 from pydantic_ai.settings import ModelSettings
 from pydantic_ai.ui import NativeEvent
-from pydantic_ai.ui.vercel_ai import VercelAIAdapter
+from pydantic_ai.ui.vercel_ai import VercelAIAdapter, VercelAIEventStream
+from pydantic_ai.ui.vercel_ai.response_types import BaseChunk, DataChunk
 from pydantic_ai.usage import RunUsage, UsageLimits
 from sqlalchemy.orm import Session
+from starlette.background import BackgroundTask
 from starlette.responses import Response
 
 from studiolo.agents import run_store, specs
 from studiolo.agents.ask import ASK_TOOL, answer_for_model
 from studiolo.agents.profile_actions import plain_failure
 from studiolo.agents.profile_store import build_model, resolve_profile, settings_for
-from studiolo.agents.profiles import ModelProfile
+from studiolo.agents.profiles import UNKNOWN_CONTEXT_WINDOW, ModelProfile, known_context_window
 from studiolo.agents.runtime import Composed, build_chat_agent, compose
 from studiolo.agents.spec_actions import agent_enabled
 from studiolo.agents.tool_picker import pick_for_run
 from studiolo.agents.tools import RunDeps, Source, granted_actions
 from studiolo.contracts.agents import AgentSpec
-from studiolo.contracts.chat import ChatQuestion, ChatSource, QuestionAnswer, QuestionAnswerRequest
+from studiolo.contracts.chat import (
+    ChatQuestion,
+    ChatSource,
+    ChatStreamStatus,
+    QuestionAnswer,
+    QuestionAnswerRequest,
+)
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.runs import RunStatus
 from studiolo.kernel import Kernel
-from studiolo.modules.chat import attached, memory, questions, store
+from studiolo.modules.chat import attached, memory, questions, store, summary
 
 log = logging.getLogger(__name__)
 # One answer needs a few model requests and a few tool calls; this stops loops.
@@ -81,6 +100,8 @@ class Prepared:
     agent: Agent[RunDeps, str | DeferredToolRequests]
     run_id: UUID
     tainted: bool
+    summary: tuple[str, int]
+    retry_summary: bool
     # What answers this turn, for what only some models can take; None when it is not set up.
     profile: ModelProfile | None = None
     # The question this turn answers (the turn then has no new message from the owner).
@@ -129,8 +150,6 @@ def prepare(
     """
     with kernel.uow(write=False) as uow:
         thread = store.get_thread(uow.session, thread_id, live_only=True)
-        history = store.history(uow.session, thread_id)
-        earlier = store.thread_sources(uow.session, thread_id)
         waiting = questions.pending(uow.session, thread_id)
         agent_id = agent_override or thread.agent_id
         record = specs.find(kernel.home, agent_id)
@@ -153,14 +172,26 @@ def prepare(
     if answer is None and waiting is not None:
         raise AppError(ErrorCode.CONFLICT, "answer the question above first")
 
+    history: list[ModelMessage] = []
+    earlier: list[ChatSource] = []
+    saved_summary = ("", 0)
+    retry_summary = False
+
     def still_waiting(session: Session) -> None:
         """Refuse a chat trashed meanwhile, and claim the question: the first answer wins."""
+        nonlocal thread, history, earlier, saved_summary, retry_summary
         # Under the run's own write lock: a chat trashed and purged while this turn was being
         # prepared must not get a run, which would outlive it.
-        store.get_thread(session, thread_id, live_only=True)
+        thread = store.get_thread(session, thread_id, live_only=True)
         now = questions.pending(session, thread_id)
-        if waiting is not None and answer is not None and (now is None or now.id != waiting.id):
+        if answer is None and now is not None:
+            raise AppError(ErrorCode.CONFLICT, "answer the question above first")
+        if answer is not None and (waiting is None or now is None or now.id != waiting.id):
             raise AppError(ErrorCode.CONFLICT, "that question was already answered")
+        history = store.history(session, thread_id)
+        earlier = store.thread_sources(session, thread_id)
+        saved_summary = store.saved_summary(session, thread_id)
+        retry_summary = summary.retry_needed(session, thread_id)
 
     run_id = run_store.start_run(
         kernel, trigger="chat", agent_id=spec.id, subject=str(thread_id),
@@ -181,6 +212,7 @@ def prepare(
     return Prepared(
         spec=spec, model=model, settings=settings_for(kernel, spec.profile), history=history,
         deps=deps, composed=composed, agent=agent, run_id=run_id, tainted=thread.tainted,
+        summary=saved_summary, retry_summary=retry_summary,
         answering=waiting if answer is not None else None,
         profile=None if found is None else found[0],
     )  # fmt: skip
@@ -202,6 +234,7 @@ class _Recorder:
         # Filled in by the run as each model answer completes, so a run that ends early still
         # reports what it used. Passed to `run_stream_native(usage=...)`.
         self.usage = RunUsage()
+        self.last_input: Callable[[], int | None] = lambda: None
 
     def finish(
         self, status: RunStatus, error: str | None = None, usage: tuple[int, int] | None = None
@@ -213,7 +246,7 @@ class _Recorder:
         tokens = usage or (self.usage.input_tokens, self.usage.output_tokens)
         run_store.finish_run(
             self.kernel, self.run_id, status, error=error, input_tokens=tokens[0],
-            output_tokens=tokens[1],
+            output_tokens=tokens[1], last_request_input_tokens=self.last_input(),
         )  # fmt: skip
 
     async def complete(self, save: Callable[[], None], usage: RunUsage) -> None:
@@ -304,6 +337,93 @@ def _asked_question(output: DeferredToolRequests) -> tuple[str, dict[str, Any]]:
     return asked[0].tool_call_id, output.metadata[asked[0].tool_call_id]
 
 
+class _ChatEventStream(VercelAIEventStream[RunDeps, str | DeferredToolRequests]):
+    """Render transient chat status using the same SSE stream as the model events."""
+
+    async def handle_event(self, event: NativeEvent | ChatStreamStatus) -> AsyncIterator[BaseChunk]:
+        if isinstance(event, ChatStreamStatus):
+            yield DataChunk(type="data-chat-status", data=event.model_dump(), transient=True)
+        else:
+            async for chunk in super().handle_event(event):
+                yield chunk
+
+
+class _ChatAdapter(VercelAIAdapter[RunDeps, str | DeferredToolRequests]):
+    """Add chat status events at the Vercel protocol boundary."""
+
+    def build_event_stream(self) -> _ChatEventStream:
+        return _ChatEventStream(
+            self.run_input, accept=self.accept, sdk_version=self.sdk_version,
+            server_message_id=self.server_message_id,
+            manage_system_prompt=self.manage_system_prompt,
+        )  # fmt: skip
+
+
+async def _with_compaction(
+    context: summary.Context,
+    summarizer: summary.Summarizer,
+    native: Callable[[], AsyncGenerator[NativeEvent, None]],
+) -> AsyncGenerator[NativeEvent, None]:
+    """Retry context refusals only while the run has emitted neither text nor a tool call."""
+    started = tried_summary = False
+    fallbacks = 0
+    while True:
+        context.sent = False
+        try:
+            async with aclosing(native()) as events:
+                async for event in events:
+                    started = (
+                        started
+                        or isinstance(event, ToolCallEvent)
+                        or (
+                            isinstance(event, PartStartEvent)
+                            and (
+                                isinstance(event.part, BaseToolCallPart)
+                                or (isinstance(event.part, TextPart) and bool(event.part.content))
+                            )
+                        )
+                        or (
+                            isinstance(event, PartDeltaEvent)
+                            and isinstance(event.delta, TextPartDelta)
+                            and bool(event.delta.content_delta)
+                        )
+                    )
+                    yield event
+            return
+        except Exception as exc:
+            preflight = isinstance(exc, summary.NeedsCompactionError)
+            if started or context.waiting or not (preflight or summary.context_refused(exc)):
+                raise
+            candidates = context.candidates()
+            if not candidates and not context.value:
+                raise
+
+            # The framework's vocabulary ends at NativeEvent. Our event stream also accepts
+            # these two transient status frames; they never enter the agent or its history.
+            yield cast(NativeEvent, ChatStreamStatus(phase="compacting"))
+            if candidates and not tried_summary:
+                cut = context.target(candidates, aggressive=not preflight)
+                value = await replace(summarizer, window=context.window).compact(
+                    context.history, context.value, context.cut, cut,
+                )  # fmt: skip
+                tried_summary = True
+                context.retry_summary = False
+                if value is not None:
+                    context.value, context.cut = value, cut
+                    yield cast(NativeEvent, ChatStreamStatus(phase="answering"))
+                    continue
+            # Keep this projection only for the current turn. The full prefix remains available
+            # for another summary, including after a restart.
+            if candidates:
+                context.cut = (
+                    candidates[-1] if fallbacks else context.target(candidates, aggressive=True)
+                )
+            context.value = ""
+            context.omitted = True
+            fallbacks += 1
+            yield cast(NativeEvent, ChatStreamStatus(phase="answering"))
+
+
 async def chat_response(
     request: Request,
     kernel: Kernel,
@@ -321,7 +441,7 @@ async def chat_response(
     prepared = await asyncio.to_thread(prepare, kernel, thread_id, agent_override, skill, answer)
     recorder = _Recorder(kernel, prepared.run_id, prepared.deps)
     try:
-        adapter = await VercelAIAdapter[RunDeps, str | DeferredToolRequests].from_request(
+        adapter = await _ChatAdapter.from_request(
             request, agent=prepared.agent, sdk_version=SDK_VERSION, manage_message_history="server"
         )
     except ValidationError as exc:
@@ -384,8 +504,22 @@ async def chat_response(
         # A chat with files can always open them, whatever this message is about.
         picks = replace(picks, tools=picks.tools | {attached.READ_ACTION})
     prepared.deps.picks = picks
+    known_window = known_context_window(prepared.profile)
+    window = known_window or UNKNOWN_CONTEXT_WINDOW
+    previous, cut = prepared.summary
+    context = summary.Context(
+        prepared.history, previous, cut, window, known_window is None,
+        prepared.answering is not None,
+        prepared.retry_summary,
+    )  # fmt: skip
+    summarizer = summary.Summarizer(
+        kernel, thread_id, prepared.spec.id, prepared.spec.profile, prepared.model, window,
+    )  # fmt: skip
+    recorder.last_input = lambda: context.last_input
+    background: tuple[list[ModelMessage], int] | None = None
 
     async def on_complete(result: AgentRunResult[str | DeferredToolRequests]) -> None:
+        nonlocal background
         output = result.output
         asked = _asked_question(output) if isinstance(output, DeferredToolRequests) else None
         answered = prepared.answering
@@ -396,6 +530,8 @@ async def chat_response(
             for n, s in sorted(prepared.deps.sources.items())
             if n in used
         ]
+
+        history = memory.without_instructions(result.all_messages(), remembered)
 
         def save() -> None:
             def together(session: Session) -> None:
@@ -422,20 +558,53 @@ async def chat_response(
             store.add_message(
                 kernel, thread_id, role="assistant", body=text,
                 agent_id=prepared.spec.id, run_id=prepared.run_id, sources=sources,
-                new_history=memory.without_instructions(result.all_messages(), remembered),
+                new_history=history,
                 also=together,
             )  # fmt: skip
 
         await recorder.complete(save, result.usage)
+        if (
+            asked is None
+            and not context.omitted
+            and (
+                (context.last_input or context.request_size) + result.response.usage.output_tokens
+                > summary.compact_at(context.window)
+            )
+        ):
+            cuts = [point for point in summary.whole_turn_cuts(history) if point > context.cut]
+            if cuts:
+                # Leave at least the latest whole turn verbatim when there is an older one to fold.
+                background = history, cuts[-2] if len(cuts) > 1 else cuts[-1]
 
-    native = adapter.run_stream_native(
-        message_history=prepared.history, deps=prepared.deps, model=prepared.model,
-        model_settings=prepared.settings, usage_limits=BUDGET, usage=recorder.usage,
-        deferred_tool_results=results,
-        instructions=[block for block in (files.listing, remembered) if block],
-        capabilities=[attached.ShowImages(files.images)] if files.images else None,
-    )  # fmt: skip
-    events = adapter.transform_stream(recorder.watch(native), on_complete=on_complete)
+    async def compact_after_answer() -> None:
+        if background is not None:
+            history, point = background
+            await replace(summarizer, window=context.window).compact(
+                history, context.value, context.cut, point,
+            )  # fmt: skip
+
+    async def native() -> AsyncGenerator[NativeEvent, None]:
+        stream = adapter.run_stream_native(
+            message_history=prepared.history, deps=prepared.deps, model=prepared.model,
+            model_settings=prepared.settings, usage_limits=BUDGET, usage=recorder.usage,
+            deferred_tool_results=results,
+            instructions=[summary.SUMMARY_AS_DATA, *[b for b in (files.listing, remembered) if b]],
+            capabilities=[*([attached.ShowImages(files.images)] if files.images else []), context],
+        )  # fmt: skip
+        async with aclosing(cast(AsyncGenerator[NativeEvent, None], stream)):
+            async for event in stream:
+                yield event
+
+    async def recorded() -> AsyncGenerator[NativeEvent, None]:
+        async with (
+            aclosing(_with_compaction(context, summarizer, native)) as attempts,
+            aclosing(recorder.watch(attempts)) as watched,
+        ):
+            async for event in watched:
+                yield event
+
+    events = adapter.transform_stream(recorded(), on_complete=on_complete)
     response = adapter.streaming_response(events)
+    response.background = BackgroundTask(compact_after_answer)
     response.headers.update(STREAM_HEADERS)
     return response

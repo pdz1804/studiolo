@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 import keyring
+from genai_prices.data_snapshot import get_snapshot
 from keyring.errors import KeyringError, PasswordDeleteError
 from pydantic_ai import RunContext
 from pydantic_ai.exceptions import ModelHTTPError
@@ -46,6 +47,7 @@ _KEY_ENV_FALLBACK = {
 }
 LOCAL_PLACEHOLDER_KEY = "not-needed"
 OLLAMA_DEFAULT_URL = "http://localhost:11434/v1"
+UNKNOWN_CONTEXT_WINDOW = 8192
 _warned_no_keychain = False
 
 
@@ -65,6 +67,22 @@ class ModelProfile:
     max_tokens: int | None = None
     # The owner's answer to "can this model read images?"; None means they have not said.
     can_read_images: bool | None = None
+
+
+def context_window(profile: ModelProfile | None) -> int:
+    """Start at the default when no bundled context is available for this profile."""
+    return known_context_window(profile) or UNKNOWN_CONTEXT_WINDOW
+
+
+def known_context_window(profile: ModelProfile | None) -> int | None:
+    """Use bundled context data only for a model at its provider's own address."""
+    if profile is None or profile.base_url or profile.provider in {"ollama", "openai_compatible"}:
+        return None
+    try:
+        _, model = get_snapshot().find_provider_model(profile.model, None, profile.provider, None)
+    except LookupError:
+        return None
+    return model.context_window
 
 
 def load_profile(name: str = FAST, env: Mapping[str, str] | None = None) -> ModelProfile:
@@ -402,7 +420,14 @@ def resolve_model(
     if profile.provider == "ollama" and base_url is None:
         base_url = OLLAMA_DEFAULT_URL
     openai = OpenAIProvider(api_key=key, base_url=base_url)
-    # OpenAI itself speaks /responses (reasoning summaries); Ollama and custom addresses may not.
+    if profile.provider == "ollama" and thinking:
+        from studiolo.agents.ollama import NativeOllamaModel
+
+        return NativeOllamaModel(
+            profile.model, openai, context_window(profile),
+            None if key == LOCAL_PLACEHOLDER_KEY else key,
+        )  # fmt: skip
+    # OpenAI itself speaks /responses (reasoning summaries).
     if profile.provider == "openai" and base_url is None:
         # Studiolo is local-first: the Responses API keeps what it is sent unless told not to.
         # The summary is a model-level setting (not a run setting, which would override the

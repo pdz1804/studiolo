@@ -129,16 +129,17 @@ def finish_run(
     error: str | None = None,
     input_tokens: int = 0,
     output_tokens: int = 0,
+    last_request_input_tokens: int | None = None,
 ) -> None:
     """Close a run with its outcome and token usage."""
     with kernel.uow() as uow:
         uow.session.execute(
             text(
                 "UPDATE runs SET status = :s, error = :e, input_tokens = :a, output_tokens = :b, "
-                "finished_at = :f WHERE id = :i"
+                "last_request_input_tokens = :l, finished_at = :f WHERE id = :i"
             ),
             {"s": status.value, "e": _clip(error), "a": input_tokens, "b": output_tokens,
-             "f": utc_now_iso(), "i": str(run_id)},
+             "l": last_request_input_tokens, "f": utc_now_iso(), "i": str(run_id)},
         )  # fmt: skip
         enqueue(uow.session, "run.finished", {"run_id": str(run_id), "status": status.value})
     kernel.bus.relay()

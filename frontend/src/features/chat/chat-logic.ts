@@ -4,6 +4,14 @@ import type { AgentRecord, ChatMessage, ChatSource, SkillRecord } from "../../ap
 /** The assistant a new chat starts with: it can use every tool. Others are picked with "@". */
 export const DEFAULT_AGENT = "studiolo";
 
+/** Read the transient status event without adding it to the visible transcript. */
+export function chatStreamPhase(part: { type: string; data: unknown }) {
+  if (part.type !== "data-chat-status" || !part.data || typeof part.data !== "object") return;
+  if (!("phase" in part.data)) return;
+  const { phase } = part.data;
+  if (phase === "compacting" || phase === "answering") return phase;
+}
+
 /** A piece of an answer: plain text, or a [n] that points at a note the answer was built from. */
 export type AnswerPart =
   | { kind: "text"; text: string }
