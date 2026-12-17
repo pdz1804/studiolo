@@ -5,6 +5,7 @@ from uuid import UUID
 import pytest
 from fastapi.testclient import TestClient
 from mcp import Client
+from sqlalchemy import text
 from tests.test_chat_files import action, added
 from tests.test_chat_files_taint import Script, held, new_chat, read, say, tainted
 from tests.test_chat_files_taint import chat as chat
@@ -135,7 +136,28 @@ def test_forgetting_removes_fact_from_next_turn_in_same_and_other_chats(
         assert action(chat, "memory.list", {"thread_id": thread_id})["facts"] == []
 
 
-@pytest.mark.parametrize("secret", ["My card is 4111 1111 1111 1111.", "Key: sk-example-test"])
+@pytest.mark.parametrize(
+    "secret",
+    [
+        "My card is 4111 1111 1111 1111.",
+        "My card is 4111 1111 1111 1111 12 29.",
+        "4111111111111111122029",
+        *[
+            separator.join(["4111", "1111", "1111", "1111"])
+            for separator in ["  ", " - ", ".", "\n", "\u200b", "\u2060", "\u200e"]
+        ],
+        "1234567890123",
+        "1234567890123456789",
+        "Key: sk-example-test",
+        "Key: s\u200bk-example-test",
+        "-----begin private key-----",
+        "-----BEGIN PKCS8 PRIVATE KEY-----",
+        "_sk-example-test",
+        "prefix-sk-example-test",
+        "Key: sk_live_example",
+        "Key: sk_test_example",
+    ],
+)
 def test_secrets_are_refused_before_they_can_be_saved_or_queued(
     kernel: Kernel, client: TestClient, secret: str
 ) -> None:
@@ -155,6 +177,160 @@ def test_secrets_are_refused_before_they_can_be_saved_or_queued(
         assert secret not in problem["detail"]
     assert action(client, "memory.list", {})["facts"] == [fact]
     assert held(client) == []
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "My birthday is 1990-12-24.",
+        "I studied in 2018, 2019 and 2020.",
+        "Call me at +1 (415) 555-0123.",
+        "My phone is 0901 234 567.",
+        "I moved on 2024-01-02 and called 0901234567.",
+        "I use a task-manager for work.",
+    ],
+)
+def test_ordinary_numeric_facts_are_accepted(client: TestClient, value: str) -> None:
+    assert action(client, "memory.add", {"text": value})["text"] == value
+
+
+def test_memory_search_folds_vietnamese_accents(client: TestClient) -> None:
+    fact = action(client, "memory.add", {"text": "Tôi học toán ở Đà Nẵng."})
+    for query in ("TOAN", "da nang", "ĐÀ NẴNG", "tôi"):
+        assert action(client, "memory.search", {"query": query})["facts"] == [fact]
+
+
+@pytest.mark.parametrize("earlier_turn", [False, True])
+def test_removed_unread_file_still_requires_memory_approval(
+    chat: TestClient, script: Script, earlier_turn: bool
+) -> None:
+    automatic(chat)
+    thread = new_chat(chat)
+    file_id = added(chat, thread, "untrusted-name.txt", b"outside")
+    if earlier_turn:
+        say(chat, thread)
+    kernel: Kernel = chat.app.state.kernel  # type: ignore[attr-defined]
+    run_id = run_store.start_run(
+        kernel, trigger="chat", agent_id="studiolo", subject=thread, model_profile="fast"
+    )
+    action(chat, "chat.files.remove", {"thread_id": thread, "id": file_id})
+    assert not tainted(chat, thread)
+    result = invoke(
+        kernel, "memory.propose", {"text": FACT}, CallerContext(Surface.AGENT, run_id=run_id)
+    )
+    assert result.approval is not None
+    assert action(chat, "memory.list", {})["facts"] == []
+
+
+@pytest.mark.parametrize("forget_all", [False, True])
+def test_forgetting_scrubs_approvals_and_idempotent_results(
+    kernel: Kernel, client: TestClient, forget_all: bool
+) -> None:
+    original = "I used to practise violin."
+    created = invoke(
+        kernel,
+        "memory.add",
+        {"text": original},
+        CallerContext(Surface.UI, idempotency_key="remember-owner"),
+    )
+    assert created.output is not None
+    fact_id = str(created.output.model_dump()["id"])
+    result = invoke(
+        kernel,
+        "memory.edit",
+        {"id": fact_id, "text": FACT},
+        CallerContext(Surface.UI, tainted=True),
+    )
+    assert result.approval is not None
+    action(
+        client,
+        "approvals.decide",
+        {
+            "approval_id": str(result.approval.approval_id),
+            "decision": "approve",
+        },
+    )
+    if forget_all:
+        action(client, "memory.forget_all", {})
+    else:
+        action(client, "memory.forget", {"id": fact_id})
+    with kernel.uow(write=False) as uow:
+        for table in ("approvals", "idempotency_keys"):
+            stored = repr(uow.session.execute(text(f"SELECT * FROM {table}")).all())
+            assert original not in stored
+            assert FACT not in stored
+    with pytest.raises(AppError) as error:
+        invoke(
+            kernel,
+            "memory.add",
+            {"text": original},
+            CallerContext(Surface.UI, idempotency_key="remember-owner"),
+        )
+    assert error.value.code is ErrorCode.IDEMPOTENCY_CONFLICT
+
+
+def test_forget_all_closes_and_scrubs_pending_proposals(chat: TestClient, script: Script) -> None:
+    thread = new_chat(chat)
+    script.calls = [("memory_propose", {"text": FACT})]
+    say(chat, thread)
+    [request] = held(chat)
+    action(chat, "memory.forget_all", {})
+    assert held(chat) == []
+    record = action(chat, "approvals.get", {"approval_id": request["id"]})
+    assert record["status"] == "denied"
+    assert FACT not in repr(record)
+    action(
+        chat,
+        "approvals.decide",
+        {
+            "approval_id": request["id"],
+            "decision": "approve",
+        },
+        status=409,
+    )
+    assert action(chat, "memory.list", {})["facts"] == []
+
+
+def test_forget_scrubs_an_approved_proposal_and_keeps_other_memory(
+    kernel: Kernel, client: TestClient
+) -> None:
+    proposed = invoke(kernel, "memory.propose", {"text": FACT}, CallerContext(Surface.AGENT))
+    assert proposed.approval is not None
+    approved = action(
+        client,
+        "approvals.decide",
+        {
+            "approval_id": str(proposed.approval.approval_id),
+            "decision": "approve",
+        },
+    )
+    other = invoke(
+        kernel,
+        "memory.add",
+        {"text": "I enjoy painting."},
+        CallerContext(Surface.UI, idempotency_key="painting"),
+    )
+    assert other.output is not None
+    action(client, "memory.forget", {"id": approved["result"]["id"]})
+    record = action(
+        client,
+        "approvals.get",
+        {
+            "approval_id": str(proposed.approval.approval_id),
+        },
+    )
+    assert record["status"] == "approved"
+    assert record["input"] == {}
+    assert record["result"] is None
+    assert FACT not in repr(record)
+    replayed = invoke(
+        kernel,
+        "memory.add",
+        {"text": "I enjoy painting."},
+        CallerContext(Surface.UI, idempotency_key="painting"),
+    )
+    assert replayed.replayed
+    assert replayed.output == other.output
 
 
 def test_owner_can_search_edit_and_forget_all(client: TestClient) -> None:

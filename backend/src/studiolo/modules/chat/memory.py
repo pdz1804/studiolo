@@ -11,24 +11,25 @@ from pydantic_ai.messages import ModelMessage, ModelRequest
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from studiolo.contracts.approvals import ApprovalPreview, FieldChange
+from studiolo.agents.tool_guides import without_accents
+from studiolo.contracts.approvals import ApprovalPreview, ApprovalStatus, FieldChange
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.ids import new_id, utc_now_iso
 from studiolo.contracts.library import Empty
 from studiolo.contracts.permissions import Permission, Surface
-from studiolo.kernel import ActionContext, ActionRegistry, Kernel
-from studiolo.storage.search import fold
+from studiolo.kernel import ActionContext, ActionRegistry, Kernel, approvals
 
 HUMAN = frozenset({Surface.UI, Surface.CLI})
 ASK_SETTING = "memory.ask_before_remembering"
 FACT_COLUMNS = "id, text, origin, thread_id, created, updated"
 SECRET = re.compile(
-    r"(?<![\w-])(?:sk-[\w-]+|gh[pousr]_[\w]+|github_pat_[\w]+|"
+    r"(?<![^\W_])(?:sk-[\w-]+|sk_(?:live|test)_[\w-]+|gh[pousr]_[\w]+|github_pat_[\w]+|"
     r"xox[baprs]-[\w-]+|AIza[\w-]{35}|(?:AKIA|ASIA)[A-Z0-9]{16}|"
     r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)"
-    r"|-----BEGIN [A-Z ]*PRIVATE KEY-----"
+    r"|(?i:-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----)"
 )
-CARD = re.compile(r"\d(?:[ \t\u2010-\u2014-]?\d){12,}")
+# A 13-digit window also catches a card embedded in a longer numeric run.
+CARD = re.compile(r"\d(?:[\s.\u2010-\u2014-]*\d){12}")
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 
 
@@ -42,9 +43,8 @@ class FactText(BaseModel):
     def refuse_secrets(cls, value: str) -> str:
         """Refuse credential and payment-card shapes before the gate can store the input."""
         normalized = unicodedata.normalize("NFKC", value)
-        if SECRET.search(normalized) or any(
-            sum(char.isdecimal() for char in match[0]) <= 19 for match in CARD.finditer(normalized)
-        ):
+        normalized = "".join(c for c in normalized if unicodedata.category(c) != "Cf")
+        if SECRET.search(normalized) or CARD.search(normalized):
             raise ValueError("memory cannot store card numbers or credentials")
         return value
 
@@ -97,6 +97,52 @@ class ForgottenMemory(BaseModel):
     """The number of forgotten facts."""
 
     count: int = Field(ge=0)
+
+
+def _scrub(ctx: ActionContext, fact: MemoryFact | None = None) -> None:
+    """Clear stored memory payloads while keeping audit records and replay tombstones."""
+    rows = ctx.session.execute(
+        text(
+            "SELECT id, input_json, result_json, status FROM approvals "
+            "WHERE action IN ('memory.add', 'memory.edit', 'memory.propose')"
+        )
+    ).all()
+    for approval_id, input_json, result_json, status in rows:
+        data = json.loads(input_json)
+        result: dict[str, object] = json.loads(result_json) if result_json else {}
+        if fact is not None and not (
+            data.get("id") == str(fact.id)
+            or result.get("id") == str(fact.id)
+            or data.get("text") == fact.text
+        ):
+            continue
+        if status == ApprovalStatus.PENDING:
+            approvals.claim(
+                ctx.session,
+                UUID(approval_id),
+                ApprovalStatus.DENIED,
+                ctx.caller.actor,
+                "the memory was forgotten",
+            )
+        ctx.session.execute(
+            text("UPDATE approvals SET input_json = '{}', result_json = NULL WHERE id = :id"),
+            {"id": approval_id},
+        )
+    keys = ctx.session.execute(
+        text(
+            "SELECT key, result_json FROM idempotency_keys "
+            "WHERE action IN ('memory.add', 'memory.edit', 'memory.propose')"
+        )
+    ).all()
+    for key, result_json in keys:
+        if fact is None or json.loads(result_json).get("id") == str(fact.id):
+            ctx.session.execute(
+                text(
+                    "UPDATE idempotency_keys SET input_hash = '', result_json = '{}' "
+                    "WHERE key = :key"
+                ),
+                {"key": key},
+            )
 
 
 def _facts(session: Session, thread_id: UUID | None = None) -> list[MemoryFact]:
@@ -192,9 +238,11 @@ def register_memory_actions(registry: ActionRegistry) -> None:
     )  # fmt: skip
     def search(ctx: ActionContext, data: MemorySearchInput) -> MemoryList:
         """Find remembered facts by text."""
-        query = fold(data.query).casefold()
+        query = without_accents(data.query).casefold()
         facts = _facts(ctx.session, data.thread_id)
-        return MemoryList(facts=[fact for fact in facts if query in fold(fact.text).casefold()])
+        return MemoryList(
+            facts=[fact for fact in facts if query in without_accents(fact.text).casefold()]
+        )
 
     @registry.action(
         name="memory.add", input=FactText, output=MemoryFact,
@@ -232,11 +280,17 @@ def register_memory_actions(registry: ActionRegistry) -> None:
     )  # fmt: skip
     def forget(ctx: ActionContext, data: FactId) -> FactId:
         """Forget one remembered fact."""
-        removed = ctx.session.execute(
-            text("DELETE FROM memory_facts WHERE id = :id RETURNING id"), {"id": str(data.id)}
-        ).scalar_one_or_none()
+        removed = (
+            ctx.session.execute(
+                text(f"DELETE FROM memory_facts WHERE id = :id RETURNING {FACT_COLUMNS}"),
+                {"id": str(data.id)},
+            )
+            .mappings()
+            .one_or_none()
+        )
         if removed is None:
             raise AppError(ErrorCode.NOT_FOUND, "remembered fact not found")
+        _scrub(ctx, MemoryFact.model_validate(removed))
         ctx.emit("memory.changed", {"fact_id": str(data.id)})
         return data
 
@@ -247,6 +301,7 @@ def register_memory_actions(registry: ActionRegistry) -> None:
     def forget_all(ctx: ActionContext, _: Empty) -> ForgottenMemory:
         """Forget all remembered facts."""
         count = len(ctx.session.execute(text("DELETE FROM memory_facts RETURNING id")).all())
+        _scrub(ctx)
         ctx.emit("memory.changed", {})
         return ForgottenMemory(count=count)
 

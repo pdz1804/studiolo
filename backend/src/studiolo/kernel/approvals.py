@@ -47,8 +47,7 @@ def needs_approval(spec: ActionSpec, caller: CallerContext, session: Session | N
         text(
             "SELECT 1 FROM runs r JOIN chat_threads t ON t.id = r.subject "
             "WHERE r.id = :run AND r.trigger = 'chat' AND r.status = 'running' "
-            "AND t.tainted = 0 AND t.deleted_at IS NULL "
-            "AND NOT EXISTS (SELECT 1 FROM chat_files f WHERE f.thread_id = t.id)"
+            "AND t.tainted = 0 AND t.deleted_at IS NULL AND t.has_had_files = 0"
         ),
         {"run": str(caller.run_id)},
     ).scalar_one_or_none()
