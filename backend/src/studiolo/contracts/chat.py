@@ -8,6 +8,12 @@ from pydantic import BaseModel, Field
 DEFAULT_TITLE = "New chat"
 
 
+class ChatStreamStatus(BaseModel):
+    """Transient `data-chat-status` event on the chat SSE stream."""
+
+    phase: Literal["compacting", "answering"]
+
+
 class ThreadRecord(BaseModel):
     """A chat thread in the list."""
 

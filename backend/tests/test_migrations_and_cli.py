@@ -243,6 +243,23 @@ def test_memory_file_history_upgrade_and_sticky_marker(tmp_path: Path) -> None:
     db.dispose()
 
 
+def test_last_request_input_tokens_upgrade_preserves_run_totals(tmp_path: Path) -> None:
+    db = Database(tmp_path / "s.db")
+    migrate(db.engine, db.path, tmp_path / "backups", _scripts_up_to(tmp_path, "0013"))
+    with db.engine.begin() as conn:
+        conn.exec_driver_sql(
+            "INSERT INTO runs (id, trigger, status, input_tokens, output_tokens, started_at) "
+            "VALUES ('r1', 'chat', 'succeeded', 300, 40, 'now')"
+        )
+    assert migrate(db.engine, db.path, tmp_path / "backups") is not None
+    with db.engine.begin() as conn:
+        assert conn.exec_driver_sql(
+            "SELECT input_tokens, output_tokens, last_request_input_tokens "
+            "FROM runs WHERE id = 'r1'"
+        ).one() == (300, 40, None)
+    db.dispose()
+
+
 def test_failed_migration_raises_typed_error(tmp_path: Path) -> None:
     import pytest
 

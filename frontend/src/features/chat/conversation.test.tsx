@@ -94,6 +94,27 @@ async function ask(text: string) {
 }
 
 describe("Conversation: a turn with thinking", () => {
+  it("shows the temporary compaction status until the assistant starts answering", async () => {
+    const turns = stubStream();
+    show();
+    await ask("Keep going");
+    await waitFor(() => expect(turns).toHaveLength(1));
+    const first = turns[0];
+    first?.push({ type: "start", messageId: "a1" });
+    first?.push({ type: "data-chat-status", data: { phase: "compacting" }, transient: true });
+    expect(await screen.findByText("Tidying up this chat…")).toBeInTheDocument();
+    expect(screen.getByText("Keep going")).toBeInTheDocument();
+
+    first?.push({ type: "data-chat-status", data: { phase: "answering" }, transient: true });
+    first?.push({ type: "text-start", id: "x1" });
+    first?.push({ type: "text-delta", id: "x1", delta: "Here is the answer." });
+    first?.push({ type: "text-end", id: "x1" });
+    first?.push({ type: "finish" });
+    first?.end();
+    expect(await screen.findByText("Here is the answer.")).toBeInTheDocument();
+    expect(screen.queryByText("Tidying up this chat…")).toBeNull();
+  });
+
   it("shows Stop only while working, folds when the answer starts, and the next turn works", async () => {
     const turns = stubStream();
     show();

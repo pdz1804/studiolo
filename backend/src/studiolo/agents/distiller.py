@@ -148,13 +148,17 @@ async def distill(
     deps = DistillDeps(kernel=kernel, source=source, run_id=run_id)
     agent = build_distiller(model)
     tokens = (0, 0)
+    last_input: int | None = None
     try:
         async with agent.iter(build_prompt(source), deps=deps, usage_limits=BUDGET) as run:
             async for node in run:
                 tokens = (run.usage.input_tokens, run.usage.output_tokens)
                 if Agent.is_model_request_node(node):
+                    last_input = None
                     run_store.record_step(kernel, run_id, "model_request")
                 elif Agent.is_call_tools_node(node):
+                    measured = node.model_response.usage
+                    last_input = None if measured.unmeasured_requests else measured.input_tokens
                     async with node.stream(run.ctx) as events:
                         async for event in events:
                             if isinstance(event, FunctionToolCallEvent):
@@ -182,8 +186,9 @@ async def distill(
         error = f"{type(exc).__name__}: {exc}"
     status = RunStatus.FAILED if error else RunStatus.SUCCEEDED
     run_store.finish_run(
-        kernel, run_id, status, error=error, input_tokens=tokens[0], output_tokens=tokens[1]
-    )
+        kernel, run_id, status, error=error, input_tokens=tokens[0], output_tokens=tokens[1],
+        last_request_input_tokens=last_input,
+    )  # fmt: skip
     return DistillOutcome(run_id=run_id, status=status, draft_ids=deps.drafts, error=error)
 
 

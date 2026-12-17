@@ -175,6 +175,25 @@ def history(session: Session, thread_id: UUID) -> list[ModelMessage]:
     return ModelMessagesTypeAdapter.validate_json(str(raw))
 
 
+def saved_summary(session: Session, thread_id: UUID) -> tuple[str, int]:
+    """Return the summary and the number of original model messages it represents."""
+    value, length = session.execute(
+        text("SELECT summary, summary_history_len FROM chat_threads WHERE id = :i"),
+        {"i": str(thread_id)},
+    ).one()
+    return (str(value), int(length)) if value and length else ("", 0)
+
+
+def save_summary(session: Session, thread_id: UUID, value: str, cut: int, prior: int) -> bool:
+    """Advance the saved prefix if the thread is still live and the snapshot is current."""
+    return bool(execute_dml(
+        session,
+        "UPDATE chat_threads SET summary = :s, summary_history_len = :c "
+        "WHERE id = :i AND deleted_at IS NULL AND COALESCE(summary_history_len, 0) = :p",
+        {"s": value, "c": cut, "i": str(thread_id), "p": prior},
+    ).rowcount)  # fmt: skip
+
+
 def add_message(
     kernel: Kernel,
     thread_id: UUID,
