@@ -44,7 +44,7 @@ from studiolo.agents.profiles import ModelProfile
 from studiolo.agents.runtime import Composed, build_chat_agent, compose
 from studiolo.agents.spec_actions import agent_enabled
 from studiolo.agents.tool_picker import pick_for_run
-from studiolo.agents.tools import RunDeps, Source
+from studiolo.agents.tools import RunDeps, Source, granted_actions
 from studiolo.contracts.agents import AgentSpec
 from studiolo.contracts.chat import ChatQuestion, ChatSource, QuestionAnswer, QuestionAnswerRequest
 from studiolo.contracts.errors import AppError, ErrorCode
@@ -351,10 +351,16 @@ async def chat_response(
             raise
 
     reads_files = attached.READ_ACTION in prepared.composed.granted
+    left_out_by_skill = (
+        skill is not None
+        and not reads_files
+        and attached.READ_ACTION in granted_actions(kernel.registry, prepared.spec)
+    )
     try:
         files = await asyncio.to_thread(
-            attached.load, kernel, thread_id, prepared.profile, reads_files=reads_files
-        )
+            attached.load, kernel, thread_id, prepared.profile,
+            reads_files=reads_files, left_out_by_skill=left_out_by_skill,
+        )  # fmt: skip
         if files.images:
             # Before the model can see one: what it then asks to change is marked untrusted.
             await asyncio.to_thread(prepared.deps.taint)

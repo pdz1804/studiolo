@@ -479,3 +479,19 @@ def test_nothing_in_a_file_name_can_start_a_line(chat: TestClient, script: Scrip
     told = script.info[-1].instructions or ""
     assert '"bài\\u2028\\u2029\\u0085\\u202egiảng.txt"' in told
     assert not set(BREAKS) & set(told)
+
+
+def test_a_skill_that_leaves_file_reading_out_is_named_as_the_reason(
+    chat: TestClient, script: Script
+) -> None:
+    thread = new_chat(chat)
+    added(chat, thread, "notes.txt", b"the invoice is due")
+
+    res = chat.post(
+        f"/api/chat/{thread}/stream?skill=spaced-review", json=body_for("quiz me on my file")
+    )
+
+    assert res.status_code == 200, res.text
+    instructions = script.info[-1].instructions or ""
+    assert "send the message again without the skill" in instructions
+    assert "@studiolo" not in instructions

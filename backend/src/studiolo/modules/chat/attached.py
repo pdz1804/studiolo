@@ -65,7 +65,12 @@ def _why_not_shown(file: ChatFile, profile: ModelProfile | None, shown: int, use
 
 
 def load(
-    kernel: Kernel, thread_id: UUID, profile: ModelProfile | None, *, reads_files: bool
+    kernel: Kernel,
+    thread_id: UUID,
+    profile: ModelProfile | None,
+    *,
+    reads_files: bool,
+    left_out_by_skill: bool = False,
 ) -> Attached:
     """Describe the chat's sent files and read the pictures this model may see (blocking)."""
     with kernel.uow(write=False) as uow:
@@ -99,6 +104,11 @@ def load(
         how = (
             "Before you answer anything about a document, read it with files_read; never guess "
             "what it says."
+        )
+    elif left_out_by_skill:
+        how = (
+            "You cannot open documents while running this skill. If asked about one, say to send "
+            "the message again without the skill."
         )
     else:
         how = (
