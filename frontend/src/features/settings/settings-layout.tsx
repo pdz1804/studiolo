@@ -1,0 +1,18 @@
+import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
+import "./memory.css";
+
+export function SettingsLayout({ children }: { children: ReactNode }) {
+  return (
+    <section className="plain-v settings-layout" aria-label="Settings">
+      <nav className="settings-nav" aria-label="Settings sections">
+        <h1 className="view-title">Settings</h1>
+        <Link to="/settings" activeOptions={{ exact: true }}>
+          Models
+        </Link>
+        <Link to="/settings/memory">Memory</Link>
+      </nav>
+      <div className="settings-content">{children}</div>
+    </section>
+  );
+}

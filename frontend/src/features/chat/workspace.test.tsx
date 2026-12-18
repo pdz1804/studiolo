@@ -49,6 +49,7 @@ describe("Workspace", () => {
 
   it("shows this thread's questions, activity and notes, then lazily loads and copies a full result", async () => {
     const calls = stubApi({
+      "memory.list": () => ({ facts: [{ id: "memory-1", text: "Use short examples." }] }),
       "runs.get": (body) =>
         (body as { full_step?: number }).full_step
           ? {
@@ -83,7 +84,9 @@ describe("Workspace", () => {
     await screen.findByRole("button", { name: /Searched your notes/ });
     expect(screen.getByRole("link", { name: /Raft consensus/ })).toBeVisible();
     expect(calls.filter((call) => call.action === "runs.get")).toHaveLength(1);
-    expect(calls[0]?.body).toEqual({ id: "run-1" });
+    expect(calls.find((call) => call.action === "runs.get")?.body).toEqual({ id: "run-1" });
+    expect(await screen.findByText("Use short examples.")).toBeVisible();
+    expect(calls).toContainEqual({ action: "memory.list", body: { thread_id: "thread-1" } });
 
     fireEvent.click(screen.getByRole("button", { name: /Searched your notes/ }));
     expect(await screen.findByText(/Complete result body/)).toBeVisible();
@@ -98,12 +101,13 @@ describe("Workspace", () => {
   });
 
   it("shows empty states for a new thread and remembers the panel preference", async () => {
-    stubApi({});
+    stubApi({ "memory.list": () => ({ facts: [] }) });
     renderWithProviders(<StatefulWorkspace thread={detail([])} />);
     expect(await screen.findByText("Questions you ask will appear here.")).toBeVisible();
     expect(await screen.findByText("Tool actions from this chat will appear here.")).toBeVisible();
     expect(await screen.findByText("Notes used in answers will appear here.")).toBeVisible();
-    expect(screen.queryByText(/Attachments|Remembered/)).toBeNull();
+    expect(screen.queryByText("Attachments")).toBeNull();
+    expect(await screen.findByText("Facts used in this chat will appear here.")).toBeVisible();
 
     // Nothing chosen yet: the panel opens only in a window wide enough to hold it.
     vi.stubGlobal("innerWidth", 1280);

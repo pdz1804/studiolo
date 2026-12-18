@@ -9,6 +9,7 @@ import { validateBoardSearch } from "../features/board/board-search";
 import { ChatPage, validateChatSearch } from "../features/chat/chat-page";
 import { LibraryPage } from "../features/library/library-page";
 import { validateLibrarySearch } from "../features/library/library-search";
+import { MemoryPage } from "../features/settings/memory-page";
 import { SettingsPage } from "../features/settings/settings-page";
 import { TrashPage } from "../features/trash/trash-page";
 import { Shell } from "./shell";
@@ -46,6 +47,11 @@ const settingsRoute = createRoute({
   component: SettingsPage,
 });
 
+const memoryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/memory",
+  component: MemoryPage,
+});
 const chatRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/chat",
@@ -72,6 +78,7 @@ const routeTree = rootRoute.addChildren([
   boardRoute,
   trashRoute,
   settingsRoute,
+  memoryRoute,
   chatRoute,
   agentsRoute,
   automationsRoute,

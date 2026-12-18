@@ -9094,6 +9094,17 @@
               }
             ]
           },
+          "action_prefix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action Prefix"
+          },
           "limit": {
             "type": "integer",
             "maximum": 200.0,

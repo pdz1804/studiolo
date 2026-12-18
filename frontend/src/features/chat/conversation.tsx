@@ -99,6 +99,7 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
       if (!isAbort && !isError && !asked) setAnnounce("Answered.");
       void refreshThreads(client);
       void refreshAgents(client);
+      void client.invalidateQueries({ queryKey: ["memory"] });
       void client.invalidateQueries({ queryKey: ["notes"] });
     },
     onError: () => {

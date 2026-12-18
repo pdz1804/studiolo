@@ -241,6 +241,18 @@ def scripted_chat_model() -> Model:
             return ModelResponse(parts=[TextPart(SKILL_ANSWER)])
         if not tools:
             return ModelResponse(parts=[TextPart("ok")])  # the Settings "Test connection" call
+        prompt = _newest_prompt(messages)
+        if prompt.startswith("CHECK-MEMORY-E2E:"):
+            fact = prompt.removeprefix("CHECK-MEMORY-E2E:").strip()
+            answer = (
+                "Fact is in memory." if fact in (info.instructions or "") else "Fact is absent."
+            )
+            return ModelResponse(parts=[TextPart(answer)])
+        if prompt.startswith("PROPOSE-MEMORY-E2E:") and "memory_propose" in tools:
+            if _has_tool_result(messages):
+                return ModelResponse(parts=[TextPart("I proposed a fact.")])
+            fact = prompt.removeprefix("PROPOSE-MEMORY-E2E:").strip()
+            return ModelResponse(parts=[ToolCallPart("memory_propose", {"text": fact})])
         if BOARD_BRIEF in (info.instructions or ""):
             proposal = _board_proposal(messages)
             if proposal is not None:
