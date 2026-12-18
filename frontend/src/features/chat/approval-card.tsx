@@ -47,9 +47,11 @@ export function ApprovalCard({
   approvalId,
   action,
   onDecision,
+  listedApproval,
 }: {
   approvalId: string;
   action: string;
+  listedApproval?: ApprovalRecord;
   onDecision?: (decision: "approve" | "deny") => void;
 }) {
   const toast = useToast();
@@ -80,7 +82,7 @@ export function ApprovalCard({
     approvalId,
     action === "memory.propose" || (listed?.status === "pending" && listed.summary != null),
   );
-  const record = action === "memory.propose" ? approval : listed;
+  const record = action === "memory.propose" ? (approval ?? listedApproval ?? listed) : listed;
   const pending = record?.status === "pending";
   // A request with a summary can describe itself; what it changes is read for this card alone.
   const described = record?.summary != null;
@@ -95,7 +97,12 @@ export function ApprovalCard({
     }
   }, [pending, record]);
 
-  if (!record) return <p className="muted sm">Loading the request.</p>;
+  if (!record)
+    return failed ? (
+      <PreviewWait failed={failed} retry={retry} />
+    ) : (
+      <p className="muted sm">Loading the request.</p>
+    );
   const summary = record.summary ?? action;
   if (!pending) {
     const verb = record.status === "approved" ? "approved" : "denied";

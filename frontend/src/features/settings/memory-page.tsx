@@ -99,11 +99,12 @@ export function MemoryPage() {
         {pending.length > 0 && (
           <section aria-labelledby="memory-pending">
             <h3 id="memory-pending">Wants to remember</h3>
-            {pending.map(({ id, action }) => (
+            {pending.map(({ id, action, ...fields }) => (
               <ApprovalCard
                 key={id}
                 approvalId={id}
                 action={action}
+                listedApproval={{ id, action, ...fields }}
                 onDecision={(decision) =>
                   setReceipt({
                     id,
