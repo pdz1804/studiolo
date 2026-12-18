@@ -152,6 +152,7 @@ def context_refused(exc: Exception) -> bool:
     return any(term in error for term in (
         "context_length_exceeded", "context length exceeded", "context window exceeded",
         "context too long", "prompt is too long", "prompt too long", "input is too long",
+        "longer than the context length",
         "maximum context length", "exceeds the context", "exceeds context",
         "exceeds the maximum number of tokens", "input token count", "exceeds the max context",
     ))  # fmt: skip

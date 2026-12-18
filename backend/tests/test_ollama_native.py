@@ -118,11 +118,18 @@ def test_native_stream_is_incremental_and_keeps_tools_and_usage() -> None:
     assert requests[1]["messages"][-2]["thinking"] == "I should use the lookup tool."
 
 
-@pytest.mark.parametrize("status", [200, 400])
-def test_native_context_refusal_surfaces_before_text(status: int) -> None:
+@pytest.mark.parametrize(
+    ("status", "error"),
+    [
+        (200, "prompt too long for this model's context window"),
+        (400, "prompt too long for this model's context window"),
+        (400, "the prompt is longer than the context length currently available to the model"),
+    ],
+)
+def test_native_context_refusal_surfaces_before_text(status: int, error: str) -> None:
     def respond(_n: int, handler: BaseHTTPRequestHandler) -> None:
         ndjson(handler, status)
-        write(handler, error="prompt too long for this model's context window")
+        write(handler, error=error)
 
     with server(respond) as (address, requests):
         model = resolve_model(ModelProfile("fast", "ollama", "demo", address), thinking=True)
