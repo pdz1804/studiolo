@@ -52,7 +52,7 @@ def register_system_actions(registry: ActionRegistry) -> None:
     )  # fmt: skip
     def approvals_list(ctx: ActionContext, data: ApprovalsListInput) -> ApprovalsListOutput:
         """List approval requests, newest first."""
-        records = approvals.list_records(ctx.session, data.status, data.limit)
+        records = approvals.list_records(ctx.session, data.status, data.limit, data.action_prefix)
         return ApprovalsListOutput(approvals=approvals.with_summaries(ctx, records))
 
     @registry.action(

@@ -303,8 +303,8 @@ export const api = {
   recall: (noteId: string) => actOk(() => libraryRecallGet({ ...opts, body: { note_id: noteId } })),
   gradeRecall: (body: RecallGradeInput) => actOk(() => libraryRecallGrade({ ...opts, body })),
 
-  approvals: (status?: "pending" | "approved" | "denied") =>
-    actOk(() => approvalsList({ ...opts, body: { ...(status ? { status } : {}), limit: 100 } })),
+  approvals: (status?: "pending" | "approved" | "denied", action_prefix?: string) =>
+    actOk(() => approvalsList({ ...opts, body: { status, action_prefix, limit: 100 } })),
 };
 
 // A chat file's bytes travel as they are, not inside an action, so these two are plain requests.

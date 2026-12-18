@@ -16,6 +16,7 @@ export function useApprovalPreview(approvalId: string, enabled = true) {
   const record = query.data?.status === "pending" ? query.data : undefined;
   return {
     /** True once there is something to judge by; Approve stays off until then. */
+    approval: query.data,
     ready: record !== undefined,
     preview: record?.preview ?? null,
     tainted: record?.tainted ?? false,

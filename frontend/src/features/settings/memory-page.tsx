@@ -1,8 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../../api/actions";
 import { toApiError } from "../../api/client";
-import { useApprovals } from "../agents/queries";
 import { ApprovalCard } from "../chat/approval-card";
 import { SettingsLayout } from "./settings-layout";
 
@@ -20,11 +19,16 @@ export function MemoryPage() {
     queryFn: () => (query ? api.searchMemory(query) : api.memoryFacts()),
   });
   const settings = useQuery({ queryKey: ["memory", "setting"], queryFn: api.memorySetting });
-  const approvals = useApprovals();
-  const pending =
-    approvals.data?.approvals.filter(
-      (approval) => approval.action === "memory.propose" && approval.status === "pending",
-    ) ?? [];
+  const approvals = useQuery({
+    queryKey: ["approvals", "pending-memory"],
+    queryFn: () => api.approvals("pending", "memory.propose"),
+  });
+  const [receipt, setReceipt] = useState<{ id: string; text: string } | null>(null);
+  const receiptRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (receipt) receiptRef.current?.focus();
+  }, [receipt]);
+  const pending = approvals.data?.approvals.filter(({ id }) => id !== receipt?.id) ?? [];
   const refresh = () => client.invalidateQueries({ queryKey: ["memory"] });
   const saveSetting = useMutation({ mutationFn: api.setMemorySetting, onSuccess: refresh });
   const save = useMutation({
@@ -86,11 +90,27 @@ export function MemoryPage() {
           </p>
         </div>
 
+        {receipt && (
+          <p ref={receiptRef} tabIndex={-1} role="status">
+            {receipt.text}
+          </p>
+        )}
+
         {pending.length > 0 && (
           <section aria-labelledby="memory-pending">
             <h3 id="memory-pending">Wants to remember</h3>
             {pending.map(({ id, action }) => (
-              <ApprovalCard key={id} approvalId={id} action={action} />
+              <ApprovalCard
+                key={id}
+                approvalId={id}
+                action={action}
+                onDecision={(decision) =>
+                  setReceipt({
+                    id,
+                    text: decision === "approve" ? "Fact remembered." : "Memory request denied.",
+                  })
+                }
+              />
             ))}
           </section>
         )}

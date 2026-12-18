@@ -392,6 +392,10 @@ export type ApprovalStatus = 'pending' | 'approved' | 'denied';
 export type ApprovalsListInput = {
     status?: ApprovalStatus | null;
     /**
+     * Action Prefix
+     */
+    action_prefix?: string | null;
+    /**
      * Limit
      */
     limit?: number;

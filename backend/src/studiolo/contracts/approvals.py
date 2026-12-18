@@ -91,6 +91,7 @@ class ApprovalsListInput(BaseModel):
     """Filter for `approvals.list`."""
 
     status: ApprovalStatus | None = None
+    action_prefix: str | None = None
     limit: int = Field(default=50, ge=1, le=200)
 
 

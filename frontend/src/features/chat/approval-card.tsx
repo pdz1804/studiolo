@@ -43,20 +43,29 @@ const CHECK = (
  * A write the assistant asked for, held until the owner decides. While it waits the card shows
  * exactly what would change, before and after; once decided it folds to one line.
  */
-export function ApprovalCard({ approvalId, action }: { approvalId: string; action: string }) {
+export function ApprovalCard({
+  approvalId,
+  action,
+  onDecision,
+}: {
+  approvalId: string;
+  action: string;
+  onDecision?: (decision: "approve" | "deny") => void;
+}) {
   const toast = useToast();
   const client = useQueryClient();
   const approvals = useApprovals();
   const titleId = useId();
   const staleId = useId();
   const unpinnedId = useId();
-  const record: ApprovalRecord | undefined = approvals.data?.approvals.find(
+  const listed: ApprovalRecord | undefined = approvals.data?.approvals.find(
     (a) => a.id === approvalId,
   );
   const decide = useMutation({
     mutationFn: (decision: "approve" | "deny") =>
       api.decideApproval({ approval_id: approvalId, decision }),
-    onSuccess: async () => {
+    onSuccess: async (_, decision) => {
+      onDecision?.(decision);
       await refreshAgents(client);
       if (action === "memory.propose") await client.invalidateQueries({ queryKey: ["memory"] });
       await client.invalidateQueries({ queryKey: ["notes"] });
@@ -67,10 +76,14 @@ export function ApprovalCard({ approvalId, action }: { approvalId: string; actio
       await refreshAgents(client); // the card may now show that its target changed
     },
   });
+  const { approval, ready, preview, failed, retry } = useApprovalPreview(
+    approvalId,
+    action === "memory.propose" || (listed?.status === "pending" && listed.summary != null),
+  );
+  const record = action === "memory.propose" ? approval : listed;
   const pending = record?.status === "pending";
   // A request with a summary can describe itself; what it changes is read for this card alone.
   const described = record?.summary != null;
-  const { ready, preview, failed, retry } = useApprovalPreview(approvalId, pending && described);
   // The pressed button goes with the card: keep the keyboard on the line that replaces it.
   const line = useRef<HTMLParagraphElement>(null);
   const wasPending = useRef(false);
