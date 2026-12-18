@@ -3,14 +3,15 @@ import { api } from "../../api/actions";
 import { toApiError } from "../../api/client";
 import { HealthStatus } from "../health/health-status";
 import { ProfilesPanel } from "./profiles-panel";
+import { SettingsLayout } from "./settings-layout";
 
 /** Read-only for now: what this server is, where the vault is, and how search runs. */
 export function SettingsPage() {
   const info = useQuery({ queryKey: ["system-info"], queryFn: api.systemInfo });
   return (
-    <section className="plain-v" aria-label="Settings">
+    <SettingsLayout>
       <div className="view-h">
-        <h1 className="view-title">Settings</h1>
+        <h2 className="view-title">Models</h2>
         <span className="muted">Model profiles, keys and this installation.</span>
       </div>
       <HealthStatus />
@@ -38,6 +39,6 @@ export function SettingsPage() {
           <dd>{info.data.action_count}</dd>
         </dl>
       )}
-    </section>
+    </SettingsLayout>
   );
 }

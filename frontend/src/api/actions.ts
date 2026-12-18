@@ -90,6 +90,14 @@ import {
   libraryTrashList,
   libraryTrashPurge,
   libraryTrashRestore,
+  memoryAdd,
+  memoryEdit,
+  memoryForget,
+  memoryForgetAll,
+  memoryList,
+  memorySearch,
+  memorySettingsGet,
+  memorySettingsSet,
   profilesDelete,
   profilesKeyClear,
   profilesKeySet,
@@ -159,6 +167,16 @@ export type {
 const opts = { throwOnError: true } as const;
 
 export const api = {
+  memoryFacts: (thread_id?: string) => actOk(() => memoryList({ ...opts, body: { thread_id } })),
+  searchMemory: (query: string) => actOk(() => memorySearch({ ...opts, body: { query } })),
+  addMemory: (text: string) => actOk(() => memoryAdd({ ...opts, body: { text } })),
+  editMemory: (id: string, text: string) =>
+    actOk(() => memoryEdit({ ...opts, body: { id, text } })),
+  forgetMemory: (id: string) => actOk(() => memoryForget({ ...opts, body: { id } })),
+  forgetAllMemory: () => actOk(() => memoryForgetAll({ ...opts, body: {} })),
+  memorySetting: () => actOk(() => memorySettingsGet({ ...opts, body: {} })),
+  setMemorySetting: (ask_before_remembering: boolean) =>
+    actOk(() => memorySettingsSet({ ...opts, body: { ask_before_remembering } })),
   systemInfo: () => actOk(() => systemInfo({ ...opts, body: {} })),
 
   collections: () => actOk(() => libraryCollectionsList({ ...opts, body: {} })),

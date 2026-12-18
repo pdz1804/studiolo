@@ -1,0 +1,103 @@
+.settings-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+}
+.settings-nav {
+  display: flex;
+  flex: 0 1 176px;
+  flex-direction: column;
+  gap: 4px;
+}
+.settings-nav a {
+  border-radius: 6px;
+  color: var(--ink);
+  padding: 8px 10px;
+  text-decoration: none;
+}
+.settings-nav a:hover,
+.settings-nav a[aria-current="page"] {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.settings-nav a[aria-current="page"] {
+  font-weight: 600;
+}
+.settings-content {
+  flex: 1 1 540px;
+  min-width: 0;
+  max-width: 980px;
+}
+.memory-page,
+.memory-page section,
+.memory-editor {
+  display: grid;
+  gap: 10px;
+}
+.memory-page {
+  gap: 20px;
+}
+.memory-page p,
+.memory-page h3 {
+  margin: 0;
+}
+.memory-page h3 {
+  font-size: 15px;
+}
+.memory-preference,
+.memory-list,
+.memory-editor {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.memory-preference,
+.memory-editor {
+  padding: 14px;
+}
+.memory-preference label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.memory-preference input {
+  accent-color: var(--accent);
+}
+.memory-toolbar,
+.memory-list li,
+.memory-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.memory-preference p + .memory-actions {
+  margin-top: 10px;
+}
+.memory-toolbar .input {
+  flex: 1 1 220px;
+}
+.memory-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.memory-list li {
+  padding: 10px 14px;
+}
+.memory-list li + li {
+  border-top: 1px solid var(--line);
+}
+.memory-copy {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.memory-editor textarea {
+  resize: vertical;
+}
+.btn.memory-danger {
+  color: var(--danger);
+}

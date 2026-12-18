@@ -58,6 +58,7 @@ export function ApprovalCard({ approvalId, action }: { approvalId: string; actio
       api.decideApproval({ approval_id: approvalId, decision }),
     onSuccess: async () => {
       await refreshAgents(client);
+      if (action === "memory.propose") await client.invalidateQueries({ queryKey: ["memory"] });
       await client.invalidateQueries({ queryKey: ["notes"] });
       await client.invalidateQueries({ queryKey: ["board"] });
     },

@@ -1,0 +1,255 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { api } from "../../api/actions";
+import { toApiError } from "../../api/client";
+import { useApprovals } from "../agents/queries";
+import { ApprovalCard } from "../chat/approval-card";
+import { SettingsLayout } from "./settings-layout";
+
+type Edit = { id?: string; text: string };
+const DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+
+export function MemoryPage() {
+  const client = useQueryClient();
+  const [search, setSearch] = useState("");
+  const [edit, setEdit] = useState<Edit | null>(null);
+  const [confirmAll, setConfirmAll] = useState(false);
+  const query = search.trim();
+  const facts = useQuery({
+    queryKey: ["memory", "facts", query],
+    queryFn: () => (query ? api.searchMemory(query) : api.memoryFacts()),
+  });
+  const settings = useQuery({ queryKey: ["memory", "setting"], queryFn: api.memorySetting });
+  const approvals = useApprovals();
+  const pending =
+    approvals.data?.approvals.filter(
+      (approval) => approval.action === "memory.propose" && approval.status === "pending",
+    ) ?? [];
+  const refresh = () => client.invalidateQueries({ queryKey: ["memory"] });
+  const saveSetting = useMutation({ mutationFn: api.setMemorySetting, onSuccess: refresh });
+  const save = useMutation({
+    mutationFn: ({ id, text }: Edit) => (id ? api.editMemory(id, text) : api.addMemory(text)),
+    onSuccess: async () => {
+      setEdit(null);
+      setSearch("");
+      await refresh();
+    },
+  });
+  const forget = useMutation({
+    mutationFn: (id: string | null) =>
+      id === null
+        ? api.forgetAllMemory().then(() => undefined)
+        : api.forgetMemory(id).then(() => undefined),
+    onSuccess: async (_, id) => {
+      if (id === null) setConfirmAll(false);
+      await Promise.all([refresh(), client.invalidateQueries({ queryKey: ["approvals"] })]);
+    },
+  });
+  const busy = save.isPending || forget.isPending;
+  const error =
+    facts.error ??
+    settings.error ??
+    saveSetting.error ??
+    approvals.error ??
+    save.error ??
+    forget.error;
+
+  return (
+    <SettingsLayout>
+      <div className="memory-page">
+        <header>
+          <h2 className="view-title">Memory</h2>
+          <p className="muted">Manage what Studiolo remembers about you across chats.</p>
+        </header>
+
+        {error && (
+          <p className="err" role="alert">
+            {toApiError(error).message}
+          </p>
+        )}
+
+        <div className="memory-preference">
+          <label>
+            <input
+              type="checkbox"
+              role="switch"
+              aria-checked={settings.data?.ask_before_remembering ?? true}
+              checked={settings.data?.ask_before_remembering ?? true}
+              disabled={!settings.data || saveSetting.isPending}
+              aria-describedby="memory-approval-help"
+              onChange={(event) => saveSetting.mutate(event.target.checked)}
+            />
+            Ask before remembering
+          </label>
+          <p className="muted sm" id="memory-approval-help">
+            Chats that have had attachments and runs using untrusted content always ask first.
+          </p>
+        </div>
+
+        {pending.length > 0 && (
+          <section aria-labelledby="memory-pending">
+            <h3 id="memory-pending">Wants to remember</h3>
+            {pending.map(({ id, action }) => (
+              <ApprovalCard key={id} approvalId={id} action={action} />
+            ))}
+          </section>
+        )}
+
+        <section aria-labelledby="memory-facts">
+          <h3 id="memory-facts">Remembered</h3>
+          <div className="memory-toolbar">
+            <input
+              className="input"
+              type="search"
+              maxLength={500}
+              aria-label="Search remembered facts"
+              placeholder="Search remembered facts"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            <button
+              className="btn"
+              type="button"
+              disabled={busy || edit !== null || confirmAll}
+              onClick={() => {
+                save.reset();
+                setEdit({ text: "" });
+              }}
+            >
+              Add a fact
+            </button>
+          </div>
+
+          {edit && (
+            <form
+              aria-label={edit.id ? "Edit fact" : "Add fact"}
+              className="memory-editor"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (edit.text.trim()) save.mutate({ ...edit, text: edit.text.trim() });
+              }}
+            >
+              <label htmlFor="memory-fact-text">Fact</label>
+              <textarea
+                className="input"
+                id="memory-fact-text"
+                rows={3}
+                required
+                maxLength={500}
+                value={edit.text}
+                disabled={busy}
+                onChange={(event) => setEdit({ ...edit, text: event.target.value })}
+              />
+              <div className="memory-actions">
+                <button type="submit" className="btn primary" disabled={busy || !edit.text.trim()}>
+                  Save fact
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy}
+                  onClick={() => {
+                    save.reset();
+                    setEdit(null);
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+
+          {facts.isPending && (
+            <p className="muted" role="status">
+              Loading remembered facts…
+            </p>
+          )}
+          {facts.data?.facts.length === 0 && (
+            <p className="muted">
+              {query ? "No facts match your search." : "No facts remembered yet."}
+            </p>
+          )}
+          {!!facts.data?.facts.length && (
+            <ul className="memory-list">
+              {facts.data.facts.map((fact) => (
+                <li key={fact.id}>
+                  <div className="memory-copy">
+                    <div dir="auto">{fact.text}</div>
+                    <small className="muted">
+                      {fact.origin === "owner" ? "Added by you" : "From a chat"} ·{" "}
+                      {DATE.format(new Date(fact.created))}
+                    </small>
+                  </div>
+                  <div className="memory-actions">
+                    <button
+                      type="button"
+                      className="btn sm"
+                      disabled={busy || edit !== null || confirmAll}
+                      aria-label={`Edit: ${fact.text}`}
+                      onClick={() => {
+                        save.reset();
+                        setEdit({ id: fact.id, text: fact.text });
+                      }}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="btn sm memory-danger"
+                      disabled={busy || edit !== null || confirmAll}
+                      aria-label={`Forget: ${fact.text}`}
+                      onClick={() => forget.mutate(fact.id)}
+                    >
+                      Forget
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {confirmAll ? (
+          <fieldset className="memory-preference" aria-label="Confirm forgetting all facts">
+            <p>Remove every remembered fact and discard pending memory requests?</p>
+            <div className="memory-actions">
+              <button
+                type="button"
+                className="btn memory-danger"
+                disabled={busy}
+                onClick={() => forget.mutate(null)}
+              >
+                Forget all facts
+              </button>
+              <button
+                type="button"
+                className="btn"
+                disabled={busy}
+                onClick={() => {
+                  forget.reset();
+                  setConfirmAll(false);
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </fieldset>
+        ) : (
+          <div>
+            <button
+              type="button"
+              className="btn sm memory-danger"
+              disabled={busy || edit !== null}
+              onClick={() => {
+                forget.reset();
+                setConfirmAll(true);
+              }}
+            >
+              Forget everything
+            </button>
+          </div>
+        )}
+      </div>
+    </SettingsLayout>
+  );
+}
