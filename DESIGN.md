@@ -329,4 +329,4 @@ Mono 12px tags: must (ink fill), should (tint), could (dashed), draft (highlight
 - **Don't** put the grid or margin rule on cards, sidebar or panels.
 - **Don't** use handwriting for body text, buttons or tags.
 
-*Not canonized (defects the build carries, not rules): the brand label and mark use literal hex values in the skin instead of tokens, and the small muted `.panel-kicker` line above panel titles is a kicker the craft floor bans. Future surfaces should follow the rules above, not these.*
+*Not canonized (defects the build carries, not rules): the small muted `.panel-kicker` line above panel titles is a kicker the craft floor bans. Future surfaces should follow the rules above, not these.*
