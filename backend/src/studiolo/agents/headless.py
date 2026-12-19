@@ -13,7 +13,7 @@ from uuid import UUID
 
 from pydantic_ai import Agent, FunctionToolCallEvent, FunctionToolResultEvent
 from pydantic_ai.models import Model
-from pydantic_ai.usage import UsageLimits
+from pydantic_ai.usage import RunUsage, UsageLimits
 
 from studiolo.agents import run_store
 from studiolo.agents.profile_actions import plain_failure
@@ -70,18 +70,18 @@ async def run_headless(
 
     deps.on_step = note_step
     agent: Agent[RunDeps, str] = build_agent(model, spec, composed)
-    tokens = (0, 0)
+    usage = RunUsage()
     output = ""
     error: str | None = None
     try:
         async with agent.iter(
             prompt,
             deps=deps,
+            usage=usage,
             usage_limits=BUDGET,
             model_settings=settings_for(kernel, spec.profile),
         ) as run:
             async for node in run:
-                tokens = (run.usage.input_tokens, run.usage.output_tokens)
                 if Agent.is_model_request_node(node):
                     await asyncio.to_thread(run_store.record_step, kernel, run_id, "model_request")
                 elif Agent.is_call_tools_node(node):
@@ -102,7 +102,6 @@ async def run_headless(
                                     deps.take_full_result(event.part.tool_call_id, shown),
                                     event.part.tool_call_id,
                                 )  # fmt: skip
-            tokens = (run.usage.input_tokens, run.usage.output_tokens)
             if run.result is not None:
                 output = run.result.output
     except Exception as exc:  # provider or budget failure: record it, never lose the run
@@ -110,8 +109,7 @@ async def run_headless(
         error = plain_failure(exc)
     status = RunStatus.FAILED if error else RunStatus.SUCCEEDED
     await asyncio.to_thread(
-        run_store.finish_run, kernel, run_id, status, error=error, input_tokens=tokens[0],
-        output_tokens=tokens[1],
+        run_store.finish_run, kernel, run_id, status, error=error, usage=usage,
     )  # fmt: skip
     return HeadlessResult(
         run_id=run_id,

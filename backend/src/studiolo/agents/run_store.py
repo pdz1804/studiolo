@@ -6,16 +6,21 @@ writes and commits immediately (and then relays the outbox so the UI sees the st
 
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from importlib import metadata
 from uuid import UUID
 
+from pydantic_ai.usage import RunUsage
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from studiolo.agents.profile_store import resolve_profile
+from studiolo.agents.profiles import ModelProfile, is_local_profile, uses_shipped_price
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.ids import new_id, utc_now_iso
 from studiolo.contracts.runs import RunDetail, RunRecord, RunStatus, RunStep
 from studiolo.kernel import Kernel
 from studiolo.storage.outbox import enqueue
+from studiolo.storage.sqlutil import execute_dml
 
 MAX_DETAIL = 2000
 # A tool result is kept whole for the owner up to this many characters (the model sees far less).
@@ -26,8 +31,14 @@ CUT_MARK = "…(cut)"
 STALE_AFTER = timedelta(minutes=10)
 _COLUMNS = (
     "id, trigger, status, agent_id, subject, model_profile, steps, input_tokens, "
-    "output_tokens, started_at, finished_at, error"
+    "output_tokens, started_at, finished_at, error, provider, model_id, "
+    "cache_read_tokens, cache_write_tokens, reasoning_tokens, cost_usd, price_version, is_local"
 )
+
+
+def current_price_version() -> str:
+    """Return the bundled `genai-prices` package version used when pricing runs."""
+    return metadata.version("genai-prices")
 
 
 def _clip(value: str | None, limit: int = MAX_DETAIL, mark: str = "…") -> str | None:
@@ -43,6 +54,7 @@ def start_run(
     agent_id: str,
     subject: str,
     model_profile: str,
+    profile: ModelProfile | None = None,
     exclusive: bool = False,
     check: Callable[[Session], None] | None = None,
 ) -> UUID:
@@ -58,13 +70,21 @@ def start_run(
             raise AppError(ErrorCode.CONFLICT, "this chat is already answering: wait for it")
         if check is not None:
             check(uow.session)
+        resolved = profile
+        if resolved is None and model_profile:
+            found = resolve_profile(uow.session, model_profile)
+            resolved = None if found is None else found[0]
+        is_local = None if resolved is None else int(is_local_profile(resolved))
         uow.session.execute(
             text(
                 "INSERT INTO runs (id, trigger, status, agent_id, subject, model_profile, "
-                "started_at) VALUES (:i, :t, 'running', :a, :s, :m, :c)"
+                "provider, model_id, is_local, started_at) "
+                "VALUES (:i, :t, 'running', :a, :s, :m, :p, :mid, :loc, :c)"
             ),
             {"i": str(run_id), "t": trigger, "a": agent_id, "s": subject, "m": model_profile,
-             "c": utc_now_iso()},
+             "p": None if resolved is None else resolved.provider,
+             "mid": None if resolved is None else resolved.model,
+             "loc": is_local, "c": utc_now_iso()},
         )  # fmt: skip
         enqueue(uow.session, "run.started", {"run_id": str(run_id), "agent": agent_id})
     kernel.bus.relay()
@@ -121,6 +141,15 @@ def record_step(
     return number
 
 
+def _cost_usd(usage: RunUsage | None, profile: ModelProfile | None) -> float | None:
+    """Return `RunUsage.cost` in USD unless the profile is local, custom, or unpriced."""
+    if profile is not None and (is_local_profile(profile) or not uses_shipped_price(profile)):
+        return None
+    if usage is None or usage.cost is None:
+        return None
+    return float(usage.cost)
+
+
 def finish_run(
     kernel: Kernel,
     run_id: UUID,
@@ -130,19 +159,50 @@ def finish_run(
     input_tokens: int = 0,
     output_tokens: int = 0,
     last_request_input_tokens: int | None = None,
+    usage: RunUsage | None = None,
+    profile: ModelProfile | None = None,
 ) -> None:
-    """Close a run with its outcome and token usage."""
+    """Close a run with its outcome, token usage and stored cost (immutable once finished)."""
+    in_tok = usage.input_tokens if usage is not None else input_tokens
+    out_tok = usage.output_tokens if usage is not None else output_tokens
+    cache_read = usage.cache_read_tokens if usage is not None else 0
+    cache_write = usage.cache_write_tokens if usage is not None else 0
+    reasoning = usage.output_reasoning_tokens if usage is not None else 0
+    version = current_price_version()
+    changed = False
     with kernel.uow() as uow:
-        uow.session.execute(
-            text(
-                "UPDATE runs SET status = :s, error = :e, input_tokens = :a, output_tokens = :b, "
-                "last_request_input_tokens = :l, finished_at = :f WHERE id = :i"
-            ),
-            {"s": status.value, "e": _clip(error), "a": input_tokens, "b": output_tokens,
-             "l": last_request_input_tokens, "f": utc_now_iso(), "i": str(run_id)},
+        row = uow.session.execute(
+            text("SELECT model_profile, finished_at FROM runs WHERE id = :i"),
+            {"i": str(run_id)},
+        ).first()
+        if row is None or row[1] is not None:
+            return
+        resolved = profile
+        if resolved is None and row[0]:
+            found = resolve_profile(uow.session, str(row[0]))
+            resolved = None if found is None else found[0]
+        cost = _cost_usd(usage, resolved)
+        is_local = None if resolved is None else int(is_local_profile(resolved))
+        result = execute_dml(
+            uow.session,
+            "UPDATE runs SET status = :s, error = :e, input_tokens = :a, output_tokens = :b, "
+            "last_request_input_tokens = :l, cache_read_tokens = :cr, "
+            "cache_write_tokens = :cw, reasoning_tokens = :rt, cost_usd = :cost, "
+            "price_version = :pv, provider = COALESCE(provider, :p), "
+            "model_id = COALESCE(model_id, :mid), is_local = COALESCE(is_local, :loc), "
+            "finished_at = :f WHERE id = :i AND finished_at IS NULL",
+            {"s": status.value, "e": _clip(error), "a": in_tok, "b": out_tok,
+             "l": last_request_input_tokens, "cr": cache_read, "cw": cache_write,
+             "rt": reasoning, "cost": cost, "pv": version,
+             "p": None if resolved is None else resolved.provider,
+             "mid": None if resolved is None else resolved.model,
+             "loc": is_local, "f": utc_now_iso(), "i": str(run_id)},
         )  # fmt: skip
-        enqueue(uow.session, "run.finished", {"run_id": str(run_id), "status": status.value})
-    kernel.bus.relay()
+        changed = result.rowcount == 1
+        if changed:
+            enqueue(uow.session, "run.finished", {"run_id": str(run_id), "status": status.value})
+    if changed:
+        kernel.bus.relay()
 
 
 def _record(row: tuple[object, ...]) -> RunRecord:
@@ -154,6 +214,14 @@ def _record(row: tuple[object, ...]) -> RunRecord:
         steps=int(str(row[6])), input_tokens=int(str(row[7])), output_tokens=int(str(row[8])),
         started_at=str(row[9]), finished_at=None if row[10] is None else str(row[10]),
         error=None if row[11] is None else str(row[11]),
+        provider=None if row[12] is None else str(row[12]),
+        model_id=None if row[13] is None else str(row[13]),
+        cache_read_tokens=None if row[14] is None else int(str(row[14])),
+        cache_write_tokens=None if row[15] is None else int(str(row[15])),
+        reasoning_tokens=None if row[16] is None else int(str(row[16])),
+        cost_usd=None if row[17] is None else float(str(row[17])),
+        price_version=None if row[18] is None else str(row[18]),
+        is_local=None if row[19] is None else bool(row[19]),
     )  # fmt: skip
 
 

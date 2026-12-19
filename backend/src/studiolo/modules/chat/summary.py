@@ -341,7 +341,7 @@ class Summarizer:
             status, error = RunStatus.FAILED, "Earlier messages could not be summarized."
         finally:
             run_store.finish_run(
-                self.kernel, run_id, status, error=error, input_tokens=usage.input_tokens,
-                output_tokens=usage.output_tokens, last_request_input_tokens=last_input,
+                self.kernel, run_id, status, error=error,
+                last_request_input_tokens=last_input, usage=usage,
             )  # fmt: skip
         return None
