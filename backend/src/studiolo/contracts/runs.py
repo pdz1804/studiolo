@@ -48,6 +48,28 @@ class RunRecord(BaseModel):
     started_at: str
     finished_at: str | None
     error: str | None
+    # The profile's provider (never pydantic-ai's `system`) and model id; empty on old runs.
+    provider: str | None = None
+    model_id: str | None = None
+    cache_read_tokens: int | None = None
+    cache_write_tokens: int | None = None
+    reasoning_tokens: int | None = None
+    # Estimated cost in US dollars from pydantic-ai; empty when unknown, local, or pre-tracking.
+    cost_usd: float | None = None
+    price_version: str | None = None
+    # True for Ollama or loopback addresses; False for remote; None for runs before cost tracking.
+    is_local: bool | None = None
+
+
+def cost_note(run: RunRecord) -> str | None:
+    """Return the display label when a run has no dollar estimate, or None when it is priced."""
+    if run.cost_usd is not None:
+        return None
+    if run.is_local is True:
+        return "local, no charge"
+    if run.is_local is None and run.provider is None:
+        return "before cost tracking"
+    return "price unknown"
 
 
 class RunDetail(RunRecord):

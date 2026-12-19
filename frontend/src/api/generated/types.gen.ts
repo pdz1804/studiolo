@@ -2540,6 +2540,38 @@ export type RunDetail = {
      */
     error: string | null;
     /**
+     * Provider
+     */
+    provider?: string | null;
+    /**
+     * Model Id
+     */
+    model_id?: string | null;
+    /**
+     * Cache Read Tokens
+     */
+    cache_read_tokens?: number | null;
+    /**
+     * Cache Write Tokens
+     */
+    cache_write_tokens?: number | null;
+    /**
+     * Reasoning Tokens
+     */
+    reasoning_tokens?: number | null;
+    /**
+     * Cost Usd
+     */
+    cost_usd?: number | null;
+    /**
+     * Price Version
+     */
+    price_version?: string | null;
+    /**
+     * Is Local
+     */
+    is_local?: boolean | null;
+    /**
      * Step Log
      */
     step_log: Array<RunStep>;
@@ -2596,6 +2628,38 @@ export type RunRecord = {
      * Error
      */
     error: string | null;
+    /**
+     * Provider
+     */
+    provider?: string | null;
+    /**
+     * Model Id
+     */
+    model_id?: string | null;
+    /**
+     * Cache Read Tokens
+     */
+    cache_read_tokens?: number | null;
+    /**
+     * Cache Write Tokens
+     */
+    cache_write_tokens?: number | null;
+    /**
+     * Reasoning Tokens
+     */
+    reasoning_tokens?: number | null;
+    /**
+     * Cost Usd
+     */
+    cost_usd?: number | null;
+    /**
+     * Price Version
+     */
+    price_version?: string | null;
+    /**
+     * Is Local
+     */
+    is_local?: boolean | null;
 };
 
 /**
