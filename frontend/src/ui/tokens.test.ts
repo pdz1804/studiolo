@@ -92,6 +92,90 @@ function colorViolations(css: string): string[] {
   return violations;
 }
 
+const THEMES = ["oli", "nga", "la", "bang"] as const;
+
+const TEXT_BG_PAIRS: ReadonlyArray<readonly [string, string, string]> = [
+  ["--ink", "--bg", "body text on page"],
+  ["--ink", "--surface", "body text on card/surface"],
+  ["--ink", "--surface-2", "body text on tinted surface"],
+  ["--muted", "--bg", "muted text on page"],
+  ["--muted", "--surface", "muted text on card/surface"],
+  ["--muted", "--surface-2", "muted text on tinted surface"],
+  ["--on-accent", "--accent", "primary button label"],
+  ["--accent-ink", "--bg", "accent heading on page"],
+  ["--accent-ink", "--surface", "accent heading on card/surface"],
+  ["--accent-ink", "--accent-soft", "active item text on accent wash"],
+  ["--link", "--bg", "link on page"],
+  ["--link", "--surface", "link on card/surface"],
+  ["--on-danger", "--danger", "danger button/badge label"],
+  ["--danger", "--bg", "error text on page"],
+  ["--danger", "--surface", "error text on card/surface"],
+  ["--danger", "--danger-soft", "flag/proposition text on red wash"],
+  ["--warn", "--bg", "warning text on page"],
+  ["--warn", "--surface", "warning text on card/surface"],
+  ["--warn", "--warn-soft", "draft tag text on highlighter wash"],
+  ["--ok", "--bg", "ok text on page"],
+  ["--ok", "--surface", "ok text on card/surface"],
+  ["--ok", "--ok-soft", "ok tag text on green wash"],
+  ["--side-ink", "--side-bg", "sidebar ink on cover"],
+  ["--side-muted", "--side-bg", "sidebar nav item on cover"],
+  ["--side-active-ink", "--side-active", "current sidebar nav item"],
+  ["--side-active-ink", "--surface", "brand label text on surface"],
+  ["--cover-blue-deep", "--cover-blue-soft", "board timetable header"],
+  ["--bg", "--ink", "toast / must tag text"],
+];
+
+function parseThemeTokens(css: string): Record<string, Record<string, string>> {
+  const source = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const themes: Record<string, Record<string, string>> = {};
+  const blockRe = /([^{}]+)\{([^{}]*)\}/g;
+  for (const match of source.matchAll(blockRe)) {
+    const selector = match[1]?.trim() ?? "";
+    const body = match[2] ?? "";
+    const vars: Record<string, string> = {};
+    for (const decl of body.split(";")) {
+      const colon = decl.indexOf(":");
+      if (colon === -1) continue;
+      const prop = decl.slice(0, colon).trim();
+      const val = decl.slice(colon + 1).trim();
+      if (prop.startsWith("--")) vars[prop] = val;
+    }
+    for (const theme of THEMES) {
+      if (selector.includes(`[data-theme="${theme}"]`)) {
+        themes[theme] = { ...themes[theme], ...vars };
+      }
+    }
+  }
+  return themes;
+}
+
+function relativeLuminance(hex: string): number {
+  const clean = hex.trim().replace(/^#/, "");
+  const full =
+    clean.length === 3
+      ? clean
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : clean;
+  if (!/^[0-9a-f]{6}$/i.test(full)) {
+    throw new Error(`Expected 3- or 6-digit hex colour, got "${hex}"`);
+  }
+  const channel = (offset: number) => {
+    const s = Number.parseInt(full.slice(offset, offset + 2), 16) / 255;
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
+}
+
+function contrastRatio(fgHex: string, bgHex: string): number {
+  const l1 = relativeLuminance(fgHex);
+  const l2 = relativeLuminance(bgHex);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
 describe("design tokens", () => {
   it("recognises literal colours in declarations", () => {
     expect(colorViolations(`a { color: #${"123456"}; }`)).toHaveLength(1);
@@ -119,5 +203,31 @@ describe("design tokens", () => {
       );
 
     expect(violations).toEqual([]);
+  });
+
+  it("defines all four themes with >= 4.5:1 contrast for every text/background pair", () => {
+    const themes = parseThemeTokens(readFileSync(TOKENS_FILE, "utf8"));
+    const failures: string[] = [];
+
+    for (const theme of THEMES) {
+      const tokens = themes[theme];
+      expect(tokens, `missing theme block for data-theme="${theme}"`).toBeDefined();
+      for (const [fgVar, bgVar, label] of TEXT_BG_PAIRS) {
+        const fg = tokens?.[fgVar];
+        const bg = tokens?.[bgVar];
+        if (!fg || !bg) {
+          failures.push(`${theme}: missing ${fgVar} or ${bgVar} (${label})`);
+          continue;
+        }
+        const ratio = contrastRatio(fg, bg);
+        if (ratio < 4.5) {
+          failures.push(
+            `${theme}: ${fgVar} (${fg}) on ${bgVar} (${bg}) for ${label} is ${ratio.toFixed(2)}:1 (< 4.5:1)`,
+          );
+        }
+      }
+    }
+
+    expect(failures).toEqual([]);
   });
 });

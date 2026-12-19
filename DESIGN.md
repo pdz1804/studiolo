@@ -182,14 +182,14 @@ Studiolo is a Vietnamese school notebook you work in. The sky-blue cover is the 
 
 Two pens carry all the meaning. Mực tím, the purple ink of a pupil's fountain pen, is your hand: the primary action, the selected item, the active tab, the caret. The teacher's red pen is reserved for what needs you: the review count, approval propositions, overdue, blocked tasks, and waiting cards. Because red is scarce it stays loud. The board's column headers borrow the timetable (thời khoá biểu): a pale cover-blue strip with a heavy 2px bottom rule.
 
-The system is light only. The owner decided on 2026-12-02 that the app always reads as white paper; the stylesheet declares `color-scheme: light` and has no dark tokens.
+The system ships four token-based themes (owner decision, 2026-12-11, replacing the earlier light-only rule): **Vở Ô Li** (default, light white ô-li paper), **Giấy ngà** (light warm ivory paper), **Xanh lá** (light soft green paper), and **Bảng đen** (dark chalkboard, `color-scheme: dark`). All four are defined as `[data-theme]` token sets in `frontend/src/ui/tokens.css`, and every text/background pair in every theme meets at least 4.5:1 WCAG contrast.
 
 **Key Characteristics:**
 - Sky-blue cover sidebar (232px) beside white grid paper.
 - Handwriting for titles and column heads, sans for UI, mono for IDs.
 - Purple ink is your action. Red pen is what needs you. Never swapped.
 - Flat paper: 1px hairlines and a 1px lift; one soft shadow for floating layers only.
-- Light only, tokens everywhere, Vietnamese diacritics always intact.
+- Four token-based themes (three light, one dark), tokens everywhere, Vietnamese diacritics always intact.
 
 ## Colors
 
@@ -230,6 +230,7 @@ A paper-and-ink palette: blue cover, purple ink, red pen, with ok-green and high
 
 **Display Font:** Patrick Hand (with Be Vietnam Pro, cursive)
 **Body Font:** Be Vietnam Pro (with Segoe UI, system-ui, sans-serif)
+**Serif / Book Font:** Source Serif 4 (with Georgia, serif)
 **Mono Font:** JetBrains Mono (with ui-monospace, Consolas, monospace)
 
 **Character:** Handwriting for the notebook voice, a friendly sans for work, mono for what a machine wrote. Tabular numerals are on globally.
@@ -316,13 +317,13 @@ Mono 12px tags: must (ink fill), should (tint), could (dashed), draft (highlight
 ### Do:
 - **Do** use ink purple for the user's own actions and selections, one primary button per view or panel.
 - **Do** keep the teacher's red pen scarce: review count, propositions, overdue, blocked tasks, waiting cards, destructive confirms, errors.
-- **Do** keep the app light only; tokens are the single source and `color-scheme` stays `light`.
+- **Do** define every theme as a full set of design tokens in `tokens.css` with >= 4.5:1 contrast for every text/background pair (`color-scheme: light` on light themes, `dark` on Bảng đen).
 - **Do** set titles in Patrick Hand, everything else in Be Vietnam Pro, IDs in JetBrains Mono.
 - **Do** test Vietnamese strings with full diacritics on every new surface.
 - **Do** keep a keyboard path for every drag and a 2px purple focus ring everywhere.
 
 ### Don't:
-- **Don't** add a dark theme or dark tokens; the owner ruled it out.
+- **Don't** hard-code colours outside `tokens.css`; a raw colour breaks the four themes.
 - **Don't** use red for plain actions or decoration, and don't use purple for system status.
 - **Don't** nest cards inside cards; propositions, cards and rows sit directly on the page or panel.
 - **Don't** add shadows beyond the 1px lift, except on floating layers (panel, picker, palette).
