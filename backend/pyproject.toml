@@ -111,4 +111,5 @@ modules = [
   "studiolo.modules.chat",
   "studiolo.modules.skills",
   "studiolo.modules.automations",
+  "studiolo.modules.settings",
 ]
