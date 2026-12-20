@@ -136,6 +136,10 @@ def test_upgrading_a_v0_3_1_database_keeps_every_row(tmp_path: Path) -> None:
         ).one() == (None, None)
         assert conn.exec_driver_sql("SELECT can_read_images FROM model_profiles").scalar() is None
         assert conn.exec_driver_sql("SELECT thinking FROM model_profiles").scalar() is None
+        assert conn.exec_driver_sql(
+            "SELECT input_price_per_mtok, cached_input_price_per_mtok, "
+            "output_price_per_mtok, window_size FROM model_profiles"
+        ).one() == (None, None, None, None)
     db.dispose()
 
 
