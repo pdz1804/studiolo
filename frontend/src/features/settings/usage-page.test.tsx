@@ -268,6 +268,9 @@ describe("UsagePage", () => {
     expect(within(chats).getByText("Rust")).toBeInTheDocument();
     expect(within(chats).getByText("1,800")).toBeInTheDocument();
 
+    const used = await screen.findByText("$8.50");
+    expect(used.closest(".usage-amount, .usage-cost")).toHaveTextContent("estimate");
+
     const amounts = Array.from(document.querySelectorAll("b")).filter((node) =>
       /^\$[\d.]+$/.test(node.textContent ?? ""),
     );
@@ -359,8 +362,28 @@ describe("UsagePage", () => {
     );
   });
 
+  it("keeps unsaved budget edits when the allow switch updates the status", async () => {
+    start({
+      "settings.budget.allow": (body) => ({
+        ...BUDGET,
+        allowed: (body as { allowed: boolean }).allowed,
+      }),
+    });
+    const limit = await screen.findByLabelText("Monthly limit in US dollars");
+    await waitFor(() => expect(limit).toBeEnabled());
+    fireEvent.change(limit, { target: { value: "25" } });
+
+    fireEvent.click(screen.getByRole("switch", { name: "Allow until the end of the month" }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("switch", { name: "Allow until the end of the month" }),
+      ).toBeChecked(),
+    );
+    expect(limit).toHaveValue(25);
+  });
+
   it("downloads the usage CSV for the chosen period", async () => {
-    const createObjectURL = vi.fn(() => "blob:usage-csv");
+    const createObjectURL = vi.fn((_blob: Blob) => "blob:usage-csv");
     const revokeObjectURL = vi.fn();
     Object.defineProperty(URL, "createObjectURL", {
       configurable: true,
@@ -372,7 +395,12 @@ describe("UsagePage", () => {
       writable: true,
       value: revokeObjectURL,
     });
-    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const state: { anchor?: HTMLAnchorElement } = {};
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      state.anchor = this;
+    });
     const calls = start({
       "settings.usage.export": () => EXPORT,
     });
@@ -384,7 +412,12 @@ describe("UsagePage", () => {
       }),
     );
     await waitFor(() => expect(click).toHaveBeenCalled());
-    expect(createObjectURL).toHaveBeenCalledWith(expect.any(Blob));
+    expect(state.anchor?.download).toBe(EXPORT.filename);
+    expect(state.anchor?.getAttribute("href")).toBe("blob:usage-csv");
+    const blob = createObjectURL.mock.calls[0]?.[0];
+    if (!blob) throw new Error("missing CSV blob");
+    expect(blob.type).toBe(EXPORT.content_type);
+    expect(await blob.text()).toBe(EXPORT.content);
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:usage-csv");
   });
 

@@ -132,7 +132,10 @@ function UsageSplits({ report }: { report: UsageReport }) {
                 <span className="usage-bar" aria-hidden="true">
                   <span className="usage-bar-fill" style={{ width: `${width}%` }} />
                 </span>
-                <span className="usage-num">{formatCount(split.tokens)}</span>
+                <span className="usage-num">
+                  <span aria-hidden="true">{formatCount(split.tokens)}</span>
+                  <span className="sr"> tokens</span>
+                </span>
                 <CostValue totals={split} />
               </li>
             );
@@ -157,7 +160,10 @@ function UsageSplits({ report }: { report: UsageReport }) {
                   {modelLabel(split.provider, split.model)}
                   {profiles.length > 0 && <span className="muted sm"> {profiles.join(", ")}</span>}
                 </span>
-                <span className="usage-num">{formatCount(split.tokens)}</span>
+                <span className="usage-num">
+                  <span aria-hidden="true">{formatCount(split.tokens)}</span>
+                  <span className="sr"> tokens</span>
+                </span>
                 <CostValue totals={split} />
               </li>
             );
@@ -174,7 +180,10 @@ function UsageSplits({ report }: { report: UsageReport }) {
           {report.dearest_chats.map((chat) => (
             <li key={chat.thread_id} className="usage-row usage-row-chat">
               <span className="usage-name">{chat.title ?? "Untitled chat"}</span>
-              <span className="usage-num">{formatCount(chat.tokens)}</span>
+              <span className="usage-num">
+                <span aria-hidden="true">{formatCount(chat.tokens)}</span>
+                <span className="sr"> tokens</span>
+              </span>
               <CostValue totals={chat} />
             </li>
           ))}
@@ -190,16 +199,20 @@ function BudgetSection() {
   const current = query.data;
   const [kind, setKind] = useState<BudgetStatus["kind"]>("money");
   const [limit, setLimit] = useState("0");
+  const [dirty, setDirty] = useState(false);
   useEffect(() => {
-    if (current) {
+    if (current && !dirty) {
       setKind(current.kind);
       setLimit(String(current.limit));
     }
-  }, [current]);
+  }, [current, dirty]);
 
   const save = useMutation({
     mutationFn: (body: { kind: BudgetStatus["kind"]; limit: number }) => api.setBudget(body),
-    onSuccess: (data) => client.setQueryData(budgetKey, data),
+    onSuccess: (data) => {
+      client.setQueryData(budgetKey, data);
+      setDirty(false);
+    },
   });
   const allow = useMutation({
     mutationFn: (allowed: boolean) => api.allowBudget(allowed),
@@ -268,7 +281,10 @@ function BudgetSection() {
               className="input"
               value={kind}
               disabled={!current || save.isPending}
-              onChange={(event) => setKind(event.target.value as BudgetStatus["kind"])}
+              onChange={(event) => {
+                setKind(event.target.value as BudgetStatus["kind"]);
+                setDirty(true);
+              }}
             >
               <option value="money">Money (US dollars)</option>
               <option value="tokens">Tokens</option>
@@ -286,7 +302,10 @@ function BudgetSection() {
               step={kind === "money" ? "any" : 1}
               value={limit}
               disabled={!current || save.isPending}
-              onChange={(event) => setLimit(event.target.value)}
+              onChange={(event) => {
+                setLimit(event.target.value);
+                setDirty(true);
+              }}
             />
           </div>
           <button type="submit" className="btn primary" disabled={!current || save.isPending}>
