@@ -33,6 +33,13 @@ class Empty(BaseModel):
     """No input."""
 
 
+class BudgetQuestionIn(BaseModel):
+    """Input of `test.chat.budget_question`."""
+
+    thread_id: str
+    pending_text: str
+
+
 def register_test_actions(registry: ActionRegistry) -> None:
     """Add test.write_note (write), test.count (idempotent write) and test.agent_only."""
 
@@ -70,6 +77,22 @@ def register_test_actions(registry: ActionRegistry) -> None:
     def dangerous(_: ActionContext, __: Empty) -> CountOut:
         """A dangerous action an agent may be granted (held back once untrusted content is in)."""
         return CountOut(count=1)
+
+    @registry.action(
+        name="test.chat.budget_question", input=BudgetQuestionIn, output=Empty,
+        permission=Permission.WRITE, surfaces=UI_AGENT,
+    )  # fmt: skip
+    def chat_budget_question(ctx: ActionContext, data: BudgetQuestionIn) -> Empty:
+        """Put a budget question in a chat, so the browser test can watch a queue pause at it."""
+        from uuid import UUID
+
+        from studiolo.modules.chat import questions, store
+
+        thread_id = UUID(data.thread_id)
+        store.get_thread(ctx.session, thread_id, live_only=True)
+        questions.add_budget(ctx.session, thread_id, data.pending_text)
+        ctx.emit("chat.thread_changed", {"thread_id": str(thread_id)})
+        return Empty()
 
     @registry.action(
         name="test.agent_only", input=Empty, output=CountOut,
