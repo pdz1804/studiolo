@@ -5,7 +5,7 @@ import { toApiError } from "../../api/client";
 import { useToast } from "../../ui/toast";
 import { agentKeys, useProfiles } from "../agents/queries";
 import { ProfileForm } from "./profile-form";
-import { chatSettingsKey, useChatSettings } from "./queries";
+import { chatSettingsKey, modelCatalogKey, useChatSettings } from "./queries";
 import { THINKING_CHOICES, THINKING_LABELS } from "./thinking";
 import "./models.css";
 
@@ -58,7 +58,10 @@ function Providers() {
       setEditingKey(null);
       setKey("");
       setKeyError(null);
-      await client.invalidateQueries({ queryKey: agentKeys.profiles });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: agentKeys.profiles }),
+        client.invalidateQueries({ queryKey: modelCatalogKey }),
+      ]);
       const label = PROVIDERS.find((p) => p.id === provider)?.label ?? provider;
       toast(`Saved the ${label} key in the keychain`);
     },
@@ -189,7 +192,7 @@ function PurposeRow({
   const configured = Boolean(profile && profile.source !== "none" && profile.provider);
   const catalog = useQuery({
     queryKey: [
-      "model-catalog",
+      ...modelCatalogKey,
       "models-settings",
       profile?.name ?? role.name,
       provider,
