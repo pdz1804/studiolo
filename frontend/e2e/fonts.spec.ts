@@ -1,18 +1,33 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 
 const SAMPLE = "Quản lý ghi chú";
+const FONTS_SOURCE = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "ui", "fonts.ts");
 
-const BUNDLED_FONTS = [
-  { family: "Be Vietnam Pro", weight: "400" },
-  { family: "Be Vietnam Pro", weight: "500" },
-  { family: "Be Vietnam Pro", weight: "600" },
-  { family: "Be Vietnam Pro", weight: "700" },
-  { family: "Patrick Hand", weight: "400" },
-  { family: "JetBrains Mono", weight: "400" },
-  { family: "JetBrains Mono", weight: "500" },
-  { family: "Source Serif 4", weight: "400" },
-  { family: "Source Serif 4", weight: "600" },
-] as const;
+function bundledFonts(): Array<{ family: string; weight: string }> {
+  const source = readFileSync(FONTS_SOURCE, "utf8");
+  const frontendDir = join(dirname(FONTS_SOURCE), "..", "..");
+  const imports = [...source.matchAll(/@fontsource\/([a-z0-9-]+)\/(\d+)\.css/g)];
+  if (imports.length === 0) throw new Error("expected @fontsource imports in fonts.ts");
+  return imports.map(([, slug, weight]) => {
+    const cssPath = join(
+      frontendDir,
+      "node_modules",
+      "@fontsource",
+      slug ?? "",
+      `${weight ?? ""}.css`,
+    );
+    const css = readFileSync(cssPath, "utf8");
+    const family = /font-family:\s*['"]([^'"]+)['"]/.exec(css)?.[1];
+    const declaredWeight = /font-weight:\s*(\d+)/.exec(css)?.[1];
+    if (!family || !declaredWeight) throw new Error(`could not read face from ${cssPath}`);
+    return { family, weight: declaredWeight };
+  });
+}
+
+const BUNDLED_FONTS = bundledFonts();
 
 test("renders Vietnamese sample in every bundled font with no fallback", async ({ page }) => {
   await page.goto("/");
@@ -24,7 +39,9 @@ test("renders Vietnamese sample in every bundled font with no fallback", async (
       const results: Array<{ family: string; weight: string; loadedCount: number }> = [];
       for (const { family, weight } of fonts) {
         const faces = await document.fonts.load(`${weight} 20px "${family}"`, sample);
-        const loadedCount = faces.filter((f) => f.status === "loaded").length;
+        const loadedCount = faces.filter(
+          (f) => f.status === "loaded" && f.weight === weight,
+        ).length;
         results.push({ family, weight, loadedCount });
       }
       return results;

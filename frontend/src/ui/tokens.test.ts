@@ -105,6 +105,10 @@ const TEXT_BG_PAIRS: ReadonlyArray<readonly [string, string, string]> = [
   ["--accent-ink", "--bg", "accent heading on page"],
   ["--accent-ink", "--surface", "accent heading on card/surface"],
   ["--accent-ink", "--accent-soft", "active item text on accent wash"],
+  ["--ink", "--accent-soft", "note text on accent wash"],
+  ["--ink", "--sel", "selected text"],
+  ["--ink", "--warn-soft", "banner text on highlighter wash"],
+  ["--ink", "--danger-soft", "confirm text on red wash"],
   ["--link", "--bg", "link on page"],
   ["--link", "--surface", "link on card/surface"],
   ["--on-danger", "--danger", "danger button/badge label"],
@@ -147,6 +151,83 @@ function parseThemeTokens(css: string): Record<string, Record<string, string>> {
     }
   }
   return themes;
+}
+
+function cssRules(
+  css: string,
+): Array<{ selector: string; declarations: Array<{ property: string; value: string }> }> {
+  const source = css
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '""');
+  const rules: Array<{
+    selector: string;
+    declarations: Array<{ property: string; value: string }>;
+  }> = [];
+  for (const match of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const selector = match[1]?.trim() ?? "";
+    const body = match[2] ?? "";
+    const decls = body.split(";").flatMap((part) => {
+      const colon = part.indexOf(":");
+      if (colon === -1) return [];
+      return [{ property: part.slice(0, colon).trim(), value: part.slice(colon + 1).trim() }];
+    });
+    rules.push({ selector, declarations: decls });
+  }
+  return rules;
+}
+
+function cssTextBgPairs(themeTokens: Record<string, string>): Array<[string, string, string]> {
+  const aliases = new Map<string, string>();
+  const rules: Array<{
+    selector: string;
+    declarations: Array<{ property: string; value: string }>;
+  }> = [];
+
+  for (const file of cssFiles(SRC_DIR)) {
+    if (file === TOKENS_FILE) continue;
+    for (const rule of cssRules(readFileSync(file, "utf8"))) {
+      rules.push({
+        selector: `${relative(SRC_DIR, file)} ${rule.selector}`,
+        declarations: rule.declarations,
+      });
+      for (const { property, value } of rule.declarations) {
+        if (property.startsWith("--") && /^var\(--[a-z0-9-]+\)$/.test(value)) {
+          aliases.set(property, value.slice(4, -1));
+        }
+      }
+    }
+  }
+
+  const resolve = (value: string): string | undefined => {
+    const match = /^var\((--[a-z0-9-]+)\)$/.exec(value);
+    const first = match?.[1];
+    if (!first) return undefined;
+    let token = first;
+    for (let depth = 0; depth < 5 && !themeTokens[token] && aliases.has(token); depth += 1) {
+      const next = aliases.get(token);
+      if (!next) break;
+      token = next;
+    }
+    return themeTokens[token] ? token : undefined;
+  };
+
+  const pairs = new Map<string, [string, string, string]>();
+  for (const { selector, declarations: decls } of rules) {
+    const colors = decls.filter((d) => d.property === "color").map((d) => resolve(d.value));
+    const backgrounds = decls
+      .filter((d) => d.property === "background" || d.property === "background-color")
+      .map((d) => resolve(d.value));
+    for (const fg of colors) {
+      if (!fg) continue;
+      for (const bg of backgrounds) {
+        const bgValue = bg ? themeTokens[bg] : undefined;
+        if (!bg || !bgValue || !/^#[0-9a-f]{3,8}$/i.test(bgValue)) continue;
+        const key = `${fg}|${bg}`;
+        if (!pairs.has(key)) pairs.set(key, [fg, bg, `rule ${selector}`]);
+      }
+    }
+  }
+  return [...pairs.values()];
 }
 
 function relativeLuminance(hex: string): number {
@@ -205,14 +286,39 @@ describe("design tokens", () => {
     expect(violations).toEqual([]);
   });
 
+  it("defines the same colour tokens in every theme", () => {
+    const themes = parseThemeTokens(readFileSync(TOKENS_FILE, "utf8"));
+    const base = themes.oli ?? {};
+    const colourTokens = Object.entries(base)
+      .filter(([, value]) => /^#[0-9a-f]{3,8}$/i.test(value) || /^rgba?\(/i.test(value))
+      .map(([token]) => token);
+    expect(colourTokens.length).toBeGreaterThan(0);
+
+    const missing: string[] = [];
+    for (const theme of THEMES) {
+      const tokens = themes[theme] ?? {};
+      for (const token of colourTokens) {
+        if (!(token in tokens)) missing.push(`${theme}: missing ${token}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
   it("defines all four themes with >= 4.5:1 contrast for every text/background pair", () => {
     const themes = parseThemeTokens(readFileSync(TOKENS_FILE, "utf8"));
+    const pairsByKey = new Map<string, readonly [string, string, string]>();
+    for (const pair of TEXT_BG_PAIRS) pairsByKey.set(`${pair[0]}|${pair[1]}`, pair);
+    for (const pair of cssTextBgPairs(themes.oli ?? {})) {
+      const key = `${pair[0]}|${pair[1]}`;
+      if (!pairsByKey.has(key)) pairsByKey.set(key, pair);
+    }
+    const pairs = [...pairsByKey.values()];
     const failures: string[] = [];
 
     for (const theme of THEMES) {
       const tokens = themes[theme];
       expect(tokens, `missing theme block for data-theme="${theme}"`).toBeDefined();
-      for (const [fgVar, bgVar, label] of TEXT_BG_PAIRS) {
+      for (const [fgVar, bgVar, label] of pairs) {
         const fg = tokens?.[fgVar];
         const bg = tokens?.[bgVar];
         if (!fg || !bg) {

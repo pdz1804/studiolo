@@ -45,7 +45,7 @@ cli → api | mcp → modules → agents → kernel → storage → contracts
 | Layout | `app/` shell and routing, `features/<module>/` one folder per module, `ui/` tokens and shared primitives, `api/` the client seam |
 | API access | Only through the generated client. Import from `src/api/client.ts`, never from `src/api/generated/` directly |
 | Errors | Typed results from the generated client; the UI shows an explicit failed state, never a silent blank |
-| Styling | Only tokens from `src/ui/tokens.css`. Light theme only (`color-scheme: light`); no hard-coded colors in feature code |
+| Styling | Only tokens from `src/ui/tokens.css`, with the four `[data-theme]` token sets (`oli`, `nga`, `la`, `bang`; `color-scheme: dark` on `bang`); no hard-coded colors in feature code |
 
 ## The API contract
 
