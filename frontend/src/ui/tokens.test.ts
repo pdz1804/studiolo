@@ -135,6 +135,7 @@ function parseThemeTokens(css: string): Record<string, Record<string, string>> {
   const blockRe = /([^{}]+)\{([^{}]*)\}/g;
   for (const match of source.matchAll(blockRe)) {
     const selector = match[1]?.trim() ?? "";
+    if (selector.includes("[data-ink")) continue;
     const body = match[2] ?? "";
     const vars: Record<string, string> = {};
     for (const decl of body.split(";")) {

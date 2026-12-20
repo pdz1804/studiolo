@@ -1206,3 +1206,18 @@ textarea.editor {
     display: none;
   }
 }
+
+/* appearance choices applied to every screen */
+:root[data-spacing="t"] .plain-v {
+  gap: 8px;
+  padding: 18px 22px 22px;
+}
+:root[data-spacing="t"] .view-h {
+  gap: 8px;
+}
+:root[data-text-size="s"] .view {
+  zoom: 0.9;
+}
+:root[data-text-size="l"] .view {
+  zoom: 1.12;
+}
