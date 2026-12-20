@@ -256,4 +256,95 @@ describe("ModelsSettings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save key" }));
     expect(await screen.findByRole("option", { name: "claude-new" })).toBeInTheDocument();
   });
+
+  it("refreshes the model list after a provider key is added before the profile reports it", async () => {
+    let anthropicKey = false;
+    const calls = stubApi({
+      "profiles.list": () => ({
+        profiles: [fast, deep, unset("offline")],
+        keys: keys(["openai", ...(anthropicKey ? ["anthropic"] : [])]),
+      }),
+      "profiles.models.list": (body) => {
+        const provider = (body as { provider: string }).provider;
+        if (provider !== "anthropic") return listModels(body);
+        return anthropicKey
+          ? {
+              models: [
+                { id: "claude-test", label: "claude-test" },
+                { id: "claude-new", label: "claude-new" },
+              ],
+              key_set: true,
+              message: null,
+              key_rejected: false,
+            }
+          : { models: [], key_set: false, message: null, key_rejected: false };
+      },
+      "profiles.key.set": (body) => {
+        anthropicKey = true;
+        return { provider: (body as { provider: string }).provider, key_set: true };
+      },
+      "settings.chat.get": () => ({ show_thinking: true }),
+      "settings.chat.set": (body) => body,
+    });
+    renderWithProviders(<ModelsSettings />);
+    const anthropicRow = (await screen.findByText("Anthropic")).closest("li");
+    if (!anthropicRow) throw new Error("missing Anthropic row");
+    await waitFor(() =>
+      expect(calls.filter((c) => c.action === "profiles.models.list")).toHaveLength(2),
+    );
+    expect(screen.queryByRole("option", { name: "claude-new" })).toBeNull();
+    fireEvent.click(within(anthropicRow).getByRole("button", { name: "Add key" }));
+    fireEvent.change(screen.getByLabelText("Anthropic API key"), {
+      target: { value: "sk-ant-test" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save key" }));
+    expect(await screen.findByRole("option", { name: "claude-new" })).toBeInTheDocument();
+  });
+
+  it("refreshes the model list after a provider key is replaced", async () => {
+    let anthropicReplaced = false;
+    stubApi({
+      "profiles.list": () => ({
+        profiles: [fast, { ...deep, key_set: true, usable: true }, unset("offline")],
+        keys: keys(["openai", "anthropic"]),
+      }),
+      "profiles.models.list": (body) => {
+        const provider = (body as { provider: string }).provider;
+        if (provider !== "anthropic") return listModels(body);
+        return anthropicReplaced
+          ? {
+              models: [
+                { id: "claude-test", label: "claude-test" },
+                { id: "claude-new", label: "claude-new" },
+              ],
+              key_set: true,
+              message: null,
+              key_rejected: false,
+            }
+          : {
+              models: [],
+              key_set: true,
+              message: "The provider rejected the key.",
+              key_rejected: true,
+            };
+      },
+      "profiles.key.set": (body) => {
+        anthropicReplaced = true;
+        return { provider: (body as { provider: string }).provider, key_set: true };
+      },
+      "settings.chat.get": () => ({ show_thinking: true }),
+      "settings.chat.set": (body) => body,
+    });
+    renderWithProviders(<ModelsSettings />);
+    const anthropicRow = (await screen.findByText("Anthropic")).closest("li");
+    if (!anthropicRow) throw new Error("missing Anthropic row");
+    expect(await screen.findByRole("alert")).toHaveTextContent("The provider rejected the key.");
+    fireEvent.click(within(anthropicRow).getByRole("button", { name: "Change key" }));
+    fireEvent.change(screen.getByLabelText("Anthropic API key"), {
+      target: { value: "sk-ant-replaced" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save key" }));
+    expect(await screen.findByRole("option", { name: "claude-new" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
 });

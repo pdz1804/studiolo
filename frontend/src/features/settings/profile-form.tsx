@@ -12,6 +12,7 @@ import { ApiError, toApiError } from "../../api/client";
 import { DiscardPrompt, useDirtyGuard } from "../../ui/dirty-guard";
 import { useToast } from "../../ui/toast";
 import { agentKeys, useProfiles } from "../agents/queries";
+import { modelCatalogKey } from "./queries";
 import { ALL_THINKING_LEVELS, THINKING_LABELS, type ThinkingLevel } from "./thinking";
 
 type Provider = NonNullable<ProfileView["provider"]>;
@@ -215,7 +216,10 @@ export function ProfileForm({ profile, onClose, initialProvider = "openai" }: Pr
     onSuccess: async (result) => {
       guard.allowLeave();
       setKey("");
-      await client.invalidateQueries({ queryKey: agentKeys.profiles });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: agentKeys.profiles }),
+        ...(typedKey ? [client.invalidateQueries({ queryKey: modelCatalogKey })] : []),
+      ]);
       toast(`Saved the ${result.name} profile${typedKey ? " and its key" : ""}`);
       onClose();
     },
@@ -226,7 +230,10 @@ export function ProfileForm({ profile, onClose, initialProvider = "openai" }: Pr
     mutationFn: () => api.clearKey(provider),
     onSuccess: async () => {
       ask();
-      await client.invalidateQueries({ queryKey: agentKeys.profiles });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: agentKeys.profiles }),
+        client.invalidateQueries({ queryKey: modelCatalogKey }),
+      ]);
       toast(`Removed the ${providerLabel(provider)} key from the keychain`);
     },
     onError: (e) => setError(toApiError(e).message),
