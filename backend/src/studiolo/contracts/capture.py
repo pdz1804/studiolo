@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-SnapshotStatus = Literal["queued", "fetching", "fetched", "failed"]
+SnapshotStatus = Literal["queued", "fetching", "fetched", "failed", "waiting_for_budget"]
 # Where a failed capture stopped. `waiting_for_model` means the page was fetched but no drafting
 # model is set up yet.
 CaptureStep = Literal["fetch", "extract", "distill", "waiting_for_model"]

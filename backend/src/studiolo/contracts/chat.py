@@ -50,6 +50,7 @@ class ChatMessage(BaseModel):
 
 
 QuestionStyle = Literal["buttons", "checkboxes", "text"]
+QuestionKind = Literal["ask", "budget"]
 
 
 class QuestionAnswer(BaseModel):
@@ -76,6 +77,10 @@ class ChatQuestion(BaseModel):
     question: str
     style: QuestionStyle
     options: list[str]
+    # "budget" is the question asked before a send once the month's budget is reached.
+    kind: QuestionKind = "ask"
+    # The message kept waiting while a budget question is open.
+    pending_text: str | None = None
     # Empty until the run that used the answer has been saved.
     answer: QuestionAnswer | None
     created: str

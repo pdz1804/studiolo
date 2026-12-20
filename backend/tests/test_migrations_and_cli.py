@@ -317,6 +317,45 @@ def test_run_cost_upgrade_preserves_old_runs_as_empty(tmp_path: Path) -> None:
     db.dispose()
 
 
+def test_budget_waiting_upgrade_marks_old_rows_as_not_waiting(tmp_path: Path) -> None:
+    db = Database(tmp_path / "s.db")
+    migrate(db.engine, db.path, tmp_path / "backups", _scripts_up_to(tmp_path, "0017"))
+    with db.engine.begin() as conn:
+        for statement in (
+            "INSERT INTO source_snapshots (id, url, content, status, created) "
+            "VALUES ('s1','http://site.test/a','raw page','fetched','now')",
+            "INSERT INTO automations (id, name, kind, cron, agent_id, created, updated) "
+            "VALUES ('a1','Digest','cron','0 20 * * 0','digest-clerk','now','now')",
+            "INSERT INTO automation_runs (id, automation_id, trigger_text, status, created_at) "
+            "VALUES ('r1','a1','schedule','queued','now')",
+            "INSERT INTO chat_threads (id, title, agent_id, tainted, history_json, created, "
+            "updated) VALUES ('t1','Chat','studiolo',0,'[]','now','now')",
+            "INSERT INTO chat_questions (id, thread_id, run_id, call_id, question, style, "
+            "options_json, created) VALUES ('q1','t1','r1','c1','Which?','text','[]','now')",
+        ):
+            conn.exec_driver_sql(statement)
+    assert migrate(db.engine, db.path, tmp_path / "backups") is not None
+    assert current_revision(db.engine) == head_revision()
+    with db.engine.begin() as conn:
+        assert conn.exec_driver_sql(
+            "SELECT id, content, status, waiting_for_budget FROM source_snapshots"
+        ).one() == ("s1", "raw page", "fetched", 0)
+        assert conn.exec_driver_sql(
+            "SELECT id, status, waiting_for_budget FROM automation_runs"
+        ).one() == ("r1", "queued", 0)
+        assert conn.exec_driver_sql(
+            "SELECT id, question, kind, pending_text FROM chat_questions"
+        ).one() == ("q1", "Which?", "ask", None)
+        columns = {
+            t: {r[1] for r in conn.exec_driver_sql(f"PRAGMA table_info({t})")}
+            for t in ("source_snapshots", "automation_runs", "chat_questions")
+        }
+    assert "waiting_for_budget" in columns["source_snapshots"]
+    assert "waiting_for_budget" in columns["automation_runs"]
+    assert {"kind", "pending_text"} <= columns["chat_questions"]
+    db.dispose()
+
+
 def test_failed_migration_raises_typed_error(tmp_path: Path) -> None:
     import pytest
 

@@ -41,6 +41,8 @@ class AutomationRun(BaseModel):
     # A plain sentence, never a stack trace.
     error: str | None
     summary: str | None
+    # True while this queued attempt waits for the monthly budget to allow it.
+    waiting_for_budget: bool = False
 
 
 class AutomationRecord(BaseModel):

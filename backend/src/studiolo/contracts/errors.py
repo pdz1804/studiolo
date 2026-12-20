@@ -25,6 +25,7 @@ class ErrorCode(StrEnum):
     MODEL_UNAVAILABLE = "model_unavailable"
     CAPTURE_REJECTED = "capture_rejected"
     FETCH_FAILED = "fetch_failed"
+    BUDGET_REACHED = "budget_reached"
     MIGRATION_ERROR = "migration_error"
     INTERNAL = "internal_error"
 
@@ -48,6 +49,7 @@ STATUS_BY_CODE: dict[ErrorCode, int] = {
     ErrorCode.MODEL_UNAVAILABLE: 503,
     ErrorCode.CAPTURE_REJECTED: 422,
     ErrorCode.FETCH_FAILED: 502,
+    ErrorCode.BUDGET_REACHED: 409,
     ErrorCode.MIGRATION_ERROR: 500,
     ErrorCode.INTERNAL: 500,
 }
