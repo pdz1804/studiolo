@@ -228,6 +228,8 @@ describe("UsagePage", () => {
     expect(await screen.findByRole("heading", { name: "Usage & storage" })).toBeInTheDocument();
 
     const month = await screen.findByRole("region", { name: "This month" });
+    expect(month.querySelector(".usage-panel.usage-totals")).not.toBeNull();
+    expect(document.querySelector(".usage-card")).toBeNull();
     expect(within(month).getByText("2,000 in and 500 out, in 6 runs")).toBeInTheDocument();
     expect(
       within(month).getByText(
@@ -300,6 +302,7 @@ describe("UsagePage", () => {
   it("saves the budget in money or tokens and shows the unknown-cost note", async () => {
     const calls = start();
     await screen.findByRole("heading", { name: "Monthly budget" });
+    expect(document.querySelector(".usage-panel.usage-budget")).not.toBeNull();
     const kind = await screen.findByLabelText("Budget in");
     const limit = await screen.findByLabelText("Monthly limit in US dollars");
     await waitFor(() => expect(limit).toBeEnabled());
