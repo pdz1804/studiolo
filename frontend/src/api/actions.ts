@@ -5,6 +5,7 @@ import type {
   Appearance,
   ApprovalDecideInput,
   AutomationSaveInput,
+  BudgetSettings,
   CaptureSubmitInput,
   ChatFile,
   CollectionCreateInput,
@@ -112,8 +113,15 @@ import {
   settingsAgentsGet,
   settingsAppearanceGet,
   settingsAppearanceSet,
+  settingsBudgetAllow,
+  settingsBudgetGet,
+  settingsBudgetSet,
   settingsChatGet,
   settingsChatSet,
+  settingsStorageBackup,
+  settingsStorageGet,
+  settingsUsageExport,
+  settingsUsageGet,
   skillsDelete,
   skillsDuplicate,
   skillsList,
@@ -131,6 +139,7 @@ export type {
   AutomationRecord,
   AutomationRun,
   AutomationsListOutput,
+  BudgetStatus,
   CaptureStatus,
   ChatFile,
   ChatMessage,
@@ -161,6 +170,8 @@ export type {
   SearchHit,
   SkillRecord,
   SkillsListOutput,
+  StorageBackupOutput,
+  StorageUsageOutput,
   SystemInfoOutput,
   TagCount,
   TaskComment,
@@ -173,7 +184,13 @@ export type {
   ThreadRecord,
   ThreadsListOutput,
   TrashItem,
+  UsageExportOutput,
+  UsageModelSplit,
+  UsageReport,
+  UsageTotals,
 } from "./generated";
+
+export type UsagePeriod = "day" | "week" | "month" | "year";
 
 const opts = { throwOnError: true } as const;
 
@@ -195,6 +212,16 @@ export const api = {
   chatSettings: () => actOk(() => settingsChatGet({ ...opts, body: {} })),
   setChatSettings: (show_thinking: boolean) =>
     actOk(() => settingsChatSet({ ...opts, body: { show_thinking } })),
+  usageReport: (period: UsagePeriod) =>
+    actOk(() => settingsUsageGet({ ...opts, body: { period } })),
+  exportUsage: (period?: UsagePeriod) =>
+    actOk(() => settingsUsageExport({ ...opts, body: period ? { period } : {} })),
+  storageUsage: () => actOk(() => settingsStorageGet({ ...opts, body: {} })),
+  backupStorage: () => actOk(() => settingsStorageBackup({ ...opts, body: {} })),
+  budget: () => actOk(() => settingsBudgetGet({ ...opts, body: {} })),
+  setBudget: (body: BudgetSettings) => actOk(() => settingsBudgetSet({ ...opts, body })),
+  allowBudget: (allowed: boolean) =>
+    actOk(() => settingsBudgetAllow({ ...opts, body: { allowed } })),
   systemInfo: () => actOk(() => systemInfo({ ...opts, body: {} })),
 
   collections: () => actOk(() => libraryCollectionsList({ ...opts, body: {} })),
