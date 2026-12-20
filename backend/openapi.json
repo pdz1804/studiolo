@@ -7890,6 +7890,176 @@
         }
       }
     },
+    "/api/actions/settings.appearance.get": {
+      "post": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "settings.appearance.get",
+        "description": "Read the chosen look; a missing setting is the original Vở Ô Li look.",
+        "operationId": "settingsAppearanceGet",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Empty"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Appearance"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRequired"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/actions/settings.appearance.set": {
+      "post": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "settings.appearance.set",
+        "description": "Save the chosen look for every screen and the next start of the app.",
+        "operationId": "settingsAppearanceSet",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Appearance"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Appearance"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRequired"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/actions/skills.delete": {
       "post": {
         "tags": [
@@ -8779,6 +8949,87 @@
         ],
         "title": "AgentsListOutput",
         "description": "Yours first, then System; plus Yours that were deleted and can come back."
+      },
+      "Appearance": {
+        "properties": {
+          "theme": {
+            "type": "string",
+            "enum": [
+              "oli",
+              "nga",
+              "la",
+              "bang"
+            ],
+            "title": "Theme",
+            "description": "oli (Vở Ô Li), nga (Giấy ngà), la (Xanh lá) or bang (Bảng đen).",
+            "default": "oli"
+          },
+          "ink": {
+            "type": "string",
+            "enum": [
+              "tim",
+              "xanh",
+              "la"
+            ],
+            "title": "Ink",
+            "description": "The owner's ink choice: tim (Purple), xanh (Blue) or la (Green).",
+            "default": "tim"
+          },
+          "title_font": {
+            "type": "string",
+            "enum": [
+              "hand",
+              "sans"
+            ],
+            "title": "Title Font",
+            "description": "hand (Handwriting) or sans (Plain) for titles.",
+            "default": "hand"
+          },
+          "text_font": {
+            "type": "string",
+            "enum": [
+              "sans",
+              "serif"
+            ],
+            "title": "Text Font",
+            "description": "sans (Plain) or serif (Book) for body text.",
+            "default": "sans"
+          },
+          "text_size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l"
+            ],
+            "title": "Text Size",
+            "description": "s (Small), m (Normal) or l (Large) text.",
+            "default": "m"
+          },
+          "spacing": {
+            "type": "string",
+            "enum": [
+              "c",
+              "t"
+            ],
+            "title": "Spacing",
+            "description": "c (Comfortable) or t (Compact) spacing.",
+            "default": "c"
+          },
+          "grid_paper": {
+            "type": "string",
+            "enum": [
+              "on",
+              "off"
+            ],
+            "title": "Grid Paper",
+            "description": "on (Show) or off (Hide) the notebook grid.",
+            "default": "on"
+          }
+        },
+        "type": "object",
+        "title": "Appearance",
+        "description": "The chosen look of every screen; the defaults are the original Vở Ô Li notebook.\n\nEvery field defaults, so a missing setting or an older saved object that lacks a newer\nchoice still reads as a complete look."
       },
       "ApprovalDecideInput": {
         "properties": {

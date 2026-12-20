@@ -201,6 +201,59 @@ export type AgentsListOutput = {
 };
 
 /**
+ * Appearance
+ *
+ * The chosen look of every screen; the defaults are the original Vở Ô Li notebook.
+ *
+ * Every field defaults, so a missing setting or an older saved object that lacks a newer
+ * choice still reads as a complete look.
+ */
+export type Appearance = {
+    /**
+     * Theme
+     *
+     * oli (Vở Ô Li), nga (Giấy ngà), la (Xanh lá) or bang (Bảng đen).
+     */
+    theme?: 'oli' | 'nga' | 'la' | 'bang';
+    /**
+     * Ink
+     *
+     * The owner's ink choice: tim (Purple), xanh (Blue) or la (Green).
+     */
+    ink?: 'tim' | 'xanh' | 'la';
+    /**
+     * Title Font
+     *
+     * hand (Handwriting) or sans (Plain) for titles.
+     */
+    title_font?: 'hand' | 'sans';
+    /**
+     * Text Font
+     *
+     * sans (Plain) or serif (Book) for body text.
+     */
+    text_font?: 'sans' | 'serif';
+    /**
+     * Text Size
+     *
+     * s (Small), m (Normal) or l (Large) text.
+     */
+    text_size?: 's' | 'm' | 'l';
+    /**
+     * Spacing
+     *
+     * c (Comfortable) or t (Compact) spacing.
+     */
+    spacing?: 'c' | 't';
+    /**
+     * Grid Paper
+     *
+     * on (Show) or off (Hide) the notebook grid.
+     */
+    grid_paper?: 'on' | 'off';
+};
+
+/**
  * ApprovalDecideInput
  *
  * The owner's decision on a pending approval.
@@ -7566,6 +7619,88 @@ export type SearchQueryResponses = {
 };
 
 export type SearchQueryResponse = SearchQueryResponses[keyof SearchQueryResponses];
+
+export type SettingsAppearanceGetData = {
+    body: Empty;
+    path?: never;
+    query?: never;
+    url: '/api/actions/settings.appearance.get';
+};
+
+export type SettingsAppearanceGetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SettingsAppearanceGetError = SettingsAppearanceGetErrors[keyof SettingsAppearanceGetErrors];
+
+export type SettingsAppearanceGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: Appearance;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type SettingsAppearanceGetResponse = SettingsAppearanceGetResponses[keyof SettingsAppearanceGetResponses];
+
+export type SettingsAppearanceSetData = {
+    body: Appearance;
+    path?: never;
+    query?: never;
+    url: '/api/actions/settings.appearance.set';
+};
+
+export type SettingsAppearanceSetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SettingsAppearanceSetError = SettingsAppearanceSetErrors[keyof SettingsAppearanceSetErrors];
+
+export type SettingsAppearanceSetResponses = {
+    /**
+     * Successful Response
+     */
+    200: Appearance;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type SettingsAppearanceSetResponse = SettingsAppearanceSetResponses[keyof SettingsAppearanceSetResponses];
 
 export type SkillsDeleteData = {
     body: SkillIdInput;
