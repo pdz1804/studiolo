@@ -1,7 +1,7 @@
 ---
 title: "v0.4: files in chat, and memory"
 release: v0.4.0
-status: in-progress
+status: completed
 ---
 
 # v0.4: files in chat, and memory
