@@ -100,7 +100,7 @@ def set_allowance(session: Session, now: datetime, allowed: bool) -> None:
     )
 
 
-def _level(kind: str, value: float | None, limit: float) -> BudgetLevel:
+def _level(value: float | None, limit: float) -> BudgetLevel:
     if limit <= 0 or value is None:
         return "ok"
     if value >= limit:
@@ -129,7 +129,7 @@ def status(session: Session, now: datetime) -> BudgetStatus:
     return BudgetStatus(
         kind=settings.kind,
         limit=limit,
-        level=_level(settings.kind, value, limit),
+        level=_level(value, limit),
         used_usd=used_usd,
         used_tokens=totals.tokens,
         percent=percent,

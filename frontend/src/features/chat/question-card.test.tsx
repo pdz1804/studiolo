@@ -131,7 +131,7 @@ describe("QuestionCard", () => {
     const question = asked({
       kind: "budget",
       call_id: "",
-      question: "This month's budget is reached. What should happen to this message?",
+      question: "You reached this month's budget.",
       pending_text: "Write a long essay",
       options: ["Send this one", "Allow until the end of the month"],
     });

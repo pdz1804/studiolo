@@ -14,6 +14,7 @@ from uuid import UUID
 from pydantic_ai import Agent, FunctionToolCallEvent, FunctionToolResultEvent
 from pydantic_ai.models import Model
 from pydantic_ai.usage import RunUsage, UsageLimits
+from sqlalchemy.orm import Session
 
 from studiolo.agents import budget, run_store
 from studiolo.agents.profile_actions import plain_failure
@@ -53,13 +54,15 @@ async def run_headless(
     tainted: bool,
 ) -> HeadlessResult:
     """Run `spec` once on `prompt`. `tainted` marks runs started by outside content (events)."""
-    with kernel.uow(write=False) as uow:
-        if budget.reached(uow.session, run_store.local_now(kernel)):
+
+    def check_budget(session: Session) -> None:
+        if budget.reached(session, run_store.local_now(kernel)):
             raise AppError(ErrorCode.BUDGET_REACHED, "the monthly budget is reached")
+
     profile = current_profile(kernel, spec.profile)
     run_id = run_store.start_run(
         kernel, trigger="automation", agent_id=spec.id, subject=subject,
-        model_profile=spec.profile, profile=profile,
+        model_profile=spec.profile, profile=profile, check=check_budget,
     )  # fmt: skip
     deps = RunDeps(kernel=kernel, spec=spec, run_id=run_id, tainted=tainted)
     deps.skills = composed.open_skills

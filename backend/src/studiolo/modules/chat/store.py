@@ -194,6 +194,69 @@ def save_summary(session: Session, thread_id: UUID, value: str, cut: int, prior:
     ).rowcount)  # fmt: skip
 
 
+def _append_message(
+    session: Session,
+    thread_id: UUID,
+    *,
+    role: str,
+    body: str,
+    agent_id: str | None,
+    run_id: UUID | None,
+    sources: list[ChatSource] | None,
+    new_history: list[ModelMessage] | None,
+    set_agent: bool,
+) -> UUID:
+    now = utc_now_iso()
+    message_id = new_id()
+    seq = int(
+        session.execute(
+            text("SELECT COALESCE(MAX(seq), 0) + 1 FROM chat_messages WHERE thread_id = :t"),
+            {"t": str(thread_id)},
+        ).scalar_one()
+    )
+    session.execute(
+        text(
+            "INSERT INTO chat_messages (id, thread_id, seq, role, text, agent_id, run_id, "
+            "sources_json, created) VALUES (:i, :t, :s, :r, :x, :a, :u, :j, :c)"
+        ),
+        {"i": str(message_id), "t": str(thread_id), "s": seq, "r": role, "x": body,
+         "a": agent_id, "u": None if run_id is None else str(run_id),
+         "j": _SOURCES.dump_json(sources or []).decode(), "c": now},
+    )  # fmt: skip
+    session.execute(
+        text("UPDATE chat_threads SET updated = :c WHERE id = :t"),
+        {"c": now, "t": str(thread_id)},
+    )
+    if role == "user":
+        sent = execute_dml(
+            session,
+            "UPDATE chat_files SET message_id = :i WHERE thread_id = :t AND message_id IS NULL",
+            {"i": str(message_id), "t": str(thread_id)},
+        )
+        if sent.rowcount:
+            enqueue(session, "chat.thread_changed", {"thread_id": str(thread_id)})
+        # The first question names the thread, unless the owner already named it.
+        session.execute(
+            text("UPDATE chat_threads SET title = :n WHERE id = :t AND title = :d"),
+            {"n": body.strip().replace("\n", " ")[:TITLE_CHARS] or DEFAULT_TITLE,
+             "t": str(thread_id), "d": DEFAULT_TITLE},
+        )  # fmt: skip
+        if set_agent and agent_id is not None:
+            session.execute(
+                text("UPDATE chat_threads SET agent_id = :a WHERE id = :t"),
+                {"a": agent_id, "t": str(thread_id)},
+            )
+    if new_history is not None:
+        session.execute(
+            text("UPDATE chat_threads SET history_json = :h WHERE id = :t"),
+            {
+                "h": ModelMessagesTypeAdapter.dump_json(new_history).decode(),
+                "t": str(thread_id),
+            },
+        )
+    return message_id
+
+
 def add_message(
     kernel: Kernel,
     thread_id: UUID,
@@ -205,63 +268,26 @@ def add_message(
     sources: list[ChatSource] | None = None,
     new_history: list[ModelMessage] | None = None,
     set_agent: bool = False,
+    replay: str | None = None,
     also: Callable[[Session], None] | None = None,
 ) -> UUID:
     """Append a message (and optionally replace the model history) in one transaction.
 
-    `also` runs in that same transaction, for what must be saved together with the message.
-    A message of the owner takes the chat's files that no earlier message took. Returns its id.
+    `replay` saves a held user message first in the same transaction. `also` runs in that same
+    transaction, for what must be saved together with the message. A message of the owner takes
+    the chat's files that no earlier message took. Returns its id.
     """
-    now = utc_now_iso()
-    message_id = new_id()
     with kernel.uow() as uow:
         session = uow.session
-        seq = int(
-            session.execute(
-                text("SELECT COALESCE(MAX(seq), 0) + 1 FROM chat_messages WHERE thread_id = :t"),
-                {"t": str(thread_id)},
-            ).scalar_one()
-        )
-        session.execute(
-            text(
-                "INSERT INTO chat_messages (id, thread_id, seq, role, text, agent_id, run_id, "
-                "sources_json, created) VALUES (:i, :t, :s, :r, :x, :a, :u, :j, :c)"
-            ),
-            {"i": str(message_id), "t": str(thread_id), "s": seq, "r": role, "x": body,
-             "a": agent_id, "u": None if run_id is None else str(run_id),
-             "j": _SOURCES.dump_json(sources or []).decode(), "c": now},
-        )  # fmt: skip
-        session.execute(
-            text("UPDATE chat_threads SET updated = :c WHERE id = :t"),
-            {"c": now, "t": str(thread_id)},
-        )
-        if role == "user":
-            sent = execute_dml(
-                session,
-                "UPDATE chat_files SET message_id = :i WHERE thread_id = :t AND message_id IS NULL",
-                {"i": str(message_id), "t": str(thread_id)},
-            )
-            if sent.rowcount:
-                enqueue(session, "chat.thread_changed", {"thread_id": str(thread_id)})
-            # The first question names the thread, unless the owner already named it.
-            session.execute(
-                text("UPDATE chat_threads SET title = :n WHERE id = :t AND title = :d"),
-                {"n": body.strip().replace("\n", " ")[:TITLE_CHARS] or DEFAULT_TITLE,
-                 "t": str(thread_id), "d": DEFAULT_TITLE},
+        if replay is not None:
+            _append_message(
+                session, thread_id, role="user", body=replay, agent_id=agent_id,
+                run_id=None, sources=None, new_history=None, set_agent=True,
             )  # fmt: skip
-            if set_agent and agent_id is not None:
-                session.execute(
-                    text("UPDATE chat_threads SET agent_id = :a WHERE id = :t"),
-                    {"a": agent_id, "t": str(thread_id)},
-                )
-        if new_history is not None:
-            session.execute(
-                text("UPDATE chat_threads SET history_json = :h WHERE id = :t"),
-                {
-                    "h": ModelMessagesTypeAdapter.dump_json(new_history).decode(),
-                    "t": str(thread_id),
-                },
-            )
+        message_id = _append_message(
+            session, thread_id, role=role, body=body, agent_id=agent_id, run_id=run_id,
+            sources=sources, new_history=new_history, set_agent=set_agent,
+        )  # fmt: skip
         if also is not None:
             also(session)
     kernel.bus.relay()
