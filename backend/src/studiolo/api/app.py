@@ -37,6 +37,7 @@ from studiolo.modules.capture.pipeline import CapturePipeline, CaptureWorker, Mo
 from studiolo.modules.chat import files as chat_files
 from studiolo.modules.chat import register_chat_actions
 from studiolo.modules.library import register_library_actions
+from studiolo.modules.settings import register_settings_actions
 from studiolo.modules.skills import register_skill_actions
 from studiolo.storage.embeddings import Embedder
 from studiolo.storage.paths import StudioloHome
@@ -58,6 +59,7 @@ def default_registry() -> ActionRegistry:
     register_chat_actions(registry)
     register_skill_actions(registry)
     register_automation_actions(registry)
+    register_settings_actions(registry)
     return registry
 
 
