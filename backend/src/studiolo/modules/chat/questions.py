@@ -10,11 +10,15 @@ from pydantic import TypeAdapter
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from studiolo.contracts.budget import BUDGET_OPTIONS, BUDGET_QUESTION
 from studiolo.contracts.chat import ChatQuestion, QuestionAnswer, QuestionStyle
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.ids import new_id, utc_now_iso
 
-_COLUMNS = "id, run_id, call_id, question, style, options_json, answer_json, created, answered_at"
+_COLUMNS = (
+    "id, run_id, call_id, question, style, options_json, answer_json, created, answered_at, "
+    "kind, pending_text"
+)
 _OPTIONS = TypeAdapter(list[str])
 
 
@@ -25,6 +29,8 @@ def _question(row: tuple[object, ...]) -> ChatQuestion:
         question=str(row[3]), style=str(row[4]),  # type: ignore[arg-type]  # a QuestionStyle
         options=_OPTIONS.validate_json(str(row[5])), answer=answer, created=str(row[7]),
         answered_at=None if row[8] is None else str(row[8]),
+        kind=str(row[9]),  # type: ignore[arg-type]  # a QuestionKind
+        pending_text=None if row[10] is None else str(row[10]),
     )  # fmt: skip
 
 
@@ -67,6 +73,40 @@ def add(
         {"i": str(new_id()), "t": str(thread_id), "r": str(run_id), "c": call_id, "q": question,
          "s": style, "o": _OPTIONS.dump_json(options).decode(), "n": utc_now_iso()},
     )  # fmt: skip
+
+
+def add_budget(session: Session, thread_id: UUID, pending_text: str) -> ChatQuestion:
+    """Save the budget question that holds one refused message until the owner answers."""
+    question_id = new_id()
+    run_id = new_id()
+    now = utc_now_iso()
+    options = _OPTIONS.dump_json(BUDGET_OPTIONS).decode()
+    session.execute(
+        text(
+            "INSERT INTO chat_questions (id, thread_id, run_id, call_id, question, style, "
+            "options_json, created, kind, pending_text) "
+            "VALUES (:i, :t, :r, '', :q, 'buttons', :o, :n, 'budget', :p)"
+        ),
+        {"i": str(question_id), "t": str(thread_id), "r": str(run_id), "q": BUDGET_QUESTION,
+         "o": options, "n": now, "p": pending_text},
+    )  # fmt: skip
+    return ChatQuestion(
+        id=question_id, run_id=run_id, call_id="", question=BUDGET_QUESTION, style="buttons",
+        options=list(BUDGET_OPTIONS), kind="budget", pending_text=pending_text, answer=None,
+        created=now, answered_at=None,
+    )  # fmt: skip
+
+
+def check_budget_answer(question: ChatQuestion, answer: QuestionAnswer) -> str:
+    """Refuse anything but one of the budget question's own buttons; return the choice."""
+    if (
+        answer.you_decide
+        or answer.text.strip()
+        or len(answer.choices) != 1
+        or answer.choices[0] not in question.options
+    ):
+        raise AppError(ErrorCode.INVALID_INPUT, "choose one of the options")
+    return answer.choices[0]
 
 
 def settle(session: Session, question_id: UUID, answer: QuestionAnswer) -> None:

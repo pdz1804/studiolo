@@ -32,7 +32,7 @@ from pydantic_ai.models import Model
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from studiolo.agents import skills, specs
+from studiolo.agents import budget, run_store, skills, specs
 from studiolo.agents.headless import run_headless
 from studiolo.agents.profile_store import build_model
 from studiolo.agents.runtime import compose
@@ -127,6 +127,7 @@ class AutomationScheduler:
         self._watched: dict[UUID, tuple[str, filewatch.Signature]] = {}
         self._submitted: set[UUID] = set()  # attempts handed to the pool by this process
         self._tick_lock = threading.Lock()
+        self._budget_reached: bool | None = None
 
     # ---- lifecycle -------------------------------------------------------------------------
 
@@ -168,8 +169,21 @@ class AutomationScheduler:
             # every other writer for the length of the walk.
             signatures = self._scan(autos)
             queued: list[UUID] = []
+            crossed = False
             with self._kernel.uow() as uow:
                 session = uow.session
+                local = run_store.local_now(self._kernel)
+                reached = budget.reached(session, local)
+                crossed = self._budget_reached is True and not reached
+                self._budget_reached = reached
+                if not reached:
+                    store.release_waiting_for_budget(session)  # orphans below pick them up
+                if crossed:
+                    state = budget.status(session, local)
+                    enqueue(
+                        session, budget.BUDGET_EVENT,
+                        {"allowed": state.allowed, "level": state.level},
+                    )  # fmt: skip
                 # Queued rows no worker holds (a crash between commit and hand-off) run again.
                 orphans = [r for r in store.queued_ids(session) if r not in self._submitted]
                 queued.extend(orphans)
@@ -181,6 +195,8 @@ class AutomationScheduler:
                         queued.extend(self._due_cron(session, auto, now))
                     elif auto.kind == "file" and auto.id in signatures:
                         queued.extend(self._due_file(session, auto, signatures[auto.id], now))
+            if crossed:
+                self._kernel.bus.relay()
             for run_id in queued:
                 self._submit(run_id)
             return queued
@@ -230,9 +246,23 @@ class AutomationScheduler:
         # Called inside the bus relay, from any thread: only hand off.
         if event.topic == RUN_QUEUED_TOPIC:  # the owner pressed Run now (committed)
             self._submit(UUID(str(event.payload["run_id"])))
+        elif event.topic == budget.BUDGET_EVENT:
+            with contextlib.suppress(RuntimeError):
+                self._pool.submit(self.catch_up_waiting)
         elif event.topic in EVENT_TOPICS:
             with contextlib.suppress(RuntimeError):  # the pool is closed during shutdown
                 self._pool.submit(self.handle_event, event)
+
+    def catch_up_waiting(self) -> list[UUID]:
+        """Queue the attempts held at the budget once the month allows them again."""
+        released: list[UUID] = []
+        with self._kernel.uow() as uow:
+            if budget.reached(uow.session, run_store.local_now(self._kernel)):
+                return []
+            released = store.release_waiting_for_budget(uow.session)
+        for run_id in released:
+            self._submit(run_id)
+        return released
 
     def handle_event(self, event: Event) -> list[UUID]:
         """Queue a run for each enabled automation listening to this event's topic."""
@@ -264,9 +294,11 @@ class AutomationScheduler:
     # ---- executing -------------------------------------------------------------------------
 
     def _submit(self, run_id: UUID) -> None:
-        with contextlib.suppress(RuntimeError):  # the pool is closed during shutdown
+        self._submitted.add(run_id)
+        try:
             self._pool.submit(self._safe_execute, run_id)
-            self._submitted.add(run_id)
+        except RuntimeError:  # the pool is closed during shutdown
+            self._submitted.discard(run_id)
 
     def _safe_execute(self, run_id: UUID) -> None:
         try:
@@ -308,6 +340,11 @@ class AutomationScheduler:
             else:
                 agent_run, summary, error = self._run_agent(auto, attempt.trigger_text)
         except AppError as exc:
+            if exc.code is ErrorCode.BUDGET_REACHED:
+                with self._kernel.uow() as uow:
+                    store.mark_waiting_for_budget(uow.session, run_id)
+                self._announce(attempt.automation_id, run_id, "queued")
+                return
             error = exc.message
             retryable = exc.code is ErrorCode.MODEL_UNAVAILABLE
         except Exception:  # a bug must not leave the attempt stuck in "running"
