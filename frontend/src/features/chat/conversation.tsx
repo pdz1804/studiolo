@@ -1,14 +1,34 @@
 import { useChat } from "@ai-sdk/react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { DefaultChatTransport } from "ai";
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { AgentRecord, ChatQuestion, QuestionAnswer, ThreadDetail } from "../../api/actions";
-import { refreshAgents } from "../agents/queries";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type AgentRecord,
+  api,
+  type ChatQuestion,
+  type QuestionAnswer,
+  type ThreadDetail,
+} from "../../api/actions";
+import { agentKeys, refreshAgents, useApprovals } from "../agents/queries";
 import { useChatSettings } from "../settings/queries";
 import { useSkills } from "../skills/queries";
-import { chatStreamPhase, describeChatError, pairAnswers, toUiMessages } from "./chat-logic";
+import {
+  chatStreamPhase,
+  describeChatError,
+  dropQueued,
+  EMPTY_QUEUE,
+  enqueueMessage,
+  MAX_QUEUED,
+  pairAnswers,
+  type QueuedMessage,
+  type QueuePause,
+  type QueueState,
+  queuePauseText,
+  toUiMessages,
+} from "./chat-logic";
 import { Composer } from "./composer";
+import { MessageQueue } from "./message-queue";
 import { MessageView } from "./message-view";
 import { refreshThreads } from "./queries";
 import { QuestionCard } from "./question-card";
@@ -25,6 +45,9 @@ type Props = {
   starter?: string;
   onStarterUsed: () => void;
   onOpenFullResult?: (runId: string, step: number) => void;
+  /** The chat's waiting queue, kept by the page so it survives switching chats. */
+  queue?: QueueState;
+  onQueueChange?: (update: (previous: QueueState) => QueueState) => void;
 };
 
 /**
@@ -33,7 +56,15 @@ type Props = {
  * on the server. When an answer ends the stored thread is reloaded, which brings the sources and
  * the run trace.
  */
-export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFullResult }: Props) {
+export function Conversation({
+  detail,
+  agents,
+  starter,
+  onStarterUsed,
+  onOpenFullResult,
+  queue: queueProp,
+  onQueueChange,
+}: Props) {
   const client = useQueryClient();
   const threadId = detail.thread.id;
   const [agentId, setAgentId] = useState(detail.thread.agent_id);
@@ -41,11 +72,39 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
   agentRef.current = agentId;
   const skills = useSkills();
   const chatSettings = useChatSettings();
+  const approvals = useApprovals();
   const showThinking = chatSettings.data?.show_thinking === true;
-  // The /skill picked for the message being sent (read by the transport at send time).
-  const skillRef = useRef<string | undefined>(undefined);
+  // Who answers and the /skill picked for the next request, read by the transport at send time.
+  const pendingSend = useRef<{ agentId: string; skill?: string } | undefined>(undefined);
+  const [localQueue, setLocalQueue] = useState<QueueState>(EMPTY_QUEUE);
+  const queue = queueProp ?? localQueue;
+  const queueRef = useRef(queue);
+  queueRef.current = queue;
+  const onQueueChangeRef = useRef(onQueueChange);
+  onQueueChangeRef.current = onQueueChange;
+  const changeQueue = useCallback((update: (previous: QueueState) => QueueState) => {
+    if (onQueueChangeRef.current) onQueueChangeRef.current(update);
+    else setLocalQueue(update);
+  }, []);
+  const nextQueued = useRef(0);
+  const sendNowRef = useRef<QueuedMessage | null>(null);
+  const sendingQueue = useRef(false);
+  const alive = useRef(true);
+  // A finished turn is reloaded before the queue looks at what comes next: the reload carries any
+  // question or approval the turn left waiting, which must pause the queue.
+  const checkingDetail = useRef(false);
+  const [detailChecks, setDetailChecks] = useState(0);
+  const prefillRun = useRef(0);
+  const [prefill, setPrefill] = useState<{
+    text: string;
+    skill?: string;
+    agentId?: string;
+    nonce: number;
+  } | null>(null);
   // The answer to a waiting question, sent by the next request instead of a message.
   const answerRef = useRef<(QuestionAnswer & { question_id: string }) | undefined>(undefined);
+  // Set while the run that takes the answer is starting, before `busy` turns true.
+  const answerInFlight = useRef(false);
   // When the question in flight was sent: the thinking clock counts from it.
   const sentAt = useRef<number | undefined>(undefined);
   // Set when Stop was pressed before the first word of the reply existed: nothing else shows it.
@@ -61,10 +120,14 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
         prepareSendMessagesRequest: ({ id, messages, trigger, messageId }) => {
           const answer = answerRef.current;
           answerRef.current = undefined;
+          const chosen = pendingSend.current;
+          pendingSend.current = undefined;
+          const agent = chosen?.agentId ?? agentRef.current;
+          const skill = chosen ? chosen.skill : undefined;
           return {
             api:
-              `/api/chat/${threadId}/stream?agent=${encodeURIComponent(agentRef.current)}` +
-              (skillRef.current ? `&skill=${encodeURIComponent(skillRef.current)}` : ""),
+              `/api/chat/${threadId}/stream?agent=${encodeURIComponent(agent)}` +
+              (skill ? `&skill=${encodeURIComponent(skill)}` : ""),
             // An answer carries no message: the server resumes the run that asked.
             body: answer
               ? { id, messages: [], trigger, messageId, answer }
@@ -95,7 +158,17 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
     },
     onFinish: ({ message, isAbort, isError }) => {
       setTidying(false);
-      if (isAbort) setStopped((prev) => new Set(prev).add(message.id));
+      answerInFlight.current = false;
+      sendingQueue.current = false;
+      if (isAbort) {
+        setStopped((prev) => new Set(prev).add(message.id));
+        if (queueRef.current.items.length > 0 && !sendNowRef.current) {
+          changeQueue((prev) => (prev.pause ? prev : { ...prev, pause: "stopped" }));
+        }
+      }
+      if (isError && queueRef.current.items.length > 0) {
+        changeQueue((prev) => (prev.pause ? prev : { ...prev, pause: "failed" }));
+      }
       // A turn that did not finish leaves its question open: show it again.
       if (isAbort || isError) setGiven(new Map());
       // A turn that ended by asking the owner is announced by the question, not as an answer.
@@ -110,16 +183,29 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
           setAnnounce("Answered.");
         }
       }
-      void refreshThreads(client);
-      void refreshAgents(client);
+      const reload = Promise.all([refreshThreads(client), refreshAgents(client)]);
+      if (!isAbort && !isError) {
+        checkingDetail.current = true;
+        void reload.finally(() => {
+          checkingDetail.current = false;
+          setDetailChecks((n) => n + 1);
+        });
+      } else {
+        void reload;
+      }
       void client.invalidateQueries({ queryKey: ["memory"] });
       void client.invalidateQueries({ queryKey: ["notes"] });
     },
     onError: () => {
       setTidying(false);
+      answerInFlight.current = false;
+      sendingQueue.current = false;
       dropPartial.current(); // a failed turn leaves no half answer behind; the alert says why
       setGiven(new Map());
       setAnnounce("Failed.");
+      if (queueRef.current.items.length > 0) {
+        changeQueue((prev) => (prev.pause ? prev : { ...prev, pause: "failed" }));
+      }
       void refreshThreads(client);
     },
   });
@@ -132,14 +218,98 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
         : all;
     });
   const busy = chat.status === "submitted" || chat.status === "streaming";
+  const waiting = waitingQuestion(detail.questions);
+  const waitingId = waiting?.id;
+  const questionWaiting = Boolean(waiting && !given.has(waiting.id));
+  // A pending approval holds only this chat's queue: approvals list every chat, so match the
+  // approving runs of this chat's saved answers.
+  const pendingApprovalIds = useMemo(
+    () =>
+      new Set(
+        (approvals.data?.approvals ?? [])
+          .filter((approval) => approval.status === "pending")
+          .map((approval) => approval.id),
+      ),
+    [approvals.data],
+  );
+  const chatRunIds = useMemo(() => {
+    if (pendingApprovalIds.size === 0) return [];
+    const ids = new Set<string>();
+    for (const message of detail.messages) {
+      if (message.run_id) ids.add(message.run_id);
+    }
+    return [...ids];
+  }, [detail.messages, pendingApprovalIds]);
+  const chatRuns = useQueries({
+    queries: chatRunIds.map((id) => ({
+      queryKey: agentKeys.run(id),
+      queryFn: () => api.run(id),
+      staleTime: Number.POSITIVE_INFINITY,
+    })),
+  });
+  const approvalWaiting =
+    pendingApprovalIds.size > 0 &&
+    (chatRuns.some((query) => query.isLoading) ||
+      chatRuns.some((query) =>
+        query.data?.step_log.some(
+          (step) =>
+            step.kind === "approval" && step.detail !== null && pendingApprovalIds.has(step.detail),
+        ),
+      ));
+  const derivedPause: QueuePause | undefined = questionWaiting
+    ? waiting?.kind === "budget"
+      ? "budget"
+      : "question"
+    : approvalWaiting
+      ? "approval"
+      : undefined;
+  const pause = derivedPause ?? queue.pause;
+  const pauseDetail = questionWaiting && waiting?.kind === "budget" ? waiting.question : undefined;
+  const resumable = pause === "stopped" || pause === "failed" || pause === "switched";
+
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
+  // Send the next queued message once the chat is idle and nothing holds the queue. A message sent
+  // at the monthly budget is held by the server's budget question, which pauses the rest until
+  // answered (or lets them through when the rest of the month is allowed).
+  const { sendMessage } = chat;
+  useEffect(() => {
+    void detailChecks;
+    if (!alive.current || sendingQueue.current || checkingDetail.current) return;
+    if (busy || answerInFlight.current) return;
+    const forced = sendNowRef.current;
+    if (queue.items.length === 0 && !forced) return;
+    if (derivedPause) return;
+    if (!forced && queue.pause) return;
+    const item = forced ?? queue.items[0];
+    if (!item) return;
+    sendingQueue.current = true;
+    sendNowRef.current = null;
+    changeQueue((prev) => {
+      const next = dropQueued(prev, item.id);
+      return forced ? { ...next, pause: null } : next;
+    });
+    stick.current = true;
+    sentAt.current = Date.now();
+    setAnnounce("Working.");
+    setStoppedEarly(null);
+    answerRef.current = undefined;
+    pendingSend.current = { agentId: item.agentId, skill: item.skill };
+    void sendMessage({ text: item.text });
+  }, [busy, queue, derivedPause, sendMessage, changeQueue, detailChecks]);
 
   // A test run asks its first question by itself, exactly once.
   const started = useRef(false);
-  const { sendMessage } = chat;
   useEffect(() => {
     if (!starter || started.current || detail.messages.length > 0) return;
     started.current = true;
     sentAt.current = Date.now();
+    pendingSend.current = { agentId: agentRef.current };
     onStarterUsed();
     void sendMessage({ text: starter });
   }, [starter, detail.messages.length, onStarterUsed, sendMessage]);
@@ -151,8 +321,6 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
     if (el && stick.current) el.scrollTop = el.scrollHeight;
   }, [chat.messages, chat.status]);
 
-  const waiting = waitingQuestion(detail.questions);
-  const waitingId = waiting?.id;
   // The assistant has just asked: say so, since the card appears where nobody is looking.
   useEffect(() => {
     if (waitingId) setAnnounce("The assistant has a question for you.");
@@ -163,6 +331,7 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
     sentAt.current = Date.now();
     setAnnounce("Working.");
     setStoppedEarly(null);
+    answerInFlight.current = true;
     setGiven((now) => new Map(now).set(question.id, answer));
     answerRef.current = { question_id: question.id, ...answer };
     // The message only starts the request; the answer travels in its body and is not shown.
@@ -281,32 +450,74 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
       <p className="sr" role="status">
         {announce}
       </p>
+      <MessageQueue
+        queue={queue}
+        reason={pause ? queuePauseText(pause, pauseDetail) : undefined}
+        onEdit={(item) => {
+          changeQueue((prev) => dropQueued(prev, item.id));
+          setPrefill({
+            text: item.text,
+            skill: item.skill,
+            agentId: item.agentId,
+            nonce: ++prefillRun.current,
+          });
+        }}
+        onRemove={(id) => changeQueue((prev) => dropQueued(prev, id))}
+        onSendNow={(id) => {
+          const item = queueRef.current.items.find((queued) => queued.id === id);
+          if (!item) return;
+          sendNowRef.current = item;
+          changeQueue((prev) => ({ ...prev, pause: null }));
+          if (busy) {
+            setAnnounce("Stopping to send your message.");
+            void chat.stop();
+          }
+        }}
+        onResume={resumable ? () => changeQueue((prev) => ({ ...prev, pause: null })) : undefined}
+      />
       <Composer
         agents={agents}
         skills={skills.data?.skills ?? []}
         agentId={agentId}
         onAgentChange={setAgentId}
+        prefill={prefill}
         onSend={(text, skill) => {
+          const shouldQueue =
+            busy || queue.items.length > 0 || queue.pause !== null || Boolean(derivedPause);
+          if (shouldQueue) {
+            if (queue.items.length >= MAX_QUEUED) return false;
+            const item: QueuedMessage = {
+              id: `q${++nextQueued.current}`,
+              text,
+              agentId,
+              skill,
+            };
+            changeQueue((prev) => enqueueMessage(prev, item) ?? prev);
+            return true;
+          }
           stick.current = true;
           sentAt.current = Date.now();
           setAnnounce("Working.");
           setStoppedEarly(null);
-          skillRef.current = skill;
+          answerRef.current = undefined;
+          pendingSend.current = { agentId, skill };
           void chat.sendMessage({ text });
+          return true;
         }}
         inputRef={messageBox}
         threadId={threadId}
         onStop={() => {
           if (chat.status === "submitted") setStoppedEarly(Date.now());
           setAnnounce("Stopped.");
+          if (queueRef.current.items.length > 0) {
+            changeQueue((prev) => (prev.pause ? prev : { ...prev, pause: "stopped" }));
+          }
           void chat.stop();
           // The Stop button is replaced by Send, so keep the keyboard where the owner can type.
           messageBox.current?.focus();
         }}
         busy={busy}
-        blocked={
-          waiting && !given.has(waiting.id) ? "Answer the question above to carry on." : undefined
-        }
+        blocked={questionWaiting ? "Answer the question above to carry on." : undefined}
       />
     </>
   );

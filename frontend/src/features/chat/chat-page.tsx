@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { type DragEvent, useCallback, useRef, useState } from "react";
+import { type DragEvent, useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api/actions";
 import { toApiError } from "../../api/client";
 import { useToast } from "../../ui/toast";
@@ -13,7 +13,7 @@ import {
   useUploads,
 } from "./attachments";
 import "./chat.css";
-import { DEFAULT_AGENT } from "./chat-logic";
+import { DEFAULT_AGENT, EMPTY_QUEUE, type QueueState } from "./chat-logic";
 import { Conversation } from "./conversation";
 import { refreshThreads, useThread } from "./queries";
 import { ThreadRail } from "./thread-rail";
@@ -36,6 +36,46 @@ export function ChatPage() {
   const agents = useAgents();
   const thread = useThread(search.thread);
   const [workspaceOpen, setWorkspaceOpen] = useState(defaultWorkspaceOpen);
+  // Each chat's waiting queue lives in this window; leaving a chat pauses its queue.
+  const [queues, setQueues] = useState<Record<string, QueueState>>({});
+  const updateQueue = useCallback((id: string, update: (previous: QueueState) => QueueState) => {
+    setQueues((all) => {
+      const current = all[id] ?? EMPTY_QUEUE;
+      const next = update(current);
+      return next === current ? all : { ...all, [id]: next };
+    });
+  }, []);
+  const previousThread = useRef<string | undefined>(search.thread);
+  useEffect(() => {
+    const previous = previousThread.current;
+    if (previous && previous !== search.thread) {
+      setQueues((all) => {
+        const queue = all[previous];
+        if (!queue || queue.items.length === 0) return all;
+        return { ...all, [previous]: { ...queue, pause: "switched" } };
+      });
+    }
+    previousThread.current = search.thread;
+  }, [search.thread]);
+  const queuedCount = Object.values(queues).reduce((total, queue) => total + queue.items.length, 0);
+  // The desktop shell reads this count before its window closes, since a native close skips the
+  // page's own beforeunload warning.
+  useEffect(() => {
+    const page = window as Window & { __studioloQueuedMessages?: number };
+    page.__studioloQueuedMessages = queuedCount;
+    return () => {
+      page.__studioloQueuedMessages = 0;
+    };
+  }, [queuedCount]);
+  useEffect(() => {
+    if (queuedCount === 0) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [queuedCount]);
   const [selectedResult, setSelectedResult] = useState<{
     threadId: string;
     runId: string;
@@ -191,6 +231,8 @@ export function ChatPage() {
                 starter={search.starter}
                 onStarterUsed={clearStarter}
                 onOpenFullResult={openFullResult}
+                queue={queues[thread.data.thread.id] ?? EMPTY_QUEUE}
+                onQueueChange={(update) => updateQueue(thread.data.thread.id, update)}
               />
             </>
           )}

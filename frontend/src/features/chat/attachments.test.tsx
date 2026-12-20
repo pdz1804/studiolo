@@ -36,7 +36,7 @@ const saved = {
   created: "2026-12-02T08:00:00Z",
 };
 
-function Harness({ onSend }: { onSend: () => void }) {
+function Harness({ onSend }: { onSend: (text: string, skill?: string) => boolean | undefined }) {
   const { uploads, add, dismiss, remove, sent } = useUploads();
   return (
     <AttachmentsContext.Provider
@@ -73,7 +73,7 @@ async function setup() {
       return saved;
     },
   });
-  const onSend = vi.fn();
+  const onSend = vi.fn(() => true);
   const view = renderWithProviders(
     <UploadsProvider>
       <Harness onSend={onSend} />

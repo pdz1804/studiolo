@@ -118,6 +118,57 @@ export function pairAnswers(
   return paired;
 }
 
+/** A message waiting to be sent after the answer being written in its chat. */
+export type QueuedMessage = {
+  id: string;
+  text: string;
+  agentId: string;
+  skill?: string;
+};
+
+/** Why a chat's queue is holding its messages instead of sending the next one. */
+export type QueuePause = "stopped" | "failed" | "switched" | "budget" | "question" | "approval";
+
+export type QueueState = {
+  items: QueuedMessage[];
+  pause: QueuePause | null;
+};
+
+export const EMPTY_QUEUE: QueueState = { items: [], pause: null };
+
+/** At most this many messages wait in one chat. */
+export const MAX_QUEUED = 5;
+
+/** Add a message at the end of the queue, or null when the queue is full. */
+export function enqueueMessage(state: QueueState, item: QueuedMessage): QueueState | null {
+  if (state.items.length >= MAX_QUEUED) return null;
+  return { ...state, items: [...state.items, item] };
+}
+
+/** Drop a message from the queue; an empty queue forgets its pause. */
+export function dropQueued(state: QueueState, id: string): QueueState {
+  const items = state.items.filter((item) => item.id !== id);
+  return { ...state, items, pause: items.length > 0 ? state.pause : null };
+}
+
+/** The line that says why the queue is waiting. */
+export function queuePauseText(pause: QueuePause, detail?: string): string {
+  switch (pause) {
+    case "stopped":
+      return "Stopped. Resume to send the queued messages.";
+    case "failed":
+      return "The last answer failed. Resume to send the queued messages.";
+    case "switched":
+      return "You switched chats. Resume to send the queued messages.";
+    case "budget":
+      return detail ?? "You reached this month's budget. Answer the budget question to carry on.";
+    case "question":
+      return "Answer the question above to carry on.";
+    case "approval":
+      return "An approval is waiting for your decision.";
+  }
+}
+
 /** Read the problem the server answered with out of an error thrown by the chat transport. */
 export function describeChatError(error: Error): { message: string; code?: string } {
   try {

@@ -4,6 +4,7 @@ import {
   type ClipboardEvent,
   type KeyboardEvent,
   type RefObject,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -24,9 +25,11 @@ type Props = {
   /** The agent that will answer the next message. */
   agentId: string;
   onAgentChange: (id: string) => void;
-  /** `skill` is the /skill picked for this one message, if any. */
-  onSend: (text: string, skill?: string) => void;
+  /** `skill` is the /skill picked for this one message, if any. False keeps the box as it is. */
+  onSend: (text: string, skill?: string) => boolean | undefined;
   onStop: () => void;
+  /** A queued message brought back to the box to edit. */
+  prefill?: { text: string; skill?: string; agentId?: string; nonce: number } | null;
   /** Lets the page move focus to the message box (after Stop). */
   inputRef?: RefObject<HTMLTextAreaElement | null>;
   /** True while an answer is being written. */
@@ -49,6 +52,7 @@ export function Composer({
   onAgentChange,
   onSend,
   onStop,
+  prefill,
   inputRef,
   busy,
   blocked,
@@ -65,6 +69,23 @@ export function Composer({
   const [active, setActive] = useState(0);
   const [dismissed, setDismissed] = useState(false);
   const [skill, setSkill] = useState<string | null>(null);
+  const onAgentChangeRef = useRef(onAgentChange);
+  onAgentChangeRef.current = onAgentChange;
+
+  // A message edited from the queue comes back to the box with its agent and skill.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the nonce is what marks a new prefill
+  useEffect(() => {
+    if (!prefill) return;
+    setValue(prefill.text);
+    setSkill(prefill.skill ?? null);
+    if (prefill.agentId) onAgentChangeRef.current(prefill.agentId);
+    setCaret(prefill.text.length);
+    setDismissed(false);
+    requestAnimationFrame(() => {
+      input.current?.focus();
+      input.current?.setSelectionRange(prefill.text.length, prefill.text.length);
+    });
+  }, [prefill?.nonce]);
 
   const trigger = dismissed ? null : findTrigger(value, caret);
   const options: Option[] =
@@ -127,8 +148,8 @@ export function Composer({
   function submit() {
     // A skill alone is a request too: the model is told which skill to follow.
     const text = value.trim() || (skill ? `Use the ${skill} skill.` : "");
-    if (!text || busy || blocked) return;
-    onSend(text, skill ?? undefined);
+    if (!text || blocked) return;
+    if (onSend(text, skill ?? undefined) === false) return;
     attachments?.sent();
     setSkill(null);
     setValue("");
@@ -261,7 +282,7 @@ export function Composer({
           </span>
         )}
         <span className="send-group">
-          <span className="kbd">Enter</span> sends
+          <span className="kbd">Enter</span> {busy ? "queues" : "sends"}
           {threadId && <ContextRing threadId={threadId} />}
           {busy ? (
             <button type="button" className="btn sm" onClick={onStop}>
