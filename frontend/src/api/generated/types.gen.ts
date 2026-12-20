@@ -1068,6 +1068,58 @@ export type ChatSource = {
 };
 
 /**
+ * ChatUsage
+ *
+ * What one chat has used and cost so far: the context ring and its hover card.
+ */
+export type ChatUsage = {
+    /**
+     * Context Tokens
+     */
+    context_tokens: number;
+    /**
+     * Context Window
+     */
+    context_window: number;
+    /**
+     * Compact At
+     */
+    compact_at: number;
+    /**
+     * Provider
+     */
+    provider?: string | null;
+    /**
+     * Model
+     */
+    model?: string | null;
+    /**
+     * Cost Usd
+     */
+    cost_usd?: number | null;
+    /**
+     * Priced Runs
+     */
+    priced_runs?: number;
+    /**
+     * Unpriced Runs
+     */
+    unpriced_runs?: number;
+    /**
+     * Cost Note
+     */
+    cost_note?: string | null;
+    /**
+     * Summary
+     */
+    summary?: string;
+    /**
+     * Summary Messages
+     */
+    summary_messages?: number;
+};
+
+/**
  * ChecklistAddInput
  *
  * Add a line to the end of the checklist.
@@ -5958,6 +6010,47 @@ export type ChatThreadsRestoreResponses = {
 };
 
 export type ChatThreadsRestoreResponse = ChatThreadsRestoreResponses[keyof ChatThreadsRestoreResponses];
+
+export type ChatThreadsUsageData = {
+    body: ThreadIdInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/chat.threads.usage';
+};
+
+export type ChatThreadsUsageErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ChatThreadsUsageError = ChatThreadsUsageErrors[keyof ChatThreadsUsageErrors];
+
+export type ChatThreadsUsageResponses = {
+    /**
+     * Successful Response
+     */
+    200: ChatUsage;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type ChatThreadsUsageResponse = ChatThreadsUsageResponses[keyof ChatThreadsUsageResponses];
 
 export type LibraryCollectionsCreateData = {
     body: CollectionCreateInput;

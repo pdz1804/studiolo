@@ -347,6 +347,170 @@
   margin-left: auto;
   white-space: nowrap;
 }
+/* Context ring beside Send and the cards that open on hover, focus or tap. */
+.context-ring-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.context-ring {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+}
+.context-ring:hover {
+  background: var(--surface-2);
+}
+.context-ring svg {
+  display: block;
+  transform: rotate(-90deg);
+}
+.ring-track,
+.ring-fill {
+  fill: none;
+  stroke-width: 3;
+}
+.ring-track {
+  stroke: var(--line-strong);
+}
+.ring-fill {
+  stroke: var(--accent);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.25s ease;
+}
+.answer-wrap {
+  position: relative;
+  max-width: 100%;
+  min-width: 0;
+  border-radius: var(--r);
+}
+.usage-card {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 40;
+  box-sizing: border-box;
+  width: min(280px, calc(100vw - 32px));
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--panel-shadow);
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+  white-space: normal;
+  cursor: default;
+}
+/* A hover bridge across the gap, so the pointer can reach the card's link and button. */
+.usage-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 10px;
+}
+.answer-usage {
+  right: auto;
+  left: 0;
+  width: min(260px, calc(100vw - 32px));
+}
+.usage-title {
+  margin: 0;
+  font-weight: 650;
+  color: var(--accent-ink);
+}
+.usage-line {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.usage-line b {
+  font-weight: 650;
+}
+.usage-sub {
+  margin: 0;
+  font-size: 12.5px;
+}
+.usage-estimate {
+  color: var(--muted);
+  font-size: 12px;
+}
+.usage-card .lnk {
+  font-size: 12.5px;
+  padding: 0;
+}
+.usage-summary-btn {
+  justify-self: start;
+  height: 30px;
+  margin-top: 3px;
+}
+.usage-grid {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 12px;
+}
+.usage-grid dt {
+  color: var(--muted);
+}
+.usage-grid dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.summary-dialog {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--ink);
+  padding: 16px 18px;
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(70vh, 520px);
+  margin-top: 10vh;
+  box-shadow: var(--panel-shadow);
+}
+.summary-dialog::backdrop {
+  background: var(--backdrop);
+}
+.summary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.summary-head h2 {
+  margin: 0;
+  font: 700 18px / 1.3 var(--f-ui);
+  color: var(--accent-ink);
+}
+.summary-text {
+  margin-top: 10px;
+  max-height: 46vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ring-fill {
+    transition: none;
+  }
+}
 .msgs {
   flex: 1;
   min-height: 0;

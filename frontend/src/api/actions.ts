@@ -69,6 +69,7 @@ import {
   chatThreadsPurge,
   chatThreadsRename,
   chatThreadsRestore,
+  chatThreadsUsage,
   libraryCollectionsCreate,
   libraryCollectionsDelete,
   libraryCollectionsList,
@@ -135,6 +136,7 @@ export type {
   ChatQuestion,
   ChatSettings,
   ChatSource,
+  ChatUsage,
   ChecklistItem,
   CollectionRecord,
   CollectionsListOutput,
@@ -287,6 +289,7 @@ export const api = {
 
   threads: () => actOk(() => chatThreadsList({ ...opts, body: {} })),
   thread: (id: string) => actOk(() => chatThreadsGet({ ...opts, body: { id } })),
+  threadUsage: (id: string) => actOk(() => chatThreadsUsage({ ...opts, body: { id } })),
   createThread: (agent_id: string, title?: string) =>
     actOk(() => chatThreadsCreate({ ...opts, body: { agent_id, ...(title ? { title } : {}) } })),
   renameThread: (id: string, title: string) =>

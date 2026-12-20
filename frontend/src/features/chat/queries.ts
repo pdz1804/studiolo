@@ -4,6 +4,7 @@ import { api } from "../../api/actions";
 export const chatKeys = {
   threads: ["threads"] as const,
   thread: (id: string) => ["thread", id] as const,
+  usage: (id: string) => ["thread", id, "usage"] as const,
 };
 
 export const useThreads = () => useQuery({ queryKey: chatKeys.threads, queryFn: api.threads });
@@ -12,6 +13,14 @@ export function useThread(id: string | undefined) {
   return useQuery({
     queryKey: chatKeys.thread(id ?? ""),
     queryFn: () => api.thread(id ?? ""),
+    enabled: Boolean(id),
+  });
+}
+
+export function useThreadUsage(id: string | undefined) {
+  return useQuery({
+    queryKey: chatKeys.usage(id ?? ""),
+    queryFn: () => api.threadUsage(id ?? ""),
     enabled: Boolean(id),
   });
 }

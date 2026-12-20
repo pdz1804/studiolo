@@ -4300,6 +4300,91 @@
         }
       }
     },
+    "/api/actions/chat.threads.usage": {
+      "post": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "chat.threads.usage",
+        "description": "Show how full the chat's context is, what it has cost, and its summary.",
+        "operationId": "chatThreadsUsage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThreadIdInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatUsage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRequired"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/actions/library.collections.create": {
       "post": {
         "tags": [
@@ -10621,6 +10706,94 @@
         ],
         "title": "ChatSource",
         "description": "A note an answer cited as [n]."
+      },
+      "ChatUsage": {
+        "properties": {
+          "context_tokens": {
+            "type": "integer",
+            "title": "Context Tokens"
+          },
+          "context_window": {
+            "type": "integer",
+            "title": "Context Window"
+          },
+          "compact_at": {
+            "type": "integer",
+            "title": "Compact At"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "priced_runs": {
+            "type": "integer",
+            "title": "Priced Runs",
+            "default": 0
+          },
+          "unpriced_runs": {
+            "type": "integer",
+            "title": "Unpriced Runs",
+            "default": 0
+          },
+          "cost_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Note"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "default": ""
+          },
+          "summary_messages": {
+            "type": "integer",
+            "title": "Summary Messages",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "context_tokens",
+          "context_window",
+          "compact_at"
+        ],
+        "title": "ChatUsage",
+        "description": "What one chat has used and cost so far: the context ring and its hover card."
       },
       "ChecklistAddInput": {
         "properties": {

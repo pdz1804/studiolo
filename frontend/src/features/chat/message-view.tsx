@@ -1,12 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { UIMessage } from "ai";
+import { type FocusEvent, useState } from "react";
 import {
   api,
   type ChatMessage,
   type ChatQuestion,
   type ChatSource,
   type QuestionAnswer,
+  type RunDetail,
 } from "../../api/actions";
 import { agentKeys } from "../agents/queries";
 import { AnswerMarkdown } from "./answer-markdown";
@@ -14,6 +16,7 @@ import { ApprovalCard } from "./approval-card";
 import { QuestionCard } from "./question-card";
 import { reasoningOf, stepsFromParts, stepsFromRun } from "./steps";
 import { ThinkingBox } from "./thinking-box";
+import { formatCount, formatUsd, modelLabel, runCost } from "./usage-format";
 
 function textOf(message: UIMessage): string {
   return message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
@@ -90,6 +93,36 @@ export function MessageView({
   );
 }
 
+/** One answer's model, tokens and cost, shown on hover or keyboard focus only. */
+function AnswerUsage({ run }: { run: RunDetail }) {
+  const cost = runCost(run);
+  const cached = typeof run.cache_read_tokens === "number" ? run.cache_read_tokens : 0;
+  return (
+    <section className="usage-card answer-usage" aria-label="Answer usage">
+      <dl className="usage-grid">
+        <dt>Model</dt>
+        <dd>{modelLabel(run.provider, run.model_id ?? run.model_profile)}</dd>
+        <dt>Tokens in</dt>
+        <dd>{formatCount(run.input_tokens)}</dd>
+        <dt>Cached</dt>
+        <dd>{formatCount(cached)}</dd>
+        <dt>Tokens out</dt>
+        <dd>{formatCount(run.output_tokens)}</dd>
+        <dt>Cost</dt>
+        <dd>
+          {cost.kind === "amount" ? (
+            <>
+              <b>{formatUsd(cost.usd)}</b> <span className="usage-estimate">estimate</span>
+            </>
+          ) : (
+            cost.note
+          )}
+        </dd>
+      </dl>
+    </section>
+  );
+}
+
 function AgentMessage({
   message,
   text,
@@ -115,6 +148,9 @@ function AgentMessage({
     // A finished run never changes (a decision on a held write refreshes it by key).
     staleTime: Number.POSITIVE_INFINITY,
   });
+  const [answerHovered, setAnswerHovered] = useState(false);
+  const [answerFocused, setAnswerFocused] = useState(false);
+  const showUsage = !streaming && run.data !== undefined && (answerHovered || answerFocused);
   const asked = runId === null ? NO_QUESTIONS : questions.filter((q) => q.run_id === runId);
   const steps = !streaming && run.data ? stepsFromRun(run.data) : stepsFromParts(message);
   return (
@@ -150,8 +186,23 @@ function AgentMessage({
           />
         ))}
       {text && (
-        <div className={streaming ? "answer typing" : "answer"}>
-          <AnswerMarkdown text={text} sources={saved?.sources ?? NO_SOURCES} />
+        // biome-ignore lint/a11y/noStaticElementInteractions: hover and focus reveal the answer's usage
+        <div
+          className="answer-wrap"
+          tabIndex={!streaming && run.data !== undefined ? 0 : undefined}
+          onMouseEnter={() => setAnswerHovered(true)}
+          onMouseLeave={() => setAnswerHovered(false)}
+          onFocus={() => setAnswerFocused(true)}
+          onBlur={(event: FocusEvent<HTMLDivElement>) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+              setAnswerFocused(false);
+            }
+          }}
+        >
+          <div className={streaming ? "answer typing" : "answer"}>
+            <AnswerMarkdown text={text} sources={saved?.sources ?? NO_SOURCES} />
+          </div>
+          {showUsage && run.data && <AnswerUsage run={run.data} />}
         </div>
       )}
       {saved && saved.sources.length > 0 && (
