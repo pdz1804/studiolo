@@ -70,16 +70,138 @@ const SCAN_STYLE =
   ".view, .appearance-preview-paper { background-image: none !important; }" +
   " .view::before, .usage-card::before, .typing::after, .typing *::after { content: none !important; }";
 
+// Axe leaves color-contrast "incomplete" when it cannot resolve what sits behind the text, such
+// as card text under a full-card transparent button. Check those nodes ourselves from computed
+// styles: blend the text colour and any translucent backgrounds over the first opaque ancestor
+// background, then compare with the WCAG ratio (4.5:1, or 3:1 for large text).
+type ContrastNode = {
+  target: (string | string[])[];
+  html: string;
+  failureSummary?: string;
+};
+
+type Rgba = [number, number, number, number];
+
+async function manualContrastFailures(page: Page, nodes: ContrastNode[]): Promise<string[]> {
+  if (nodes.length === 0) return [];
+  return page.evaluate((items) => {
+    const parse = (value: string): Rgba | null => {
+      const match = /^rgba?\(([^)]+)\)$/.exec(value.trim());
+      if (!match) return null;
+      const raw = match[1];
+      if (!raw) return null;
+      const parts = raw
+        .split(/[\s,/]+/)
+        .filter(Boolean)
+        .map(Number);
+      const [r, g, b, a] = parts;
+      if (r === undefined || g === undefined || b === undefined) return null;
+      if ([r, g, b, a ?? 1].some(Number.isNaN)) return null;
+      return [r, g, b, a ?? 1];
+    };
+    const blend = (top: Rgba, bottom: Rgba): Rgba => [
+      top[0] * top[3] + bottom[0] * (1 - top[3]),
+      top[1] * top[3] + bottom[1] * (1 - top[3]),
+      top[2] * top[3] + bottom[2] * (1 - top[3]),
+      1,
+    ];
+    const luminance = (color: Rgba) => {
+      const channel = (value: number) => {
+        const scaled = value / 255;
+        return scaled <= 0.03928 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * channel(color[0]) + 0.7152 * channel(color[1]) + 0.0722 * channel(color[2]);
+    };
+    const contrast = (a: Rgba, b: Rgba) => {
+      const first = luminance(a);
+      const second = luminance(b);
+      return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+    };
+    const resolve = (target: (string | string[])[]) => {
+      let root: Document | ShadowRoot = document;
+      let element: Element | null = null;
+      for (const step of target) {
+        for (const selector of Array.isArray(step) ? step : [step]) {
+          element = root.querySelector(selector);
+          if (!element) return null;
+          root = element.shadowRoot ?? root;
+        }
+      }
+      return element;
+    };
+    const background = (element: Element): Rgba => {
+      const layers: Rgba[] = [];
+      for (let node: Element | null = element; node; node = node.parentElement) {
+        const parsed = parse(getComputedStyle(node).backgroundColor);
+        if (!parsed || parsed[3] === 0) continue;
+        layers.push(parsed);
+        if (parsed[3] >= 1) break;
+      }
+      let result: Rgba = [255, 255, 255, 1];
+      for (const layer of layers.reverse()) {
+        result = blend(layer, result);
+      }
+      return result;
+    };
+    const failures: string[] = [];
+    for (const item of items) {
+      const target = item.target.join(" ");
+      const element = resolve(item.target);
+      if (!element) {
+        failures.push(`${target}: could not resolve the element for the contrast check`);
+        continue;
+      }
+      const style = getComputedStyle(element);
+      const text = parse(style.color);
+      if (!text) {
+        failures.push(`${target}: could not parse the computed text colour ${style.color}`);
+        continue;
+      }
+      const base = background(element);
+      const foreground = text[3] < 1 ? blend(text, base) : text;
+      const ratio = contrast(foreground, base);
+      const size = Number.parseFloat(style.fontSize);
+      const weight = Number(style.fontWeight) || 400;
+      const large = size >= 24 || (size >= 18.66 && weight >= 700);
+      const required = large ? 3 : 4.5;
+      if (ratio < required) {
+        const shown = base
+          .slice(0, 3)
+          .map((part) => Math.round(part))
+          .join(", ");
+        failures.push(
+          `${target}: contrast ${ratio.toFixed(2)}:1 is below ${required}:1 ` +
+            `(${style.color} on rgb(${shown}))`,
+        );
+      }
+    }
+    return failures;
+  }, nodes);
+}
+
 async function expectNoContrastViolations(page: Page, label: string) {
   const style = await page.addStyleTag({ content: SCAN_STYLE });
   try {
     const results = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
-    const details = [...results.violations, ...results.incomplete]
+    const formatNode = (
+      id: string,
+      node: { target: unknown[]; html: string; failureSummary?: string },
+    ) => `${id} ${node.target.join(" ")}: ${node.failureSummary ?? node.html}`;
+    const violations = results.violations.flatMap((v) =>
+      v.nodes.map((node) => formatNode(v.id, node)),
+    );
+    expect(violations, `${label} axe violations`).toEqual([]);
+
+    const otherIncomplete = results.incomplete
+      .filter((v) => v.id !== "color-contrast")
+      .flatMap((v) => v.nodes.map((node) => formatNode(v.id, node)));
+    expect(otherIncomplete, `${label} axe incomplete (not colour contrast)`).toEqual([]);
+
+    const contrastNodes = results.incomplete
       .filter((v) => v.id === "color-contrast")
-      .flatMap((v) =>
-        v.nodes.map((node) => `${node.target.join(" ")}: ${node.failureSummary ?? node.html}`),
-      );
-    expect(details, label).toEqual([]);
+      .flatMap((v) => v.nodes);
+    const contrastFailures = await manualContrastFailures(page, contrastNodes);
+    expect(contrastFailures, `${label} manual colour contrast`).toEqual([]);
   } finally {
     await style.evaluate((el) => (el as HTMLElement).remove());
   }
