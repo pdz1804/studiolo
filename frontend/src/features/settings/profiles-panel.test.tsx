@@ -359,3 +359,36 @@ describe("can read images", () => {
     expect(field()).toHaveDisplayValue("Automatic");
   });
 });
+
+describe("thinking in the profile form", () => {
+  it("opens the extra options, marks the form dirty, and saves a changed level", async () => {
+    const calls = start({
+      "profiles.list": () => ({ profiles: [{ ...fast, thinking: "low" }] }),
+    });
+    await openForm("Edit");
+    expect(screen.getByText("More options").closest("details")).toHaveAttribute("open");
+    const select = screen.getByLabelText("Thinking");
+    expect(select).toHaveValue("low");
+    const clean = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(clean);
+    expect(clean.defaultPrevented).toBe(false);
+
+    fireEvent.change(select, { target: { value: "max" } });
+    const dirty = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(dirty);
+    expect(dirty.defaultPrevented).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
+    await waitFor(() => expect(calls.some((c) => c.action === "profiles.save")).toBe(true));
+    expect(calls.find((c) => c.action === "profiles.save")?.body).toMatchObject({
+      thinking: "max",
+    });
+  });
+
+  it("shows the provider default when a profile has no thinking level", async () => {
+    start({ "profiles.list": () => ({ profiles: [{ ...fast, thinking: null }] }) });
+    await openForm("Edit");
+    expect(screen.getByText("More options").closest("details")).not.toHaveAttribute("open");
+    expect(screen.getByLabelText("Thinking")).toHaveDisplayValue("Provider default");
+  });
+});

@@ -36,7 +36,14 @@ const deep = {
   thinking: "medium",
   source: "database",
 };
-const profiles = { profiles: [fast, deep, unset("offline")] };
+const keys = (saved: ReadonlyArray<string>) => ({
+  anthropic: saved.includes("anthropic"),
+  openai: saved.includes("openai"),
+  google: saved.includes("google"),
+  ollama: false,
+  openai_compatible: false,
+});
+const profiles = { profiles: [fast, deep, unset("offline")], keys: keys(["openai"]) };
 
 const listModels: Handler = (body) => {
   const provider = (body as { provider: string }).provider;
@@ -151,5 +158,102 @@ describe("ModelsSettings", () => {
         key: "sk-ant-test",
       }),
     );
+  });
+
+  it("remembers a saved provider key after Settings is reopened", async () => {
+    const saved = new Set<string>();
+    const listed = () => ({
+      profiles: [unset("fast"), unset("deep"), unset("offline")],
+      keys: keys([...saved]),
+    });
+    stubApi({
+      "profiles.list": listed,
+      "profiles.models.list": listModels,
+      "settings.chat.get": () => ({ show_thinking: true }),
+      "settings.chat.set": (body) => body,
+      "profiles.key.set": (body) => {
+        const provider = (body as { provider: string }).provider;
+        saved.add(provider);
+        return { provider, key_set: true };
+      },
+    });
+    const first = renderWithProviders(<ModelsSettings />);
+    const openAiRow = (await screen.findByText("OpenAI")).closest("li");
+    if (!openAiRow) throw new Error("missing OpenAI row");
+    fireEvent.click(within(openAiRow).getByRole("button", { name: "Add key" }));
+    fireEvent.change(screen.getByLabelText("OpenAI API key"), {
+      target: { value: "sk-openai-test" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save key" }));
+    expect(await within(openAiRow).findByText("Connected")).toBeInTheDocument();
+    first.unmount();
+
+    renderWithProviders(<ModelsSettings />);
+    const reopened = (await screen.findByText("OpenAI")).closest("li");
+    if (!reopened) throw new Error("missing OpenAI row");
+    expect(await within(reopened).findByText("Connected")).toBeInTheDocument();
+    expect(within(reopened).getByRole("button", { name: "Change key" })).toBeInTheDocument();
+  });
+
+  it("shows the reason when the provider's model list cannot be loaded", async () => {
+    start({
+      "profiles.models.list": (body) => {
+        if ((body as { provider: string }).provider === "openai") {
+          return {
+            models: [],
+            key_set: true,
+            message: "The provider rejected the key.",
+            key_rejected: true,
+          };
+        }
+        return listModels(body);
+      },
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent("The provider rejected the key.");
+  });
+
+  it("refreshes the model list after a provider key is saved", async () => {
+    let anthropicKey = false;
+    const listed = () => ({
+      profiles: [fast, { ...deep, key_set: anthropicKey, usable: anthropicKey }, unset("offline")],
+      keys: keys(["openai", ...(anthropicKey ? ["anthropic"] : [])]),
+    });
+    const calls = stubApi({
+      "profiles.list": listed,
+      "profiles.models.list": (body) => {
+        const provider = (body as { provider: string }).provider;
+        if (provider !== "anthropic") return listModels(body);
+        return anthropicKey
+          ? {
+              models: [
+                { id: "claude-test", label: "claude-test" },
+                { id: "claude-new", label: "claude-new" },
+              ],
+              key_set: true,
+              message: null,
+              key_rejected: false,
+            }
+          : { models: [], key_set: false, message: null, key_rejected: false };
+      },
+      "profiles.key.set": (body) => {
+        anthropicKey = true;
+        return { provider: (body as { provider: string }).provider, key_set: true };
+      },
+      "settings.chat.get": () => ({ show_thinking: true }),
+      "settings.chat.set": (body) => body,
+    });
+    renderWithProviders(<ModelsSettings />);
+    const anthropicRow = (await screen.findByText("Anthropic")).closest("li");
+    if (!anthropicRow) throw new Error("missing Anthropic row");
+    await waitFor(() =>
+      expect(calls.filter((c) => c.action === "profiles.models.list")).toHaveLength(2),
+    );
+    expect(screen.queryByRole("option", { name: "claude-new" })).toBeNull();
+    fireEvent.click(within(anthropicRow).getByRole("button", { name: "Add key" }));
+    fireEvent.change(screen.getByLabelText("Anthropic API key"), {
+      target: { value: "sk-ant-test" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save key" }));
+    expect(await screen.findByRole("option", { name: "claude-new" })).toBeInTheDocument();
   });
 });

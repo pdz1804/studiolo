@@ -45,14 +45,12 @@ function Providers() {
   const [editingKey, setEditingKey] = useState<ProviderId | null>(null);
   const [key, setKey] = useState("");
   const [keyError, setKeyError] = useState<string | null>(null);
-  const [localKeys, setLocalKeys] = useState<ReadonlySet<string>>(new Set());
   const [connectingOllama, setConnectingOllama] = useState(false);
 
   const saveKey = useMutation({
     mutationFn: ({ provider, value }: { provider: ProviderId; value: string }) =>
       api.setKey(provider, value),
     onSuccess: async (_, { provider }) => {
-      setLocalKeys((last) => new Set(last).add(provider));
       setEditingKey(null);
       setKey("");
       setKeyError(null);
@@ -63,10 +61,7 @@ function Providers() {
     onError: (e) => setKeyError(toApiError(e).message),
   });
 
-  const keys = new Set(localKeys);
-  for (const profile of profiles.data?.profiles ?? []) {
-    if (profile.provider && profile.key_set) keys.add(profile.provider);
-  }
+  const keys = profiles.data?.keys ?? {};
 
   function submitKey(event: FormEvent, provider: ProviderId) {
     event.preventDefault();
@@ -79,7 +74,7 @@ function Providers() {
     <>
       <ul className="provider-list" aria-label="Providers">
         {PROVIDERS.map((provider) => {
-          const hasKey = keys.has(provider.id);
+          const hasKey = keys[provider.id] === true;
           const editing = editingKey === provider.id;
           return (
             <li key={provider.id} className="provider-item">
@@ -195,6 +190,7 @@ function PurposeRow({
       profile?.name ?? role.name,
       provider,
       profile?.base_url ?? null,
+      profile?.key_set ?? false,
     ],
     queryFn: () => {
       if (!provider) return { models: [], key_set: false, message: null, key_rejected: false };
@@ -226,6 +222,9 @@ function PurposeRow({
     level && !THINKING_CHOICES.some((choice) => choice.id === level)
       ? [...THINKING_CHOICES, { id: level, label: THINKING_LABELS[level] }]
       : THINKING_CHOICES;
+  const catalogError = catalog.error
+    ? toApiError(catalog.error).message
+    : (catalog.data?.message ?? null);
   const error = save.error;
 
   return (
@@ -254,6 +253,11 @@ function PurposeRow({
             </option>
           ))}
       </select>
+      {catalogError && (
+        <p className="err purpose-err" role="alert">
+          {catalogError}
+        </p>
+      )}
       <span className="thinking-label">
         <span className="purpose-name">Thinking</span>
         <span className="muted sm">More thinking is slower and uses more tokens.</span>

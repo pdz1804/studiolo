@@ -7301,7 +7301,7 @@
           "profiles"
         ],
         "summary": "profiles.list",
-        "description": "List model profiles with whether each has a usable key (the key is never returned).",
+        "description": "List model profiles and which providers have a stored key (the key is never returned).",
         "operationId": "profilesList",
         "requestBody": {
           "content": {
@@ -12466,14 +12466,31 @@
             },
             "type": "array",
             "title": "Profiles"
+          },
+          "keys": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "propertyNames": {
+              "enum": [
+                "anthropic",
+                "openai",
+                "google",
+                "ollama",
+                "openai_compatible"
+              ]
+            },
+            "type": "object",
+            "title": "Keys"
           }
         },
         "type": "object",
         "required": [
-          "profiles"
+          "profiles",
+          "keys"
         ],
         "title": "ProfilesListOutput",
-        "description": "Every profile: the three defaults first, then the owner's own."
+        "description": "Every profile: the three defaults first, then the owner's own.\n\n`keys` says, per provider, whether the OS keychain holds a key, whether or not a profile uses\nit yet."
       },
       "ProposalsOutput": {
         "properties": {

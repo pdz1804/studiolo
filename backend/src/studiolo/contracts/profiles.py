@@ -52,9 +52,14 @@ class ProfilesListInput(BaseModel):
 
 
 class ProfilesListOutput(BaseModel):
-    """Every profile: the three defaults first, then the owner's own."""
+    """Every profile: the three defaults first, then the owner's own.
+
+    `keys` says, per provider, whether the OS keychain holds a key, whether or not a profile uses
+    it yet.
+    """
 
     profiles: list[ProfileView]
+    keys: dict[Provider, bool]
 
 
 class ProfileSaveInput(BaseModel):

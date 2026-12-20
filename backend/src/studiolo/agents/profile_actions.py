@@ -15,6 +15,7 @@ from studiolo.agents.model_catalog import (
     needs_key_first,
 )
 from studiolo.agents.profiles import (
+    PROVIDERS,
     ModelProfile,
     can_turn_thinking_off,
     clear_api_key,
@@ -39,6 +40,7 @@ from studiolo.contracts.profiles import (
     ProfilesListOutput,
     ProfileTestOutput,
     ProfileView,
+    Provider,
 )
 from studiolo.kernel import ActionContext, ActionRegistry
 
@@ -100,8 +102,11 @@ def register_profile_actions(registry: ActionRegistry) -> None:
         permission=Permission.READ, surfaces=HUMAN,
     )  # fmt: skip
     def profiles_list(ctx: ActionContext, _: ProfilesListInput) -> ProfilesListOutput:
-        """List model profiles with whether each has a usable key (the key is never returned)."""
-        return ProfilesListOutput(profiles=profile_store.list_views(ctx.session))
+        """List model profiles and which providers have a stored key (the key is never returned)."""
+        keys: dict[Provider, bool] = {}
+        for provider in PROVIDERS:
+            keys[provider] = find_api_key(provider) is not None
+        return ProfilesListOutput(profiles=profile_store.list_views(ctx.session), keys=keys)
 
     @registry.action(
         name="profiles.save", input=ProfileSaveInput, output=ProfileView,
