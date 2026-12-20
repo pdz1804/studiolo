@@ -13,14 +13,14 @@ mod verify;
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU16, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
 use tauri::webview::NewWindowResponse;
 #[cfg(feature = "updater")]
 use tauri::window::{ProgressBarState, ProgressBarStatus};
-use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 use sidecar::Sidecar;
 
@@ -32,6 +32,29 @@ const WINDOW_TITLE: &str = "Studiolo";
 
 /// The one port the window may navigate to; 0 until the sidecar is up.
 static SERVER_PORT: AtomicU16 = AtomicU16::new(0);
+
+/// Set once the owner agreed to close with messages still queued, so the close goes through.
+static ALLOW_CLOSE: AtomicBool = AtomicBool::new(false);
+/// True while the page is being asked whether closing should go ahead.
+static CLOSE_ASKED: AtomicBool = AtomicBool::new(false);
+
+/// Asked on a native close request, which on Windows skips the page's `beforeunload` warning. The
+/// chat page publishes how many messages wait in a queue on `window.__studioloQueuedMessages`; if
+/// any do, ask before closing. On the splash page (or any error) the window closes as usual.
+const CLOSE_GUARD_SCRIPT: &str = r#"(() => {
+  try {
+    if (!(window.__studioloQueuedMessages > 0)) return "close";
+    return window.confirm("Messages are still queued in this chat. Close and lose them?") ? "close" : "stay";
+  } catch (error) {
+    return "close";
+  }
+})()"#;
+
+/// True unless the page answered that the window should stay open.
+fn close_answer_allows(raw: &str) -> bool {
+    let answer: String = serde_json::from_str(raw).unwrap_or_default();
+    answer != "stay"
+}
 
 struct Running(Mutex<Option<Sidecar>>);
 
@@ -318,6 +341,36 @@ fn main() {
 
     let app = builder
         .manage(Running(Mutex::new(None)))
+        .on_window_event(|window, event| {
+            let WindowEvent::CloseRequested { api, .. } = event else {
+                return;
+            };
+            if window.label() != "main" || ALLOW_CLOSE.load(Ordering::SeqCst) {
+                return;
+            }
+            api.prevent_close();
+            if CLOSE_ASKED.swap(true, Ordering::SeqCst) {
+                return;
+            }
+            let Some(webview) = window.app_handle().get_webview_window("main") else {
+                CLOSE_ASKED.store(false, Ordering::SeqCst);
+                ALLOW_CLOSE.store(true, Ordering::SeqCst);
+                return;
+            };
+            let closer = webview.clone();
+            let asked = webview.eval_with_callback(CLOSE_GUARD_SCRIPT, move |raw| {
+                CLOSE_ASKED.store(false, Ordering::SeqCst);
+                if close_answer_allows(&raw) {
+                    ALLOW_CLOSE.store(true, Ordering::SeqCst);
+                    let _ = closer.close();
+                }
+            });
+            if asked.is_err() {
+                CLOSE_ASKED.store(false, Ordering::SeqCst);
+                ALLOW_CLOSE.store(true, Ordering::SeqCst);
+                let _ = webview.close();
+            }
+        })
         .setup(|app| {
             // Join the kill-on-close job before any child exists.
             job::init().map_err(|e| format!("job object: {e}"))?;
@@ -361,6 +414,15 @@ mod tests {
             "Studiolo - Downloading update, 25%"
         );
         assert_eq!(downloading_title(None), "Studiolo - Downloading update...");
+    }
+
+    #[test]
+    fn only_a_stay_answer_keeps_the_window_open() {
+        assert!(close_answer_allows("\"close\""));
+        assert!(!close_answer_allows("\"stay\""));
+        // A page that could not answer (still loading, or gone) must never trap the window.
+        assert!(close_answer_allows(""));
+        assert!(close_answer_allows("null"));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { type DragEvent, useCallback, useRef, useState } from "react";
+import { type DragEvent, useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api/actions";
 import { toApiError } from "../../api/client";
 import { useToast } from "../../ui/toast";
@@ -13,9 +13,10 @@ import {
   useUploads,
 } from "./attachments";
 import "./chat.css";
-import { DEFAULT_AGENT } from "./chat-logic";
+import { DEFAULT_AGENT, EMPTY_QUEUE } from "./chat-logic";
 import { Conversation } from "./conversation";
 import { refreshThreads, useThread } from "./queries";
+import { useChatQueues } from "./queue-store";
 import { ThreadRail } from "./thread-rail";
 import { defaultWorkspaceOpen, saveWorkspaceOpen, Workspace } from "./workspace";
 
@@ -36,6 +37,19 @@ export function ChatPage() {
   const agents = useAgents();
   const thread = useThread(search.thread);
   const [workspaceOpen, setWorkspaceOpen] = useState(defaultWorkspaceOpen);
+  // Each chat's waiting queue lives in the window; leaving a chat pauses its queue.
+  const { queues, updateQueue, pauseAll } = useChatQueues();
+  const previousThread = useRef<string | undefined>(search.thread);
+  useEffect(() => {
+    const previous = previousThread.current;
+    if (previous && previous !== search.thread) {
+      updateQueue(previous, (queue) =>
+        queue.items.length === 0 || queue.pause ? queue : { ...queue, pause: "switched" },
+      );
+    }
+    previousThread.current = search.thread;
+  }, [search.thread, updateQueue]);
+  useEffect(() => () => pauseAll("switched"), [pauseAll]);
   const [selectedResult, setSelectedResult] = useState<{
     threadId: string;
     runId: string;
@@ -191,6 +205,8 @@ export function ChatPage() {
                 starter={search.starter}
                 onStarterUsed={clearStarter}
                 onOpenFullResult={openFullResult}
+                queue={queues[thread.data.thread.id] ?? EMPTY_QUEUE}
+                onQueueChange={(update) => updateQueue(thread.data.thread.id, update)}
               />
             </>
           )}

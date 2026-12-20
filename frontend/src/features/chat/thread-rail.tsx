@@ -5,6 +5,7 @@ import { toApiError } from "../../api/client";
 import { formatDateTime } from "../../ui/format";
 import { useToast } from "../../ui/toast";
 import { refreshThreads, useThreads } from "./queries";
+import { useChatQueues } from "./queue-store";
 
 type Props = {
   selected: string | undefined;
@@ -66,6 +67,7 @@ export function ThreadRail({ selected, onSelect, newChatAgent }: Props) {
   const client = useQueryClient();
   const toast = useToast();
   const threads = useThreads();
+  const { clearQueue } = useChatQueues();
   const [renaming, setRenaming] = useState<string | null>(null);
 
   const create = useMutation({
@@ -81,6 +83,7 @@ export function ThreadRail({ selected, onSelect, newChatAgent }: Props) {
     mutationFn: (thread: ThreadRecord) => api.deleteThread(thread.id),
     onSuccess: async (_, thread) => {
       await refreshThreads(client);
+      clearQueue(thread.id);
       if (selected === thread.id) onSelect(undefined);
       toast(`"${thread.title}" moved to Trash. Undo with Ctrl+Z.`, {
         undo: () => {
