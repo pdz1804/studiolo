@@ -65,12 +65,13 @@ async function shot(page: Page, name: string) {
   }
 }
 
-// The grid lines on .view and the appearance preview are decorative; flatten them to the solid
-// --bg paper colour for the scan so axe can resolve the background instead of returning incomplete.
-const FLATTEN_GRID = ".view, .appearance-preview-paper { background-image: none !important; }";
+// The grid paper, margin rule, hover bridge and typing cursor are decoration; hide for the scan.
+const SCAN_STYLE =
+  ".view, .appearance-preview-paper { background-image: none !important; }" +
+  " .view::before, .usage-card::before, .typing::after, .typing *::after { content: none !important; }";
 
 async function expectNoContrastViolations(page: Page, label: string) {
-  const style = await page.addStyleTag({ content: FLATTEN_GRID });
+  const style = await page.addStyleTag({ content: SCAN_STYLE });
   try {
     const results = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
     const details = [...results.violations, ...results.incomplete]
