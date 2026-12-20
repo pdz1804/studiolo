@@ -29,6 +29,7 @@ from tests.memory_keyring import MemoryKeyring
 from studiolo.agents import profiles
 from studiolo.agents.profile_actions import plain_failure
 from studiolo.agents.profiles import ModelProfile
+from studiolo.contracts.profiles import ThinkingLevel
 from studiolo.kernel import Kernel
 
 Handler = Callable[[dict[str, Any]], httpx2.Response]
@@ -173,7 +174,133 @@ def test_the_connection_test_asks_for_no_thinking_and_no_summary(
         assert bodies[0]["store"] is False
 
 
+@pytest.mark.parametrize("provider", ["anthropic", "openai", "google"])
+def test_the_connection_test_ignores_the_profiles_thinking_choice(
+    kernel: Kernel,
+    memory_keyring: MemoryKeyring,
+    monkeypatch: pytest.MonkeyPatch,
+    provider: str,
+) -> None:
+    bodies = serve(monkeypatch, provider, lambda _b: answer(provider))
+    save = {
+        "name": "fast",
+        "provider": provider,
+        "model": MODELS[provider],
+        "thinking": "high",
+    }
+    call(kernel, "profiles.save", save)
+    call(kernel, "profiles.key.set", {"provider": provider, "key": "k"})
+    result = dump(call(kernel, "profiles.test", {"name": "fast"}))
+    assert result["ok"] is True, result
+    assert len(bodies) == 1
+    assert not has_thinking(provider, bodies[0])
+
+
 # --- what chat asks for -----------------------------------------------------------------------
+
+
+def test_off_is_sent_as_each_providers_off_setting(monkeypatch: pytest.MonkeyPatch) -> None:
+    anthropic_bodies = serve(monkeypatch, "anthropic", lambda _b: answer("anthropic"))
+    profile = ModelProfile("fast", "anthropic", "claude-opus-5", max_tokens=8_000, thinking="off")
+    agent = Agent(
+        profiles.resolve_model(profile, {"ANTHROPIC_API_KEY": "k"}, thinking=True),
+        model_settings=profiles.model_settings(profile),
+    )
+    asyncio.run(agent.run("hi"))
+    assert anthropic_bodies[0]["thinking"] == {"type": "disabled"}
+
+    google_bodies = serve(monkeypatch, "google", lambda _b: answer("google"))
+    profile = ModelProfile("fast", "google", "gemini-2.5-flash", thinking="off")
+    agent = Agent(
+        profiles.resolve_model(profile, {"GOOGLE_API_KEY": "k"}, thinking=True),
+        model_settings=profiles.model_settings(profile),
+    )
+    asyncio.run(agent.run("hi"))
+    config = google_bodies[0]["generationConfig"]["thinkingConfig"]
+    assert config["thinking_budget"] == 128
+
+
+@pytest.mark.parametrize(
+    ("level", "max_tokens"),
+    [("high", 4_096), ("medium", 4_096), ("high", 16_384), ("xhigh", 32_768)],
+)
+def test_anthropic_explicit_level_keeps_its_budget_below_max_tokens(
+    monkeypatch: pytest.MonkeyPatch, level: ThinkingLevel, max_tokens: int
+) -> None:
+    def handler(body: dict[str, Any]) -> httpx2.Response:
+        budget = (body.get("thinking") or {}).get("budget_tokens")
+        if budget is not None and budget >= body["max_tokens"]:
+            return refusal(
+                "anthropic", 400, "max_tokens must be greater than thinking.budget_tokens"
+            )
+        return answer("anthropic")
+
+    bodies = serve(monkeypatch, "anthropic", handler)
+    profile = ModelProfile(
+        "anthropic-budget", "anthropic", "claude-sonnet-4-5",
+        max_tokens=max_tokens, thinking=level,
+    )  # fmt: skip
+    agent = Agent(
+        profiles.resolve_model(profile, {"ANTHROPIC_API_KEY": "k"}, thinking=True),
+        model_settings=profiles.model_settings(profile),
+    )
+    result = asyncio.run(agent.run("hi"))
+    assert result.output == "ok" and len(bodies) == 1
+    budget = (bodies[0].get("thinking") or {}).get("budget_tokens")
+    assert budget is None or budget < max_tokens
+
+
+def test_openai_explicit_level_wins_over_temperature_and_a_small_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for model, limit in [
+        ("gpt-5.1", {"temperature": 0.3}),
+        ("gpt-5.1", {"max_tokens": 1_000}),
+        ("gpt-6.1-sol", {"temperature": 0.3}),
+        ("gpt-6.1-sol", {"max_tokens": 1_000}),
+    ]:
+        bodies = serve(monkeypatch, "openai", lambda _b: answer("openai"))
+        profile = ModelProfile("openai-explicit", "openai", model, thinking="high", **limit)
+        built = profiles.resolve_model(profile, {"OPENAI_API_KEY": "k"}, thinking=True)
+        agent = Agent(built, model_settings=profiles.model_settings(profile))
+        asyncio.run(agent.run("hi"))
+        assert (bodies[0].get("reasoning") or {}).get("effort") == "high", (model, limit)
+
+
+@pytest.mark.parametrize("model", ["gemini-2.5-flash", "gemini-3-pro"])
+def test_google_explicit_level_respects_a_small_output_cap(
+    monkeypatch: pytest.MonkeyPatch, model: str
+) -> None:
+    bodies = serve(monkeypatch, "google", lambda _b: answer("google"))
+    profile = ModelProfile("google-cap", "google", model, thinking="high", max_tokens=1_000)
+    built = profiles.resolve_model(profile, {"GOOGLE_API_KEY": "k"})
+    agent = Agent(built, model_settings=profiles.model_settings(profile))
+    asyncio.run(agent.run("hi"))
+    config = bodies[0]["generationConfig"].get("thinkingConfig", {})
+    if model == "gemini-2.5-flash":
+        assert config.get("thinking_budget", 0) < 1_000
+    else:
+        assert config.get("thinking_level") in (None, "MINIMAL", "LOW")
+
+
+def test_profile_thinking_applies_without_summaries_when_chat_does_not_ask(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bodies = serve(monkeypatch, "openai", lambda _b: answer("openai"))
+    profile = ModelProfile("openai-run", "openai", "gpt-5.1", thinking="high")
+    built = profiles.resolve_model(profile, {"OPENAI_API_KEY": "k"})
+    asyncio.run(Agent(built, model_settings=profiles.model_settings(profile)).run("hi"))
+    reasoning = bodies[0].get("reasoning") or {}
+    assert reasoning.get("effort") == "high"
+    assert "summary" not in reasoning
+
+    bodies = serve(monkeypatch, "google", lambda _b: answer("google"))
+    profile = ModelProfile("google-run", "google", "gemini-2.5-flash", thinking="high")
+    built = profiles.resolve_model(profile, {"GOOGLE_API_KEY": "k"})
+    asyncio.run(Agent(built, model_settings=profiles.model_settings(profile)).run("hi"))
+    config = bodies[0]["generationConfig"]["thinkingConfig"]
+    assert config.get("thinking_budget") == 24_576
+    assert config.get("include_thoughts") is not True
 
 
 def test_chat_asks_anthropic_to_think_when_the_cap_leaves_room(

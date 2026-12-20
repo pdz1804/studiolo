@@ -12398,6 +12398,11 @@
             ],
             "title": "Thinking"
           },
+          "can_turn_thinking_off": {
+            "type": "boolean",
+            "title": "Can Turn Thinking Off",
+            "default": true
+          },
           "can_read_images": {
             "type": "boolean",
             "title": "Can Read Images",

@@ -14,6 +14,7 @@ from studiolo.agents.model_catalog import reads_images
 from studiolo.agents.profiles import (
     KEYLESS,
     ModelProfile,
+    can_turn_thinking_off,
     env_profile,
     find_api_key,
     model_settings,
@@ -106,6 +107,7 @@ def view_of(name: str, profile: ModelProfile | None, source: str) -> ProfileView
             "temperature": profile.temperature,
             "max_tokens": profile.max_tokens,
             "thinking": profile.thinking,
+            "can_turn_thinking_off": can_turn_thinking_off(profile),
             "can_read_images": reads_images(profile),
             "can_read_images_set": profile.can_read_images,
             "source": source,
@@ -150,10 +152,14 @@ def settings_for(kernel: Kernel, name: str) -> ModelSettings | None:
     return None if found is None else model_settings(found[0])
 
 
-def build_model(kernel: Kernel, name: str, *, thinking: bool = False) -> Model:
+def build_model(
+    kernel: Kernel, name: str, *, thinking: bool = False, apply_thinking: bool = True
+) -> Model:
     """Build the model a profile names, or raise MODEL_UNAVAILABLE in plain words.
 
-    `thinking` asks the provider to share its thinking; only chat, which shows it, sets it.
+    The profile's thinking level goes on every real run. `thinking` asks the provider to share
+    its thinking; only chat, which shows it, sets it. `apply_thinking=False` sends no thinking
+    ask at all; only the one-word connection test sets it.
 
     An injected `kernel.model_resolver` (tests, the e2e server) takes precedence over the real one.
     """
@@ -166,4 +172,4 @@ def build_model(kernel: Kernel, name: str, *, thinking: bool = False) -> Model:
             ErrorCode.MODEL_UNAVAILABLE,
             f"the '{name}' model profile is not set up yet: choose a model in Settings",
         )
-    return resolve_model(found[0], thinking=thinking)
+    return resolve_model(found[0], thinking=thinking, apply_thinking=apply_thinking)

@@ -15,13 +15,15 @@ from studiolo.agents.model_catalog import (
     needs_key_first,
 )
 from studiolo.agents.profiles import (
+    ModelProfile,
+    can_turn_thinking_off,
     clear_api_key,
     find_api_key,
     forget_refusals_for,
     model_settings,
     store_api_key,
 )
-from studiolo.contracts.errors import AppError
+from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.permissions import Permission, Surface
 from studiolo.contracts.profiles import (
     DEFAULT_PROFILES,
@@ -107,6 +109,15 @@ def register_profile_actions(registry: ActionRegistry) -> None:
     )  # fmt: skip
     def profiles_save(ctx: ActionContext, data: ProfileSaveInput) -> ProfileView:
         """Create or replace a model profile."""
+        draft = ModelProfile(
+            data.name, data.provider, data.model, data.base_url, thinking=data.thinking
+        )
+        if data.thinking == "off" and not can_turn_thinking_off(draft):
+            raise AppError(
+                ErrorCode.INVALID_INPUT,
+                f"'{data.model}' cannot turn thinking off; choose a level or leave the provider "
+                "default",
+            )
         profile_store.save_profile(ctx.session, data)
         forget_refusals_for(name=data.name)
         ctx.emit("profile.saved", {"name": data.name})
@@ -197,8 +208,8 @@ def register_profile_actions(registry: ActionRegistry) -> None:
         secret = "" if found is None else (find_api_key(found[0].provider) or "")
         started = time.monotonic()
         try:
-            # No thinking, no summary: the answer is one word inside a 16-token cap.
-            model = profile_store.build_model(ctx.kernel, data.name, thinking=False)
+            # No thinking ask at all: the answer is one word inside a 16-token cap.
+            model = profile_store.build_model(ctx.kernel, data.name, apply_thinking=False)
             settings = model_settings(found[0]) if found else None
             agent: Agent[None, str] = Agent(model, output_type=str)
             agent.run_sync(

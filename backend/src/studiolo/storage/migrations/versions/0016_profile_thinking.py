@@ -1,15 +1,13 @@
 """Let a model profile say how much its model should think.
 
 Revision ID: 0016
-Revises: 0015, or 0014 when the run-cost migration is not present.
+Revises: 0015.
 """
-
-from pathlib import Path
 
 from alembic import op
 
 revision = "0016"
-down_revision = "0015" if list(Path(__file__).parent.glob("0015_*.py")) else "0014"
+down_revision = "0015"
 branch_labels = None
 depends_on = None
 

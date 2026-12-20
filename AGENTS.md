@@ -104,7 +104,7 @@ concept/    design concepts (not shipped)
 
 ## Design
 
-UI work follows `PRODUCT.md`, `DESIGN.md` (direction: Vở Ô Li Notebook, light only; reference build `concept/studiolo-app.html`) and the impeccable skill in `.claude/skills/impeccable`. The impeccable design hook runs after UI edits; act on its findings. Run `npx impeccable detect <path>` before calling UI work done.
+UI work follows `PRODUCT.md`, `DESIGN.md` (direction: Vở Ô Li Notebook, with four themes: Vở Ô Li, Giấy ngà, Xanh lá, and Bảng đen dark; reference build `concept/studiolo-app.html`) and the impeccable skill in `.claude/skills/impeccable`. The impeccable design hook runs after UI edits; act on its findings. Run `npx impeccable detect <path>` before calling UI work done.
 
 ## Plans and status
 

@@ -2158,6 +2158,10 @@ export type ProfileView = {
      */
     thinking?: 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | null;
     /**
+     * Can Turn Thinking Off
+     */
+    can_turn_thinking_off?: boolean;
+    /**
      * Can Read Images
      */
     can_read_images?: boolean;

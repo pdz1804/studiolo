@@ -200,8 +200,38 @@ def test_unknown_profile_thinking_is_refused(bad: object) -> None:
 def test_profile_thinking_is_what_chat_asks_for() -> None:
     high = ModelProfile("fast", "anthropic", "claude-test", thinking="high")
     assert dict(thinking_request(high)) == {"thinking": "high", "thinking_summary": True}
+    assert dict(thinking_request(high, summary=False)) == {
+        "thinking": "high",
+        "thinking_summary": False,
+    }
     off = ModelProfile("fast", "anthropic", "claude-test", thinking="off")
-    assert dict(thinking_request(off)) == {}
+    assert dict(thinking_request(off)) == {"thinking": False}
+
+
+def test_the_profile_view_says_when_a_model_cannot_turn_thinking_off(kernel: Kernel) -> None:
+    saved = save(kernel, provider="anthropic", model="claude-opus-5-5", thinking="high")
+    assert saved["can_turn_thinking_off"] is False
+    saved = save(kernel, provider="anthropic", model="claude-opus-5", thinking="off")
+    assert saved["thinking"] == "off" and saved["can_turn_thinking_off"] is True
+    saved = save(kernel, provider="google", model="gemini-2.5-flash", thinking="high")
+    assert saved["can_turn_thinking_off"] is False
+
+
+@pytest.mark.parametrize(
+    ("provider", "model"),
+    [
+        ("anthropic", "claude-opus-5-5"),
+        ("google", "gemini-2.5-flash"),
+        ("openai", "gpt-6.1-sol"),
+    ],
+)
+def test_saving_off_for_a_model_that_always_thinks_is_refused(
+    kernel: Kernel, provider: str, model: str
+) -> None:
+    with pytest.raises(AppError) as err:
+        save(kernel, provider=provider, model=model, thinking="off")
+    assert err.value.code is ErrorCode.INVALID_INPUT
+    assert "thinking off" in err.value.message
 
 
 def test_show_thinking_setting_defaults_to_on_and_saves(kernel: Kernel) -> None:
