@@ -2,6 +2,7 @@
 import { act, actOk, toApiError } from "./client";
 import type {
   AgentSaveInput,
+  Appearance,
   ApprovalDecideInput,
   AutomationSaveInput,
   CaptureSubmitInput,
@@ -107,6 +108,8 @@ import {
   profilesTest,
   runsGet,
   searchQuery,
+  settingsAppearanceGet,
+  settingsAppearanceSet,
   settingsChatGet,
   settingsChatSet,
   skillsDelete,
@@ -120,6 +123,7 @@ import {
 export type {
   AgentRecord,
   AgentsListOutput,
+  Appearance,
   ApprovalPreview,
   ApprovalRecord,
   AutomationRecord,
@@ -181,6 +185,9 @@ export const api = {
   memorySetting: () => actOk(() => memorySettingsGet({ ...opts, body: {} })),
   setMemorySetting: (ask_before_remembering: boolean) =>
     actOk(() => memorySettingsSet({ ...opts, body: { ask_before_remembering } })),
+  appearance: () => actOk(() => settingsAppearanceGet({ ...opts, body: {} })),
+  setAppearance: (body: Required<Appearance>) =>
+    actOk(() => settingsAppearanceSet({ ...opts, body })),
   chatSettings: () => actOk(() => settingsChatGet({ ...opts, body: {} })),
   setChatSettings: (show_thinking: boolean) =>
     actOk(() => settingsChatSet({ ...opts, body: { show_thinking } })),

@@ -1,8 +1,8 @@
 /* Agents screen: list rows, detail, builder, on/off switch. */
 .agents-v {
-  padding: 28px 32px 32px;
+  padding: var(--page-pad);
   display: grid;
-  gap: 14px;
+  gap: var(--page-gap);
   align-content: start;
   min-width: 0;
 }

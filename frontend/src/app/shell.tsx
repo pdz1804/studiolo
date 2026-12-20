@@ -5,6 +5,7 @@ import { CaptureForm, CaptureStrip } from "../features/capture/capture-form";
 import { UploadsProvider } from "../features/chat/attachments";
 import { Palette } from "../features/palette/palette";
 import { useToReviewCount } from "../features/review/failed-captures-data";
+import { AppearanceSync } from "../features/settings/appearance-page";
 import { ToastProvider } from "../ui/toast";
 import { NAV_ITEMS } from "./nav-items";
 import { useLiveEvents } from "./use-live-events";
@@ -77,6 +78,7 @@ function ShellBody() {
 
   return (
     <div className="app">
+      <AppearanceSync />
       <aside className="side">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true">
