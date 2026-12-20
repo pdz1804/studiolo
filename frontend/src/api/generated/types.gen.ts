@@ -201,6 +201,19 @@ export type AgentsListOutput = {
 };
 
 /**
+ * AgentsSettingsOutput
+ *
+ * Every agent tool and built-in skill, plus the saved tool check score.
+ */
+export type AgentsSettingsOutput = {
+    score: ToolCheckScore | null;
+    /**
+     * Tools
+     */
+    tools: Array<ToolInfo>;
+};
+
+/**
  * Appearance
  *
  * The chosen look of every screen; the defaults are the original Vở Ô Li notebook.
@@ -1597,6 +1610,22 @@ export type MemorySetting = {
      * Ask Before Remembering
      */
     ask_before_remembering: boolean;
+};
+
+/**
+ * MissedQuestion
+ *
+ * A test question the finder loaded the wrong tool for.
+ */
+export type MissedQuestion = {
+    /**
+     * Question
+     */
+    question: string;
+    /**
+     * Want
+     */
+    want: string;
 };
 
 /**
@@ -3750,6 +3779,91 @@ export type ThreadsListOutput = {
      * Trashed
      */
     trashed: Array<ThreadRecord>;
+};
+
+/**
+ * ToolCheckResult
+ *
+ * How many of one tool's test questions loaded the right tool.
+ */
+export type ToolCheckResult = {
+    /**
+     * Passed
+     */
+    passed: number;
+    /**
+     * Asked
+     */
+    asked: number;
+};
+
+/**
+ * ToolCheckScore
+ *
+ * The saved result of the last tool check, written by `pnpm tools:index`.
+ */
+export type ToolCheckScore = {
+    /**
+     * Score
+     *
+     * Share of questions where the right tool loaded.
+     */
+    score: number;
+    /**
+     * Questions
+     *
+     * How many test questions the check asked.
+     */
+    questions: number;
+    /**
+     * Passed
+     */
+    passed: number;
+    /**
+     * Checked At
+     *
+     * When the check ran, in UTC.
+     */
+    checked_at: string;
+    /**
+     * Version
+     *
+     * The Studiolo version the check ran on.
+     */
+    version: string;
+    /**
+     * Missed
+     */
+    missed?: Array<MissedQuestion>;
+    /**
+     * Tools
+     */
+    tools?: {
+        [key: string]: ToolCheckResult;
+    };
+};
+
+/**
+ * ToolInfo
+ *
+ * One tool or built-in skill the assistant can use, with its saved check score.
+ */
+export type ToolInfo = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Permission
+     *
+     * read, write or dangerous; empty for a built-in skill.
+     */
+    permission?: 'read' | 'write' | 'dangerous' | null;
+    score?: ToolCheckResult | null;
 };
 
 /**
@@ -7654,6 +7768,47 @@ export type SearchQueryResponses = {
 };
 
 export type SearchQueryResponse = SearchQueryResponses[keyof SearchQueryResponses];
+
+export type SettingsAgentsGetData = {
+    body: Empty;
+    path?: never;
+    query?: never;
+    url: '/api/actions/settings.agents.get';
+};
+
+export type SettingsAgentsGetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SettingsAgentsGetError = SettingsAgentsGetErrors[keyof SettingsAgentsGetErrors];
+
+export type SettingsAgentsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: AgentsSettingsOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type SettingsAgentsGetResponse = SettingsAgentsGetResponses[keyof SettingsAgentsGetResponses];
 
 export type SettingsAppearanceGetData = {
     body: Empty;
