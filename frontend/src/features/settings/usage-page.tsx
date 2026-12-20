@@ -255,7 +255,7 @@ function BudgetSection() {
           {toApiError(error).message}
         </p>
       )}
-      <div className="usage-card usage-budget">
+      <div className="usage-panel usage-budget">
         {current && (
           <>
             <p className="usage-budget-used">
@@ -462,7 +462,7 @@ export function UsagePage() {
           </div>
           {usage.isPending && <p className="muted">Reading usage.</p>}
           {usage.data && (
-            <div className="usage-card usage-totals">
+            <div className="usage-panel usage-totals">
               <p>
                 {formatCount(usage.data.totals.input_tokens)} in and{" "}
                 {formatCount(usage.data.totals.output_tokens)} out, in{" "}

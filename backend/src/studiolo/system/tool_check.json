@@ -2,8 +2,8 @@
  "score": 0.9837587006960556,
  "questions": 431,
  "passed": 424,
- "checked_at": "2026-12-20T20:56:28.608Z",
- "version": "0.5.0",
+ "checked_at": "2026-12-20T22:36:38.965Z",
+ "version": "0.5.1",
  "missed": [
   {
    "question": "Add to my hydroponics task: the pH strips arrived this morning.",
