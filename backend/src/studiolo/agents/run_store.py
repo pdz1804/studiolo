@@ -142,8 +142,8 @@ def record_step(
 
 
 def _cost_usd(usage: RunUsage | None, profile: ModelProfile | None) -> float | None:
-    """Return `RunUsage.cost` in USD unless the profile is local, custom, or unpriced."""
-    if profile is not None and (is_local_profile(profile) or not uses_shipped_price(profile)):
+    """Return `RunUsage.cost` in USD only when the start profile uses a shipped price."""
+    if not uses_shipped_price(profile):
         return None
     if usage is None or usage.cost is None:
         return None
@@ -172,17 +172,13 @@ def finish_run(
     changed = False
     with kernel.uow() as uow:
         row = uow.session.execute(
-            text("SELECT model_profile, finished_at FROM runs WHERE id = :i"),
+            text("SELECT finished_at FROM runs WHERE id = :i"),
             {"i": str(run_id)},
         ).first()
-        if row is None or row[1] is not None:
+        if row is None or row[0] is not None:
             return
-        resolved = profile
-        if resolved is None and row[0]:
-            found = resolve_profile(uow.session, str(row[0]))
-            resolved = None if found is None else found[0]
-        cost = _cost_usd(usage, resolved)
-        is_local = None if resolved is None else int(is_local_profile(resolved))
+        cost = _cost_usd(usage, profile)
+        is_local = None if profile is None else int(is_local_profile(profile))
         result = execute_dml(
             uow.session,
             "UPDATE runs SET status = :s, error = :e, input_tokens = :a, output_tokens = :b, "
@@ -194,8 +190,8 @@ def finish_run(
             {"s": status.value, "e": _clip(error), "a": in_tok, "b": out_tok,
              "l": last_request_input_tokens, "cr": cache_read, "cw": cache_write,
              "rt": reasoning, "cost": cost, "pv": version,
-             "p": None if resolved is None else resolved.provider,
-             "mid": None if resolved is None else resolved.model,
+             "p": None if profile is None else profile.provider,
+             "mid": None if profile is None else profile.model,
              "loc": is_local, "f": utc_now_iso(), "i": str(run_id)},
         )  # fmt: skip
         changed = result.rowcount == 1

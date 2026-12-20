@@ -193,9 +193,10 @@ def prepare(
         saved_summary = store.saved_summary(session, thread_id)
         retry_summary = summary.retry_needed(session, thread_id)
 
+    profile = None if found is None else found[0]
     run_id = run_store.start_run(
         kernel, trigger="chat", agent_id=spec.id, subject=str(thread_id),
-        model_profile=spec.profile, exclusive=True, check=still_waiting,
+        model_profile=spec.profile, profile=profile, exclusive=True, check=still_waiting,
     )  # fmt: skip
     deps = RunDeps(kernel=kernel, spec=spec, run_id=run_id, tainted=thread.tainted)
     deps.skills = composed.open_skills
@@ -214,7 +215,7 @@ def prepare(
         deps=deps, composed=composed, agent=agent, run_id=run_id, tainted=thread.tainted,
         summary=saved_summary, retry_summary=retry_summary,
         answering=waiting if answer is not None else None,
-        profile=None if found is None else found[0],
+        profile=profile,
     )  # fmt: skip
 
 
@@ -521,6 +522,7 @@ async def chat_response(
     )  # fmt: skip
     summarizer = summary.Summarizer(
         kernel, thread_id, prepared.spec.id, prepared.spec.profile, prepared.model, window,
+        prepared.profile,
     )  # fmt: skip
     recorder.last_input = lambda: context.last_input
     background: tuple[list[ModelMessage], int] | None = None

@@ -123,6 +123,13 @@ def is_saved_address(session: Session, provider: str, base_url: str | None) -> b
     )
 
 
+def current_profile(kernel: Kernel, name: str) -> ModelProfile | None:
+    """Return the active definition of `name` now, or None."""
+    with kernel.uow(write=False) as uow:
+        found = resolve_profile(uow.session, name)
+    return None if found is None else found[0]
+
+
 def settings_for(kernel: Kernel, name: str) -> ModelSettings | None:
     """Return the sampling limits the profile asks for (None with an injected resolver)."""
     if kernel.model_resolver is not None:

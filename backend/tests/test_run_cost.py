@@ -1,4 +1,4 @@
-"""Tests for per-run cost, token breakdown, provider/model, locality and immutability (#113)."""
+"""Tests for per-run cost, token breakdown, provider/model, locality and immutability."""
 
 import asyncio
 from decimal import Decimal
@@ -268,6 +268,60 @@ def test_custom_ollama_and_compatible_never_use_shipped_price(
     assert cost_note(saved) == expected_note
 
 
+def test_deleted_custom_profile_stores_no_cost(kernel: Kernel) -> None:
+    """Deleting a custom-address profile mid-run never falls back to a shipped price."""
+    _save_profile(kernel, "proxy", "openai", "gpt-4o", base_url="https://proxy.example.com/v1")
+    run_id = run_store.start_run(
+        kernel, trigger="chat", agent_id="studiolo", subject="t1", model_profile="proxy"
+    )
+    with kernel.uow() as uow:
+        profile_store.delete_profile(uow.session, "proxy")
+    run_store.finish_run(
+        kernel,
+        run_id,
+        RunStatus.SUCCEEDED,
+        usage=RunUsage(input_tokens=100, output_tokens=20, cost=Decimal("0.05")),
+    )
+    saved = run_store.get_run(kernel, run_id)
+    assert saved.cost_usd is None
+    assert saved.provider == "openai"
+    assert saved.model_id == "gpt-4o"
+    assert saved.is_local is False
+    assert cost_note(saved) == "price unknown"
+
+
+def test_changed_profile_uses_start_facts(kernel: Kernel) -> None:
+    """Editing a profile mid-run prices the run from the profile it started with."""
+    _save_profile(kernel, "proxy", "openai", "gpt-4o", base_url="http://localhost:8000/v1")
+    run_id = run_store.start_run(
+        kernel, trigger="chat", agent_id="studiolo", subject="t1", model_profile="proxy"
+    )
+    _save_profile(kernel, "proxy", "openai", "gpt-4o")
+    run_store.finish_run(
+        kernel,
+        run_id,
+        RunStatus.SUCCEEDED,
+        usage=RunUsage(input_tokens=100, output_tokens=20, cost=Decimal("0.05")),
+    )
+    saved = run_store.get_run(kernel, run_id)
+    assert saved.cost_usd is None
+    assert saved.is_local is True
+    assert cost_note(saved) == "local, no charge"
+
+
+def test_unconfigured_profile_reads_price_unknown(kernel: Kernel) -> None:
+    """A finished run whose profile never resolved reads 'price unknown', not pre-tracking."""
+    run_id = run_store.start_run(
+        kernel, trigger="capture", agent_id="studiolo", subject="t1", model_profile="fast"
+    )
+    run_store.finish_run(kernel, run_id, RunStatus.FAILED, error="model unavailable")
+    saved = run_store.get_run(kernel, run_id)
+    assert saved.price_version is not None
+    assert saved.provider is None
+    assert saved.is_local is None
+    assert cost_note(saved) == "price unknown"
+
+
 def test_local_and_remote_unknown_can_be_told_apart(kernel: Kernel) -> None:
     """The per-run `is_local` mark distinguishes local runs from remote unpriced runs."""
     _save_profile(kernel, "local-p", "ollama", "llama3")
@@ -338,14 +392,17 @@ def test_old_runs_stay_empty_and_read_before_cost_tracking(kernel: Kernel) -> No
 def test_stored_cost_never_changes(kernel: Kernel) -> None:
     """Calling finish_run again on a finished run never overwrites its stored cost."""
     _save_profile(kernel, "fast", "openai", "gpt-4o")
+    profile = ModelProfile(name="fast", provider="openai", model="gpt-4o")
     run_id = run_store.start_run(
-        kernel, trigger="chat", agent_id="studiolo", subject="t1", model_profile="fast"
-    )
+        kernel, trigger="chat", agent_id="studiolo", subject="t1", model_profile="fast",
+        profile=profile,
+    )  # fmt: skip
     run_store.finish_run(
         kernel,
         run_id,
         RunStatus.SUCCEEDED,
         usage=RunUsage(input_tokens=100, output_tokens=20, cost=Decimal("0.01")),
+        profile=profile,
     )
     first = run_store.get_run(kernel, run_id)
     run_store.finish_run(
@@ -354,6 +411,7 @@ def test_stored_cost_never_changes(kernel: Kernel) -> None:
         RunStatus.FAILED,
         error="late overwrite",
         usage=RunUsage(input_tokens=999, output_tokens=999, cost=Decimal("9.99")),
+        profile=profile,
     )
     second = run_store.get_run(kernel, run_id)
     assert second.status is first.status

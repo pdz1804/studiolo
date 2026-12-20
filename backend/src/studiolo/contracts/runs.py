@@ -67,7 +67,7 @@ def cost_note(run: RunRecord) -> str | None:
         return None
     if run.is_local is True:
         return "local, no charge"
-    if run.is_local is None and run.provider is None:
+    if run.price_version is None and run.finished_at is not None:
         return "before cost tracking"
     return "price unknown"
 

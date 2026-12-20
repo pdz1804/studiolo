@@ -34,6 +34,8 @@ from sqlalchemy.orm import Session
 
 from studiolo.agents import run_store
 from studiolo.agents.ollama import NativeOllamaModel
+from studiolo.agents.profile_store import current_profile
+from studiolo.agents.profiles import ModelProfile
 from studiolo.agents.tools import RunDeps
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.runs import RunStatus
@@ -265,6 +267,7 @@ class Summarizer:
     model_profile: str
     model: Model
     window: int
+    profile: ModelProfile | None = None
 
     async def compact(
         self,
@@ -282,11 +285,14 @@ class Summarizer:
             ):
                 raise AppError(ErrorCode.CONFLICT, "the conversation changed before compaction")
 
+        profile = self.profile
         try:
+            if profile is None:
+                profile = await asyncio.to_thread(current_profile, self.kernel, self.model_profile)
             run_id = await asyncio.to_thread(
                 run_store.start_run, self.kernel, trigger=SUMMARY_TRIGGER, agent_id=self.agent_id,
-                subject=str(self.thread_id), model_profile=self.model_profile, exclusive=True,
-                check=start_run,
+                subject=str(self.thread_id), model_profile=self.model_profile, profile=profile,
+                exclusive=True, check=start_run,
             )  # fmt: skip
         except Exception as exc:
             if not isinstance(exc, AppError) or exc.code not in {
@@ -341,7 +347,7 @@ class Summarizer:
             status, error = RunStatus.FAILED, "Earlier messages could not be summarized."
         finally:
             run_store.finish_run(
-                self.kernel, run_id, status, error=error,
+                self.kernel, run_id, status, error=error, profile=profile,
                 last_request_input_tokens=last_input, usage=usage,
             )  # fmt: skip
         return None

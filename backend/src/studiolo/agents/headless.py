@@ -17,7 +17,7 @@ from pydantic_ai.usage import RunUsage, UsageLimits
 
 from studiolo.agents import run_store
 from studiolo.agents.profile_actions import plain_failure
-from studiolo.agents.profile_store import settings_for
+from studiolo.agents.profile_store import current_profile, settings_for
 from studiolo.agents.runtime import Composed, build_agent
 from studiolo.agents.tool_picker import pick_for_run
 from studiolo.agents.tools import RunDeps
@@ -52,9 +52,11 @@ async def run_headless(
     tainted: bool,
 ) -> HeadlessResult:
     """Run `spec` once on `prompt`. `tainted` marks runs started by outside content (events)."""
+    profile = current_profile(kernel, spec.profile)
     run_id = run_store.start_run(
-        kernel, trigger="automation", agent_id=spec.id, subject=subject, model_profile=spec.profile
-    )
+        kernel, trigger="automation", agent_id=spec.id, subject=subject,
+        model_profile=spec.profile, profile=profile,
+    )  # fmt: skip
     deps = RunDeps(kernel=kernel, spec=spec, run_id=run_id, tainted=tainted)
     deps.skills = composed.open_skills
     deps.picks = await asyncio.to_thread(
@@ -109,7 +111,7 @@ async def run_headless(
         error = plain_failure(exc)
     status = RunStatus.FAILED if error else RunStatus.SUCCEEDED
     await asyncio.to_thread(
-        run_store.finish_run, kernel, run_id, status, error=error, usage=usage,
+        run_store.finish_run, kernel, run_id, status, error=error, usage=usage, profile=profile,
     )  # fmt: skip
     return HeadlessResult(
         run_id=run_id,

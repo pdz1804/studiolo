@@ -26,6 +26,7 @@ from pydantic_ai.models import Model
 from pydantic_ai.usage import RunUsage, UsageLimits
 
 from studiolo.agents import run_store
+from studiolo.agents.profile_store import current_profile
 from studiolo.contracts.errors import AppError
 from studiolo.contracts.library import DraftOutput
 from studiolo.contracts.permissions import Surface
@@ -136,12 +137,14 @@ async def distill(
 
     `on_start` receives the run id as soon as the run row exists, so callers can link it early.
     """
+    resolved = current_profile(kernel, profile)
     run_id = run_store.start_run(
         kernel,
         trigger="capture",
         agent_id=AGENT_ID,
         subject=str(source.snapshot_id),
         model_profile=profile,
+        profile=resolved,
     )
     if on_start is not None:
         on_start(run_id)
@@ -187,6 +190,7 @@ async def distill(
     status = RunStatus.FAILED if error else RunStatus.SUCCEEDED
     run_store.finish_run(
         kernel, run_id, status, error=error, last_request_input_tokens=last_input, usage=usage,
+        profile=resolved,
     )  # fmt: skip
     return DistillOutcome(run_id=run_id, status=status, draft_ids=deps.drafts, error=error)
 
