@@ -519,6 +519,57 @@ test("a switch to another chat keeps the queue paused until Resume", async ({ pa
   });
 });
 
+test("a visit to another screen keeps the queue paused until Resume", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const sent = watchStreams(page);
+  const suffix = unique();
+  await newChat(page);
+  const threadA = new URL(page.url()).searchParams.get("thread") ?? "";
+  expect(threadA).not.toBe("");
+  const titleA = `Queue screen ${suffix}`;
+  const renamed = await act(page, "chat.threads.rename", { id: threadA, title: titleA });
+  expect(renamed.status).toBe(200);
+  const main = page.getByRole("navigation", { name: "Main" });
+  await expect(main.getByRole("link", { name: "Chat" })).toBeVisible();
+
+  await ask(page, `What does ownership mean? ${suffix}`);
+  await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
+  await ask(page, "first away");
+  await ask(page, "second away");
+  await expect(queueItems(page)).toHaveCount(2);
+  const before = messageStreams(sent).map((s) => s.text);
+
+  // Leave the chat screen for the Library; the queue lives on with the window.
+  await main.getByRole("link", { name: "Library" }).click();
+  await expect(page).toHaveURL(/\/library/);
+  await expect(queue(page)).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.__studioloQueuedMessages)).toBe(2);
+  await page.waitForTimeout(600);
+  expect(messageStreams(sent).map((s) => s.text)).toEqual(before);
+
+  // Back through the sidebar, the first chat still holds both messages, paused.
+  await main.getByRole("link", { name: "Chat" }).click();
+  await page.locator(".rail-i", { hasText: titleA }).click();
+  const q = queue(page);
+  await expect(q).toBeVisible();
+  await expect(queueItems(page)).toHaveCount(2);
+  await expect(queueItems(page).first()).toContainText("first away");
+  await expect(queueItems(page).last()).toContainText("second away");
+  await expect(q.getByRole("status")).toHaveText(
+    "You switched chats. Resume to send the queued messages.",
+  );
+  expect(messageStreams(sent).map((s) => s.text)).toEqual(before);
+
+  await q.getByRole("button", { name: "Resume" }).click();
+  await expect(q).toHaveCount(0, { timeout: 35_000 });
+  await expect
+    .poll(() => messageStreams(sent).map((s) => s.text))
+    .toEqual([...before, "first away", "second away"]);
+  await expect(page.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0, {
+    timeout: 30_000,
+  });
+});
+
 test("leaving with a queued message asks first, and without one leaves at once", async ({
   page,
 }) => {

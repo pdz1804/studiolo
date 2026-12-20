@@ -139,6 +139,11 @@ export const EMPTY_QUEUE: QueueState = { items: [], pause: null };
 /** At most this many messages wait in one chat. */
 export const MAX_QUEUED = 5;
 
+/** The notice shown and announced when a chat's queue already holds the most it can. */
+export function queueFullText(): string {
+  return `At most ${MAX_QUEUED} messages can wait. Send or remove one first.`;
+}
+
 /** Add a message at the end of the queue, or null when the queue is full. */
 export function enqueueMessage(state: QueueState, item: QueuedMessage): QueueState | null {
   if (state.items.length >= MAX_QUEUED) return null;

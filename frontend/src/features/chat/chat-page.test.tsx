@@ -15,6 +15,7 @@ import { stubApi } from "../../test/api-stub";
 import { ToastProvider } from "../../ui/toast";
 import { UploadsProvider } from "./attachments";
 import { ChatPage, validateChatSearch } from "./chat-page";
+import { QueueProvider } from "./queue-store";
 
 vi.mock("../../api/actions", async (original) => ({
   ...(await original<typeof import("../../api/actions")>()),
@@ -56,7 +57,9 @@ async function setup(at: string) {
     component: () => (
       <ToastProvider>
         <UploadsProvider>
-          <Outlet />
+          <QueueProvider>
+            <Outlet />
+          </QueueProvider>
         </UploadsProvider>
       </ToastProvider>
     ),

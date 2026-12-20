@@ -30,6 +30,8 @@ type Props = {
   onStop: () => void;
   /** A queued message brought back to the box to edit. */
   prefill?: { text: string; skill?: string; agentId?: string; nonce: number } | null;
+  /** Reads the unsent draft and picked skill so editing a queued message can keep them. */
+  draftRef?: RefObject<{ text: string; skill?: string } | null>;
   /** Lets the page move focus to the message box (after Stop). */
   inputRef?: RefObject<HTMLTextAreaElement | null>;
   /** True while an answer is being written. */
@@ -53,6 +55,7 @@ export function Composer({
   onSend,
   onStop,
   prefill,
+  draftRef,
   inputRef,
   busy,
   blocked,
@@ -71,6 +74,7 @@ export function Composer({
   const [skill, setSkill] = useState<string | null>(null);
   const onAgentChangeRef = useRef(onAgentChange);
   onAgentChangeRef.current = onAgentChange;
+  if (draftRef) draftRef.current = { text: value.trim(), skill: skill ?? undefined };
 
   // A message edited from the queue comes back to the box with its agent and skill.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the nonce is what marks a new prefill

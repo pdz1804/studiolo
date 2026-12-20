@@ -24,6 +24,7 @@ import {
   type QueuedMessage,
   type QueuePause,
   type QueueState,
+  queueFullText,
   queuePauseText,
   toUiMessages,
 } from "./chat-logic";
@@ -33,6 +34,7 @@ import { MessageView } from "./message-view";
 import { refreshThreads } from "./queries";
 import { QuestionCard } from "./question-card";
 import { ASK_TOOL, waitingQuestion } from "./questions";
+import { newQueuedId } from "./queue-store";
 import { ThinkingBox } from "./thinking-box";
 
 /** The opening question for a "Test run" from the Agents screen. */
@@ -86,7 +88,6 @@ export function Conversation({
     if (onQueueChangeRef.current) onQueueChangeRef.current(update);
     else setLocalQueue(update);
   }, []);
-  const nextQueued = useRef(0);
   const sendNowRef = useRef<QueuedMessage | null>(null);
   const sendingQueue = useRef(false);
   const alive = useRef(true);
@@ -101,6 +102,7 @@ export function Conversation({
     agentId?: string;
     nonce: number;
   } | null>(null);
+  const draftRef = useRef<{ text: string; skill?: string } | null>(null);
   // The answer to a waiting question, sent by the next request instead of a message.
   const answerRef = useRef<(QuestionAnswer & { question_id: string }) | undefined>(undefined);
   // Set while the run that takes the answer is starting, before `busy` turns true.
@@ -110,6 +112,7 @@ export function Conversation({
   // Set when Stop was pressed before the first word of the reply existed: nothing else shows it.
   const [stoppedEarly, setStoppedEarly] = useState<number | null>(null);
   const messageBox = useRef<HTMLTextAreaElement>(null);
+  const focusComposer = useCallback(() => messageBox.current?.focus(), []);
   const log = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
 
@@ -233,13 +236,18 @@ export function Conversation({
     [approvals.data],
   );
   const chatRunIds = useMemo(() => {
-    if (pendingApprovalIds.size === 0) return [];
-    const ids = new Set<string>();
-    for (const message of detail.messages) {
-      if (message.run_id) ids.add(message.run_id);
+    if (pendingApprovalIds.size === 0 || queue.items.length === 0) return [];
+    const ids: string[] = [];
+    const seen = new Set<string>();
+    for (let index = detail.messages.length - 1; index >= 0 && ids.length < 10; index -= 1) {
+      const id = detail.messages[index]?.run_id;
+      if (id && !seen.has(id)) {
+        seen.add(id);
+        ids.push(id);
+      }
     }
-    return [...ids];
-  }, [detail.messages, pendingApprovalIds]);
+    return ids;
+  }, [detail.messages, pendingApprovalIds, queue.items.length]);
   const chatRuns = useQueries({
     queries: chatRunIds.map((id) => ({
       queryKey: agentKeys.run(id),
@@ -282,7 +290,9 @@ export function Conversation({
     void detailChecks;
     if (!alive.current || sendingQueue.current || checkingDetail.current) return;
     if (busy || answerInFlight.current) return;
-    const forced = sendNowRef.current;
+    const armed = sendNowRef.current;
+    const forced = armed && queue.items.some((queued) => queued.id === armed.id) ? armed : null;
+    if (armed && !forced) sendNowRef.current = null;
     if (queue.items.length === 0 && !forced) return;
     if (derivedPause) return;
     if (!forced && queue.pause) return;
@@ -325,6 +335,10 @@ export function Conversation({
   useEffect(() => {
     if (waitingId) setAnnounce("The assistant has a question for you.");
   }, [waitingId]);
+
+  useEffect(() => {
+    if (queue.items.length >= MAX_QUEUED) setAnnounce(queueFullText());
+  }, [queue.items.length]);
 
   function answerQuestion(question: ChatQuestion, answer: QuestionAnswer) {
     stick.current = true;
@@ -453,8 +467,23 @@ export function Conversation({
       <MessageQueue
         queue={queue}
         reason={pause ? queuePauseText(pause, pauseDetail) : undefined}
+        sendNowDisabled={Boolean(derivedPause)}
         onEdit={(item) => {
-          changeQueue((prev) => dropQueued(prev, item.id));
+          if (sendNowRef.current?.id === item.id) sendNowRef.current = null;
+          const draft = draftRef.current;
+          const draftText = draft?.text.trim() ?? "";
+          const draftId = draftText ? newQueuedId() : "";
+          changeQueue((prev) => {
+            const dropped = dropQueued(prev, item.id);
+            if (!draftText) return dropped;
+            const queued: QueuedMessage = {
+              id: draftId,
+              text: draftText,
+              agentId,
+              skill: draft?.skill,
+            };
+            return enqueueMessage(dropped, queued) ?? dropped;
+          });
           setPrefill({
             text: item.text,
             skill: item.skill,
@@ -462,8 +491,12 @@ export function Conversation({
             nonce: ++prefillRun.current,
           });
         }}
-        onRemove={(id) => changeQueue((prev) => dropQueued(prev, id))}
+        onRemove={(id) => {
+          if (sendNowRef.current?.id === id) sendNowRef.current = null;
+          changeQueue((prev) => dropQueued(prev, id));
+        }}
         onSendNow={(id) => {
+          if (derivedPause) return;
           const item = queueRef.current.items.find((queued) => queued.id === id);
           if (!item) return;
           sendNowRef.current = item;
@@ -474,6 +507,7 @@ export function Conversation({
           }
         }}
         onResume={resumable ? () => changeQueue((prev) => ({ ...prev, pause: null })) : undefined}
+        onFocusComposer={focusComposer}
       />
       <Composer
         agents={agents}
@@ -481,13 +515,21 @@ export function Conversation({
         agentId={agentId}
         onAgentChange={setAgentId}
         prefill={prefill}
+        draftRef={draftRef}
         onSend={(text, skill) => {
           const shouldQueue =
-            busy || queue.items.length > 0 || queue.pause !== null || Boolean(derivedPause);
+            busy ||
+            queue.items.length > 0 ||
+            queue.pause !== null ||
+            Boolean(derivedPause) ||
+            pendingApprovalIds.size > 0;
           if (shouldQueue) {
-            if (queue.items.length >= MAX_QUEUED) return false;
+            if (queue.items.length >= MAX_QUEUED) {
+              setAnnounce(queueFullText());
+              return false;
+            }
             const item: QueuedMessage = {
-              id: `q${++nextQueued.current}`,
+              id: newQueuedId(),
               text,
               agentId,
               skill,

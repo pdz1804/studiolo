@@ -13,9 +13,10 @@ import {
   useUploads,
 } from "./attachments";
 import "./chat.css";
-import { DEFAULT_AGENT, EMPTY_QUEUE, type QueueState } from "./chat-logic";
+import { DEFAULT_AGENT, EMPTY_QUEUE } from "./chat-logic";
 import { Conversation } from "./conversation";
 import { refreshThreads, useThread } from "./queries";
+import { useChatQueues } from "./queue-store";
 import { ThreadRail } from "./thread-rail";
 import { defaultWorkspaceOpen, saveWorkspaceOpen, Workspace } from "./workspace";
 
@@ -36,46 +37,19 @@ export function ChatPage() {
   const agents = useAgents();
   const thread = useThread(search.thread);
   const [workspaceOpen, setWorkspaceOpen] = useState(defaultWorkspaceOpen);
-  // Each chat's waiting queue lives in this window; leaving a chat pauses its queue.
-  const [queues, setQueues] = useState<Record<string, QueueState>>({});
-  const updateQueue = useCallback((id: string, update: (previous: QueueState) => QueueState) => {
-    setQueues((all) => {
-      const current = all[id] ?? EMPTY_QUEUE;
-      const next = update(current);
-      return next === current ? all : { ...all, [id]: next };
-    });
-  }, []);
+  // Each chat's waiting queue lives in the window; leaving a chat pauses its queue.
+  const { queues, updateQueue, pauseAll } = useChatQueues();
   const previousThread = useRef<string | undefined>(search.thread);
   useEffect(() => {
     const previous = previousThread.current;
     if (previous && previous !== search.thread) {
-      setQueues((all) => {
-        const queue = all[previous];
-        if (!queue || queue.items.length === 0) return all;
-        return { ...all, [previous]: { ...queue, pause: "switched" } };
-      });
+      updateQueue(previous, (queue) =>
+        queue.items.length === 0 || queue.pause ? queue : { ...queue, pause: "switched" },
+      );
     }
     previousThread.current = search.thread;
-  }, [search.thread]);
-  const queuedCount = Object.values(queues).reduce((total, queue) => total + queue.items.length, 0);
-  // The desktop shell reads this count before its window closes, since a native close skips the
-  // page's own beforeunload warning.
-  useEffect(() => {
-    const page = window as Window & { __studioloQueuedMessages?: number };
-    page.__studioloQueuedMessages = queuedCount;
-    return () => {
-      page.__studioloQueuedMessages = 0;
-    };
-  }, [queuedCount]);
-  useEffect(() => {
-    if (queuedCount === 0) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [queuedCount]);
+  }, [search.thread, updateQueue]);
+  useEffect(() => () => pauseAll("switched"), [pauseAll]);
   const [selectedResult, setSelectedResult] = useState<{
     threadId: string;
     runId: string;
