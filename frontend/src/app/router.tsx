@@ -9,10 +9,12 @@ import { validateBoardSearch } from "../features/board/board-search";
 import { ChatPage, validateChatSearch } from "../features/chat/chat-page";
 import { LibraryPage } from "../features/library/library-page";
 import { validateLibrarySearch } from "../features/library/library-search";
+import { AboutPage } from "../features/settings/about-page";
 import { AgentsPage as SettingsAgentsPage } from "../features/settings/agents-page";
 import { AppearancePage } from "../features/settings/appearance-page";
 import { MemoryPage } from "../features/settings/memory-page";
 import { SettingsPage } from "../features/settings/settings-page";
+import { UsagePage } from "../features/settings/usage-page";
 import { TrashPage } from "../features/trash/trash-page";
 import { Shell } from "./shell";
 
@@ -64,6 +66,16 @@ const settingsAgentsRoute = createRoute({
   path: "/settings/agents",
   component: SettingsAgentsPage,
 });
+const settingsUsageRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/usage",
+  component: UsagePage,
+});
+const settingsAboutRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/about",
+  component: AboutPage,
+});
 const chatRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/chat",
@@ -93,6 +105,8 @@ const routeTree = rootRoute.addChildren([
   appearanceRoute,
   memoryRoute,
   settingsAgentsRoute,
+  settingsUsageRoute,
+  settingsAboutRoute,
   chatRoute,
   agentsRoute,
   automationsRoute,
