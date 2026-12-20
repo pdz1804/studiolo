@@ -2,9 +2,9 @@
 .board {
   --tt-head: var(--cover-blue-soft);
   --tt-ink: var(--cover-blue-deep);
-  padding: 22px 24px 28px;
+  padding: var(--board-pad);
   display: grid;
-  gap: 12px;
+  gap: var(--board-gap);
   align-content: start;
 }
 .board > * {
@@ -289,7 +289,7 @@
   box-shadow: var(--panel-shadow);
   overflow: auto;
   z-index: 20;
-  padding: 22px 24px 28px;
+  padding: var(--board-pad);
 }
 .panel-x {
   position: absolute;

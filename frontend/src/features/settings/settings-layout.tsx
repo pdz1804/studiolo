@@ -10,6 +10,7 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
         <Link to="/settings" activeOptions={{ exact: true }}>
           Models
         </Link>
+        <Link to="/settings/appearance">Appearance</Link>
         <Link to="/settings/memory">Memory</Link>
       </nav>
       <div className="settings-content">{children}</div>
