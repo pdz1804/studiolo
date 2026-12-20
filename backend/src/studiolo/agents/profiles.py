@@ -9,6 +9,7 @@ The API key never lives in the repo, the database or the vault: it is read from 
 through `keyring`, with the environment as the fallback.
 """
 
+import ipaddress
 import logging
 import os
 import re
@@ -16,6 +17,7 @@ from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 
 import keyring
 from genai_prices.data_snapshot import get_snapshot
@@ -69,6 +71,39 @@ class ModelProfile:
     can_read_images: bool | None = None
 
 
+def is_loopback_url(url: str) -> bool:
+    """Whether `url` points at this computer (`localhost`, `127.0.0.0/8`, or `::1`)."""
+    host = (urlsplit(url).hostname or "").lower().rstrip(".")
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def is_local_profile(profile: ModelProfile | None) -> bool:
+    """Whether `profile` runs on Ollama or on a loopback address on this computer."""
+    if profile is None:
+        return False
+    return profile.provider == "ollama" or (
+        profile.base_url is not None and is_loopback_url(profile.base_url)
+    )
+
+
+def uses_shipped_price(profile: ModelProfile | None) -> bool:
+    """Whether `genai-prices` shipped data applies to `profile`.
+
+    A custom address, Ollama, or an OpenAI-compatible server may serve any model under any name,
+    so a shipped price or context window is never used for them.
+    """
+    return (
+        profile is not None
+        and not profile.base_url
+        and profile.provider not in {"ollama", "openai_compatible"}
+    )
+
+
 def context_window(profile: ModelProfile | None) -> int:
     """Start at the default when no bundled context is available for this profile."""
     return known_context_window(profile) or UNKNOWN_CONTEXT_WINDOW
@@ -76,8 +111,9 @@ def context_window(profile: ModelProfile | None) -> int:
 
 def known_context_window(profile: ModelProfile | None) -> int | None:
     """Use bundled context data only for a model at its provider's own address."""
-    if profile is None or profile.base_url or profile.provider in {"ollama", "openai_compatible"}:
+    if not uses_shipped_price(profile):
         return None
+    assert profile is not None
     try:
         _, model = get_snapshot().find_provider_model(profile.model, None, profile.provider, None)
     except LookupError:

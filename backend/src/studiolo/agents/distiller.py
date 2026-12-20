@@ -23,9 +23,10 @@ from pydantic_ai import (
 )
 from pydantic_ai.exceptions import UnexpectedModelBehavior, UsageLimitExceeded
 from pydantic_ai.models import Model
-from pydantic_ai.usage import UsageLimits
+from pydantic_ai.usage import RunUsage, UsageLimits
 
 from studiolo.agents import run_store
+from studiolo.agents.profile_store import current_profile
 from studiolo.contracts.errors import AppError
 from studiolo.contracts.library import DraftOutput
 from studiolo.contracts.permissions import Surface
@@ -136,23 +137,26 @@ async def distill(
 
     `on_start` receives the run id as soon as the run row exists, so callers can link it early.
     """
+    resolved = current_profile(kernel, profile)
     run_id = run_store.start_run(
         kernel,
         trigger="capture",
         agent_id=AGENT_ID,
         subject=str(source.snapshot_id),
         model_profile=profile,
+        profile=resolved,
     )
     if on_start is not None:
         on_start(run_id)
     deps = DistillDeps(kernel=kernel, source=source, run_id=run_id)
     agent = build_distiller(model)
-    tokens = (0, 0)
+    usage = RunUsage()
     last_input: int | None = None
     try:
-        async with agent.iter(build_prompt(source), deps=deps, usage_limits=BUDGET) as run:
+        async with agent.iter(
+            build_prompt(source), deps=deps, usage=usage, usage_limits=BUDGET
+        ) as run:
             async for node in run:
-                tokens = (run.usage.input_tokens, run.usage.output_tokens)
                 if Agent.is_model_request_node(node):
                     last_input = None
                     run_store.record_step(kernel, run_id, "model_request")
@@ -175,7 +179,6 @@ async def distill(
                                     event.part.tool_name,
                                     str(event.part.content),
                                 )
-            tokens = (run.usage.input_tokens, run.usage.output_tokens)
         error = None if deps.drafts else "the model finished without saving a draft"
     except UsageLimitExceeded as exc:
         error = f"step budget exceeded: {exc}"
@@ -186,8 +189,8 @@ async def distill(
         error = f"{type(exc).__name__}: {exc}"
     status = RunStatus.FAILED if error else RunStatus.SUCCEEDED
     run_store.finish_run(
-        kernel, run_id, status, error=error, input_tokens=tokens[0], output_tokens=tokens[1],
-        last_request_input_tokens=last_input,
+        kernel, run_id, status, error=error, last_request_input_tokens=last_input, usage=usage,
+        profile=resolved,
     )  # fmt: skip
     return DistillOutcome(run_id=run_id, status=status, draft_ids=deps.drafts, error=error)
 
