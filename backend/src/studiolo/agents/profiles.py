@@ -16,7 +16,7 @@ import re
 from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urlsplit
 
 import keyring
@@ -219,14 +219,20 @@ def key_available(provider: str, env: Mapping[str, str] | None = None) -> bool:
 
 # Anthropic thinking budgets, largest first (the sizes pydantic-ai maps these levels to). The budget
 # is part of `max_tokens`, so a level is used only when the answer keeps at least as much room.
-_ANTHROPIC_LEVELS: tuple[tuple[ThinkingEffort, int], ...] = (
+_ANTHROPIC_DEFAULT_LEVELS: tuple[tuple[ThinkingEffort, int], ...] = (
     ("medium", 10_000),
     ("low", 2_048),
 )
-# Below this `max_tokens` an Anthropic model is not asked to think, whatever the model: thinking
-# counts against the cap (the budget on older models, an unbounded share on adaptive ones), and
-# 4,096 is the smallest cap that still leaves the "low" budget of 2,048 and as much again for the
-# answer. An owner who wants thinking on a small cap raises `max_tokens`.
+_ANTHROPIC_BUDGETS: tuple[tuple[ThinkingEffort, int], ...] = (
+    ("high", 16_384),
+    ("medium", 10_000),
+    ("low", 2_048),
+    ("minimal", 1_024),
+)
+# Below this `max_tokens` an Anthropic or Google model is not asked to think, whatever the model:
+# thinking counts against the cap (the budget on older models, an unbounded share on adaptive
+# ones), and 4,096 is the smallest cap that still leaves the "low" budget of 2,048 and as much
+# again for the answer. An owner who wants thinking on a small cap raises `max_tokens`.
 ANTHROPIC_THINKING_FLOOR = 4_096
 
 
@@ -248,29 +254,92 @@ def _can_take_an_effort(profile: ModelProfile) -> bool:
     return _thinks_only_when_asked(profile.model)
 
 
-def thinking_request(profile: ModelProfile) -> ModelSettings:
-    """Return what to ask the provider for so it shares its thinking, and nothing where it cannot.
+def can_turn_thinking_off(profile: ModelProfile) -> bool:
+    """Whether this profile's provider and model can switch thinking off rather than lower it.
 
+    Some models always think: pydantic-ai sends their lowest effort or minimum budget for
+    `thinking=False`, so offering "Off" would pretend. Custom addresses are left alone because
+    no thinking ask is sent to them.
+    """
+    if profile.base_url is not None or profile.provider not in ("anthropic", "google", "openai"):
+        return True
+    if profile.provider == "anthropic":
+        from pydantic_ai.profiles.anthropic import anthropic_model_profile
+
+        known = anthropic_model_profile(profile.model) or {}
+        return not known.get("thinking_always_enabled", False)
+    if profile.provider == "google":
+        from pydantic_ai.profiles.google import google_model_profile
+
+        known = google_model_profile(profile.model) or {}
+        # Gemini API reroutes this model to one that cannot turn thinking off.
+        always = bool(known.get("thinking_always_enabled")) or profile.model == "gemini-2.5-flash"
+        return not always
+    from pydantic_ai.profiles.openai import openai_model_profile
+
+    known = openai_model_profile(profile.model) or {}
+    return not known.get("thinking_always_enabled", False)
+
+
+def _anthropic_level(profile: ModelProfile) -> ThinkingEffort | None:
+    """Return the highest Anthropic thinking level that fits under `max_tokens`, or None.
+
+    Adaptive models send no budget, so the owner's level always applies. Older models send a
+    budget that counts toward `max_tokens`; one that does not leave at least as much again for
+    the answer is lowered, never sent to be refused.
+    """
+    from pydantic_ai.profiles.anthropic import (
+        ANTHROPIC_THINKING_BUDGET_MAP,
+        anthropic_model_profile,
+    )
+
+    requested = cast("ThinkingEffort", profile.thinking)
+    known = anthropic_model_profile(profile.model) or {}
+    if known.get("anthropic_supports_adaptive_thinking", False):
+        return requested
+    if profile.max_tokens is None:
+        return requested
+    ceiling = ANTHROPIC_THINKING_BUDGET_MAP[requested]
+    if ceiling * 2 <= profile.max_tokens:
+        return requested
+    for level, budget in _ANTHROPIC_BUDGETS:
+        if budget < ceiling and budget * 2 <= profile.max_tokens:
+            return level
+    return None
+
+
+def thinking_request(profile: ModelProfile, *, summary: bool = True) -> ModelSettings:
+    """Return the thinking setting for a profile's real runs, and nothing where it cannot.
+
+    The owner's chosen level is sent on every run. `summary` asks the provider to share its
+    thinking (chat shows it); tools that never show thinking pass `False`. A model that cannot
+    turn thinking off gets its explicit off setting where pydantic-ai has one, and saving "off"
+    for a model that only lowers its thinking is refused (see `can_turn_thinking_off`).
     pydantic-ai drops these for a model that cannot think, so a non-reasoning model is safe. Some
-    OpenAI models can think but do not unless given an effort; only those are asked for a low one.
-    An owner-chosen address (`base_url`, Ollama, OpenAI-compatible servers) may be any server, so
-    nothing is sent there. A provider that returns no thinking simply streams none. A provider that
+    OpenAI models can think but do not unless given an effort; only chat asks those for a low
+    one when the profile sets no level. An owner-chosen address (`base_url`, Ollama,
+    OpenAI-compatible servers) may be any server, so nothing is sent there. A provider that
     refuses the request is retried without it (see `_ask_then_plain`).
     """
-    if profile.base_url is not None or profile.thinking == "off":
+    if profile.base_url is not None:
         return ModelSettings()
+    if profile.thinking == "off":
+        return ModelSettings(thinking=False)
     small_cap = profile.max_tokens is not None and profile.max_tokens < ANTHROPIC_THINKING_FLOOR
     if profile.thinking is not None:
         if profile.provider == "anthropic":
+            level = _anthropic_level(profile)
+            if level is None:
+                return ModelSettings()
+            return ModelSettings(thinking=level, thinking_summary=summary)
+        if profile.provider == "openai":
+            return ModelSettings(thinking=profile.thinking, thinking_summary=summary)
+        if profile.provider == "google":
             if small_cap:
                 return ModelSettings()
-            return ModelSettings(thinking=profile.thinking, thinking_summary=True)
-        if profile.provider == "openai":
-            if small_cap or profile.temperature is not None:
-                return ModelSettings(thinking_summary=True)
-            return ModelSettings(thinking=profile.thinking, thinking_summary=True)
-        if profile.provider == "google":
-            return ModelSettings(thinking=profile.thinking, thinking_summary=True)
+            return ModelSettings(thinking=profile.thinking, thinking_summary=summary)
+        return ModelSettings()
+    if not summary:
         return ModelSettings()
     if profile.provider == "openai" and _can_take_an_effort(profile):
         return ModelSettings(thinking="low", thinking_summary=True)
@@ -279,7 +348,7 @@ def thinking_request(profile: ModelProfile) -> ModelSettings:
     if profile.provider == "anthropic":
         if small_cap:
             return ModelSettings()
-        for level, budget in _ANTHROPIC_LEVELS:
+        for level, budget in _ANTHROPIC_DEFAULT_LEVELS:
             if profile.max_tokens is None or budget * 2 <= profile.max_tokens:
                 return ModelSettings(thinking=level, thinking_summary=True)
     return ModelSettings()
@@ -425,12 +494,17 @@ def _without_native_tool_search(profile: "ProviderProfile") -> "ProviderProfile"
 
 
 def resolve_model(
-    profile: ModelProfile, env: Mapping[str, str] | None = None, *, thinking: bool = False
+    profile: ModelProfile,
+    env: Mapping[str, str] | None = None,
+    *,
+    thinking: bool = False,
+    apply_thinking: bool = True,
 ) -> Model:
     """Build the pydantic-ai model for a profile, or raise MODEL_UNAVAILABLE without a key.
 
-    `thinking` asks the provider to share its thinking (chat shows it). Everything else (the
-    connection test, capture, automations) leaves it off.
+    The profile's thinking level is sent on every real run (chat, capture, automations).
+    `thinking` additionally asks the provider to share its thinking (chat shows it).
+    `apply_thinking=False` sends no thinking ask at all, for the one-word connection test.
     """
     key = find_api_key(profile.provider, env)
     if key is None and (profile.base_url is not None or profile.provider in KEYLESS):
@@ -441,7 +515,7 @@ def resolve_model(
             f"no API key for provider '{profile.provider}': add it in Settings, or run "
             f"`studiolo set-key {profile.provider}` (OS keychain)",
         )
-    asks = thinking_request(profile) if thinking else ModelSettings()
+    asks = thinking_request(profile, summary=thinking) if apply_thinking else ModelSettings()
     refusal_key = (profile.name, profile.provider, profile.model)
     if profile.provider == "anthropic":
         from pydantic_ai.models.anthropic import AnthropicModel

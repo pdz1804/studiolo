@@ -33,6 +33,8 @@ class ProfileView(BaseModel):
     max_tokens: int | None = None
     # How much the model is asked to think; None uses the provider's default ask.
     thinking: ThinkingLevel | None = None
+    # False for a model that only lowers its thinking; "off" cannot be saved for it.
+    can_turn_thinking_off: bool = True
     # Whether images are sent to this model: the owner's choice, else what is known about it.
     can_read_images: bool = False
     # The owner's choice itself; None leaves it to the model catalogue.
