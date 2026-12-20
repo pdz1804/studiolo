@@ -182,6 +182,8 @@ type Props = {
   stoppedAt?: number;
   /** When the turn was sent (ms). Without it there is no clock. */
   startedAt?: number;
+  /** False when chat is set to hide thinking and its tools. */
+  showThinking?: boolean;
   onOpenFullResult?: (runId: string, step: number) => void;
 };
 
@@ -199,6 +201,7 @@ export function ThinkingBox({
   working = live,
   stoppedAt,
   startedAt,
+  showThinking = true,
   onOpenFullResult,
 }: Props) {
   const bodyId = useId();
@@ -211,6 +214,7 @@ export function ThinkingBox({
     if (live) wasLive.current = true;
     else if (wasLive.current && endedAt === null) setEndedAt(Date.now());
   }, [live, endedAt]);
+  if (!showThinking) return null;
 
   const shared = reasoning?.filter((block) => block.trim()) ?? [];
   // A held write is a card in the conversation, never a row in here.

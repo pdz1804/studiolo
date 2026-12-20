@@ -34,6 +34,8 @@ type Props = {
   stopped?: boolean;
   /** When the owner sent the question this answers (ms); the thinking clock counts from it. */
   startedAt?: number;
+  /** False when chat is set to hide thinking and its tools. */
+  showThinking?: boolean;
   onOpenFullResult?: (runId: string, step: number) => void;
   /** Every question the thread's assistants asked; the ones this answer's run asked show here. */
   questions?: ChatQuestion[];
@@ -52,6 +54,7 @@ export function MessageView({
   streaming,
   stopped,
   startedAt,
+  showThinking,
   onOpenFullResult,
   questions,
   answers,
@@ -76,6 +79,7 @@ export function MessageView({
         streaming,
         stopped,
         startedAt,
+        showThinking,
         onOpenFullResult,
         questions,
         answers,
@@ -94,6 +98,7 @@ function AgentMessage({
   streaming,
   stopped,
   startedAt,
+  showThinking = true,
   onOpenFullResult,
   questions = NO_QUESTIONS,
   answers = NO_ANSWERS,
@@ -125,6 +130,7 @@ function AgentMessage({
         working={streaming}
         stopped={Boolean(stopped) && !text}
         startedAt={startedAt}
+        showThinking={showThinking}
         onOpenFullResult={onOpenFullResult}
       />
       {steps.map((step) =>

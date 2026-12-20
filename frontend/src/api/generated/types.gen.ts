@@ -2200,12 +2200,21 @@ export type ProfilesListInput = {
  * ProfilesListOutput
  *
  * Every profile: the three defaults first, then the owner's own.
+ *
+ * `keys` says, per provider, whether the OS keychain holds a key, whether or not a profile uses
+ * it yet.
  */
 export type ProfilesListOutput = {
     /**
      * Profiles
      */
     profiles: Array<ProfileView>;
+    /**
+     * Keys
+     */
+    keys: {
+        [key: string]: boolean;
+    };
 };
 
 /**

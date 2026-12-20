@@ -5,6 +5,7 @@ import { DefaultChatTransport } from "ai";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AgentRecord, ChatQuestion, QuestionAnswer, ThreadDetail } from "../../api/actions";
 import { refreshAgents } from "../agents/queries";
+import { useChatSettings } from "../settings/queries";
 import { useSkills } from "../skills/queries";
 import { chatStreamPhase, describeChatError, pairAnswers, toUiMessages } from "./chat-logic";
 import { Composer } from "./composer";
@@ -38,6 +39,8 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
   const agentRef = useRef(agentId);
   agentRef.current = agentId;
   const skills = useSkills();
+  const chatSettings = useChatSettings();
+  const showThinking = chatSettings.data?.show_thinking === true;
   // The /skill picked for the message being sent (read by the transport at send time).
   const skillRef = useRef<string | undefined>(undefined);
   // The answer to a waiting question, sent by the next request instead of a message.
@@ -197,6 +200,7 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
               fallbackAgent={agentId}
               streaming={busy && last && message.role === "assistant"}
               startedAt={last ? sentAt.current : undefined}
+              showThinking={showThinking}
               onOpenFullResult={onOpenFullResult}
               questions={detail.questions}
               answers={given}
@@ -221,6 +225,7 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
               live
               stopped={false}
               startedAt={sentAt.current}
+              showThinking={showThinking}
             />
           </div>
         )}
@@ -236,6 +241,7 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
               stopped
               startedAt={sentAt.current}
               stoppedAt={stoppedEarly}
+              showThinking={showThinking}
             />
             <p className="muted sm">Stopped before the end. No answer was written.</p>
           </div>
