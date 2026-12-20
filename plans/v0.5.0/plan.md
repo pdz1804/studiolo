@@ -1,7 +1,7 @@
 ---
 title: "v0.5: Settings that cover the whole app"
 release: v0.5.0
-status: ready
+status: in-progress
 ---
 
 # v0.5: Settings that cover the whole app
