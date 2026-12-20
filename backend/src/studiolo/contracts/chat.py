@@ -210,8 +210,8 @@ class ChatUsage(BaseModel):
     priced_runs: int = 0
     # Finished runs whose cost is unknown (local runs are not counted as left out).
     unpriced_runs: int = 0
-    # Display label when no amount is known: "local, no charge", "before cost tracking" or
-    # "price unknown".
+    # Display label when no amount is known: "local, no charge", "before cost tracking",
+    # "no usage" or "price unknown".
     cost_note: str | None = None
     # Remembered summary of older turns and how many original messages it stands for.
     summary: str = ""

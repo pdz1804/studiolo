@@ -1,7 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { UIMessage } from "ai";
-import { type FocusEvent, useState } from "react";
+import {
+  type FocusEvent,
+  type MouseEvent as ReactMouseEvent,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
 import {
   api,
   type ChatMessage,
@@ -17,6 +26,7 @@ import { QuestionCard } from "./question-card";
 import { reasoningOf, stepsFromParts, stepsFromRun } from "./steps";
 import { ThinkingBox } from "./thinking-box";
 import { formatCount, formatUsd, modelLabel, runCost } from "./usage-format";
+import { useAnchoredCard } from "./use-anchored-card";
 
 function textOf(message: UIMessage): string {
   return message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
@@ -94,18 +104,42 @@ export function MessageView({
 }
 
 /** One answer's model, tokens and cost, shown on hover or keyboard focus only. */
-function AnswerUsage({ run }: { run: RunDetail }) {
+function AnswerUsage({
+  run,
+  id,
+  anchor,
+  card,
+  onMouseEnter,
+  onMouseLeave,
+}: {
+  run: RunDetail;
+  id: string;
+  anchor: RefObject<HTMLElement | null>;
+  card: RefObject<HTMLElement | null>;
+  onMouseEnter: () => void;
+  onMouseLeave: (event: ReactMouseEvent<HTMLElement>) => void;
+}) {
+  const { style, placement } = useAnchoredCard(anchor, card, true, "start");
   const cost = runCost(run);
-  const cached = typeof run.cache_read_tokens === "number" ? run.cache_read_tokens : 0;
-  return (
-    <section className="usage-card answer-usage" aria-label="Answer usage">
+  const cached =
+    typeof run.cache_read_tokens === "number" ? formatCount(run.cache_read_tokens) : "—";
+  return createPortal(
+    <section
+      ref={card}
+      id={id}
+      className={`usage-card answer-usage${placement === "below" ? " below" : ""}`}
+      aria-label="Answer usage"
+      style={style}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
+    >
       <dl className="usage-grid">
         <dt>Model</dt>
         <dd>{modelLabel(run.provider, run.model_id ?? run.model_profile)}</dd>
         <dt>Tokens in</dt>
         <dd>{formatCount(run.input_tokens)}</dd>
         <dt>Cached</dt>
-        <dd>{formatCount(cached)}</dd>
+        <dd>{cached}</dd>
         <dt>Tokens out</dt>
         <dd>{formatCount(run.output_tokens)}</dd>
         <dt>Cost</dt>
@@ -119,7 +153,8 @@ function AnswerUsage({ run }: { run: RunDetail }) {
           )}
         </dd>
       </dl>
-    </section>
+    </section>,
+    document.body,
   );
 }
 
@@ -150,7 +185,31 @@ function AgentMessage({
   });
   const [answerHovered, setAnswerHovered] = useState(false);
   const [answerFocused, setAnswerFocused] = useState(false);
-  const showUsage = !streaming && run.data !== undefined && (answerHovered || answerFocused);
+  const [answerPinned, setAnswerPinned] = useState(false);
+  const answerWrap = useRef<HTMLDivElement>(null);
+  const answerCard = useRef<HTMLElement>(null);
+  const usageCardId = useId();
+  const showUsage =
+    !streaming && run.data !== undefined && (answerHovered || answerFocused || answerPinned);
+
+  function closeAnswerUsage() {
+    setAnswerPinned(false);
+    setAnswerHovered(false);
+    setAnswerFocused(false);
+  }
+
+  useEffect(() => {
+    if (!answerPinned) return;
+    const onDown = (event: PointerEvent) => {
+      if (!answerWrap.current?.contains(event.target as Node)) {
+        setAnswerPinned(false);
+        setAnswerHovered(false);
+        setAnswerFocused(false);
+      }
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [answerPinned]);
   const asked = runId === null ? NO_QUESTIONS : questions.filter((q) => q.run_id === runId);
   const steps = !streaming && run.data ? stepsFromRun(run.data) : stepsFromParts(message);
   return (
@@ -186,23 +245,54 @@ function AgentMessage({
           />
         ))}
       {text && (
-        // biome-ignore lint/a11y/noStaticElementInteractions: hover and focus reveal the answer's usage
+        // biome-ignore lint/a11y/noStaticElementInteractions: hover, focus and tap reveal the answer's usage
         <div
           className="answer-wrap"
+          ref={answerWrap}
           tabIndex={!streaming && run.data !== undefined ? 0 : undefined}
+          aria-describedby={showUsage ? usageCardId : undefined}
+          aria-controls={showUsage ? usageCardId : undefined}
           onMouseEnter={() => setAnswerHovered(true)}
-          onMouseLeave={() => setAnswerHovered(false)}
+          onMouseLeave={(event) => {
+            const next = event.relatedTarget;
+            if (next instanceof Node && answerCard.current?.contains(next)) return;
+            setAnswerHovered(false);
+          }}
           onFocus={() => setAnswerFocused(true)}
           onBlur={(event: FocusEvent<HTMLDivElement>) => {
-            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            const next = event.relatedTarget;
+            if (!(next instanceof Node) || !event.currentTarget.contains(next)) {
               setAnswerFocused(false);
             }
+          }}
+          onClick={(event) => {
+            const target = event.target as HTMLElement;
+            if (target.closest("a, button, input, summary, [role='button']")) return;
+            if (answerPinned) closeAnswerUsage();
+            else setAnswerPinned(true);
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || !showUsage) return;
+            closeAnswerUsage();
           }}
         >
           <div className={streaming ? "answer typing" : "answer"}>
             <AnswerMarkdown text={text} sources={saved?.sources ?? NO_SOURCES} />
           </div>
-          {showUsage && run.data && <AnswerUsage run={run.data} />}
+          {showUsage && run.data && (
+            <AnswerUsage
+              run={run.data}
+              id={usageCardId}
+              anchor={answerWrap}
+              card={answerCard}
+              onMouseEnter={() => setAnswerHovered(true)}
+              onMouseLeave={(event) => {
+                const next = event.relatedTarget;
+                if (next instanceof Node && answerWrap.current?.contains(next)) return;
+                setAnswerHovered(false);
+              }}
+            />
+          )}
         </div>
       )}
       {saved && saved.sources.length > 0 && (

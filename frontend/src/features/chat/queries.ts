@@ -27,6 +27,15 @@ export function useThreadUsage(id: string | undefined) {
 
 export function refreshThreads(client: QueryClient): Promise<void> {
   return client.invalidateQueries({
-    predicate: (query) => ["threads", "thread"].includes(String(query.queryKey[0])),
+    predicate: (query) => {
+      const [first, , third] = query.queryKey;
+      return first === "threads" || (first === "thread" && third !== "usage");
+    },
+  });
+}
+
+export function refreshUsage(client: QueryClient): Promise<void> {
+  return client.invalidateQueries({
+    predicate: (query) => query.queryKey[0] === "thread" && query.queryKey[2] === "usage",
   });
 }

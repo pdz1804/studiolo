@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { UIMessage } from "ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "../../api/actions";
@@ -6,7 +6,24 @@ import { problem, renderWithProviders, stubApi } from "../../test/api-stub";
 import { ContextRing } from "./context-ring";
 import { MessageView } from "./message-view";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function rect(left: number, top: number, width: number, height: number): DOMRect {
+  return {
+    x: left,
+    y: top,
+    left,
+    top,
+    width,
+    height,
+    right: left + width,
+    bottom: top + height,
+    toJSON: () => ({}),
+  } as DOMRect;
+}
 
 const USAGE = {
   context_tokens: 400,
@@ -93,6 +110,106 @@ describe("ContextRing", () => {
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(dialog).not.toHaveAttribute("open"));
+    expect(ring).toHaveFocus();
+    expect(screen.queryByRole("region", { name: "Context usage details" })).toBeNull();
+  });
+
+  it("keeps its card on the viewport edge and outside the ring wrapper", async () => {
+    renderRing();
+    const ring = await ringWithFill();
+    fireEvent.mouseEnter(ring.parentElement as HTMLElement);
+    const card = await screen.findByRole("region", { name: "Context usage details" });
+    expect(card.parentElement).toBe(document.body);
+    expect(ring.parentElement?.contains(card)).toBe(false);
+    expect(card).toHaveStyle({ position: "fixed" });
+  });
+
+  it("keeps the card open while the pointer moves between the ring and the card", async () => {
+    renderRing();
+    const ring = await ringWithFill();
+    const wrap = ring.parentElement as HTMLElement;
+    fireEvent.mouseEnter(wrap);
+    const card = await screen.findByRole("region", { name: "Context usage details" });
+    fireEvent.mouseLeave(wrap, { relatedTarget: card });
+    expect(card).toBeInTheDocument();
+    fireEvent.mouseEnter(card);
+    fireEvent.mouseLeave(card, { relatedTarget: wrap });
+    expect(card).toBeInTheDocument();
+    fireEvent.mouseLeave(card);
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Context usage details" })).toBeNull(),
+    );
+  });
+
+  it("closes every open source on a second click and stays closed when the pointer leaves", async () => {
+    renderRing();
+    const ring = await ringWithFill();
+    act(() => ring.focus());
+    expect(
+      await screen.findByRole("region", { name: "Context usage details" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(ring);
+    expect(screen.getByRole("region", { name: "Context usage details" })).toBeInTheDocument();
+    fireEvent.click(ring);
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Context usage details" })).toBeNull(),
+    );
+    expect(ring).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.mouseEnter(ring.parentElement as HTMLElement);
+    fireEvent.click(ring);
+    fireEvent.click(ring);
+    fireEvent.mouseLeave(ring.parentElement as HTMLElement);
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Context usage details" })).toBeNull(),
+    );
+  });
+
+  it("closes on Escape without dropping focus from the ring", async () => {
+    renderRing();
+    const ring = await ringWithFill();
+    act(() => ring.focus());
+    expect(
+      await screen.findByRole("region", { name: "Context usage details" }),
+    ).toBeInTheDocument();
+
+    fireEvent.keyDown(ring, { key: "Escape" });
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Context usage details" })).toBeNull(),
+    );
+    expect(ring).toHaveFocus();
+  });
+
+  it("does not close the summary when its own padding is clicked", async () => {
+    renderRing();
+    const ring = await ringWithFill();
+    fireEvent.mouseEnter(ring.parentElement as HTMLElement);
+    fireEvent.click(await screen.findByRole("button", { name: "View summary" }));
+    const dialog = screen.getByRole("dialog", { name: "Summary of earlier messages" });
+    const bounds = rect(100, 100, 300, 200);
+    vi.spyOn(dialog, "getBoundingClientRect").mockReturnValue(bounds);
+
+    fireEvent.click(dialog, { clientX: 110, clientY: 110 });
+    expect(dialog).toHaveAttribute("open");
+    fireEvent.click(dialog, { clientX: 20, clientY: 20 });
+    await waitFor(() => expect(dialog).not.toHaveAttribute("open"));
+  });
+
+  it("says no usage without a price link when a failed run used no tokens", async () => {
+    renderRing({
+      ...USAGE,
+      cost_usd: null,
+      priced_runs: 0,
+      unpriced_runs: 0,
+      cost_note: "no usage",
+    });
+    const ring = await ringWithFill();
+    fireEvent.mouseEnter(ring.parentElement as HTMLElement);
+    const card = await screen.findByRole("region", { name: "Context usage details" });
+    expect(card).toHaveTextContent("Cost: no usage");
+    expect(card).not.toHaveTextContent("Leaves out");
+    expect(within(card).queryByRole("link", { name: "Set a price" })).toBeNull();
   });
 
   it("labels an unknown price and links to set one, and says how many runs are left out", async () => {
@@ -237,5 +354,92 @@ describe("answer usage card", () => {
     fireEvent.mouseEnter(wrapper as HTMLElement);
     const card = await screen.findByRole("region", { name: "Answer usage" });
     expect(within(card).getByText("Cost").nextElementSibling).toHaveTextContent(label);
+  });
+
+  it("shows a dash when the cached token count is unknown", async () => {
+    renderAnswer({ ...RUN, cache_read_tokens: null });
+    const wrapper = (await screen.findByText("Plain answer")).closest(".answer-wrap");
+    await waitFor(() => expect(wrapper).toHaveAttribute("tabindex", "0"));
+    fireEvent.mouseEnter(wrapper as HTMLElement);
+    const card = await screen.findByRole("region", { name: "Answer usage" });
+    const cached = within(card).getByText("Cached").nextElementSibling;
+    expect(cached).toHaveTextContent("—");
+    expect(cached).not.toHaveTextContent("0");
+  });
+
+  it("portals the card, links it to the answer and keeps it inside the viewport", async () => {
+    renderAnswer();
+    const wrapper = (await screen.findByText("Plain answer")).closest(
+      ".answer-wrap",
+    ) as HTMLElement;
+    await waitFor(() => expect(wrapper).toHaveAttribute("tabindex", "0"));
+    fireEvent.mouseEnter(wrapper);
+    const card = await screen.findByRole("region", { name: "Answer usage" });
+    expect(wrapper).toHaveAttribute("aria-describedby", card.id);
+    expect(wrapper).toHaveAttribute("aria-controls", card.id);
+    expect(wrapper.contains(card)).toBe(false);
+    expect(card.parentElement).toBe(document.body);
+    expect(card).toHaveStyle({ position: "fixed" });
+  });
+
+  it("keeps the card visible when the answer is taller than the scrollport and scrolled", async () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.classList.contains("answer-wrap")) return rect(100, -400, 500, 1200);
+      if (this.classList.contains("answer-usage")) return rect(0, 0, 260, 140);
+      return rect(0, 0, 0, 0);
+    });
+    renderAnswer();
+    const wrapper = (await screen.findByText("Plain answer")).closest(
+      ".answer-wrap",
+    ) as HTMLElement;
+    await waitFor(() => expect(wrapper).toHaveAttribute("tabindex", "0"));
+    fireEvent.mouseEnter(wrapper);
+    const card = await screen.findByRole("region", { name: "Answer usage" });
+    expect(card).toHaveStyle({ top: "8px", left: "100px" });
+  });
+
+  it("flips the card below the answer when there is no room above", async () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.classList.contains("answer-wrap")) return rect(100, 100, 500, 40);
+      if (this.classList.contains("answer-usage")) return rect(0, 0, 260, 140);
+      return rect(0, 0, 0, 0);
+    });
+    renderAnswer();
+    const wrapper = (await screen.findByText("Plain answer")).closest(
+      ".answer-wrap",
+    ) as HTMLElement;
+    await waitFor(() => expect(wrapper).toHaveAttribute("tabindex", "0"));
+    fireEvent.mouseEnter(wrapper);
+    const card = await screen.findByRole("region", { name: "Answer usage" });
+    expect(card).toHaveClass("below");
+    expect(card).toHaveStyle({ top: "148px" });
+  });
+
+  it("closes on Escape while keeping focus, and toggles on click with outside dismissal", async () => {
+    renderAnswer();
+    const wrapper = (await screen.findByText("Plain answer")).closest(
+      ".answer-wrap",
+    ) as HTMLElement;
+    await waitFor(() => expect(wrapper).toHaveAttribute("tabindex", "0"));
+    act(() => wrapper.focus());
+    expect(await screen.findByRole("region", { name: "Answer usage" })).toBeInTheDocument();
+
+    fireEvent.keyDown(wrapper, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Answer usage" })).toBeNull());
+    expect(wrapper).toHaveFocus();
+
+    fireEvent.click(wrapper);
+    expect(screen.getByRole("region", { name: "Answer usage" })).toBeInTheDocument();
+    fireEvent.click(wrapper);
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Answer usage" })).toBeNull());
+
+    fireEvent.click(wrapper);
+    expect(screen.getByRole("region", { name: "Answer usage" })).toBeInTheDocument();
+    fireEvent.pointerDown(document.body);
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Answer usage" })).toBeNull());
   });
 });

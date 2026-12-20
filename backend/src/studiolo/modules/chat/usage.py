@@ -27,27 +27,45 @@ def _profile_for(kernel: Kernel, session: Session, agent_id: str) -> ModelProfil
     return None if found is None else found[0]
 
 
+def _has_usage(row: tuple[object, ...]) -> bool:
+    _, _, _, _, input_tokens, output_tokens, cache_read, cache_write, reasoning, last_input = row
+    counted = (input_tokens, output_tokens, cache_read, cache_write, reasoning)
+    used_tokens = any(int(str(value or 0)) > 0 for value in counted)
+    return used_tokens or last_input is not None
+
+
 def _cost(runs: list[tuple[object, ...]]) -> tuple[float | None, int, int, str | None]:
     """Sum priced runs and say how many finished runs were left out.
 
-    Each row is `(cost_usd, price_version, is_local, finished_at)`. Local runs are never charged
-    and are not counted as left out; unknown is never zero, so no priced run gives a label.
+    Each row is `(cost_usd, price_version, is_local, finished_at, input_tokens, output_tokens,
+    cache_read_tokens, cache_write_tokens, reasoning_tokens, last_request_input_tokens)`. Local
+    runs are never charged and are not counted as left out; runs with no recorded usage (failed or
+    stopped before the first token) are left out of the count too; unknown is never zero, so no
+    priced run gives a label.
     """
     priced: list[float] = []
     unpriced = 0
+    before_tracking = 0
+    unknown = 0
     any_local = False
-    any_before_tracking = False
-    for cost_usd, price_version, is_local, finished_at in runs:
+    any_no_usage = False
+    for row in runs:
+        cost_usd, price_version, is_local, finished_at = row[:4]
         local = is_local is not None and bool(is_local)
         any_local = any_local or local
+        if local:
+            continue
         if cost_usd is not None:
             priced.append(float(str(cost_usd)))
             continue
-        if local:
+        if not _has_usage(row):
+            any_no_usage = True
             continue
         unpriced += 1
         if price_version is None and finished_at is not None:
-            any_before_tracking = True
+            before_tracking += 1
+        else:
+            unknown += 1
     if priced:
         return math.fsum(priced), len(priced), unpriced, None
     if unpriced == 0:
@@ -55,7 +73,11 @@ def _cost(runs: list[tuple[object, ...]]) -> tuple[float | None, int, int, str |
             return 0.0, 0, 0, None
         if any_local:
             return None, 0, 0, "local, no charge"
-    if any_before_tracking:
+        if any_no_usage:
+            return None, 0, 0, "no usage"
+    if unknown:
+        return None, 0, unpriced, "price unknown"
+    if before_tracking:
         return None, 0, unpriced, "before cost tracking"
     return None, 0, unpriced, "price unknown"
 
@@ -81,7 +103,9 @@ def thread_usage(kernel: Kernel, session: Session, thread_id: UUID) -> ChatUsage
         tuple(row)
         for row in session.execute(
             text(
-                "SELECT cost_usd, price_version, is_local, finished_at FROM runs "
+                "SELECT cost_usd, price_version, is_local, finished_at, input_tokens, "
+                "output_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens, "
+                "last_request_input_tokens FROM runs "
                 "WHERE subject = :s AND trigger IN ('chat', 'chat.summary') "
                 "AND finished_at IS NOT NULL"
             ),

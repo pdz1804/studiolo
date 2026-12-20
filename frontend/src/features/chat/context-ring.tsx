@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import type { ChatUsage } from "../../api/actions";
 import { useThreadUsage } from "./queries";
 import { finite, formatCount, formatUsd, modelLabel } from "./usage-format";
+import { useAnchoredCard } from "./use-anchored-card";
 
 /** A usage payload the card can show; anything malformed reads as unavailable. */
 function usable(data: ChatUsage | undefined): ChatUsage | null {
@@ -22,18 +23,37 @@ export function ContextRing({ threadId }: { threadId: string }) {
   const [pinned, setPinned] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const wrap = useRef<HTMLSpanElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const card = useRef<HTMLElement>(null);
   const summaryDialog = useRef<HTMLDialogElement>(null);
+  const ignoreFocus = useRef(false);
   const cardId = useId();
   const usage = useThreadUsage(threadId);
   const data = usable(usage.data);
   const open = hovered || focused || pinned;
+  const { style, placement } = useAnchoredCard(wrap, card, open, "end");
+
+  function closeCard() {
+    setPinned(false);
+    setHovered(false);
+    setFocused(false);
+  }
+
+  function focusRing() {
+    if (document.activeElement === trigger.current) return;
+    ignoreFocus.current = true;
+    trigger.current?.focus();
+    ignoreFocus.current = false;
+  }
 
   useEffect(() => {
     if (!pinned) return;
     const onDown = (event: PointerEvent) => {
-      if (!wrap.current?.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (!wrap.current?.contains(target) && !card.current?.contains(target)) {
         setPinned(false);
         setHovered(false);
+        setFocused(false);
       }
     };
     document.addEventListener("pointerdown", onDown);
@@ -58,18 +78,30 @@ export function ContextRing({ threadId }: { threadId: string }) {
   function closeSummary() {
     setSummaryOpen(false);
     const el = summaryDialog.current;
-    if (!el?.open) return;
-    if (typeof el.close === "function") el.close();
-    else el.removeAttribute("open");
+    if (el?.open) {
+      if (typeof el.close === "function") el.close();
+      else el.removeAttribute("open");
+    }
+    closeCard();
+    focusRing();
   }
 
   function onBlur(event: FocusEvent<HTMLSpanElement>) {
-    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false);
+    const next = event.relatedTarget;
+    if (
+      next instanceof Node &&
+      (wrap.current?.contains(next) ||
+        card.current?.contains(next) ||
+        summaryDialog.current?.contains(next))
+    ) {
+      return;
+    }
+    setFocused(false);
   }
 
   const tokens = finite(data?.context_tokens) ?? 0;
   const compact = finite(data?.compact_at) ?? 0;
-  const window = finite(data?.context_window) ?? compact;
+  const contextWindow = finite(data?.context_window) ?? compact;
   const fill = compact > 0 ? Math.max(0, Math.min(100, Math.round((tokens / compact) * 100))) : 0;
   const costAmount = data ? finite(data.cost_usd) : null;
   const costNote =
@@ -83,25 +115,37 @@ export function ContextRing({ threadId }: { threadId: string }) {
       className="context-ring-wrap"
       ref={wrap}
       onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      onFocus={() => setFocused(true)}
+      onMouseLeave={(event) => {
+        const next = event.relatedTarget;
+        if (next instanceof Node && card.current?.contains(next)) return;
+        setHovered(false);
+      }}
+      onFocus={() => {
+        if (ignoreFocus.current) return;
+        setFocused(true);
+      }}
       onBlur={onBlur}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !open) return;
         setPinned(false);
         setHovered(false);
+        setFocused(false);
         const active = document.activeElement;
-        if (active instanceof HTMLElement && wrap.current?.contains(active)) active.blur();
+        if (active instanceof HTMLElement && card.current?.contains(active)) focusRing();
       }}
     >
       <button
         type="button"
         className="context-ring"
+        ref={trigger}
         aria-label="Context usage"
         aria-expanded={open}
         aria-controls={cardId}
         data-fill={fill}
-        onClick={() => setPinned((was) => !was)}
+        onClick={() => {
+          if (pinned) closeCard();
+          else setPinned(true);
+        }}
       >
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
           <circle className="ring-track" cx="12" cy="12" r="8" />
@@ -116,72 +160,95 @@ export function ContextRing({ threadId }: { threadId: string }) {
           />
         </svg>
       </button>
-      {open && (
-        <section className="usage-card context-card" id={cardId} aria-label="Context usage details">
-          {!data ? (
-            <p className="muted sm">
-              {usage.isError ? "Usage is not available." : "Reading usage…"}
-            </p>
-          ) : (
-            <>
-              <p className="usage-title">This chat</p>
-              <p className="usage-line">
-                Context: {formatCount(tokens)} of {formatCount(window)} tokens
+      {open &&
+        createPortal(
+          <section
+            ref={card}
+            className={`usage-card context-card${placement === "below" ? " below" : ""}`}
+            id={cardId}
+            aria-label="Context usage details"
+            style={style}
+            onMouseEnter={() => setHovered(true)}
+            onMouseLeave={(event) => {
+              const next = event.relatedTarget;
+              if (next instanceof Node && wrap.current?.contains(next)) return;
+              setHovered(false);
+            }}
+          >
+            {!data ? (
+              <p className="muted sm">
+                {usage.isError ? "Usage is not available." : "Reading usage…"}
               </p>
-              <p className="usage-sub muted">Compacts at {formatCount(compact)} tokens</p>
-              <p className="usage-line">
-                Cost:{" "}
-                {costAmount !== null ? (
-                  <>
-                    <b>{formatUsd(costAmount)}</b> <span className="usage-estimate">estimate</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="usage-note">{costNote}</span>
-                    {costNote === "price unknown" && (
-                      <>
-                        {" "}
-                        <Link to="/settings" className="lnk usage-link">
-                          Set a price
-                        </Link>
-                      </>
-                    )}
-                  </>
-                )}
-              </p>
-              {unpriced > 0 && (
-                <p className="usage-sub muted">
-                  Leaves out {formatCount(unpriced)} {unpriced === 1 ? "run" : "runs"}
+            ) : (
+              <>
+                <p className="usage-title">This chat</p>
+                <p className="usage-line">
+                  Context: {formatCount(tokens)} of {formatCount(contextWindow)} tokens
                 </p>
-              )}
-              <p className="usage-line">Model: {modelLabel(data.provider, data.model)}</p>
-              {summaryText && (
-                <button
-                  type="button"
-                  className="btn sm usage-summary-btn"
-                  onClick={() => {
-                    setPinned(false);
-                    setHovered(false);
-                    setFocused(false);
-                    setSummaryOpen(true);
-                  }}
-                >
-                  View summary
-                </button>
-              )}
-            </>
-          )}
-        </section>
-      )}
+                <p className="usage-sub muted">Compacts at {formatCount(compact)} tokens</p>
+                <p className="usage-line">
+                  Cost:{" "}
+                  {costAmount !== null ? (
+                    <>
+                      <b>{formatUsd(costAmount)}</b>{" "}
+                      <span className="usage-estimate">estimate</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="usage-note">{costNote}</span>
+                      {costNote === "price unknown" && (
+                        <>
+                          {" "}
+                          <Link to="/settings" className="lnk usage-link">
+                            Set a price
+                          </Link>
+                        </>
+                      )}
+                    </>
+                  )}
+                </p>
+                {unpriced > 0 && (
+                  <p className="usage-sub muted">
+                    Leaves out {formatCount(unpriced)} {unpriced === 1 ? "run" : "runs"}
+                  </p>
+                )}
+                <p className="usage-line">Model: {modelLabel(data.provider, data.model)}</p>
+                {summaryText && (
+                  <button
+                    type="button"
+                    className="btn sm usage-summary-btn"
+                    onClick={() => {
+                      closeCard();
+                      setSummaryOpen(true);
+                    }}
+                  >
+                    View summary
+                  </button>
+                )}
+              </>
+            )}
+          </section>,
+          document.body,
+        )}
       {createPortal(
         // biome-ignore lint/a11y/useKeyWithClickEvents: Esc closes the dialog; a backdrop click only does the same
         <dialog
           ref={summaryDialog}
           className="summary-dialog"
           aria-label="Summary of earlier messages"
-          onClose={() => setSummaryOpen(false)}
+          onClose={() => {
+            setSummaryOpen(false);
+            closeCard();
+            focusRing();
+          }}
           onClick={(event) => {
-            if (event.target === summaryDialog.current) closeSummary();
+            const el = summaryDialog.current;
+            if (!el) return;
+            const rect = el.getBoundingClientRect();
+            const { clientX: x, clientY: y } = event;
+            if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) {
+              closeSummary();
+            }
           }}
         >
           <div className="summary-head">

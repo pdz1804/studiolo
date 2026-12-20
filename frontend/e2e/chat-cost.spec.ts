@@ -102,16 +102,25 @@ test("the ring fills toward the compaction point and its cards show context, cos
   await expect(dialog).toContainText("Covers the first 4 messages of this chat.");
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect(dialog).not.toBeVisible();
+  await expect(ring).toBeFocused();
+  await expect(page.locator(".usage-card")).toHaveCount(0);
 
-  // Keyboard focus opens the card too, and Escape closes it.
+  // Keyboard focus opens the card too, and Escape closes it without losing focus.
   await expect(page.locator(".usage-card")).toHaveCount(0);
   await ring.focus();
   await expect(card).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator(".usage-card")).toHaveCount(0);
+  await expect(ring).toBeFocused();
 
-  // A tap (click) opens it as well, without a pointer hovering over it.
+  // A tap (click) opens it and a second click closes it, even after the pointer leaves.
   await page.mouse.move(5, 5);
+  await ring.click();
+  await expect(card).toBeVisible();
+  await ring.click();
+  await page.mouse.move(5, 5);
+  await expect(page.locator(".usage-card")).toHaveCount(0);
+  await expect(ring).toHaveAttribute("aria-expanded", "false");
   await ring.click();
   await expect(card).toBeVisible();
   await page.keyboard.press("Escape");
@@ -135,6 +144,15 @@ test("the ring fills toward the compaction point and its cards show context, cos
   await answer.hover();
   const answerCard = page.locator(".answer-usage");
   await expect(answerCard).toBeVisible();
+  await expect(answerCard.locator("dt").first()).toBeInViewport({ ratio: 1 });
+  const msgsBox = await page.locator(".msgs").boundingBox();
+  const answerCardBox = await answerCard.boundingBox();
+  expect(msgsBox).not.toBeNull();
+  expect(answerCardBox).not.toBeNull();
+  expect(answerCardBox?.y ?? -1).toBeGreaterThanOrEqual(msgsBox?.y ?? 0);
+  expect((answerCardBox?.y ?? 0) + (answerCardBox?.height ?? 0)).toBeLessThanOrEqual(
+    (msgsBox?.y ?? 0) + (msgsBox?.height ?? 0) + 0.5,
+  );
   await expect(answerCard.locator("dt")).toHaveText([
     "Model",
     "Tokens in",
@@ -149,17 +167,70 @@ test("the ring fills toward the compaction point and its cards show context, cos
     "300",
     "$0.0123 estimate",
   ]);
+  const describedBy = await answerWrap.getAttribute("aria-describedby");
+  expect(describedBy).toBeTruthy();
+  await expect(page.locator(`#${describedBy}`)).toHaveAttribute("class", /answer-usage/);
 
-  // Keyboard focus on the answer opens the same card.
+  // Keyboard focus on the answer opens the same card, and Escape closes it keeping focus.
   await page.mouse.move(5, 5);
   await expect(page.locator(".answer-usage")).toHaveCount(0);
   await answerWrap.focus();
   await expect(answerCard).toBeVisible();
-  await answerWrap.evaluate((element) => (element as HTMLElement).blur());
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".answer-usage")).toHaveCount(0);
+  await expect(answerWrap).toBeFocused();
+
+  // A click pins the answer card and a second click closes it.
+  await answer.hover();
+  await expect(answerCard).toBeVisible();
+  await answer.click();
+  await page.mouse.move(5, 5);
+  await expect(answerCard).toBeVisible();
+  await answer.click();
+  await page.mouse.move(5, 5);
   await expect(page.locator(".answer-usage")).toHaveCount(0);
 
   // No card is left open, so the screen shows no usage numbers at rest.
   await expect(page.locator(".usage-card")).toHaveCount(0);
   await expect(ring).toHaveText("");
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
+test("the ring card stays inside a narrow phone viewport", async ({ page }) => {
+  await page.route("**/api/actions/chat.threads.usage", (route) =>
+    route.fulfill({
+      json: {
+        context_tokens: 4200,
+        context_window: 10000,
+        compact_at: 7000,
+        provider: "openai",
+        model: "gpt-e2e",
+        cost_usd: 0.035,
+        priced_runs: 3,
+        unpriced_runs: 1,
+        cost_note: null,
+        summary: SUMMARY,
+        summary_messages: 4,
+      },
+    }),
+  );
+  await page.goto("/chat");
+  await page.getByRole("button", { name: "New chat", exact: true }).click();
+  const ring = page.locator(".send-group").getByRole("button", { name: "Context usage" });
+  await expect(ring).toBeVisible();
+  for (const width of [320, 360]) {
+    await page.setViewportSize({ width, height: 720 });
+    await page.mouse.move(1, 1);
+    await ring.click();
+    const card = page.locator(".context-card");
+    await expect(card).toBeVisible();
+    const box = await card.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+    await ring.click();
+    await page.mouse.move(1, 1);
+    await expect(page.locator(".usage-card")).toHaveCount(0);
+  }
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });

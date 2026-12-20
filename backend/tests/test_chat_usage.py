@@ -283,6 +283,79 @@ def test_a_run_without_a_usable_profile_reads_price_unknown(kernel: Kernel) -> N
     assert usage.compact_at == 5734
 
 
+def test_a_run_that_failed_before_using_tokens_reads_no_usage(kernel: Kernel) -> None:
+    """A failed run with no recorded usage is not an unknown price and is not left out."""
+    _save_profile(kernel)
+    thread = _thread(kernel)
+    with kernel.uow(write=False) as uow:
+        found = profile_store.resolve_profile(uow.session, "fast")
+    resolved = None if found is None else found[0]
+    run_id = run_store.start_run(
+        kernel,
+        trigger="chat",
+        agent_id="librarian",
+        subject=str(thread),
+        model_profile="fast",
+        profile=resolved,
+    )
+    run_store.finish_run(kernel, run_id, RunStatus.FAILED, usage=None, profile=resolved)
+
+    usage = _usage(kernel, thread)
+    assert usage.cost_usd is None
+    assert usage.cost_note == "no usage"
+    assert usage.priced_runs == 0
+    assert usage.unpriced_runs == 0
+
+
+def test_old_and_current_unpriced_runs_read_price_unknown(kernel: Kernel) -> None:
+    """A current unknown-price run wins over an old pre-tracking run so the link can show."""
+    _save_profile(kernel)
+    thread = _thread(kernel)
+    old = _finish(kernel, thread, cost=Decimal("0.0100"))
+    with kernel.uow() as uow:
+        uow.session.execute(
+            text(
+                "UPDATE runs SET cost_usd = NULL, price_version = NULL, is_local = NULL "
+                "WHERE id = :i"
+            ),
+            {"i": str(old)},
+        )
+    with kernel.uow() as uow:
+        profile_store.save_profile(
+            uow.session,
+            ProfileSaveInput(
+                name="custom",
+                provider="openai_compatible",
+                model="gpt-4o",
+                base_url="https://custom.example/v1",
+            ),
+        )
+    _finish(kernel, thread, profile="custom", cost=Decimal("4.0000"))
+
+    usage = _usage(kernel, thread)
+    assert usage.cost_usd is None
+    assert usage.cost_note == "price unknown"
+    assert usage.priced_runs == 0
+    assert usage.unpriced_runs == 2
+
+
+def test_a_local_run_is_never_charged_even_with_a_stored_cost(kernel: Kernel) -> None:
+    """Local runs are ignored before any stored cost is summed into the chat total."""
+    _save_profile(kernel, provider="ollama", model="llama3")
+    thread = _thread(kernel)
+    run_id = _finish(kernel, thread, cost=None)
+    with kernel.uow() as uow:
+        uow.session.execute(
+            text("UPDATE runs SET cost_usd = 9.0 WHERE id = :i"), {"i": str(run_id)}
+        )
+
+    usage = _usage(kernel, thread)
+    assert usage.cost_usd is None
+    assert usage.cost_note == "local, no charge"
+    assert usage.priced_runs == 0
+    assert usage.unpriced_runs == 0
+
+
 def test_a_known_thread_is_required(kernel: Kernel) -> None:
     """A thread that does not exist is NOT_FOUND, as every thread action says."""
     with pytest.raises(AppError) as caught:
