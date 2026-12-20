@@ -11,6 +11,7 @@ import {
 import type { AgentRecord, SkillRecord } from "../../api/actions";
 import { FilePicker, UploadList, useAttachments } from "./attachments";
 import { findTrigger, pickableAgents, pickableSkills } from "./chat-logic";
+import { ContextRing } from "./context-ring";
 
 const NEW_AGENT = "new-agent";
 const NEW_SKILL = "new-skill";
@@ -32,6 +33,8 @@ type Props = {
   busy: boolean;
   /** Why nothing can be sent right now (a question waits for its answer), or undefined. */
   blocked?: string;
+  /** The open thread, when there is one: shows the context ring beside Send. */
+  threadId?: string;
 };
 
 /**
@@ -49,6 +52,7 @@ export function Composer({
   inputRef,
   busy,
   blocked,
+  threadId,
 }: Props) {
   const navigate = useNavigate();
   const attachments = useAttachments();
@@ -258,6 +262,7 @@ export function Composer({
         )}
         <span className="send-group">
           <span className="kbd">Enter</span> sends
+          {threadId && <ContextRing threadId={threadId} />}
           {busy ? (
             <button type="button" className="btn sm" onClick={onStop}>
               <svg

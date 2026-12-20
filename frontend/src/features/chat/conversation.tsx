@@ -275,6 +275,7 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
           void chat.sendMessage({ text });
         }}
         inputRef={messageBox}
+        threadId={threadId}
         onStop={() => {
           if (chat.status === "submitted") setStoppedEarly(Date.now());
           setAnnounce("Stopped.");

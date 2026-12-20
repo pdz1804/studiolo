@@ -4,6 +4,7 @@ from studiolo.agents import specs
 from studiolo.contracts.chat import (
     ChatFile,
     ChatFileInput,
+    ChatUsage,
     FileReadInput,
     FileReadOutput,
     ThreadCreateInput,
@@ -20,7 +21,7 @@ from studiolo.contracts.chat import (
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.permissions import Permission, Surface
 from studiolo.kernel import ActionContext, ActionRegistry
-from studiolo.modules.chat import files, questions, reading, store
+from studiolo.modules.chat import files, questions, reading, store, usage
 
 HUMAN = frozenset({Surface.UI, Surface.CLI})
 
@@ -64,6 +65,14 @@ def register_chat_actions(registry: ActionRegistry) -> None:
             messages=store.messages(ctx.session, data.id),
             questions=questions.for_thread(ctx.session, data.id),
         )
+
+    @registry.action(
+        name="chat.threads.usage", input=ThreadIdInput, output=ChatUsage,
+        permission=Permission.READ, surfaces=HUMAN,
+    )  # fmt: skip
+    def threads_usage(ctx: ActionContext, data: ThreadIdInput) -> ChatUsage:
+        """Show how full the chat's context is, what it has cost, and its summary."""
+        return usage.thread_usage(ctx.kernel, ctx.session, data.id)
 
     @registry.action(
         name="chat.threads.rename", input=ThreadRenameInput, output=ThreadRecord,

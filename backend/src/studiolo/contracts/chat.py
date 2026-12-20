@@ -194,3 +194,25 @@ class ThreadDetail(BaseModel):
     messages: list[ChatMessage]
     # Every question the assistant asked in this thread, oldest first.
     questions: list[ChatQuestion]
+
+
+class ChatUsage(BaseModel):
+    """What one chat has used and cost so far: the context ring and its hover card."""
+
+    # The latest chat request's input tokens, and the compaction point for this chat's window.
+    context_tokens: int
+    context_window: int
+    compact_at: int
+    provider: str | None = None
+    model: str | None = None
+    # Sum of the priced runs (answers and summaries) in US dollars; empty when no run has a price.
+    cost_usd: float | None = None
+    priced_runs: int = 0
+    # Finished runs whose cost is unknown (local runs are not counted as left out).
+    unpriced_runs: int = 0
+    # Display label when no amount is known: "local, no charge", "before cost tracking",
+    # "no usage" or "price unknown".
+    cost_note: str | None = None
+    # Remembered summary of older turns and how many original messages it stands for.
+    summary: str = ""
+    summary_messages: int = 0

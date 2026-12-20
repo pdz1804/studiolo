@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { refreshAgents } from "../features/agents/queries";
 import { refreshAutomations } from "../features/automations/queries";
 import { refreshBoard } from "../features/board/queries";
-import { refreshThreads } from "../features/chat/queries";
+import { refreshThreads, refreshUsage } from "../features/chat/queries";
 import { refreshLibrary } from "../features/library/queries";
 import { refreshSkills } from "../features/skills/queries";
 
@@ -58,6 +58,19 @@ export const EVENT_TOPICS = [
   "profile.key_changed",
 ] as const;
 
+/** Chat usage numbers only change when a run ends or a thread, agent or profile changes. */
+const USAGE_TOPICS = new Set([
+  "open",
+  "poll",
+  "run.finished",
+  "chat.thread_changed",
+  "agent.saved",
+  "agent.deleted",
+  "profile.saved",
+  "profile.deleted",
+  "profile.key_changed",
+]);
+
 export type LiveStatus = "live" | "reconnecting" | "stopped";
 
 /** While the stream is down the library refreshes on this interval instead. */
@@ -85,6 +98,7 @@ export function useLiveEvents(onEvent?: (topic: string) => void): LiveStatus {
       void refreshLibrary(client);
       void refreshBoard(client);
       void refreshAgentsAndChat(client);
+      if (USAGE_TOPICS.has(topic)) void refreshUsage(client);
       handler.current?.(topic);
     };
     source.onopen = () => {
@@ -105,6 +119,7 @@ export function useLiveEvents(onEvent?: (topic: string) => void): LiveStatus {
       void refreshLibrary(client);
       void refreshBoard(client);
       void refreshAgentsAndChat(client);
+      void refreshUsage(client);
       handler.current?.("poll");
     }, FALLBACK_POLL_MS);
     return () => clearInterval(timer);
