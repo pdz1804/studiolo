@@ -259,6 +259,35 @@ def test_two_addresses_with_one_model_id_keep_two_prices(kernel: Kernel) -> None
     ) == Decimal("0.002")
 
 
+@pytest.mark.parametrize(
+    ("saved_url", "normalized", "reported_url"),
+    [
+        ("https://Custom.Example/v1", "https://custom.example/v1", "https://custom.example/v1/"),
+        (
+            "https://custom.example:443/v1",
+            "https://custom.example/v1",
+            "https://custom.example/v1/",
+        ),
+        ("http://Custom.Example:80/v1/", "http://custom.example/v1", "http://custom.example/v1"),
+    ],
+)
+def test_custom_address_matches_after_normalising(
+    kernel: Kernel, saved_url: str, normalized: str, reported_url: str
+) -> None:
+    saved = _save(
+        kernel,
+        name="proxy",
+        provider="openai",
+        model="gpt-4o",
+        base_url=saved_url,
+        input_price_per_mtok=1,
+        output_price_per_mtok=2,
+    )
+    assert saved["base_url"] == normalized
+    cost = _priced_by_pydantic_ai("gpt-4o", provider_name="openai", provider_url=reported_url)
+    assert cost == Decimal("0.002")
+
+
 def _run_record(kernel: Kernel, name: str, cost: Decimal) -> RunRecord:
     return _stored_run(kernel, name, RunUsage(input_tokens=1000, output_tokens=500, cost=cost))
 

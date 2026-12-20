@@ -428,6 +428,26 @@ describe("own price and window size", () => {
     });
   });
 
+  it("accepts prices with more than two decimals", async () => {
+    const calls = start({ "profiles.list": () => ({ profiles: [priced] }) });
+    await openForm("Edit");
+    const input = screen.getByLabelText("Input price") as HTMLInputElement;
+    const cached = screen.getByLabelText("Cached price") as HTMLInputElement;
+    const output = screen.getByLabelText("Output price") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "0.075" } });
+    fireEvent.change(cached, { target: { value: "0.027" } });
+    fireEvent.change(output, { target: { value: "0.3" } });
+    for (const field of [input, cached, output]) {
+      expect(field.validity.stepMismatch).toBe(false);
+      expect(field.validity.valid).toBe(true);
+    }
+    expect(await saved(calls)).toMatchObject({
+      input_price_per_mtok: 0.075,
+      cached_input_price_per_mtok: 0.027,
+      output_price_per_mtok: 0.3,
+    });
+  });
+
   it("sends null when prices and window size are left empty", async () => {
     const calls = start();
     await openForm("Edit");

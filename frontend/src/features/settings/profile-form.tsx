@@ -562,7 +562,7 @@ export function ProfileForm({ profile, onClose, initialProvider = "openai" }: Pr
               className="input"
               type="number"
               min={0}
-              step={0.01}
+              step="any"
               value={inputPrice}
               aria-describedby={`${formId}-price-hint`}
               onInvalid={reveal}
@@ -580,7 +580,7 @@ export function ProfileForm({ profile, onClose, initialProvider = "openai" }: Pr
                 className="input"
                 type="number"
                 min={0}
-                step={0.01}
+                step="any"
                 value={cachedPrice}
                 onInvalid={reveal}
                 onChange={(event) => setCachedPrice(event.target.value)}
@@ -593,7 +593,7 @@ export function ProfileForm({ profile, onClose, initialProvider = "openai" }: Pr
                 className="input"
                 type="number"
                 min={0}
-                step={0.01}
+                step="any"
                 value={outputPrice}
                 onInvalid={reveal}
                 onChange={(event) => setOutputPrice(event.target.value)}

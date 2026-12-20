@@ -24,6 +24,7 @@ from genai_prices.data_snapshot import DataSnapshot, set_custom_snapshot
 from genai_prices.types import ClauseEquals, ModelInfo, ModelPrice, Provider
 
 from studiolo.agents.profiles import ModelProfile, is_local_profile, uses_shipped_price
+from studiolo.contracts.profiles import normalize_base_url
 
 OWN_ID_PREFIX = "studiolo-own-"
 
@@ -71,8 +72,8 @@ def _model_info(profile: ModelProfile) -> ModelInfo:
 
 
 def _address_pattern(address: str) -> str:
-    """Match the exact address, with or without the trailing slash HTTP clients add."""
-    return rf"^{re.escape(address)}/?$"
+    """Match the normalized address, with or without the trailing slash HTTP clients add."""
+    return rf"^{re.escape(normalize_base_url(address))}/?$"
 
 
 def _provider_id(address: str) -> str:
@@ -86,7 +87,7 @@ def _custom_providers(shipped: list[Provider], profiles: Iterable[ModelProfile])
     for profile in sorted((p for p in profiles if charges_by_own_price(p)), key=lambda p: p.name):
         key = profile.model.lower()
         if profile.base_url is not None:
-            address = profile.base_url.rstrip("/")
+            address = normalize_base_url(profile.base_url)
             custom.setdefault(address, {}).setdefault(key, _model_info(profile))
         elif uses_shipped_price(profile):
             own_address.setdefault(profile.provider, {}).setdefault(key, _model_info(profile))

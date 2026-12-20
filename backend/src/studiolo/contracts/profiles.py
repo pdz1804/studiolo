@@ -3,6 +3,7 @@
 import re
 from typing import Literal
 
+import httpx
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 Provider = Literal["anthropic", "openai", "google", "ollama", "openai_compatible"]
@@ -12,14 +13,22 @@ DEFAULT_PROFILES = ("fast", "deep", "offline")
 _NAME = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
 
 
+def normalize_base_url(value: str) -> str:
+    """Return the address HTTP clients report: lowercase host, no default port or trailing slash."""
+    return str(httpx.URL(value)).rstrip("/")
+
+
 def _clean_base_url(value: str | None) -> str | None:
-    """Trim a base URL; blank means "the provider's own address"."""
+    """Trim and normalize a base URL; blank means "the provider's own address"."""
     cleaned = (value or "").strip()
     if not cleaned:
         return None
     if not cleaned.startswith(("http://", "https://")):
         raise ValueError("the base URL must start with http:// or https://")
-    return cleaned
+    try:
+        return normalize_base_url(cleaned)
+    except httpx.InvalidURL as exc:
+        raise ValueError("the base URL is not a valid address") from exc
 
 
 class ProfileView(BaseModel):
