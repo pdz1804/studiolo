@@ -19,7 +19,7 @@ _AUTO = (
 )
 _RUN = (
     "id, automation_id, trigger_text, status, attempt, run_id, created_at, started_at, "
-    "finished_at, retry_at, error, summary"
+    "finished_at, retry_at, error, summary, waiting_for_budget"
 )
 
 
@@ -52,6 +52,7 @@ def _run(row: tuple[object, ...]) -> AutomationRun:
         attempt=int(str(row[4])), run_id=None if row[5] is None else UUID(str(row[5])),
         created_at=str(row[6]), started_at=_opt(row[7]), finished_at=_opt(row[8]),
         retry_at=_opt(row[9]), error=_opt(row[10]), summary=_opt(row[11]),
+        waiting_for_budget=bool(row[12]),
     )  # fmt: skip
 
 
@@ -194,7 +195,7 @@ def claim_run(session: Session, run_id: UUID, now: datetime) -> bool:
     result = execute_dml(
         session,
         "UPDATE automation_runs SET status = 'running', started_at = :s "
-        "WHERE id = :i AND status = 'queued'",
+        "WHERE id = :i AND status = 'queued' AND waiting_for_budget = 0",
         {"s": stamp(now), "i": str(run_id)},
     )
     return result.rowcount == 1
@@ -203,8 +204,37 @@ def claim_run(session: Session, run_id: UUID, now: datetime) -> bool:
 def queued_ids(session: Session) -> list[UUID]:
     """Return the attempts waiting for a worker, oldest first."""
     rows = session.execute(
-        text("SELECT id FROM automation_runs WHERE status = 'queued' ORDER BY created_at, rowid")
+        text(
+            "SELECT id FROM automation_runs WHERE status = 'queued' "
+            "AND waiting_for_budget = 0 ORDER BY created_at, rowid"
+        )
     ).all()
+    return [UUID(str(r[0])) for r in rows]
+
+
+def mark_waiting_for_budget(session: Session, run_id: UUID) -> None:
+    """Park a claimed attempt back in the queue until the monthly budget allows it again."""
+    session.execute(
+        text(
+            "UPDATE automation_runs SET status = 'queued', waiting_for_budget = 1, "
+            "started_at = NULL WHERE id = :i"
+        ),
+        {"i": str(run_id)},
+    )
+
+
+def release_waiting_for_budget(session: Session) -> list[UUID]:
+    """Let queued attempts waiting for the budget run again; returns their ids, oldest first."""
+    rows = session.execute(
+        text(
+            "SELECT id FROM automation_runs WHERE status = 'queued' AND waiting_for_budget = 1 "
+            "ORDER BY created_at, rowid"
+        )
+    ).all()
+    if rows:
+        session.execute(
+            text("UPDATE automation_runs SET waiting_for_budget = 0 WHERE waiting_for_budget = 1")
+        )
     return [UUID(str(r[0])) for r in rows]
 
 

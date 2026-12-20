@@ -62,6 +62,32 @@ export function QuestionCard({ question, answered, disabled, onAnswer }: Props) 
     if (!disabled) onAnswer(question, answer);
   };
 
+  if (question.kind === "budget") {
+    return (
+      <section className="q-card" aria-labelledby={titleId}>
+        <div className="q-head">
+          <b id={titleId}>{question.question}</b>
+          <span className="q-tag">Needs your answer</span>
+        </div>
+        {question.pending_text && <p className="q-pending muted sm">{question.pending_text}</p>}
+        <fieldset className="q-options" disabled={disabled}>
+          <legend className="sr">Choose one</legend>
+          {question.options.map((option) => (
+            <button
+              key={option}
+              type="button"
+              className="btn"
+              disabled={disabled}
+              onClick={() => send({ choices: [option], text: "", you_decide: false })}
+            >
+              {option}
+            </button>
+          ))}
+        </fieldset>
+      </section>
+    );
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
     if (canSend) send({ choices: boxes ? choices : [], text, you_decide: false });

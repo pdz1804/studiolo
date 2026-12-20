@@ -5,7 +5,7 @@ import { EVENT_TOPICS, FALLBACK_POLL_MS, useLiveEvents } from "../../app/use-liv
 import { stubApi } from "../../test/api-stub";
 import { ToastProvider } from "../../ui/toast";
 import { CaptureProvider, STALL_MS, useCaptures } from "./capture-context";
-import { CaptureForm } from "./capture-form";
+import { CaptureForm, CaptureStrip } from "./capture-form";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -34,13 +34,14 @@ class FakeEventSource {
   }
 }
 
-function Harness() {
+function Harness({ strip = false }: { strip?: boolean }) {
   const { captures, refresh } = useCaptures();
   const live = useLiveEvents(() => refresh(true));
   return (
     <>
       <p data-testid="live">{live}</p>
       <CaptureForm />
+      {strip && <CaptureStrip />}
       <ul aria-label="tracked">
         {captures.map((c) => (
           <li key={c.snapshotId}>
@@ -52,14 +53,14 @@ function Harness() {
   );
 }
 
-function setup() {
+function setup(strip = false) {
   FakeEventSource.instances = [];
   vi.stubGlobal("EventSource", FakeEventSource);
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <ToastProvider>
         <CaptureProvider>
-          <Harness />
+          <Harness strip={strip} />
         </CaptureProvider>
       </ToastProvider>
     </QueryClientProvider>,
@@ -177,6 +178,50 @@ describe("capture flow", () => {
     const before = calls.filter((c) => c.action === "capture.get").length;
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(calls.filter((c) => c.action === "capture.get").length).toBe(before);
+    now.mockRestore();
+  });
+
+  it("marks a capture waiting for budget without stalling, failing or asking for a model", async () => {
+    const calls = stubApi({
+      "capture.submit": () => ({ snapshot_id: "s4", status: "queued" }),
+      "capture.get": () => ({
+        snapshot_id: "s4",
+        url: "https://example.org/d",
+        final_url: null,
+        title: null,
+        status: "waiting_for_budget",
+        error: null,
+        untrusted: true,
+        run_id: null,
+        draft_ids: [],
+        created: "2026-12-02T10:00:00Z",
+        fetched_at: "2026-12-02T10:00:01Z",
+      }),
+    });
+    const now = vi.spyOn(Date, "now");
+    now.mockReturnValue(2_000_000);
+    setup(true);
+    fireEvent.change(screen.getByLabelText("Link to capture"), {
+      target: { value: "https://example.org/d" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Capture" }));
+    await screen.findByText(/is queued/);
+
+    now.mockReturnValue(2_000_000 + STALL_MS + 1000);
+    act(() => FakeEventSource.instances[0]?.emit("capture.waiting_for_budget"));
+    expect(await screen.findByText(/is waiting_for_budget/)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByTestId("capture-state")).toHaveTextContent("waiting for budget"),
+    );
+    expect(screen.queryByText(/stalled/)).toBeNull();
+    expect(screen.queryByText(/must be set up/)).toBeNull();
+    expect(screen.queryByText(/Capture failed/)).toBeNull();
+
+    const before = calls.filter((c) => c.action === "capture.get").length;
+    act(() => FakeEventSource.instances[0]?.emit("capture.waiting_for_budget"));
+    await waitFor(() =>
+      expect(calls.filter((c) => c.action === "capture.get").length).toBeGreaterThan(before),
+    );
     now.mockRestore();
   });
 

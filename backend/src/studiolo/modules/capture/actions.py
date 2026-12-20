@@ -16,6 +16,7 @@ from studiolo.modules.capture.fetch import check_url_syntax
 
 QUEUED_TOPIC = "capture.queued"
 RETRIED_TOPIC = "capture.retried"
+WAITING_TOPIC = "capture.waiting_for_budget"
 DISMISSED_TOPIC = "capture.dismissed"
 UNDISMISSED_TOPIC = "capture.undismissed"
 HUMAN = frozenset({Surface.UI, Surface.CLI})

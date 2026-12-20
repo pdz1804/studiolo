@@ -43,13 +43,21 @@ from pydantic_ai.run import AgentRunResult, AgentRunResultEvent
 from pydantic_ai.settings import ModelSettings
 from pydantic_ai.ui import NativeEvent
 from pydantic_ai.ui.vercel_ai import VercelAIAdapter, VercelAIEventStream
-from pydantic_ai.ui.vercel_ai.response_types import BaseChunk, DataChunk
+from pydantic_ai.ui.vercel_ai.response_types import (
+    BaseChunk,
+    DataChunk,
+    DoneChunk,
+    FinishChunk,
+    FinishStepChunk,
+    StartChunk,
+    StartStepChunk,
+)
 from pydantic_ai.usage import RunUsage, UsageLimits
 from sqlalchemy.orm import Session
 from starlette.background import BackgroundTask
 from starlette.responses import Response
 
-from studiolo.agents import run_store, specs
+from studiolo.agents import budget, run_store, specs
 from studiolo.agents.ask import ASK_TOOL, answer_for_model
 from studiolo.agents.profile_actions import plain_failure
 from studiolo.agents.profile_store import build_model, resolve_profile, settings_for
@@ -59,6 +67,7 @@ from studiolo.agents.spec_actions import agent_enabled
 from studiolo.agents.tool_picker import pick_for_run
 from studiolo.agents.tools import RunDeps, Source, granted_actions
 from studiolo.contracts.agents import AgentSpec
+from studiolo.contracts.budget import BUDGET_ALLOW_LABEL
 from studiolo.contracts.chat import (
     ChatQuestion,
     ChatSource,
@@ -70,6 +79,7 @@ from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.runs import RunStatus
 from studiolo.kernel import Kernel
 from studiolo.modules.chat import attached, memory, questions, store, summary
+from studiolo.storage.outbox import enqueue
 
 log = logging.getLogger(__name__)
 # One answer needs a few model requests and a few tool calls; this stops loops.
@@ -104,8 +114,21 @@ class Prepared:
     retry_summary: bool
     # What answers this turn, for what only some models can take; None when it is not set up.
     profile: ModelProfile | None = None
-    # The question this turn answers (the turn then has no new message from the owner).
+    # The question this turn answers with a tool result (no new message from the owner).
     answering: ChatQuestion | None = None
+    # The question to settle once this run's answer is saved (an ask or a budget question).
+    settling: ChatQuestion | None = None
+    # The message a budget question held, sent now that the owner chose to send it.
+    replay: str | None = None
+    # The button the owner pressed on a budget question, when this turn answers one.
+    budget_choice: str | None = None
+
+
+@dataclass
+class BudgetAsked:
+    """The send was held at the budget and now asks to send this one or allow the month."""
+
+    question: ChatQuestion
 
 
 def _keep_text_only(messages: list[ModelMessage]) -> None:
@@ -142,11 +165,13 @@ def prepare(
     agent_override: str | None,
     skill: str | None = None,
     answer: QuestionAnswerRequest | None = None,
-) -> Prepared:
+    message: str | None = None,
+) -> Prepared | BudgetAsked:
     """Check the thread, the agent and its model, then start the run (blocking; run in a thread).
 
     A thread with a question waiting takes only its answer: the model history ends with the
-    unanswered call, and a provider refuses a new message after that.
+    unanswered call, and a provider refuses a new message after that. A new message at the
+    monthly budget is held in a budget question instead of starting a run.
     """
     with kernel.uow(write=False) as uow:
         thread = store.get_thread(uow.session, thread_id, live_only=True)
@@ -155,10 +180,14 @@ def prepare(
         record = specs.find(kernel.home, agent_id)
         enabled = agent_enabled(uow.session, agent_id)
         found = None if record.spec is None else resolve_profile(uow.session, record.spec.profile)
+    budget_choice: str | None = None
     if answer is not None:
         if waiting is None or waiting.id != answer.question_id:
             raise AppError(ErrorCode.CONFLICT, "that question is not waiting for an answer")
-        questions.check_answer(waiting, answer)
+        if waiting.kind == "budget":
+            budget_choice = questions.check_budget_answer(waiting, answer)
+        else:
+            questions.check_answer(waiting, answer)
     spec = record.spec
     if spec is None:
         raise AppError(ErrorCode.INVALID_INPUT, f"the agent '{agent_id}' has a broken file")
@@ -188,16 +217,42 @@ def prepare(
             raise AppError(ErrorCode.CONFLICT, "answer the question above first")
         if answer is not None and (waiting is None or now is None or now.id != waiting.id):
             raise AppError(ErrorCode.CONFLICT, "that question was already answered")
+        if (
+            answer is None
+            and message is not None
+            and message.strip()
+            and budget.reached(session, run_store.local_now(kernel))
+        ):
+            raise AppError(ErrorCode.BUDGET_REACHED, "the monthly budget is reached")
         history = store.history(session, thread_id)
         earlier = store.thread_sources(session, thread_id)
         saved_summary = store.saved_summary(session, thread_id)
         retry_summary = summary.retry_needed(session, thread_id)
 
     profile = None if found is None else found[0]
-    run_id = run_store.start_run(
-        kernel, trigger="chat", agent_id=spec.id, subject=str(thread_id),
-        model_profile=spec.profile, profile=profile, exclusive=True, check=still_waiting,
-    )  # fmt: skip
+    while True:
+        try:
+            run_id = run_store.start_run(
+                kernel, trigger="chat", agent_id=spec.id, subject=str(thread_id),
+                model_profile=spec.profile, profile=profile, exclusive=True, check=still_waiting,
+            )  # fmt: skip
+            break
+        except AppError as exc:
+            if exc.code is not ErrorCode.BUDGET_REACHED:
+                raise
+            with kernel.uow() as uow:
+                store.get_thread(uow.session, thread_id, live_only=True)
+                if questions.pending(uow.session, thread_id) is not None:
+                    raise AppError(ErrorCode.CONFLICT, "answer the question above first") from exc
+                if budget.reached(uow.session, run_store.local_now(kernel)):
+                    held = questions.add_budget(uow.session, thread_id, message or "")
+                    enqueue(uow.session, "chat.thread_changed", {"thread_id": str(thread_id)})
+                else:
+                    held = None
+            if held is None:
+                continue
+            kernel.bus.relay()
+            return BudgetAsked(question=held)
     deps = RunDeps(kernel=kernel, spec=spec, run_id=run_id, tainted=thread.tainted)
     deps.skills = composed.open_skills
     deps.sources = {s.n: Source(s.note_id, s.title) for s in earlier}  # [1] keeps its meaning
@@ -210,11 +265,17 @@ def prepare(
     if skill is not None:
         run_store.record_step(kernel, run_id, "skill", skill, ", ".join(composed.withheld_actions))
     agent = build_chat_agent(model, spec, composed)
+    answered = waiting if answer is not None else None
+    answering = answered if answered is not None and answered.kind != "budget" else None
+    replay = (
+        None if answered is None or answered.kind != "budget"
+        else (answered.pending_text or "")
+    )  # fmt: skip
     return Prepared(
         spec=spec, model=model, settings=settings_for(kernel, spec.profile), history=history,
         deps=deps, composed=composed, agent=agent, run_id=run_id, tainted=thread.tainted,
         summary=saved_summary, retry_summary=retry_summary,
-        answering=waiting if answer is not None else None,
+        answering=answering, settling=answered, replay=replay, budget_choice=budget_choice,
         profile=profile,
     )  # fmt: skip
 
@@ -317,21 +378,62 @@ class _Recorder:
             self.finish(RunStatus.STOPPED)
 
 
-async def _answer_of(request: Request) -> QuestionAnswerRequest | None:
-    """Return the owner's answer to a waiting question, when this turn carries one."""
+def _payload_text(payload: dict[str, Any]) -> str:
+    """Return the text of the newest user message in a raw Vercel AI request body."""
+    messages = payload.get("messages")
+    if not isinstance(messages, list):
+        return ""
+    for item in reversed(cast("list[object]", messages)):
+        if not isinstance(item, dict):
+            continue
+        message = cast("dict[str, Any]", item)
+        if message.get("role") != "user":
+            continue
+        parts = message.get("parts")
+        if isinstance(parts, list):
+            texts: list[str] = []
+            for part in cast("list[object]", parts):
+                if not isinstance(part, dict):
+                    continue
+                data = cast("dict[str, Any]", part)
+                if data.get("type") == "text" and isinstance(data.get("text"), str):
+                    texts.append(str(data["text"]))
+            return "".join(texts)
+        content = message.get("content")
+        if isinstance(content, str):
+            return content
+    return ""
+
+
+async def _request_turn(request: Request) -> tuple[QuestionAnswerRequest | None, str]:
+    """Return the owner's answer, if any, and the new message text in this request body."""
     try:
         payload = await request.json()
     except ValueError:
-        return None  # not JSON: the adapter below refuses the request in its own words
-    raw: object = (
-        cast("dict[str, Any]", payload).get("answer") if isinstance(payload, dict) else None
-    )
+        return None, ""  # not JSON: the adapter below refuses the request in its own words
+    if not isinstance(payload, dict):
+        return None, ""
+    data = cast("dict[str, Any]", payload)
+    raw = data.get("answer")
     if raw is None:
-        return None
+        return None, _payload_text(data)
     try:
-        return QuestionAnswerRequest.model_validate(raw)
+        return QuestionAnswerRequest.model_validate(raw), ""
     except ValidationError as exc:
         raise AppError(ErrorCode.INVALID_INPUT, "that answer could not be read") from exc
+
+
+def _budget_asked_response() -> Response:
+    """Return a finished, wordless Vercel AI stream: the budget question is the answer."""
+    chunks: list[BaseChunk] = [
+        StartChunk(),
+        StartStepChunk(),
+        FinishStepChunk(),
+        FinishChunk(finish_reason="stop"),
+        DoneChunk(),
+    ]
+    body = "".join(f"data: {chunk.encode(SDK_VERSION)}\n\n" for chunk in chunks)
+    return Response(body, media_type="text/event-stream", headers=STREAM_HEADERS)
 
 
 def _asked_question(output: DeferredToolRequests) -> tuple[str, dict[str, Any]]:
@@ -445,8 +547,12 @@ async def chat_response(
     and grants the run starts with. A turn that carries `answer` is the owner answering the
     question the assistant asked: it resumes that run instead of adding a message.
     """
-    answer = await _answer_of(request)
-    prepared = await asyncio.to_thread(prepare, kernel, thread_id, agent_override, skill, answer)
+    answer, message_text = await _request_turn(request)
+    prepared = await asyncio.to_thread(
+        prepare, kernel, thread_id, agent_override, skill, answer, message_text
+    )
+    if isinstance(prepared, BudgetAsked):
+        return _budget_asked_response()
     recorder = _Recorder(kernel, prepared.run_id, prepared.deps, prepared.profile)
     try:
         adapter = await _ChatAdapter.from_request(
@@ -464,19 +570,20 @@ async def chat_response(
         question = answer_for_model(answer)
         results = DeferredToolResults(calls={prepared.answering.call_id: question})
     else:
-        question = _user_text(adapter.messages)
+        question = prepared.replay if prepared.replay is not None else _user_text(adapter.messages)
         if not question.strip():
             recorder.finish(RunStatus.FAILED, error="empty message")
             raise AppError(ErrorCode.INVALID_INPUT, "write a message first")
-        try:
-            await asyncio.to_thread(
-                store.add_message, kernel, thread_id, role="user", body=question,
-                agent_id=prepared.spec.id, set_agent=True,
-            )  # fmt: skip
-        except Exception:
-            log.exception("could not save the message of run %s", prepared.run_id)
-            recorder.finish(RunStatus.FAILED, error="Your message could not be saved.")
-            raise
+        if prepared.replay is None:
+            try:
+                await asyncio.to_thread(
+                    store.add_message, kernel, thread_id, role="user", body=question,
+                    agent_id=prepared.spec.id, set_agent=True,
+                )  # fmt: skip
+            except Exception:
+                log.exception("could not save the message of run %s", prepared.run_id)
+                recorder.finish(RunStatus.FAILED, error="Your message could not be saved.")
+                raise
 
     reads_files = attached.READ_ACTION in prepared.composed.granted
     left_out_by_skill = (
@@ -531,7 +638,7 @@ async def chat_response(
         nonlocal background
         output = result.output
         asked = _asked_question(output) if isinstance(output, DeferredToolRequests) else None
-        answered = prepared.answering
+        answered = prepared.settling
         text = result.response.text or "" if asked is not None else str(output)
         used = cited_numbers(text)
         sources = [
@@ -550,6 +657,15 @@ async def chat_response(
                         answered.id,
                         QuestionAnswer(**answer.model_dump(exclude={"question_id"})),
                     )
+                if prepared.budget_choice == BUDGET_ALLOW_LABEL:
+                    local = run_store.local_now(kernel)
+                    if budget.reached(session, local):
+                        budget.set_allowance(session, local, True)
+                        state = budget.status(session, local)
+                        enqueue(
+                            session, budget.BUDGET_EVENT,
+                            {"allowed": state.allowed, "level": state.level},
+                        )  # fmt: skip
                 if asked is not None:
                     call_id, kept = asked
                     questions.add(
@@ -567,7 +683,7 @@ async def chat_response(
             store.add_message(
                 kernel, thread_id, role="assistant", body=text,
                 agent_id=prepared.spec.id, run_id=prepared.run_id, sources=sources,
-                new_history=history,
+                new_history=history, replay=prepared.replay,
                 also=together,
             )  # fmt: skip
 
@@ -593,8 +709,11 @@ async def chat_response(
             )  # fmt: skip
 
     async def native() -> AsyncGenerator[NativeEvent, None]:
+        history = prepared.history
+        if prepared.replay is not None:
+            history = [*history, ModelRequest(parts=[UserPromptPart(prepared.replay)])]
         stream = adapter.run_stream_native(
-            message_history=prepared.history, deps=prepared.deps, model=prepared.model,
+            message_history=history, deps=prepared.deps, model=prepared.model,
             model_settings=prepared.settings, usage_limits=BUDGET, usage=recorder.usage,
             deferred_tool_results=results,
             instructions=[summary.SUMMARY_AS_DATA, *[b for b in (files.listing, remembered) if b]],

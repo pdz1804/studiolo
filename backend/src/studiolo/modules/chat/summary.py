@@ -278,9 +278,13 @@ class Summarizer:
     ) -> str | None:
         """Summarize the specified whole turns and record requests in one run row."""
 
+        def waiting_question(session: Session) -> bool:
+            pending = questions.pending(session, self.thread_id)
+            return pending is not None and pending.kind != "budget"
+
         def start_run(session: Session) -> None:
             store.get_thread(session, self.thread_id, live_only=True)
-            if questions.pending(session, self.thread_id) or (
+            if waiting_question(session) or (
                 store.saved_summary(session, self.thread_id)[1] != start
             ):
                 raise AppError(ErrorCode.CONFLICT, "the conversation changed before compaction")
@@ -335,7 +339,7 @@ class Summarizer:
 
             def save() -> bool:
                 with self.kernel.uow() as uow:
-                    if questions.pending(uow.session, self.thread_id):
+                    if waiting_question(uow.session):
                         return False
                     return store.save_summary(uow.session, self.thread_id, value, cut, start)
 

@@ -21,6 +21,7 @@ const refreshAgentsAndChat = (client: Parameters<typeof refreshAgents>[0]) =>
 export const EVENT_TOPICS = [
   "capture.queued",
   "capture.fetched",
+  "capture.waiting_for_budget",
   "capture.failed",
   "capture.retried",
   "capture.dismissed",
@@ -56,6 +57,7 @@ export const EVENT_TOPICS = [
   "profile.saved",
   "profile.deleted",
   "profile.key_changed",
+  "settings.budget_changed",
 ] as const;
 
 /** Chat usage numbers only change when a run ends or a thread, agent or profile changes. */

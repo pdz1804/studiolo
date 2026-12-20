@@ -1046,6 +1046,10 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+.q-pending {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 .q-form {
   display: grid;
   gap: 8px;

@@ -24,10 +24,11 @@ from pydantic_ai import (
 from pydantic_ai.exceptions import UnexpectedModelBehavior, UsageLimitExceeded
 from pydantic_ai.models import Model
 from pydantic_ai.usage import RunUsage, UsageLimits
+from sqlalchemy.orm import Session
 
-from studiolo.agents import run_store
+from studiolo.agents import budget, run_store
 from studiolo.agents.profile_store import current_profile
-from studiolo.contracts.errors import AppError
+from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.library import DraftOutput
 from studiolo.contracts.permissions import Surface
 from studiolo.contracts.runs import RunStatus
@@ -136,7 +137,13 @@ async def distill(
     """Run the Distiller once, saving every step as it happens (no run-then-fake).
 
     `on_start` receives the run id as soon as the run row exists, so callers can link it early.
+    A run at a reached monthly budget is refused before it starts, with `BUDGET_REACHED`.
     """
+
+    def check_budget(session: Session) -> None:
+        if budget.reached(session, run_store.local_now(kernel)):
+            raise AppError(ErrorCode.BUDGET_REACHED, "the monthly budget is reached")
+
     resolved = current_profile(kernel, profile)
     run_id = run_store.start_run(
         kernel,
@@ -145,6 +152,7 @@ async def distill(
         subject=str(source.snapshot_id),
         model_profile=profile,
         profile=resolved,
+        check=check_budget,
     )
     if on_start is not None:
         on_start(run_id)

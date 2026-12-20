@@ -64,7 +64,7 @@ def mark_fetched(
         text(
             "UPDATE source_snapshots SET status = 'fetched', final_url = :f, title = :t, "
             "attribution = :a, content = :c, sha256 = :h, fetched_at = :n, error = NULL, "
-            "distilling = 1 WHERE id = :i"
+            "distilling = 1, waiting_for_budget = 0 WHERE id = :i"
         ),
         {"f": final_url, "t": title, "a": attribution, "c": content,
          "h": hashlib.sha256(content.encode()).hexdigest(), "n": utc_now_iso(),
@@ -90,11 +90,33 @@ def claim_distill(session: Session, snapshot_id: UUID) -> bool:
     won = execute_dml(
         session,
         "UPDATE source_snapshots SET distilling = 1 WHERE id = :i AND status = 'fetched' "
-        "AND distilling = 0 "
+        "AND distilling = 0 AND waiting_for_budget = 0 "
         "AND NOT EXISTS (SELECT 1 FROM review_items r WHERE r.snapshot_id = :i)",
         {"i": str(snapshot_id)},
     )
     return won.rowcount == 1
+
+
+def mark_waiting_for_budget(session: Session, snapshot_id: UUID) -> None:
+    """Keep the stored page and release the Distill claim until the budget allows drafting."""
+    session.execute(
+        text("UPDATE source_snapshots SET waiting_for_budget = 1, distilling = 0 WHERE id = :i"),
+        {"i": str(snapshot_id)},
+    )
+
+
+def release_waiting_for_budget(session: Session) -> list[UUID]:
+    """Let fetched pages waiting for the budget draft again; returns their ids, oldest first."""
+    rows = session.execute(
+        text(
+            "SELECT id FROM source_snapshots WHERE waiting_for_budget = 1 AND status = 'fetched' "
+            "ORDER BY created"
+        )
+    ).all()
+    session.execute(
+        text("UPDATE source_snapshots SET waiting_for_budget = 0 WHERE waiting_for_budget = 1")
+    )
+    return [UUID(str(r[0])) for r in rows]
 
 
 def release_distill(session: Session, snapshot_id: UUID) -> None:
@@ -195,7 +217,7 @@ def stuck_after_fetch(session: Session) -> list[tuple[UUID, UUID | None]]:
     rows = session.execute(
         text(
             "SELECT s.id, r.id FROM source_snapshots s LEFT JOIN runs r ON r.id = s.run_id "
-            "WHERE s.status = 'fetched' AND s.content IS NOT NULL "
+            "WHERE s.status = 'fetched' AND s.content IS NOT NULL AND s.waiting_for_budget = 0 "
             "AND (s.run_id IS NULL OR r.status = 'running') "
             "AND NOT EXISTS (SELECT 1 FROM review_items i WHERE i.snapshot_id = s.id) "
             "ORDER BY s.created"
@@ -220,7 +242,8 @@ _STATUS_SELECT = (
     "SELECT s.id, s.url, s.final_url, s.title, s.status, s.error, s.untrusted, s.run_id, "
     "s.created, s.fetched_at, s.failed_step, s.failure_code, s.attempts, s.failed_at, "
     "s.dismissed_at, (SELECT json_group_array(id) FROM "
-    "(SELECT id FROM review_items WHERE snapshot_id = s.id ORDER BY created)) "
+    "(SELECT id FROM review_items WHERE snapshot_id = s.id ORDER BY created)), "
+    "s.waiting_for_budget "
     "FROM source_snapshots s"
 )
 
@@ -228,7 +251,7 @@ _STATUS_SELECT = (
 def _to_status(row: Any) -> CaptureStatus:
     return CaptureStatus(
         snapshot_id=UUID(str(row[0])), url=str(row[1]), final_url=row[2], title=row[3],
-        status=row[4], error=row[5], untrusted=bool(row[6]),
+        status="waiting_for_budget" if row[16] else row[4], error=row[5], untrusted=bool(row[6]),
         run_id=None if row[7] is None else UUID(str(row[7])), created=str(row[8]),
         fetched_at=row[9], failed_step=row[10], failure_code=row[11], attempts=int(row[12]),
         failed_at=row[13], dismissed=row[14] is not None,

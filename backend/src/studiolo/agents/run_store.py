@@ -400,10 +400,9 @@ def _period_bounds(now: datetime, period: UsagePeriod) -> tuple[datetime, dateti
     )
 
 
-def _load_usage_runs(kernel: Kernel, zone: tzinfo) -> list[_UsageRun]:
+def load_usage_runs(session: Session, zone: tzinfo) -> list[_UsageRun]:
     """Load every finished run with its start converted to the local zone."""
-    with kernel.uow(write=False) as uow:
-        rows = uow.session.execute(text(_USAGE_QUERY)).all()
+    rows = session.execute(text(_USAGE_QUERY)).all()
     runs: list[_UsageRun] = []
     for row in rows:
         data = tuple(row)
@@ -431,12 +430,41 @@ def _load_usage_runs(kernel: Kernel, zone: tzinfo) -> list[_UsageRun]:
     return runs
 
 
+def _load_usage_runs(kernel: Kernel, zone: tzinfo) -> list[_UsageRun]:
+    """Load every finished run through a read-only unit of work."""
+    with kernel.uow(write=False) as uow:
+        return load_usage_runs(uow.session, zone)
+
+
 def _tally(runs: Iterable[_UsageRun]) -> _Tally:
     """Total a group of finished runs."""
     out = _Tally()
     for run in runs:
         out.add(run)
     return out
+
+
+def local_now(kernel: Kernel) -> datetime:
+    """Return the current local time from the injected clock, aware of its zone."""
+    return _local_now(kernel)
+
+
+def period_bounds(now: datetime, period: UsagePeriod) -> tuple[datetime, datetime]:
+    """Return the half-open local bounds `[start, end)` of the period containing `now`."""
+    return _period_bounds(now, period)
+
+
+def tally(runs: Iterable[_UsageRun]) -> UsageTotals:
+    """Total a group of finished runs."""
+    return _tally(runs).totals()
+
+
+def period_totals(session: Session, now: datetime, period: UsagePeriod) -> UsageTotals:
+    """Total finished runs started in the local period containing `now`."""
+    zone: tzinfo = now.tzinfo or UTC
+    start, end = _period_bounds(now, period)
+    runs = [run for run in load_usage_runs(session, zone) if start <= run.started_local < end]
+    return _tally(runs).totals()
 
 
 def _cost_order(totals: UsageTotals) -> tuple[bool, float, int]:

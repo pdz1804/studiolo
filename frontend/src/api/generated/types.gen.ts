@@ -621,6 +621,10 @@ export type AutomationRun = {
      * Summary
      */
     summary: string | null;
+    /**
+     * Waiting For Budget
+     */
+    waiting_for_budget?: boolean;
 };
 
 /**
@@ -754,6 +758,114 @@ export type AutomationsListOutput = {
 };
 
 /**
+ * BudgetAllowInput
+ *
+ * Turn the rest-of-the-month allowance on or off.
+ */
+export type BudgetAllowInput = {
+    /**
+     * Allowed
+     */
+    allowed: boolean;
+};
+
+/**
+ * BudgetSettings
+ *
+ * The owner's monthly budget: a dollar amount or a token count; zero turns it off.
+ */
+export type BudgetSettings = {
+    /**
+     * Kind
+     */
+    kind?: 'money' | 'tokens';
+    /**
+     * Limit
+     *
+     * Monthly limit in US dollars or tokens; 0 turns the budget off.
+     */
+    limit?: number;
+};
+
+/**
+ * BudgetStatus
+ *
+ * This month's usage against the budget, and whether the rest of the month is allowed.
+ */
+export type BudgetStatus = {
+    /**
+     * Kind
+     */
+    kind: 'money' | 'tokens';
+    /**
+     * Limit
+     */
+    limit: number;
+    /**
+     * Level
+     */
+    level: 'ok' | 'warning' | 'reached';
+    /**
+     * Used Usd
+     *
+     * Estimated cost of priced runs this month; never 0 when unknown.
+     */
+    used_usd?: number | null;
+    /**
+     * Used Tokens
+     */
+    used_tokens: number;
+    /**
+     * Percent
+     */
+    percent?: number | null;
+    /**
+     * Priced Runs
+     */
+    priced_runs: number;
+    /**
+     * Left Out Runs
+     */
+    left_out_runs: number;
+    /**
+     * Price Unknown Runs
+     */
+    price_unknown_runs: number;
+    /**
+     * Before Cost Tracking Runs
+     */
+    before_cost_tracking_runs: number;
+    /**
+     * Local Runs
+     */
+    local_runs: number;
+    /**
+     * Month
+     *
+     * The local calendar month, as YYYY-MM.
+     */
+    month: string;
+    /**
+     * Month Start
+     */
+    month_start: string;
+    /**
+     * Month End
+     */
+    month_end: string;
+    /**
+     * Allowed
+     *
+     * True when the rest of this local month is allowed.
+     */
+    allowed: boolean;
+    /**
+     * Note
+     */
+    note?: string | null;
+};
+
+/**
  * CaptureGetInput
  *
  * Target one capture.
@@ -818,7 +930,7 @@ export type CaptureStatus = {
     /**
      * Status
      */
-    status: 'queued' | 'fetching' | 'fetched' | 'failed';
+    status: 'queued' | 'fetching' | 'fetched' | 'failed' | 'waiting_for_budget';
     /**
      * Error
      */
@@ -890,7 +1002,7 @@ export type CaptureSubmitOutput = {
     /**
      * Status
      */
-    status: 'queued' | 'fetching' | 'fetched' | 'failed';
+    status: 'queued' | 'fetching' | 'fetched' | 'failed' | 'waiting_for_budget';
 };
 
 /**
@@ -1035,6 +1147,14 @@ export type ChatQuestion = {
      * Options
      */
     options: Array<string>;
+    /**
+     * Kind
+     */
+    kind?: 'ask' | 'budget';
+    /**
+     * Pending Text
+     */
+    pending_text?: string | null;
     answer: QuestionAnswer | null;
     /**
      * Created
@@ -1435,7 +1555,7 @@ export type Empty = {
  *
  * Stable machine-readable codes; clients may switch on these, never on messages.
  */
-export type ErrorCode = 'invalid_input' | 'unauthorized' | 'forbidden_origin' | 'surface_not_exposed' | 'tainted_context' | 'action_not_found' | 'not_found' | 'conflict' | 'idempotency_conflict' | 'approval_already_decided' | 'approval_stale' | 'invalid_path' | 'reindex_refused' | 'vault_error' | 'model_unavailable' | 'capture_rejected' | 'fetch_failed' | 'migration_error' | 'internal_error';
+export type ErrorCode = 'invalid_input' | 'unauthorized' | 'forbidden_origin' | 'surface_not_exposed' | 'tainted_context' | 'action_not_found' | 'not_found' | 'conflict' | 'idempotency_conflict' | 'approval_already_decided' | 'approval_stale' | 'invalid_path' | 'reindex_refused' | 'vault_error' | 'model_unavailable' | 'capture_rejected' | 'fetch_failed' | 'budget_reached' | 'migration_error' | 'internal_error';
 
 /**
  * FactEdit
@@ -8413,6 +8533,129 @@ export type SettingsAppearanceSetResponses = {
 };
 
 export type SettingsAppearanceSetResponse = SettingsAppearanceSetResponses[keyof SettingsAppearanceSetResponses];
+
+export type SettingsBudgetAllowData = {
+    body: BudgetAllowInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/settings.budget.allow';
+};
+
+export type SettingsBudgetAllowErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SettingsBudgetAllowError = SettingsBudgetAllowErrors[keyof SettingsBudgetAllowErrors];
+
+export type SettingsBudgetAllowResponses = {
+    /**
+     * Successful Response
+     */
+    200: BudgetStatus;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type SettingsBudgetAllowResponse = SettingsBudgetAllowResponses[keyof SettingsBudgetAllowResponses];
+
+export type SettingsBudgetGetData = {
+    body: Empty;
+    path?: never;
+    query?: never;
+    url: '/api/actions/settings.budget.get';
+};
+
+export type SettingsBudgetGetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SettingsBudgetGetError = SettingsBudgetGetErrors[keyof SettingsBudgetGetErrors];
+
+export type SettingsBudgetGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: BudgetStatus;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type SettingsBudgetGetResponse = SettingsBudgetGetResponses[keyof SettingsBudgetGetResponses];
+
+export type SettingsBudgetSetData = {
+    body: BudgetSettings;
+    path?: never;
+    query?: never;
+    url: '/api/actions/settings.budget.set';
+};
+
+export type SettingsBudgetSetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SettingsBudgetSetError = SettingsBudgetSetErrors[keyof SettingsBudgetSetErrors];
+
+export type SettingsBudgetSetResponses = {
+    /**
+     * Successful Response
+     */
+    200: BudgetStatus;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type SettingsBudgetSetResponse = SettingsBudgetSetResponses[keyof SettingsBudgetSetResponses];
 
 export type SettingsChatGetData = {
     body: Empty;

@@ -12,7 +12,7 @@ from uuid import UUID
 from pydantic_ai.models import Model
 from sqlalchemy import text
 
-from studiolo.agents import run_store
+from studiolo.agents import budget, run_store
 from studiolo.agents.distiller import AGENT_ID, DistillSource, run_distill
 from studiolo.agents.profile_store import build_model
 from studiolo.agents.profiles import FAST
@@ -22,7 +22,7 @@ from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.runs import RunStatus
 from studiolo.kernel import Event, Kernel
 from studiolo.modules.capture import failures, snapshots
-from studiolo.modules.capture.actions import QUEUED_TOPIC, RETRIED_TOPIC
+from studiolo.modules.capture.actions import QUEUED_TOPIC, RETRIED_TOPIC, WAITING_TOPIC
 from studiolo.modules.capture.extract import extract_readable
 from studiolo.modules.capture.fetch import Fetcher
 from studiolo.storage.outbox import enqueue
@@ -146,12 +146,30 @@ class CapturePipeline:
         with self._kernel.uow() as uow:
             snapshots.release_distill(uow.session, snapshot_id)
 
+    def _wait_for_budget(self, snapshot_id: UUID) -> None:
+        """Keep the stored page marked as waiting for the monthly budget to allow drafting."""
+        with self._kernel.uow() as uow:
+            snapshots.mark_waiting_for_budget(uow.session, snapshot_id)
+            enqueue(
+                uow.session,
+                WAITING_TOPIC,
+                {"snapshot_id": str(snapshot_id), **snapshots.cause_of(uow.session, snapshot_id)},
+            )
+        self._kernel.bus.relay()
+
+    def _reached(self) -> bool:
+        with self._kernel.uow(write=False) as uow:
+            return budget.reached(uow.session, run_store.local_now(self._kernel))
+
     def _distill(self, snapshot_id: UUID, source: DistillSource) -> None:
         with self._kernel.uow(write=False) as uow:
             distiller_on = agent_enabled(uow.session, AGENT_ID)
         if not distiller_on:  # the owner switched it off in Agents: no run, the page stays stored
             log.info("capture %s: the Distiller is turned off, nothing drafted", snapshot_id)
             self._fail(snapshot_id, failures.failure("distiller_off"))
+            return
+        if self._reached():
+            self._wait_for_budget(snapshot_id)
             return
         try:
             model = self._model_factory()
@@ -179,6 +197,13 @@ class CapturePipeline:
                 self._kernel, source, model, self._profile,
                 on_start=lambda run_id: self._link_run(snapshot_id, run_id),
             )  # fmt: skip
+        except AppError as exc:
+            if exc.code is ErrorCode.BUDGET_REACHED:
+                self._wait_for_budget(snapshot_id)
+                return
+            log.exception("capture %s crashed while drafting", snapshot_id)
+            self._fail(snapshot_id, failures.internal("distill"))
+            return
         except Exception:
             log.exception("capture %s crashed while drafting", snapshot_id)
             self._fail(snapshot_id, failures.internal("distill"))
@@ -218,6 +243,17 @@ class CaptureWorker:
             self._pool.submit(self._run, snapshot_id)
         for snapshot_id, unfinished in stuck:
             self._pool.submit(self._resume, snapshot_id, unfinished)
+        self.catch_up()
+
+    def catch_up(self) -> list[UUID]:
+        """Draft the captures held at the budget once the month allows them again."""
+        with self._kernel.uow() as uow:
+            if budget.reached(uow.session, run_store.local_now(self._kernel)):
+                return []
+            released = snapshots.release_waiting_for_budget(uow.session)
+        for snapshot_id in released:
+            self._pool.submit(self._resume, snapshot_id, None)
+        return released
 
     def stop(self) -> None:
         """Stop listening and drop queued work (a running capture finishes its step)."""
@@ -234,6 +270,8 @@ class CaptureWorker:
                 self._pool.submit(self._run, snapshot_id)  # back in `queued`: full fetch again
             else:
                 self._pool.submit(self._resume, snapshot_id, None)  # page is stored: draft again
+        elif event.topic == budget.BUDGET_EVENT:
+            self._pool.submit(self.catch_up)
 
     def _resume(self, snapshot_id: UUID, unfinished: UUID | None) -> None:
         try:
