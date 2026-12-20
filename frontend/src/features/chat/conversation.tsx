@@ -34,6 +34,7 @@ import { MessageView } from "./message-view";
 import { refreshThreads } from "./queries";
 import { QuestionCard } from "./question-card";
 import { ASK_TOOL, waitingQuestion } from "./questions";
+import { newQueuedId } from "./queue-store";
 import { ThinkingBox } from "./thinking-box";
 
 /** The opening question for a "Test run" from the Agents screen. */
@@ -87,7 +88,6 @@ export function Conversation({
     if (onQueueChangeRef.current) onQueueChangeRef.current(update);
     else setLocalQueue(update);
   }, []);
-  const nextQueued = useRef(0);
   const sendNowRef = useRef<QueuedMessage | null>(null);
   const sendingQueue = useRef(false);
   const alive = useRef(true);
@@ -472,7 +472,7 @@ export function Conversation({
           if (sendNowRef.current?.id === item.id) sendNowRef.current = null;
           const draft = draftRef.current;
           const draftText = draft?.text.trim() ?? "";
-          const draftId = draftText ? `q${++nextQueued.current}` : "";
+          const draftId = draftText ? newQueuedId() : "";
           changeQueue((prev) => {
             const dropped = dropQueued(prev, item.id);
             if (!draftText) return dropped;
@@ -529,7 +529,7 @@ export function Conversation({
               return false;
             }
             const item: QueuedMessage = {
-              id: `q${++nextQueued.current}`,
+              id: newQueuedId(),
               text,
               agentId,
               skill,

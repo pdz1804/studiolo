@@ -290,6 +290,14 @@ function routedChat(initial: string) {
           ) as { id: string };
           return Response.json(detail({ thread: threads.find((t) => t.id === body.id) }));
         }
+        if (action === "chat.threads.delete") {
+          const body = JSON.parse(
+            input instanceof Request ? await input.clone().text() : String(init?.body ?? "{}"),
+          ) as { id: string };
+          const at = threads.findIndex((t) => t.id === body.id);
+          if (at >= 0) threads.splice(at, 1);
+          return Response.json({});
+        }
         if (action === "chat.files.list") return Response.json({ files: [] });
         if (action === "agents.list") {
           return Response.json({ agents: AGENTS, trashed: [], grantable: [] });
@@ -892,6 +900,91 @@ describe("message queue", () => {
     await waitFor(() =>
       expect(screen.queryByRole("region", { name: "Queued messages" })).toBeNull(),
     );
+  });
+
+  it("clears a deleted chat's queue and stops warning before closing", async () => {
+    const { stream } = routedChat("/chat?thread=a");
+    await screen.findByRole("heading", { name: "Chat a" });
+    await ask("first question");
+    await waitFor(() => expect(stream.turns).toHaveLength(1));
+    await ask("waiting in deleted chat");
+    await waitFor(() => expect(queuedWindowCount()).toBe(1));
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete Chat a" }));
+    await screen.findByText("No chat open.");
+    await waitFor(() => expect(queuedWindowCount()).toBe(0));
+    const unload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: /^Chat b/ }));
+    await screen.findByRole("heading", { name: "Chat b" });
+    expect(screen.queryByRole("region", { name: "Queued messages" })).toBeNull();
+    expect(stream.requests.filter((r) => r.url.includes("/chat/b/"))).toHaveLength(0);
+  });
+
+  it("keeps queue item ids unique after leaving Chat and returning", async () => {
+    const { stream, router } = routedChat("/chat?thread=a");
+    await screen.findByRole("heading", { name: "Chat a" });
+    await ask("first question");
+    await waitFor(() => expect(stream.turns).toHaveLength(1));
+    await ask("stays while away");
+    await ask("second waiting");
+
+    router.history.push("/library");
+    await screen.findByText("Library view");
+    router.history.push("/chat?thread=a");
+    await screen.findByRole("heading", { name: "Chat a" });
+    await waitFor(() =>
+      expect(within(queue()).getByRole("status")).toHaveTextContent(
+        "You switched chats. Resume to send the queued messages.",
+      ),
+    );
+
+    await ask("third while paused");
+    expect(within(queue()).getAllByRole("listitem")).toHaveLength(3);
+
+    fireEvent.click(within(queue()).getByRole("button", { name: "Resume" }));
+    await waitFor(() => expect(stream.turns).toHaveLength(2));
+    expect(stream.turns[1]?.text).toBe("stays while away");
+    answer(stream.turns[1] as Turn, "First done.");
+    await waitFor(() => expect(stream.turns).toHaveLength(3));
+    expect(stream.turns[2]?.text).toBe("second waiting");
+    answer(stream.turns[2] as Turn, "Second done.");
+    await waitFor(() => expect(stream.turns).toHaveLength(4));
+    expect(stream.turns[3]?.text).toBe("third while paused");
+    answer(stream.turns[3] as Turn, "Third done.");
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Queued messages" })).toBeNull(),
+    );
+  });
+
+  it("removes only one row when queue ids repeat after a remount", async () => {
+    const { stream, router } = routedChat("/chat?thread=a");
+    await screen.findByRole("heading", { name: "Chat a" });
+    await ask("first question");
+    await waitFor(() => expect(stream.turns).toHaveLength(1));
+    await ask("stays while away");
+    await ask("second waiting");
+
+    router.history.push("/library");
+    await screen.findByText("Library view");
+    router.history.push("/chat?thread=a");
+    await screen.findByRole("heading", { name: "Chat a" });
+    await waitFor(() =>
+      expect(within(queue()).getByRole("status")).toHaveTextContent(
+        "You switched chats. Resume to send the queued messages.",
+      ),
+    );
+
+    await ask("third while paused");
+    fireEvent.click(
+      within(queue()).getByRole("button", { name: "Remove queued message: stays while away" }),
+    );
+    const remaining = within(queue()).getAllByRole("listitem");
+    expect(remaining).toHaveLength(2);
+    expect(remaining[0]).toHaveTextContent("second waiting");
+    expect(remaining[1]).toHaveTextContent("third while paused");
   });
 
   it("names each row's buttons after the message they act on", async () => {

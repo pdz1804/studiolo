@@ -12,10 +12,19 @@ import { EMPTY_QUEUE, type QueuePause, type QueueState } from "./chat-logic";
 type QueueStore = {
   queues: Record<string, QueueState>;
   updateQueue: (id: string, update: (previous: QueueState) => QueueState) => void;
+  clearQueue: (id: string) => void;
   pauseAll: (pause: QueuePause) => void;
 };
 
 const QueueContext = createContext<QueueStore | null>(null);
+
+let queuedIds = 0;
+
+/** A queue item id that stays unique across remounts of a conversation. */
+export function newQueuedId(): string {
+  queuedIds += 1;
+  return `q${queuedIds}`;
+}
 
 /** The open window's chat queues: kept above the routes so leaving Chat keeps every message. */
 export function QueueProvider({ children }: { children: ReactNode }) {
@@ -24,7 +33,22 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     setQueues((all) => {
       const current = all[id] ?? EMPTY_QUEUE;
       const next = update(current);
-      return next === current ? all : { ...all, [id]: next };
+      if (next === current) return all;
+      if (next.items.length === 0 && next.pause === null) {
+        if (!(id in all)) return all;
+        const rest = { ...all };
+        delete rest[id];
+        return rest;
+      }
+      return { ...all, [id]: next };
+    });
+  }, []);
+  const clearQueue = useCallback((id: string) => {
+    setQueues((all) => {
+      if (!(id in all)) return all;
+      const rest = { ...all };
+      delete rest[id];
+      return rest;
     });
   }, []);
   const pauseAll = useCallback((pause: QueuePause) => {
@@ -67,7 +91,10 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [queuedCount]);
 
-  const value = useMemo(() => ({ queues, updateQueue, pauseAll }), [queues, updateQueue, pauseAll]);
+  const value = useMemo(
+    () => ({ queues, updateQueue, clearQueue, pauseAll }),
+    [queues, updateQueue, clearQueue, pauseAll],
+  );
   return <QueueContext.Provider value={value}>{children}</QueueContext.Provider>;
 }
 
