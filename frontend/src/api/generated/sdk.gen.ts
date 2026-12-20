@@ -1217,7 +1217,7 @@ export const profilesKeySet = <ThrowOnError extends boolean = false>(options: Op
 /**
  * profiles.list
  *
- * List model profiles with whether each has a usable key (the key is never returned).
+ * List model profiles and which providers have a stored key (the key is never returned).
  */
 export const profilesList = <ThrowOnError extends boolean = false>(options: Options<ProfilesListData, ThrowOnError>): RequestResult<ProfilesListResponses, ProfilesListErrors, ThrowOnError> => (options.client ?? client).post<ProfilesListResponses, ProfilesListErrors, ThrowOnError>({
     url: '/api/actions/profiles.list',

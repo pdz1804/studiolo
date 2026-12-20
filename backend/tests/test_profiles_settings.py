@@ -47,6 +47,21 @@ def test_defaults_are_listed_unconfigured(kernel: Kernel) -> None:
     out = dump(call(kernel, "profiles.list"))
     assert [p["name"] for p in out["profiles"]] == ["fast", "deep", "offline"]
     assert all(p["source"] == "none" and not p["usable"] for p in out["profiles"])
+    assert out["keys"] == {
+        "anthropic": False,
+        "openai": False,
+        "google": False,
+        "ollama": False,
+        "openai_compatible": False,
+    }
+
+
+def test_keys_are_listed_without_any_profile(kernel: Kernel) -> None:
+    call(kernel, "profiles.key.set", {"provider": "anthropic", "key": SECRET})
+    listed = dump(call(kernel, "profiles.list"))
+    assert listed["keys"]["anthropic"] is True
+    assert listed["keys"]["openai"] is False
+    assert all(p["provider"] is None for p in listed["profiles"])
 
 
 def test_save_list_update_delete(kernel: Kernel) -> None:
@@ -88,6 +103,7 @@ def test_keys_go_only_to_the_keychain(kernel: Kernel, memory_keyring: MemoryKeyr
     assert memory_keyring.items[(KEYRING_SERVICE, keyring_user("openai"))] == SECRET
     listed = dump(call(kernel, "profiles.list"))
     assert listed["profiles"][0]["key_set"] is True and listed["profiles"][0]["usable"] is True
+    assert listed["keys"]["openai"] is True
     # The secret is nowhere in the API output, the database, or the event log.
     assert SECRET not in json.dumps(listed)
     with kernel.uow(write=False) as uow:
@@ -101,7 +117,9 @@ def test_keys_go_only_to_the_keychain(kernel: Kernel, memory_keyring: MemoryKeyr
     assert SECRET not in " ".join(dumped)
     call(kernel, "profiles.key.clear", {"provider": "openai"})
     call(kernel, "profiles.key.clear", {"provider": "openai"})  # clearing twice is fine
-    assert dump(call(kernel, "profiles.list"))["profiles"][0]["key_set"] is False
+    cleared = dump(call(kernel, "profiles.list"))
+    assert cleared["profiles"][0]["key_set"] is False
+    assert cleared["keys"]["openai"] is False
 
 
 def test_key_never_appears_in_the_repr_of_the_input() -> None:

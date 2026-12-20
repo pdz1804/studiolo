@@ -40,7 +40,7 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
   agentRef.current = agentId;
   const skills = useSkills();
   const chatSettings = useChatSettings();
-  const showThinking = chatSettings.data?.show_thinking ?? true;
+  const showThinking = chatSettings.data?.show_thinking === true;
   // The /skill picked for the message being sent (read by the transport at send time).
   const skillRef = useRef<string | undefined>(undefined);
   // The answer to a waiting question, sent by the next request instead of a message.
