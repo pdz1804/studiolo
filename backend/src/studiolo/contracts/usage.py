@@ -1,0 +1,117 @@
+"""Shapes for Usage & storage: totals, CSV export, disk sizes and the database backup."""
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+UsagePeriod = Literal["day", "week", "month", "year"]
+WorkKind = Literal["chat", "automation", "capture", "summary", "other"]
+
+
+class UsageTotals(BaseModel):
+    """Tokens and estimated cost of a set of finished runs, with cost coverage."""
+
+    runs: int = Field(ge=0)
+    input_tokens: int = Field(ge=0)
+    output_tokens: int = Field(ge=0)
+    tokens: int = Field(ge=0, description="Input plus output tokens.")
+    cost_usd: float | None = Field(
+        default=None,
+        description=(
+            "Estimated cost of priced runs in US dollars; empty when no run has a price, "
+            "never 0 for unknown costs."
+        ),
+    )
+    priced_runs: int = Field(ge=0, description="Runs with a stored cost included in cost_usd.")
+    left_out_runs: int = Field(
+        ge=0,
+        description=(
+            "Finished runs left out of cost_usd because the price is unknown or the run is "
+            "before cost tracking. Local runs are not counted as left out."
+        ),
+    )
+    price_unknown_runs: int = Field(ge=0)
+    before_cost_tracking_runs: int = Field(ge=0)
+    local_runs: int = Field(
+        ge=0,
+        description="Local, no charge runs: counted in tokens, never counted as left out.",
+    )
+
+
+class UsageKindSplit(UsageTotals):
+    """Usage for one kind of work (chat, automation, capture or summary)."""
+
+    kind: WorkKind
+
+
+class UsageModelSplit(UsageTotals):
+    """Usage for one provider and model id, with the profiles that ran it."""
+
+    provider: str | None
+    model: str | None
+    profiles: list[str] = Field(default_factory=list[str])
+
+
+class DearestChat(UsageTotals):
+    """One chat's usage, its summaries included."""
+
+    thread_id: str
+    title: str | None
+
+
+class UsageGetInput(BaseModel):
+    """Which local calendar period to total."""
+
+    period: UsagePeriod = Field(
+        default="month",
+        description="Current local day, week (Monday first), month or year.",
+    )
+
+
+class UsageReport(BaseModel):
+    """Usage totals for the selected local period, split by kind, model and chat."""
+
+    period: UsagePeriod
+    start: str = Field(description="Start of the local period, ISO 8601 with offset.")
+    end: str = Field(description="End of the local period, ISO 8601 with offset.")
+    totals: UsageTotals
+    by_kind: list[UsageKindSplit]
+    by_model: list[UsageModelSplit]
+    dearest_chats: list[DearestChat]
+
+
+class UsageExportInput(BaseModel):
+    """What range of runs the CSV holds; empty exports every finished run."""
+
+    period: UsagePeriod | None = Field(
+        default=None,
+        description="Restrict the export to the current local period; empty exports all runs.",
+    )
+
+
+class UsageExportOutput(BaseModel):
+    """A CSV of runs with time, kind, model, tokens and cost."""
+
+    filename: str
+    content_type: str = "text/csv; charset=utf-8"
+    content: str
+    runs: int = Field(ge=0)
+
+
+class StorageUsageOutput(BaseModel):
+    """Disk space used by notes, attachments and the database, with their counts."""
+
+    vault_notes: int = Field(ge=0)
+    vault_bytes: int = Field(ge=0)
+    attachments_files: int = Field(ge=0)
+    attachment_chats: int = Field(ge=0)
+    attachments_bytes: int = Field(ge=0)
+    database_bytes: int = Field(ge=0)
+
+
+class StorageBackupOutput(BaseModel):
+    """The database backup just written."""
+
+    path: str
+    filename: str
+    size_bytes: int = Field(ge=0)

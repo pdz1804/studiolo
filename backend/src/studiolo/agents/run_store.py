@@ -4,14 +4,18 @@ A run must never hold a write transaction open while the model thinks, so every 
 writes and commits immediately (and then relays the outbox so the UI sees the step at once).
 """
 
-from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+import csv
+import io
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from datetime import UTC, datetime, time, timedelta, tzinfo
 from importlib import metadata
 from uuid import UUID
 
 from pydantic_ai.usage import RunUsage
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+from tzlocal import get_localzone
 
 from studiolo.agents.model_prices import charges_by_own_price
 from studiolo.agents.profile_store import resolve_profile
@@ -19,6 +23,16 @@ from studiolo.agents.profiles import ModelProfile, is_local_profile, uses_shippe
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.ids import new_id, utc_now_iso
 from studiolo.contracts.runs import RunDetail, RunRecord, RunStatus, RunStep
+from studiolo.contracts.usage import (
+    DearestChat,
+    UsageExportOutput,
+    UsageKindSplit,
+    UsageModelSplit,
+    UsagePeriod,
+    UsageReport,
+    UsageTotals,
+    WorkKind,
+)
 from studiolo.kernel import Kernel
 from studiolo.storage.outbox import enqueue
 from studiolo.storage.sqlutil import execute_dml
@@ -270,4 +284,253 @@ def get_run(kernel: Kernel, run_id: UUID, full_step: int | None = None) -> RunDe
             )
             for r in steps
         ],
+    )
+
+
+_KIND_BY_TRIGGER: dict[str, WorkKind] = {
+    "chat": "chat",
+    "chat.summary": "summary",
+    "automation": "automation",
+    "capture": "capture",
+}
+_KIND_ORDER: tuple[WorkKind, ...] = ("chat", "automation", "capture", "summary", "other")
+DEAREST_CHAT_LIMIT = 10
+_USAGE_QUERY = (
+    "SELECT r.id, r.trigger, r.subject, r.model_profile, r.input_tokens, r.output_tokens, "
+    "r.started_at, r.provider, r.model_id, r.cost_usd, r.price_version, r.is_local, t.title "
+    "FROM runs r LEFT JOIN chat_threads t ON t.id = r.subject "
+    "WHERE r.finished_at IS NOT NULL ORDER BY r.started_at, r.id"
+)
+
+
+@dataclass(frozen=True)
+class _UsageRun:
+    """The facts of one finished run needed for usage totals, splits and CSV."""
+
+    run_id: str
+    kind: WorkKind
+    subject: str | None
+    thread_title: str | None
+    model_profile: str | None
+    provider: str | None
+    model_id: str | None
+    input_tokens: int
+    output_tokens: int
+    started_local: datetime
+    cost_usd: float | None
+    price_version: str | None
+    is_local: bool | None
+
+
+@dataclass
+class _Tally:
+    """Running sums and cost coverage for one group of finished runs."""
+
+    runs: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost_usd: float = 0.0
+    priced_runs: int = 0
+    price_unknown_runs: int = 0
+    before_cost_tracking_runs: int = 0
+    local_runs: int = 0
+
+    def add(self, run: _UsageRun) -> None:
+        """Add one finished run to the tally, keeping unknown cost out of the money sum."""
+        self.runs += 1
+        self.input_tokens += run.input_tokens
+        self.output_tokens += run.output_tokens
+        if run.cost_usd is not None:
+            self.priced_runs += 1
+            self.cost_usd += run.cost_usd
+        elif run.is_local is True:
+            self.local_runs += 1
+        elif run.price_version is None:
+            self.before_cost_tracking_runs += 1
+        else:
+            self.price_unknown_runs += 1
+
+    def totals(self) -> UsageTotals:
+        """Turn the tally into its public shape; cost stays empty when no run was priced."""
+        left_out = self.price_unknown_runs + self.before_cost_tracking_runs
+        return UsageTotals(
+            runs=self.runs,
+            input_tokens=self.input_tokens,
+            output_tokens=self.output_tokens,
+            tokens=self.input_tokens + self.output_tokens,
+            cost_usd=self.cost_usd if self.priced_runs else None,
+            priced_runs=self.priced_runs,
+            left_out_runs=left_out,
+            price_unknown_runs=self.price_unknown_runs,
+            before_cost_tracking_runs=self.before_cost_tracking_runs,
+            local_runs=self.local_runs,
+        )
+
+
+def _local_now(kernel: Kernel) -> datetime:
+    """Return the current local time from the injected clock, aware of its zone."""
+    now = kernel.clock()
+    if now.tzinfo is None:
+        return now.replace(tzinfo=get_localzone())
+    return now
+
+
+def _period_bounds(now: datetime, period: UsagePeriod) -> tuple[datetime, datetime]:
+    """Return the half-open local bounds `[start, end)` of the period containing `now`.
+
+    Calendar arithmetic is done on dates, so a day with a daylight-saving change still starts
+    at local midnight and lasts until the next local midnight.
+    """
+    zone: tzinfo = now.tzinfo or UTC
+    day = now.date()
+    if period == "day":
+        start_day, end_day = day, day + timedelta(days=1)
+    elif period == "week":
+        start_day = day - timedelta(days=day.weekday())  # Monday first
+        end_day = start_day + timedelta(days=7)
+    elif period == "month":
+        start_day = day.replace(day=1)
+        end_day = (start_day + timedelta(days=32)).replace(day=1)
+    else:
+        start_day = day.replace(month=1, day=1)
+        end_day = start_day.replace(year=start_day.year + 1)
+    return (
+        datetime.combine(start_day, time.min, tzinfo=zone),
+        datetime.combine(end_day, time.min, tzinfo=zone),
+    )
+
+
+def _load_usage_runs(kernel: Kernel, zone: tzinfo) -> list[_UsageRun]:
+    """Load every finished run with its start converted to the local zone."""
+    with kernel.uow(write=False) as uow:
+        rows = uow.session.execute(text(_USAGE_QUERY)).all()
+    runs: list[_UsageRun] = []
+    for row in rows:
+        data = tuple(row)
+        started = datetime.fromisoformat(str(data[6]))
+        if started.tzinfo is None:
+            started = started.replace(tzinfo=UTC)
+        trigger = str(data[1])
+        runs.append(
+            _UsageRun(
+                run_id=str(data[0]),
+                kind=_KIND_BY_TRIGGER.get(trigger, "other"),
+                subject=None if data[2] is None else str(data[2]),
+                thread_title=None if data[12] is None else str(data[12]),
+                model_profile=None if data[3] is None else str(data[3]),
+                provider=None if data[7] is None else str(data[7]),
+                model_id=None if data[8] is None else str(data[8]),
+                input_tokens=int(str(data[4])),
+                output_tokens=int(str(data[5])),
+                started_local=started.astimezone(zone),
+                cost_usd=None if data[9] is None else float(str(data[9])),
+                price_version=None if data[10] is None else str(data[10]),
+                is_local=None if data[11] is None else bool(int(str(data[11]))),
+            )
+        )
+    return runs
+
+
+def _tally(runs: Iterable[_UsageRun]) -> _Tally:
+    """Total a group of finished runs."""
+    out = _Tally()
+    for run in runs:
+        out.add(run)
+    return out
+
+
+def _cost_order(totals: UsageTotals) -> tuple[bool, float, int]:
+    """Sort priced groups by cost first (dearest first), then unknown-cost groups by tokens."""
+    return (totals.cost_usd is None, -(totals.cost_usd or 0.0), -totals.tokens)
+
+
+def usage_report(kernel: Kernel, period: UsagePeriod) -> UsageReport:
+    """Total finished runs in the current local period, split by kind, model and chat."""
+    now = _local_now(kernel)
+    zone: tzinfo = now.tzinfo or UTC
+    start, end = _period_bounds(now, period)
+    runs = [run for run in _load_usage_runs(kernel, zone) if start <= run.started_local < end]
+
+    by_kind_groups: dict[WorkKind, list[_UsageRun]] = {}
+    by_model_groups: dict[tuple[str | None, str | None], list[_UsageRun]] = {}
+    chat_groups: dict[str, list[_UsageRun]] = {}
+    chat_titles: dict[str, str] = {}
+    for run in runs:
+        by_kind_groups.setdefault(run.kind, []).append(run)
+        by_model_groups.setdefault((run.provider, run.model_id), []).append(run)
+        if run.kind in ("chat", "summary") and run.subject:
+            chat_groups.setdefault(run.subject, []).append(run)
+            if run.thread_title is not None:
+                chat_titles[run.subject] = run.thread_title
+
+    by_kind = [
+        UsageKindSplit(**(_tally(by_kind_groups[kind]).totals().model_dump()), kind=kind)
+        for kind in _KIND_ORDER
+        if kind in by_kind_groups
+    ]
+    by_model: list[UsageModelSplit] = []
+    for (provider, model_id), group in by_model_groups.items():
+        totals = _tally(group).totals()
+        profiles = sorted({r.model_profile for r in group if r.model_profile})
+        by_model.append(
+            UsageModelSplit(
+                **totals.model_dump(), provider=provider, model=model_id, profiles=profiles
+            )
+        )
+    by_model.sort(key=lambda split: (*_cost_order(split), split.provider or "", split.model or ""))
+
+    dearest_chats: list[DearestChat] = []
+    for thread_id, group in chat_groups.items():
+        totals = _tally(group).totals()
+        dearest_chats.append(
+            DearestChat(
+                **totals.model_dump(), thread_id=thread_id, title=chat_titles.get(thread_id)
+            )
+        )
+    dearest_chats.sort(key=lambda chat: (*_cost_order(chat), chat.thread_id))
+
+    return UsageReport(
+        period=period,
+        start=start.isoformat(),
+        end=end.isoformat(),
+        totals=_tally(runs).totals(),
+        by_kind=by_kind,
+        by_model=by_model,
+        dearest_chats=dearest_chats[:DEAREST_CHAT_LIMIT],
+    )
+
+
+def _csv_text(value: str) -> str:
+    """Stop spreadsheet apps from evaluating a free-text cell as a formula."""
+    return "'" + value if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
+
+
+def usage_csv(kernel: Kernel, period: UsagePeriod | None) -> UsageExportOutput:
+    """Export finished runs as CSV rows: time, kind, model, tokens, cost."""
+    now = _local_now(kernel)
+    zone: tzinfo = now.tzinfo or UTC
+    runs = _load_usage_runs(kernel, zone)
+    if period is not None:
+        start, end = _period_bounds(now, period)
+        runs = [run for run in runs if start <= run.started_local < end]
+    runs.sort(key=lambda run: (run.started_local, run.run_id))
+
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, lineterminator="\n")
+    writer.writerow(["time", "kind", "model", "tokens", "cost"])
+    for run in runs:
+        writer.writerow(
+            [
+                run.started_local.isoformat(timespec="milliseconds"),
+                _csv_text(run.kind),
+                _csv_text(run.model_id or ""),
+                run.input_tokens + run.output_tokens,
+                "" if run.cost_usd is None else str(run.cost_usd),
+            ]
+        )
+    label = "all" if period is None else period
+    return UsageExportOutput(
+        filename=f"studiolo-usage-{label}-{now.date().isoformat()}.csv",
+        content=buffer.getvalue(),
+        runs=len(runs),
     )
