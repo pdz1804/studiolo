@@ -1,0 +1,42 @@
+.about-page {
+  display: grid;
+  gap: 20px;
+}
+.about-page p,
+.about-page h2,
+.about-page h3 {
+  margin: 0;
+}
+.about-intro {
+  display: grid;
+  gap: 4px;
+}
+.about-title {
+  font: var(--panel-title-font);
+  color: var(--accent-ink);
+}
+.about-section {
+  display: grid;
+  gap: 10px;
+}
+.about-section h3 {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.about-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--lift);
+  font-size: 14px;
+}
+.about-links li {
+  padding: 10px 14px;
+}
+.about-links li + li {
+  border-top: 1px solid var(--line);
+}
