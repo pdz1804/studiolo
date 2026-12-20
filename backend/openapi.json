@@ -8400,6 +8400,346 @@
         }
       }
     },
+    "/api/actions/settings.storage.backup": {
+      "post": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "settings.storage.backup",
+        "description": "Copy the database into the backups folder, keeping the newest ten.",
+        "operationId": "settingsStorageBackup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Empty"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageBackupOutput"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRequired"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/actions/settings.storage.get": {
+      "post": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "settings.storage.get",
+        "description": "Report the size and count of notes, attachments and the database.",
+        "operationId": "settingsStorageGet",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Empty"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageUsageOutput"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRequired"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/actions/settings.usage.export": {
+      "post": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "settings.usage.export",
+        "description": "Export finished runs as CSV: time, kind, model, tokens, cost.",
+        "operationId": "settingsUsageExport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsageExportInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageExportOutput"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRequired"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/actions/settings.usage.get": {
+      "post": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "settings.usage.get",
+        "description": "Total tokens and estimated cost for a local day, week, month or year.",
+        "operationId": "settingsUsageGet",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsageGetInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRequired"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/actions/skills.delete": {
       "post": {
         "tags": [
@@ -11204,6 +11544,102 @@
         ],
         "title": "CommentAddInput",
         "description": "Comment on a task; the author comes from who is calling, never from the payload."
+      },
+      "DearestChat": {
+        "properties": {
+          "runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Runs"
+          },
+          "input_tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Output Tokens"
+          },
+          "tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Tokens",
+            "description": "Input plus output tokens."
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd",
+            "description": "Estimated cost of priced runs in US dollars; empty when no run has a price, never 0 for unknown costs."
+          },
+          "priced_runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Priced Runs",
+            "description": "Runs with a stored cost included in cost_usd."
+          },
+          "left_out_runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Left Out Runs",
+            "description": "Finished runs left out of cost_usd because the price is unknown or the run is before cost tracking. Local runs are not counted as left out."
+          },
+          "price_unknown_runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Price Unknown Runs"
+          },
+          "before_cost_tracking_runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Before Cost Tracking Runs"
+          },
+          "local_runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Local Runs",
+            "description": "Local, no charge runs: counted in tokens, never counted as left out."
+          },
+          "thread_id": {
+            "type": "string",
+            "title": "Thread Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "runs",
+          "input_tokens",
+          "output_tokens",
+          "tokens",
+          "priced_runs",
+          "left_out_runs",
+          "price_unknown_runs",
+          "before_cost_tracking_runs",
+          "local_runs",
+          "thread_id",
+          "title"
+        ],
+        "title": "DearestChat",
+        "description": "One chat's usage, its summaries included."
       },
       "DiffPiece": {
         "properties": {
@@ -14408,6 +14844,76 @@
         "title": "SnapshotSummary",
         "description": "The captured page a note came from."
       },
+      "StorageBackupOutput": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Size Bytes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "filename",
+          "size_bytes"
+        ],
+        "title": "StorageBackupOutput",
+        "description": "The database backup just written."
+      },
+      "StorageUsageOutput": {
+        "properties": {
+          "vault_notes": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Vault Notes"
+          },
+          "vault_bytes": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Vault Bytes"
+          },
+          "attachments_files": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Attachments Files"
+          },
+          "attachment_chats": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Attachment Chats"
+          },
+          "attachments_bytes": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Attachments Bytes"
+          },
+          "database_bytes": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Database Bytes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "vault_notes",
+          "vault_bytes",
+          "attachments_files",
+          "attachment_chats",
+          "attachments_bytes",
+          "database_bytes"
+        ],
+        "title": "StorageUsageOutput",
+        "description": "Disk space used by notes, attachments and the database, with their counts."
+      },
       "SystemInfoInput": {
         "properties": {},
         "type": "object",
@@ -15673,6 +16179,420 @@
         ],
         "title": "TrashedOutput",
         "description": "Result of a delete: what went to the trash, so the UI can offer Undo."
+      },
+      "UsageExportInput": {
+        "properties": {
+          "period": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "day",
+                  "week",
+                  "month",
+                  "year"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period",
+            "description": "Restrict the export to the current local period; empty exports all runs."
+          }
+        },
+        "type": "object",
+        "title": "UsageExportInput",
+        "description": "What range of runs the CSV holds; empty exports every finished run."
+      },
+      "UsageExportOutput": {
+        "properties": {
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "content_type": {
+            "type": "string",
+            "title": "Content Type",
+            "default": "text/csv; charset=utf-8"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Runs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "filename",
+          "content",
+          "runs"
+        ],
+        "title": "UsageExportOutput",
+        "description": "A CSV of runs with time, kind, model, tokens and cost."
+      },
+      "UsageGetInput": {
+        "properties": {
+          "period": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "month",
+              "year"
+            ],
+            "title": "Period",
+            "description": "Current local day, week (Monday first), month or year.",
+            "default": "month"
+          }
+        },
+        "type": "object",
+        "title": "UsageGetInput",
+        "description": "Which local calendar period to total."
+      },
+      "UsageKindSplit": {
+        "properties": {
+          "runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Runs"
+          },
+          "input_tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Output Tokens"
+          },
+          "tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Tokens",
+            "description": "Input plus output tokens."
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd",
+            "description": "Estimated cost of priced runs in US dollars; empty when no run has a price, never 0 for unknown costs."
+          },
+          "priced_runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Priced Runs",
+            "description": "Runs with a stored cost included in cost_usd."
+          },
+          "left_out_runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Left Out Runs",
+            "description": "Finished runs left out of cost_usd because the price is unknown or the run is before cost tracking. Local runs are not counted as left out."
+          },
+          "price_unknown_runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Price Unknown Runs"
+          },
+          "before_cost_tracking_runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Before Cost Tracking Runs"
+          },
+          "local_runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Local Runs",
+            "description": "Local, no charge runs: counted in tokens, never counted as left out."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "chat",
+              "automation",
+              "capture",
+              "summary",
+              "other"
+            ],
+            "title": "Kind"
+          }
+        },
+        "type": "object",
+        "required": [
+          "runs",
+          "input_tokens",
+          "output_tokens",
+          "tokens",
+          "priced_runs",
+          "left_out_runs",
+          "price_unknown_runs",
+          "before_cost_tracking_runs",
+          "local_runs",
+          "kind"
+        ],
+        "title": "UsageKindSplit",
+        "description": "Usage for one kind of work (chat, automation, capture or summary)."
+      },
+      "UsageModelSplit": {
+        "properties": {
+          "runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Runs"
+          },
+          "input_tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Output Tokens"
+          },
+          "tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Tokens",
+            "description": "Input plus output tokens."
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd",
+            "description": "Estimated cost of priced runs in US dollars; empty when no run has a price, never 0 for unknown costs."
+          },
+          "priced_runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Priced Runs",
+            "description": "Runs with a stored cost included in cost_usd."
+          },
+          "left_out_runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Left Out Runs",
+            "description": "Finished runs left out of cost_usd because the price is unknown or the run is before cost tracking. Local runs are not counted as left out."
+          },
+          "price_unknown_runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Price Unknown Runs"
+          },
+          "before_cost_tracking_runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Before Cost Tracking Runs"
+          },
+          "local_runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Local Runs",
+            "description": "Local, no charge runs: counted in tokens, never counted as left out."
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "profiles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Profiles"
+          }
+        },
+        "type": "object",
+        "required": [
+          "runs",
+          "input_tokens",
+          "output_tokens",
+          "tokens",
+          "priced_runs",
+          "left_out_runs",
+          "price_unknown_runs",
+          "before_cost_tracking_runs",
+          "local_runs",
+          "provider",
+          "model"
+        ],
+        "title": "UsageModelSplit",
+        "description": "Usage for one provider and model id, with the profiles that ran it."
+      },
+      "UsageReport": {
+        "properties": {
+          "period": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "month",
+              "year"
+            ],
+            "title": "Period"
+          },
+          "start": {
+            "type": "string",
+            "title": "Start",
+            "description": "Start of the local period, ISO 8601 with offset."
+          },
+          "end": {
+            "type": "string",
+            "title": "End",
+            "description": "End of the local period, ISO 8601 with offset."
+          },
+          "totals": {
+            "$ref": "#/components/schemas/UsageTotals"
+          },
+          "by_kind": {
+            "items": {
+              "$ref": "#/components/schemas/UsageKindSplit"
+            },
+            "type": "array",
+            "title": "By Kind"
+          },
+          "by_model": {
+            "items": {
+              "$ref": "#/components/schemas/UsageModelSplit"
+            },
+            "type": "array",
+            "title": "By Model"
+          },
+          "dearest_chats": {
+            "items": {
+              "$ref": "#/components/schemas/DearestChat"
+            },
+            "type": "array",
+            "title": "Dearest Chats"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period",
+          "start",
+          "end",
+          "totals",
+          "by_kind",
+          "by_model",
+          "dearest_chats"
+        ],
+        "title": "UsageReport",
+        "description": "Usage totals for the selected local period, split by kind, model and chat."
+      },
+      "UsageTotals": {
+        "properties": {
+          "runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Runs"
+          },
+          "input_tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Output Tokens"
+          },
+          "tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Tokens",
+            "description": "Input plus output tokens."
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd",
+            "description": "Estimated cost of priced runs in US dollars; empty when no run has a price, never 0 for unknown costs."
+          },
+          "priced_runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Priced Runs",
+            "description": "Runs with a stored cost included in cost_usd."
+          },
+          "left_out_runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Left Out Runs",
+            "description": "Finished runs left out of cost_usd because the price is unknown or the run is before cost tracking. Local runs are not counted as left out."
+          },
+          "price_unknown_runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Price Unknown Runs"
+          },
+          "before_cost_tracking_runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Before Cost Tracking Runs"
+          },
+          "local_runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Local Runs",
+            "description": "Local, no charge runs: counted in tokens, never counted as left out."
+          }
+        },
+        "type": "object",
+        "required": [
+          "runs",
+          "input_tokens",
+          "output_tokens",
+          "tokens",
+          "priced_runs",
+          "left_out_runs",
+          "price_unknown_runs",
+          "before_cost_tracking_runs",
+          "local_runs"
+        ],
+        "title": "UsageTotals",
+        "description": "Tokens and estimated cost of a set of finished runs, with cost coverage."
       },
       "ValidationError": {
         "properties": {
