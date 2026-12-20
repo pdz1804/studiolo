@@ -193,9 +193,10 @@ def prepare(
         saved_summary = store.saved_summary(session, thread_id)
         retry_summary = summary.retry_needed(session, thread_id)
 
+    profile = None if found is None else found[0]
     run_id = run_store.start_run(
         kernel, trigger="chat", agent_id=spec.id, subject=str(thread_id),
-        model_profile=spec.profile, exclusive=True, check=still_waiting,
+        model_profile=spec.profile, profile=profile, exclusive=True, check=still_waiting,
     )  # fmt: skip
     deps = RunDeps(kernel=kernel, spec=spec, run_id=run_id, tainted=thread.tainted)
     deps.skills = composed.open_skills
@@ -214,7 +215,7 @@ def prepare(
         deps=deps, composed=composed, agent=agent, run_id=run_id, tainted=thread.tainted,
         summary=saved_summary, retry_summary=retry_summary,
         answering=waiting if answer is not None else None,
-        profile=None if found is None else found[0],
+        profile=profile,
     )  # fmt: skip
 
 
@@ -226,10 +227,17 @@ class _Recorder:
     or the browser leaving or the task being cancelled (`stopped`).
     """
 
-    def __init__(self, kernel: Kernel, run_id: UUID, deps: RunDeps | None = None) -> None:
+    def __init__(
+        self,
+        kernel: Kernel,
+        run_id: UUID,
+        deps: RunDeps | None = None,
+        profile: ModelProfile | None = None,
+    ) -> None:
         self.kernel = kernel
         self.run_id = run_id
         self.deps = deps
+        self.profile = profile
         self.finished = False
         # Filled in by the run as each model answer completes, so a run that ends early still
         # reports what it used. Passed to `run_stream_native(usage=...)`.
@@ -237,16 +245,16 @@ class _Recorder:
         self.last_input: Callable[[], int | None] = lambda: None
 
     def finish(
-        self, status: RunStatus, error: str | None = None, usage: tuple[int, int] | None = None
+        self, status: RunStatus, error: str | None = None, usage: RunUsage | None = None
     ) -> None:
         """Close the run once, whichever way it ended."""
         if self.finished:
             return
         self.finished = True
-        tokens = usage or (self.usage.input_tokens, self.usage.output_tokens)
         run_store.finish_run(
-            self.kernel, self.run_id, status, error=error, input_tokens=tokens[0],
-            output_tokens=tokens[1], last_request_input_tokens=self.last_input(),
+            self.kernel, self.run_id, status, error=error,
+            last_request_input_tokens=self.last_input(), usage=usage or self.usage,
+            profile=self.profile,
         )  # fmt: skip
 
     async def complete(self, save: Callable[[], None], usage: RunUsage) -> None:
@@ -258,7 +266,7 @@ class _Recorder:
 
         def save_and_close() -> None:
             save()
-            self.finish(RunStatus.SUCCEEDED, None, (usage.input_tokens, usage.output_tokens))
+            self.finish(RunStatus.SUCCEEDED, None, usage)
 
         try:
             with anyio.CancelScope(shield=True):
@@ -439,7 +447,7 @@ async def chat_response(
     """
     answer = await _answer_of(request)
     prepared = await asyncio.to_thread(prepare, kernel, thread_id, agent_override, skill, answer)
-    recorder = _Recorder(kernel, prepared.run_id, prepared.deps)
+    recorder = _Recorder(kernel, prepared.run_id, prepared.deps, prepared.profile)
     try:
         adapter = await _ChatAdapter.from_request(
             request, agent=prepared.agent, sdk_version=SDK_VERSION, manage_message_history="server"
@@ -514,6 +522,7 @@ async def chat_response(
     )  # fmt: skip
     summarizer = summary.Summarizer(
         kernel, thread_id, prepared.spec.id, prepared.spec.profile, prepared.model, window,
+        prepared.profile,
     )  # fmt: skip
     recorder.last_input = lambda: context.last_input
     background: tuple[list[ModelMessage], int] | None = None

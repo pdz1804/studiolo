@@ -289,6 +289,30 @@ def test_profile_thinking_upgrade_keeps_profiles_and_settings(tmp_path: Path) ->
     db.dispose()
 
 
+def test_run_cost_upgrade_preserves_old_runs_as_empty(tmp_path: Path) -> None:
+    db = Database(tmp_path / "s.db")
+    migrate(db.engine, db.path, tmp_path / "backups", _scripts_up_to(tmp_path, "0014"))
+    with db.engine.begin() as conn:
+        conn.exec_driver_sql(
+            "INSERT INTO runs (id, trigger, status, model_profile, input_tokens, output_tokens, "
+            "last_request_input_tokens, started_at, finished_at) "
+            "VALUES ('r1', 'chat', 'succeeded', 'fast', 300, 40, 120, 't0', 't1')"
+        )
+    assert migrate(db.engine, db.path, tmp_path / "backups") is not None
+    assert current_revision(db.engine) == head_revision()
+    with db.engine.begin() as conn:
+        assert conn.exec_driver_sql(
+            "SELECT trigger, status, model_profile, input_tokens, output_tokens, "
+            "last_request_input_tokens, provider, model_id, cache_read_tokens, "
+            "cache_write_tokens, reasoning_tokens, cost_usd, price_version, is_local "
+            "FROM runs WHERE id = 'r1'"
+        ).one() == (
+            "chat", "succeeded", "fast", 300, 40, 120,
+            None, None, None, None, None, None, None, None,
+        )  # fmt: skip
+    db.dispose()
+
+
 def test_failed_migration_raises_typed_error(tmp_path: Path) -> None:
     import pytest
 
