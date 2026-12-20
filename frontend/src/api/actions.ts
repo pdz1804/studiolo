@@ -109,6 +109,7 @@ import {
   profilesTest,
   runsGet,
   searchQuery,
+  settingsAgentsGet,
   settingsAppearanceGet,
   settingsAppearanceSet,
   settingsChatGet,
@@ -187,6 +188,7 @@ export const api = {
   memorySetting: () => actOk(() => memorySettingsGet({ ...opts, body: {} })),
   setMemorySetting: (ask_before_remembering: boolean) =>
     actOk(() => memorySettingsSet({ ...opts, body: { ask_before_remembering } })),
+  agentsTools: () => actOk(() => settingsAgentsGet({ ...opts, body: {} })),
   appearance: () => actOk(() => settingsAppearanceGet({ ...opts, body: {} })),
   setAppearance: (body: Required<Appearance>) =>
     actOk(() => settingsAppearanceSet({ ...opts, body })),

@@ -1,0 +1,111 @@
+{
+ "score": 0.9837587006960556,
+ "questions": 431,
+ "passed": 424,
+ "checked_at": "2026-12-20T10:00:10.126Z",
+ "version": "0.4.0",
+ "missed": [
+  {
+   "question": "Add to my hydroponics task: the pH strips arrived this morning.",
+   "want": "board.comments.add"
+  },
+  {
+   "question": "On the seed-starting task, note that the basil has sprouted.",
+   "want": "board.comments.add"
+  },
+  {
+   "question": "Bình luận giúp mình trên việc 'Làm bánh mì': mẻ này cần ủ lâu hơn.",
+   "want": "board.comments.add"
+  },
+  {
+   "question": "Move watercolor practice into next so I remember it soon.",
+   "want": "board.tasks.move"
+  },
+  {
+   "question": "tim cac note co tieu de chua chu 'Docker'",
+   "want": "library.notes.list"
+  },
+  {
+   "question": "liet ke tat ca the dang dung tren ghi chu",
+   "want": "library.tags.list"
+  },
+  {
+   "question": "That handout up there — walk me through the second half, it lost me.",
+   "want": "files.read"
+  }
+ ],
+ "tools": {
+  "board.comments.add": {
+   "passed": 23,
+   "asked": 26
+  },
+  "board.tasks.create": {
+   "passed": 26,
+   "asked": 26
+  },
+  "board.tasks.for_note": {
+   "passed": 26,
+   "asked": 26
+  },
+  "board.tasks.get": {
+   "passed": 26,
+   "asked": 26
+  },
+  "board.tasks.list": {
+   "passed": 26,
+   "asked": 26
+  },
+  "board.tasks.move": {
+   "passed": 25,
+   "asked": 26
+  },
+  "board.tasks.update": {
+   "passed": 26,
+   "asked": 26
+  },
+  "files.read": {
+   "passed": 7,
+   "asked": 8
+  },
+  "library.collections.list": {
+   "passed": 25,
+   "asked": 25
+  },
+  "library.draft": {
+   "passed": 26,
+   "asked": 26
+  },
+  "library.notes.get": {
+   "passed": 26,
+   "asked": 26
+  },
+  "library.notes.list": {
+   "passed": 25,
+   "asked": 26
+  },
+  "library.recall.due": {
+   "passed": 26,
+   "asked": 26
+  },
+  "library.tags.list": {
+   "passed": 25,
+   "asked": 26
+  },
+  "memory.propose": {
+   "passed": 8,
+   "asked": 8
+  },
+  "search.query": {
+   "passed": 26,
+   "asked": 26
+  },
+  "skill:spaced-review": {
+   "passed": 26,
+   "asked": 26
+  },
+  "skill:weekly-digest": {
+   "passed": 26,
+   "asked": 26
+  }
+ }
+}

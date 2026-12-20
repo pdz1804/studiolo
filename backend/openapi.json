@@ -7975,6 +7975,91 @@
         }
       }
     },
+    "/api/actions/settings.agents.get": {
+      "post": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "settings.agents.get",
+        "description": "List every tool and skill the assistant can use, with the saved check score.",
+        "operationId": "settingsAgentsGet",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Empty"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentsSettingsOutput"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRequired"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/actions/settings.appearance.get": {
       "post": {
         "tags": [
@@ -9204,6 +9289,34 @@
         ],
         "title": "AgentsListOutput",
         "description": "Yours first, then System; plus Yours that were deleted and can come back."
+      },
+      "AgentsSettingsOutput": {
+        "properties": {
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolCheckScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/ToolInfo"
+            },
+            "type": "array",
+            "title": "Tools"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "tools"
+        ],
+        "title": "AgentsSettingsOutput",
+        "description": "Every agent tool and built-in skill, plus the saved tool check score."
       },
       "Appearance": {
         "properties": {
@@ -11561,6 +11674,25 @@
         ],
         "title": "MemorySetting",
         "description": "Whether a chat must ask the owner before remembering a fact."
+      },
+      "MissedQuestion": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "want": {
+            "type": "string",
+            "title": "Want"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question",
+          "want"
+        ],
+        "title": "MissedQuestion",
+        "description": "A test question the finder loaded the wrong tool for."
       },
       "NoteCreateInput": {
         "properties": {
@@ -15311,6 +15443,129 @@
         ],
         "title": "ThreadsListOutput",
         "description": "Live threads (newest first) and deleted ones that can come back."
+      },
+      "ToolCheckResult": {
+        "properties": {
+          "passed": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Passed"
+          },
+          "asked": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Asked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "passed",
+          "asked"
+        ],
+        "title": "ToolCheckResult",
+        "description": "How many of one tool's test questions loaded the right tool."
+      },
+      "ToolCheckScore": {
+        "properties": {
+          "score": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Score",
+            "description": "Share of questions where the right tool loaded."
+          },
+          "questions": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Questions",
+            "description": "How many test questions the check asked."
+          },
+          "passed": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Passed"
+          },
+          "checked_at": {
+            "type": "string",
+            "title": "Checked At",
+            "description": "When the check ran, in UTC."
+          },
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "The Studiolo version the check ran on."
+          },
+          "missed": {
+            "items": {
+              "$ref": "#/components/schemas/MissedQuestion"
+            },
+            "type": "array",
+            "title": "Missed"
+          },
+          "tools": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ToolCheckResult"
+            },
+            "type": "object",
+            "title": "Tools"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "questions",
+          "passed",
+          "checked_at",
+          "version"
+        ],
+        "title": "ToolCheckScore",
+        "description": "The saved result of the last tool check, written by `pnpm tools:index`."
+      },
+      "ToolInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "permission": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "read",
+                  "write",
+                  "dangerous"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Permission",
+            "description": "read, write or dangerous; empty for a built-in skill."
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ToolCheckResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "description"
+        ],
+        "title": "ToolInfo",
+        "description": "One tool or built-in skill the assistant can use, with its saved check score."
       },
       "TrashItem": {
         "properties": {
