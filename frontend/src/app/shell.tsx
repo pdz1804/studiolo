@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { CaptureProvider, useCaptures } from "../features/capture/capture-context";
 import { CaptureForm, CaptureStrip } from "../features/capture/capture-form";
 import { UploadsProvider } from "../features/chat/attachments";
+import { QueueProvider } from "../features/chat/queue-store";
 import { Palette } from "../features/palette/palette";
 import { useToReviewCount } from "../features/review/failed-captures-data";
 import { AppearanceSync } from "../features/settings/appearance-page";
@@ -117,7 +118,9 @@ export function Shell() {
     <ToastProvider>
       <CaptureProvider>
         <UploadsProvider>
-          <ShellBody />
+          <QueueProvider>
+            <ShellBody />
+          </QueueProvider>
         </UploadsProvider>
       </CaptureProvider>
     </ToastProvider>
