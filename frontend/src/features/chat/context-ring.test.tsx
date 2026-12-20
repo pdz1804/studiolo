@@ -124,6 +124,64 @@ describe("ContextRing", () => {
     expect(card).toHaveStyle({ position: "fixed" });
   });
 
+  it("re-measures the card when its content grows after loading", async () => {
+    const callbacks: Array<{ cb: ResizeObserverCallback; observer: ResizeObserver }> = [];
+    class FakeResizeObserver {
+      cb: ResizeObserverCallback;
+      constructor(cb: ResizeObserverCallback) {
+        this.cb = cb;
+        callbacks.push({ cb, observer: this as unknown as ResizeObserver });
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+
+    let cardHeight = 40;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.classList.contains("context-ring-wrap")) return rect(100, 600, 24, 24);
+      if (this.classList.contains("context-card")) return rect(0, 0, 260, cardHeight);
+      return rect(0, 0, 0, 0);
+    });
+
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: Request | string | URL, init?: RequestInit) => {
+        const request = input instanceof Request ? input : new Request(String(input), init);
+        const action = new URL(request.url).pathname.replace("/api/actions/", "");
+        if (action !== "chat.threads.usage") {
+          return Response.json({ detail: `unrouted ${action}` }, { status: 500 });
+        }
+        await gate;
+        return Response.json(USAGE);
+      }),
+    );
+
+    renderWithProviders(<ContextRing threadId="t1" />);
+    const ring = await screen.findByRole("button", { name: "Context usage" });
+    fireEvent.mouseEnter(ring.parentElement as HTMLElement);
+    const card = await screen.findByRole("region", { name: "Context usage details" });
+    expect(card).toHaveTextContent("Reading usage");
+
+    cardHeight = 200;
+    release();
+    await waitFor(() => expect(card).toHaveTextContent("This chat"));
+    expect(callbacks.length).toBeGreaterThan(0);
+    act(() => {
+      for (const { cb, observer } of callbacks) cb([], observer);
+    });
+    const top = Number.parseFloat(card.style.top);
+    expect(top).toBe(392);
+    expect(top + cardHeight).toBeLessThanOrEqual(600 - 8);
+  });
+
   it("keeps the card open while the pointer moves between the ring and the card", async () => {
     renderRing();
     const ring = await ringWithFill();

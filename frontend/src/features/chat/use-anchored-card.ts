@@ -77,9 +77,15 @@ export function useAnchoredCard(
       setPlace({ left, top, placement });
     };
     update();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    if (observer) {
+      if (anchor.current) observer.observe(anchor.current);
+      if (card.current) observer.observe(card.current);
+    }
     window.addEventListener("resize", update);
     window.addEventListener("scroll", update, true);
     return () => {
+      observer?.disconnect();
       window.removeEventListener("resize", update);
       window.removeEventListener("scroll", update, true);
     };
