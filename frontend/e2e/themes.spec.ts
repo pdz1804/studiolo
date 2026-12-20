@@ -50,19 +50,38 @@ async function act(page: Page, action: string, body: unknown): Promise<any> {
   return result.body;
 }
 
+// The shell scrolls inside .view, so a full-page shot of the document stops at the viewport.
+// Grow the shell for the shot so the scrolled content is captured, then restore the layout.
+const GROW_SHELL =
+  ".app, .main { height: auto !important; } .view { height: auto !important; overflow: visible !important; }";
+
 async function shot(page: Page, name: string) {
   mkdirSync(SCREENS_DIR, { recursive: true });
-  await page.screenshot({ path: join(SCREENS_DIR, `${name}.png`), fullPage: true });
+  const style = await page.addStyleTag({ content: GROW_SHELL });
+  try {
+    await page.screenshot({ path: join(SCREENS_DIR, `${name}.png`), fullPage: true });
+  } finally {
+    await style.evaluate((el) => (el as HTMLElement).remove());
+  }
 }
 
+// The grid lines on .view and the appearance preview are decorative; flatten them to the solid
+// --bg paper colour for the scan so axe can resolve the background instead of returning incomplete.
+const FLATTEN_GRID = ".view, .appearance-preview-paper { background-image: none !important; }";
+
 async function expectNoContrastViolations(page: Page, label: string) {
-  const results = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
-  const details = results.violations
-    .filter((v) => v.id === "color-contrast")
-    .flatMap((v) =>
-      v.nodes.map((node) => `${node.target.join(" ")}: ${node.failureSummary ?? node.html}`),
-    );
-  expect(details, label).toEqual([]);
+  const style = await page.addStyleTag({ content: FLATTEN_GRID });
+  try {
+    const results = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
+    const details = [...results.violations, ...results.incomplete]
+      .filter((v) => v.id === "color-contrast")
+      .flatMap((v) =>
+        v.nodes.map((node) => `${node.target.join(" ")}: ${node.failureSummary ?? node.html}`),
+      );
+    expect(details, label).toEqual([]);
+  } finally {
+    await style.evaluate((el) => (el as HTMLElement).remove());
+  }
 }
 
 const SCREENS = [
@@ -206,8 +225,11 @@ async function scanChat(page: Page, theme: Theme) {
     await expect(card).toBeVisible();
     await expect(card).toContainText("Context: 4,200 of 10,000 tokens");
     await page.evaluate(() => document.fonts.ready);
-    await expectNoContrastViolations(page, `${theme} chat: ring, hover card and queue`);
     await shot(page, `${theme}-chat`);
+    // The shell grows for the shot; hover again so the card is open where axe scans after the restore.
+    await ring.hover();
+    await expect(card).toBeVisible();
+    await expectNoContrastViolations(page, `${theme} chat: ring, hover card and queue`);
   } finally {
     releaseStream();
     await page.unroute("**/api/chat/*/stream*").catch(() => undefined);
@@ -255,8 +277,8 @@ for (const theme of THEMES) {
       await screen.ready(page);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await page.evaluate(() => document.fonts.ready);
-      await expectNoContrastViolations(page, `${theme} ${screen.id}`);
       await shot(page, `${theme}-${screen.id}`);
+      await expectNoContrastViolations(page, `${theme} ${screen.id}`);
     }
     await scanChat(page, theme);
   });
