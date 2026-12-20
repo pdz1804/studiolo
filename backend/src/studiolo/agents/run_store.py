@@ -13,6 +13,7 @@ from pydantic_ai.usage import RunUsage
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from studiolo.agents.model_prices import charges_by_own_price
 from studiolo.agents.profile_store import resolve_profile
 from studiolo.agents.profiles import ModelProfile, is_local_profile, uses_shipped_price
 from studiolo.contracts.errors import AppError, ErrorCode
@@ -142,8 +143,14 @@ def record_step(
 
 
 def _cost_usd(usage: RunUsage | None, profile: ModelProfile | None) -> float | None:
-    """Return `RunUsage.cost` in USD only when the start profile uses a shipped price."""
-    if not uses_shipped_price(profile):
+    """Return `RunUsage.cost` in USD only when the start profile's price applies.
+
+    Local profiles (Ollama or loopback) are never charged, even with an own price. A custom
+    address or OpenAI-compatible server needs its own price; shipped prices never apply there.
+    """
+    if profile is None or is_local_profile(profile):
+        return None
+    if not (uses_shipped_price(profile) or charges_by_own_price(profile)):
         return None
     if usage is None or usage.cost is None:
         return None

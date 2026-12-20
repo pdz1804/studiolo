@@ -2094,6 +2094,22 @@ export type ProfileSaveInput = {
      */
     max_tokens?: number | null;
     /**
+     * Input Price Per Mtok
+     */
+    input_price_per_mtok?: number | null;
+    /**
+     * Cached Input Price Per Mtok
+     */
+    cached_input_price_per_mtok?: number | null;
+    /**
+     * Output Price Per Mtok
+     */
+    output_price_per_mtok?: number | null;
+    /**
+     * Window Size
+     */
+    window_size?: number | null;
+    /**
      * Thinking
      */
     thinking?: 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | null;
@@ -2153,6 +2169,22 @@ export type ProfileView = {
      * Max Tokens
      */
     max_tokens?: number | null;
+    /**
+     * Input Price Per Mtok
+     */
+    input_price_per_mtok?: number | null;
+    /**
+     * Cached Input Price Per Mtok
+     */
+    cached_input_price_per_mtok?: number | null;
+    /**
+     * Output Price Per Mtok
+     */
+    output_price_per_mtok?: number | null;
+    /**
+     * Window Size
+     */
+    window_size?: number | null;
     /**
      * Thinking
      */

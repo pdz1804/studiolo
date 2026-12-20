@@ -3,7 +3,8 @@
 import re
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+import httpx
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 Provider = Literal["anthropic", "openai", "google", "ollama", "openai_compatible"]
 ThinkingLevel = Literal["off", "minimal", "low", "medium", "high", "xhigh", "max"]
@@ -12,14 +13,22 @@ DEFAULT_PROFILES = ("fast", "deep", "offline")
 _NAME = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
 
 
+def normalize_base_url(value: str) -> str:
+    """Return the address HTTP clients report: lowercase host, no default port or trailing slash."""
+    return str(httpx.URL(value)).rstrip("/")
+
+
 def _clean_base_url(value: str | None) -> str | None:
-    """Trim a base URL; blank means "the provider's own address"."""
+    """Trim and normalize a base URL; blank means "the provider's own address"."""
     cleaned = (value or "").strip()
     if not cleaned:
         return None
     if not cleaned.startswith(("http://", "https://")):
         raise ValueError("the base URL must start with http:// or https://")
-    return cleaned
+    try:
+        return normalize_base_url(cleaned)
+    except httpx.InvalidURL as exc:
+        raise ValueError("the base URL is not a valid address") from exc
 
 
 class ProfileView(BaseModel):
@@ -31,6 +40,12 @@ class ProfileView(BaseModel):
     base_url: str | None = None
     temperature: float | None = None
     max_tokens: int | None = None
+    # The owner's own price in US dollars per million tokens; None uses shipped prices.
+    input_price_per_mtok: float | None = None
+    cached_input_price_per_mtok: float | None = None
+    output_price_per_mtok: float | None = None
+    # The owner's window size in tokens, replacing the unknown default and shipped data.
+    window_size: int | None = None
     # How much the model is asked to think; None uses the provider's default ask.
     thinking: ThinkingLevel | None = None
     # False for a model that only lowers its thinking; "off" cannot be saved for it.
@@ -71,9 +86,33 @@ class ProfileSaveInput(BaseModel):
     base_url: str | None = Field(default=None, max_length=500)
     temperature: float | None = Field(default=None, ge=0, le=2)
     max_tokens: int | None = Field(default=None, ge=1, le=200_000)
+    # US dollars per million tokens. Set input and output together; cached input is optional.
+    input_price_per_mtok: float | None = Field(
+        default=None, ge=0, le=1_000_000, allow_inf_nan=False
+    )
+    cached_input_price_per_mtok: float | None = Field(
+        default=None, ge=0, le=1_000_000, allow_inf_nan=False
+    )
+    output_price_per_mtok: float | None = Field(
+        default=None, ge=0, le=1_000_000, allow_inf_nan=False
+    )
+    window_size: int | None = Field(default=None, ge=1, le=10_000_000)
     thinking: ThinkingLevel | None = None
     # None leaves it to the catalogue. Left out, a saved choice stays while provider and model do.
     can_read_images: bool | None = None
+
+    @model_validator(mode="after")
+    def _price_is_complete(self) -> "ProfileSaveInput":
+        prices = (
+            self.input_price_per_mtok,
+            self.cached_input_price_per_mtok,
+            self.output_price_per_mtok,
+        )
+        if any(value is not None for value in prices) and (
+            self.input_price_per_mtok is None or self.output_price_per_mtok is None
+        ):
+            raise ValueError("set both an input price and an output price (cached is optional)")
+        return self
 
     @field_validator("name")
     @classmethod

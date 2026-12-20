@@ -63,6 +63,14 @@ export function ProfileForm({ profile, onClose, initialProvider = "openai" }: Pr
     baseUrl: profile?.base_url ?? "",
     temperature: profile?.temperature == null ? "" : String(profile.temperature),
     maxTokens: profile?.max_tokens == null ? "" : String(profile.max_tokens),
+    inputPrice: profile?.input_price_per_mtok == null ? "" : String(profile.input_price_per_mtok),
+    cachedPrice:
+      profile?.cached_input_price_per_mtok == null
+        ? ""
+        : String(profile.cached_input_price_per_mtok),
+    outputPrice:
+      profile?.output_price_per_mtok == null ? "" : String(profile.output_price_per_mtok),
+    windowSize: profile?.window_size == null ? "" : String(profile.window_size),
     thinking: (profile?.thinking ?? "") as ThinkingLevel | "",
     images: imagesChoice(profile?.can_read_images_set),
   };
@@ -72,6 +80,10 @@ export function ProfileForm({ profile, onClose, initialProvider = "openai" }: Pr
   const [baseUrl, setBaseUrl] = useState(initial.baseUrl);
   const [temperature, setTemperature] = useState(initial.temperature);
   const [maxTokens, setMaxTokens] = useState(initial.maxTokens);
+  const [inputPrice, setInputPrice] = useState(initial.inputPrice);
+  const [cachedPrice, setCachedPrice] = useState(initial.cachedPrice);
+  const [outputPrice, setOutputPrice] = useState(initial.outputPrice);
+  const [windowSize, setWindowSize] = useState(initial.windowSize);
   const [thinking, setThinking] = useState<ThinkingLevel | "">(initial.thinking);
   const [images, setImages] = useState<Images>(initial.images);
   const [key, setKey] = useState("");
@@ -94,6 +106,10 @@ export function ProfileForm({ profile, onClose, initialProvider = "openai" }: Pr
     baseUrl !== initial.baseUrl ||
     temperature !== initial.temperature ||
     maxTokens !== initial.maxTokens ||
+    inputPrice !== initial.inputPrice ||
+    cachedPrice !== initial.cachedPrice ||
+    outputPrice !== initial.outputPrice ||
+    windowSize !== initial.windowSize ||
     thinking !== initial.thinking ||
     images !== initial.images;
   const guard = useDirtyGuard(dirty);
@@ -206,6 +222,10 @@ export function ProfileForm({ profile, onClose, initialProvider = "openai" }: Pr
         base_url: url || null,
         temperature: temperature.trim() === "" ? null : Number(temperature),
         max_tokens: maxTokens.trim() === "" ? null : Number(maxTokens),
+        input_price_per_mtok: inputPrice.trim() === "" ? null : Number(inputPrice),
+        cached_input_price_per_mtok: cachedPrice.trim() === "" ? null : Number(cachedPrice),
+        output_price_per_mtok: outputPrice.trim() === "" ? null : Number(outputPrice),
+        window_size: windowSize.trim() === "" ? null : Number(windowSize),
         thinking: thinking === "" ? null : thinking,
         can_read_images: images === "auto" ? null : images === "yes",
       });
@@ -473,7 +493,15 @@ export function ProfileForm({ profile, onClose, initialProvider = "openai" }: Pr
 
       <details
         className="more-options"
-        open={initial.temperature !== "" || initial.maxTokens !== "" || initial.thinking !== ""}
+        open={
+          initial.temperature !== "" ||
+          initial.maxTokens !== "" ||
+          initial.inputPrice !== "" ||
+          initial.cachedPrice !== "" ||
+          initial.outputPrice !== "" ||
+          initial.windowSize !== "" ||
+          initial.thinking !== ""
+        }
       >
         <summary>More options</summary>
         <div className="more-options-body">
@@ -526,6 +554,69 @@ export function ProfileForm({ profile, onClose, initialProvider = "openai" }: Pr
                 onChange={(event) => setMaxTokens(event.target.value)}
               />
             </div>
+          </div>
+          <div className="field">
+            <label htmlFor={`${formId}-input-price`}>Input price</label>
+            <input
+              id={`${formId}-input-price`}
+              className="input"
+              type="number"
+              min={0}
+              step="any"
+              value={inputPrice}
+              aria-describedby={`${formId}-price-hint`}
+              onInvalid={reveal}
+              onChange={(event) => setInputPrice(event.target.value)}
+            />
+            <span className="muted sm" id={`${formId}-price-hint`}>
+              US dollars per million tokens. Set input and output together; cached is optional.
+            </span>
+          </div>
+          <div className="field two">
+            <div>
+              <label htmlFor={`${formId}-cached-price`}>Cached price</label>
+              <input
+                id={`${formId}-cached-price`}
+                className="input"
+                type="number"
+                min={0}
+                step="any"
+                value={cachedPrice}
+                onInvalid={reveal}
+                onChange={(event) => setCachedPrice(event.target.value)}
+              />
+            </div>
+            <div>
+              <label htmlFor={`${formId}-output-price`}>Output price</label>
+              <input
+                id={`${formId}-output-price`}
+                className="input"
+                type="number"
+                min={0}
+                step="any"
+                value={outputPrice}
+                onInvalid={reveal}
+                onChange={(event) => setOutputPrice(event.target.value)}
+              />
+            </div>
+          </div>
+          <div className="field">
+            <label htmlFor={`${formId}-window`}>Window size</label>
+            <input
+              id={`${formId}-window`}
+              className="input"
+              type="number"
+              min={1}
+              step={1}
+              value={windowSize}
+              placeholder="8192"
+              aria-describedby={`${formId}-window-hint`}
+              onInvalid={reveal}
+              onChange={(event) => setWindowSize(event.target.value)}
+            />
+            <span className="muted sm" id={`${formId}-window-hint`}>
+              Context window in tokens. Leave empty to use 8,192 when the model is unknown.
+            </span>
           </div>
           {!typingModel && !listFailed && typeModelButton}
         </div>
