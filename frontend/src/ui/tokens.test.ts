@@ -129,13 +129,28 @@ const TEXT_BG_PAIRS: ReadonlyArray<readonly [string, string, string]> = [
   ["--bg", "--ink", "toast / must tag text"],
 ];
 
-function parseThemeTokens(css: string): Record<string, Record<string, string>> {
+const INKS = ["tim", "xanh", "la"] as const;
+const ACCENT_TOKENS = new Set([
+  "--accent",
+  "--on-accent",
+  "--accent-soft",
+  "--accent-ink",
+  "--link",
+  "--focus",
+  "--sel",
+]);
+
+interface CssBlock {
+  selector: string;
+  vars: Record<string, string>;
+}
+
+function parseBlocks(css: string): CssBlock[] {
   const source = css.replace(/\/\*[\s\S]*?\*\//g, "");
-  const themes: Record<string, Record<string, string>> = {};
+  const blocks: CssBlock[] = [];
   const blockRe = /([^{}]+)\{([^{}]*)\}/g;
   for (const match of source.matchAll(blockRe)) {
     const selector = match[1]?.trim() ?? "";
-    if (selector.includes("[data-ink")) continue;
     const body = match[2] ?? "";
     const vars: Record<string, string> = {};
     for (const decl of body.split(";")) {
@@ -145,13 +160,54 @@ function parseThemeTokens(css: string): Record<string, Record<string, string>> {
       const val = decl.slice(colon + 1).trim();
       if (prop.startsWith("--")) vars[prop] = val;
     }
+    blocks.push({ selector, vars });
+  }
+  return blocks;
+}
+
+function parseThemeTokens(css: string): Record<string, Record<string, string>> {
+  const themes: Record<string, Record<string, string>> = {};
+  for (const block of parseBlocks(css)) {
+    if (block.selector.includes("[data-ink")) continue;
     for (const theme of THEMES) {
-      if (selector.includes(`[data-theme="${theme}"]`)) {
-        themes[theme] = { ...themes[theme], ...vars };
+      if (block.selector.includes(`[data-theme="${theme}"]`)) {
+        themes[theme] = { ...themes[theme], ...block.vars };
       }
     }
   }
   return themes;
+}
+
+interface InkBlock extends CssBlock {
+  theme: (typeof THEMES)[number] | null;
+  ink: string;
+}
+
+function parseInkBlocks(css: string): InkBlock[] {
+  const blocks: InkBlock[] = [];
+  for (const block of parseBlocks(css)) {
+    const ink = /\[data-ink="([a-z]+)"\]/.exec(block.selector)?.[1];
+    if (!ink) continue;
+    const theme = THEMES.find((name) => block.selector.includes(`[data-theme="${name}"]`)) ?? null;
+    blocks.push({ ...block, theme, ink });
+  }
+  return blocks;
+}
+
+function inkTokens(
+  themes: Record<string, Record<string, string>>,
+  inkBlocks: InkBlock[],
+  theme: (typeof THEMES)[number],
+  ink: (typeof INKS)[number],
+): Record<string, string> {
+  let tokens = { ...themes[theme] };
+  if (ink === "tim") return tokens;
+  for (const block of inkBlocks) {
+    if (block.ink === ink && (block.theme === null || block.theme === theme)) {
+      tokens = { ...tokens, ...block.vars };
+    }
+  }
+  return tokens;
 }
 
 function cssRules(
@@ -305,8 +361,22 @@ describe("design tokens", () => {
     expect(missing).toEqual([]);
   });
 
-  it("defines all four themes with >= 4.5:1 contrast for every text/background pair", () => {
-    const themes = parseThemeTokens(readFileSync(TOKENS_FILE, "utf8"));
+  it("defines every ink block with only accent tokens", () => {
+    const blocks = parseInkBlocks(readFileSync(TOKENS_FILE, "utf8"));
+    expect(blocks.length).toBeGreaterThan(0);
+    const extra: string[] = [];
+    for (const block of blocks) {
+      for (const token of Object.keys(block.vars)) {
+        if (!ACCENT_TOKENS.has(token)) extra.push(`${block.selector}: ${token}`);
+      }
+    }
+    expect(extra).toEqual([]);
+  });
+
+  it("defines all four themes in every ink with >= 4.5:1 contrast for every text/background pair", () => {
+    const css = readFileSync(TOKENS_FILE, "utf8");
+    const themes = parseThemeTokens(css);
+    const inkBlocks = parseInkBlocks(css);
     const pairsByKey = new Map<string, readonly [string, string, string]>();
     for (const pair of TEXT_BG_PAIRS) pairsByKey.set(`${pair[0]}|${pair[1]}`, pair);
     for (const pair of cssTextBgPairs(themes.oli ?? {})) {
@@ -317,20 +387,23 @@ describe("design tokens", () => {
     const failures: string[] = [];
 
     for (const theme of THEMES) {
-      const tokens = themes[theme];
-      expect(tokens, `missing theme block for data-theme="${theme}"`).toBeDefined();
-      for (const [fgVar, bgVar, label] of pairs) {
-        const fg = tokens?.[fgVar];
-        const bg = tokens?.[bgVar];
-        if (!fg || !bg) {
-          failures.push(`${theme}: missing ${fgVar} or ${bgVar} (${label})`);
-          continue;
-        }
-        const ratio = contrastRatio(fg, bg);
-        if (ratio < 4.5) {
-          failures.push(
-            `${theme}: ${fgVar} (${fg}) on ${bgVar} (${bg}) for ${label} is ${ratio.toFixed(2)}:1 (< 4.5:1)`,
-          );
+      expect(themes[theme], `missing theme block for data-theme="${theme}"`).toBeDefined();
+      for (const ink of INKS) {
+        const tokens = inkTokens(themes, inkBlocks, theme, ink);
+        const name = `${theme}/${ink}`;
+        for (const [fgVar, bgVar, label] of pairs) {
+          const fg = tokens[fgVar];
+          const bg = tokens[bgVar];
+          if (!fg || !bg) {
+            failures.push(`${name}: missing ${fgVar} or ${bgVar} (${label})`);
+            continue;
+          }
+          const ratio = contrastRatio(fg, bg);
+          if (ratio < 4.5) {
+            failures.push(
+              `${name}: ${fgVar} (${fg}) on ${bgVar} (${bg}) for ${label} is ${ratio.toFixed(2)}:1 (< 4.5:1)`,
+            );
+          }
         }
       }
     }

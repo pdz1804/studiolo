@@ -422,9 +422,9 @@ textarea.editor {
 .view-h {
   display: flex;
   align-items: baseline;
-  gap: 14px;
+  gap: var(--header-gap);
   flex-wrap: wrap;
-  margin-bottom: 14px;
+  margin-bottom: var(--page-gap);
 }
 .view-title {
   font: var(--title-font);
@@ -432,9 +432,9 @@ textarea.editor {
   color: var(--accent-ink);
 }
 .plain-v {
-  padding: 28px 32px 32px;
+  padding: var(--page-pad);
   display: grid;
-  gap: 14px;
+  gap: var(--page-gap);
   align-content: start;
 }
 .empty {
@@ -459,7 +459,7 @@ textarea.editor {
 }
 .rail {
   border-right: 1px solid var(--line);
-  padding: 18px 12px;
+  padding: var(--pane-pad);
   overflow: auto;
   display: grid;
   gap: 2px;
@@ -557,10 +557,10 @@ textarea.editor {
   border-right: 1px solid var(--line);
   overflow-x: hidden;
   overflow-y: auto;
-  padding: 18px 18px 24px;
+  padding: var(--list-pad);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--list-gap);
 }
 .list-h {
   display: grid;
@@ -641,13 +641,13 @@ textarea.editor {
 }
 .reader {
   overflow: auto;
-  padding: 22px 28px 32px;
+  padding: var(--reader-pad);
   background: var(--surface);
 }
 .note {
   max-width: 72ch;
   display: grid;
-  gap: 14px;
+  gap: var(--reader-gap);
 }
 .note-h {
   display: grid;
@@ -1208,13 +1208,6 @@ textarea.editor {
 }
 
 /* appearance choices applied to every screen */
-:root[data-spacing="t"] .plain-v {
-  gap: 8px;
-  padding: 18px 22px 22px;
-}
-:root[data-spacing="t"] .view-h {
-  gap: 8px;
-}
 :root[data-text-size="s"] .view {
   zoom: 0.9;
 }
