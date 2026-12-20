@@ -500,6 +500,11 @@ def usage_report(kernel: Kernel, period: UsagePeriod) -> UsageReport:
     )
 
 
+def _csv_text(value: str) -> str:
+    """Stop spreadsheet apps from evaluating a free-text cell as a formula."""
+    return "'" + value if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
+
+
 def usage_csv(kernel: Kernel, period: UsagePeriod | None) -> UsageExportOutput:
     """Export finished runs as CSV rows: time, kind, model, tokens, cost."""
     now = _local_now(kernel)
@@ -517,8 +522,8 @@ def usage_csv(kernel: Kernel, period: UsagePeriod | None) -> UsageExportOutput:
         writer.writerow(
             [
                 run.started_local.isoformat(timespec="milliseconds"),
-                run.kind,
-                run.model_id or "",
+                _csv_text(run.kind),
+                _csv_text(run.model_id or ""),
                 run.input_tokens + run.output_tokens,
                 "" if run.cost_usd is None else str(run.cost_usd),
             ]

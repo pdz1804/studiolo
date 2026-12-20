@@ -4,9 +4,10 @@ import csv
 import io
 import sqlite3
 from contextlib import closing
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -675,6 +676,120 @@ def test_csv_rows_match_runs(kernel: Kernel) -> None:
     ]
 
 
+def test_csv_neutralises_formula_cells(kernel: Kernel) -> None:
+    kernel.clock = FakeClock(_local(2026, 12, 20, 9, 0))
+    hostile = ["=1+1", '=HYPERLINK("http://example.com","x")', "+1", "-1", "@cmd", "\tx", "\rx"]
+    plain = 'a,b"c'
+    for index, model_id in enumerate([*hostile, plain]):
+        _insert_run(
+            kernel,
+            trigger="chat",
+            subject=f"thread-{index}",
+            provider="custom",
+            model_id=model_id,
+            model_profile="custom",
+            input_tokens=10,
+            output_tokens=5,
+            started_at=_utc_iso(_local(2026, 12, 20, 1, index)),
+            cost_usd=0.001,
+        )
+
+    exported = call(kernel, "settings.usage.export", {})
+    rows = list(csv.reader(io.StringIO(exported.content)))
+    assert len(rows) == len(hostile) + 2
+    for row in rows:
+        for cell in row:
+            assert not cell.startswith(("=", "+", "-", "@", "\t", "\r")), cell
+
+    models = [row[2] for row in rows[1:]]
+    for model_id, cell in zip(hostile, models, strict=False):
+        assert cell == "'" + model_id
+    assert models[-1] == plain
+
+
+def test_period_totals_follow_local_day_across_dst(kernel: Kernel) -> None:
+    zone = ZoneInfo("America/New_York")
+    cases = [
+        ("spring", datetime(2026, 3, 8, 12, 0, tzinfo=zone)),
+        ("fall", datetime(2026, 11, 1, 12, 0, tzinfo=zone)),
+    ]
+    for name, now in cases:
+        kernel.clock = FakeClock(now)
+        day = now.date()
+        prev_day = day - timedelta(days=1)
+        next_day = day + timedelta(days=1)
+        month_prev = day.replace(day=1) - timedelta(days=1)
+        month_next = (day.replace(day=28) + timedelta(days=4)).replace(day=1)
+        runs = [
+            (f"{name}-prev-day", prev_day, 23, 30, 20, 5, 0.002),
+            (f"{name}-day-early", day, 0, 30, 100, 10, 0.010),
+            (f"{name}-day-late", day, 12, 30, 30, 3, 0.003),
+            (f"{name}-next-day", next_day, 0, 30, 40, 4, 0.004),
+            (f"{name}-month-prev", month_prev, 23, 30, 50, 5, 0.005),
+            (f"{name}-month-next", month_next, 0, 30, 60, 6, 0.006),
+        ]
+        for run_id, run_day, hh, mm, inp, out, cost in runs:
+            local = datetime.combine(run_day, time(hh, mm), tzinfo=zone)
+            _insert_run(
+                kernel,
+                run_id=run_id,
+                subject=run_id,
+                input_tokens=inp,
+                output_tokens=out,
+                started_at=_utc_iso(local),
+                cost_usd=cost,
+            )
+
+        day_report = dump(call(kernel, "settings.usage.get", {"period": "day"}))
+        day_start = datetime.combine(day, time.min, tzinfo=zone)
+        day_end = datetime.combine(next_day, time.min, tzinfo=zone)
+        assert day_report["start"] == day_start.isoformat()
+        assert day_report["end"] == day_end.isoformat()
+        assert day_start.utcoffset() != day_end.utcoffset()
+        count, inp, out, cost, priced = _sql_totals(kernel, day_start, day_end)
+        assert count == 2
+        _assert_totals(
+            day_report["totals"],
+            runs=count,
+            input_tokens=inp,
+            output_tokens=out,
+            cost_usd=cost,
+            priced_runs=priced,
+        )
+
+        month_report = dump(call(kernel, "settings.usage.get", {"period": "month"}))
+        month_start = datetime.combine(day.replace(day=1), time.min, tzinfo=zone)
+        next_month = datetime.combine(month_next, time.min, tzinfo=zone)
+        assert month_report["start"] == month_start.isoformat()
+        assert month_report["end"] == next_month.isoformat()
+        assert month_start.utcoffset() != next_month.utcoffset()
+        count, inp, out, cost, priced = _sql_totals(kernel, month_start, next_month)
+        assert count == (4 if name == "spring" else 3)
+        _assert_totals(
+            month_report["totals"],
+            runs=count,
+            input_tokens=inp,
+            output_tokens=out,
+            cost_usd=cost,
+            priced_runs=priced,
+        )
+
+        week_report = dump(call(kernel, "settings.usage.get", {"period": "week"}))
+        week_start = datetime.fromisoformat(week_report["start"])
+        week_end = datetime.fromisoformat(week_report["end"])
+        assert week_start.date().weekday() == 0
+        assert (week_end.date() - week_start.date()).days == 7
+        count, inp, out, cost, priced = _sql_totals(kernel, week_start, week_end)
+        _assert_totals(
+            week_report["totals"],
+            runs=count,
+            input_tokens=inp,
+            output_tokens=out,
+            cost_usd=cost,
+            priced_runs=priced,
+        )
+
+
 def test_storage_sizes_and_backup(kernel: Kernel) -> None:
     home = kernel.home
     first_note = home.vault_dir / "alpha.md"
@@ -711,14 +826,37 @@ def test_storage_sizes_and_backup(kernel: Kernel) -> None:
                 },
             )
 
+    with kernel.uow() as uow:
+        for index in range(40):
+            uow.session.execute(
+                text(
+                    "INSERT INTO runs (id, trigger, status, started_at, error) "
+                    "VALUES (:id, 'chat', 'failed', :started, :error)"
+                ),
+                {
+                    "id": str(new_id()),
+                    "started": stamp,
+                    "error": "x" * 4000 + str(index),
+                },
+            )
+    wal = home.db_path.with_name(home.db_path.name + "-wal")
+    assert wal.is_file()
+    assert wal.stat().st_size > 0
+    database_files = [
+        home.db_path,
+        wal,
+        home.db_path.with_name(home.db_path.name + "-shm"),
+    ]
+    expected_database_bytes = sum(p.stat().st_size for p in database_files if p.is_file())
+
     storage = call(kernel, "settings.storage.get", {})
     assert storage.vault_notes == 2
     assert storage.vault_bytes == expected_vault_bytes
     assert storage.attachments_files == 3
     assert storage.attachment_chats == 2
     assert storage.attachments_bytes == 9
-    assert storage.database_bytes == home.db_path.stat().st_size
-    assert storage.database_bytes > 0
+    assert storage.database_bytes == expected_database_bytes
+    assert storage.database_bytes > home.db_path.stat().st_size
 
     backup = call(kernel, "settings.storage.backup", {})
     backup_path = Path(backup.path)
@@ -728,7 +866,8 @@ def test_storage_sizes_and_backup(kernel: Kernel) -> None:
     assert backup.filename.startswith("studiolo-")
     assert backup.filename.endswith("-manual.db")
     assert backup.size_bytes == backup_path.stat().st_size
-    assert backup.size_bytes > 0
+    assert backup.size_bytes > home.db_path.stat().st_size
+    assert backup.size_bytes <= storage.database_bytes
 
     with closing(sqlite3.connect(backup_path)) as conn:
         assert conn.execute("SELECT COUNT(*) FROM chat_threads").fetchone() == (2,)

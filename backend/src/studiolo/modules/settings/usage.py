@@ -37,7 +37,12 @@ def _storage_usage(ctx: ActionContext) -> StorageUsageOutput:
     attachment_chats = int(
         ctx.session.execute(text("SELECT COUNT(DISTINCT thread_id) FROM chat_files")).scalar_one()
     )
-    database_bytes = home.db_path.stat().st_size if home.db_path.is_file() else 0
+    db = home.db_path
+    database_bytes = sum(
+        path.stat().st_size
+        for path in (db, db.with_name(db.name + "-wal"), db.with_name(db.name + "-shm"))
+        if path.is_file()
+    )
     return StorageUsageOutput(
         vault_notes=len(notes),
         vault_bytes=sum(path.stat().st_size for path in notes),
