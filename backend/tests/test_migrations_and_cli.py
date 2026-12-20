@@ -135,6 +135,7 @@ def test_upgrading_a_v0_3_1_database_keeps_every_row(tmp_path: Path) -> None:
             "SELECT summary, summary_history_len FROM chat_threads"
         ).one() == (None, None)
         assert conn.exec_driver_sql("SELECT can_read_images FROM model_profiles").scalar() is None
+        assert conn.exec_driver_sql("SELECT thinking FROM model_profiles").scalar() is None
     db.dispose()
 
 
@@ -257,6 +258,34 @@ def test_last_request_input_tokens_upgrade_preserves_run_totals(tmp_path: Path) 
             "SELECT input_tokens, output_tokens, last_request_input_tokens "
             "FROM runs WHERE id = 'r1'"
         ).one() == (300, 40, None)
+    db.dispose()
+
+
+def test_profile_thinking_upgrade_keeps_profiles_and_settings(tmp_path: Path) -> None:
+    db = Database(tmp_path / "s.db")
+    migrate(db.engine, db.path, tmp_path / "backups", _scripts_up_to(tmp_path, "0014"))
+    with db.engine.begin() as conn:
+        conn.exec_driver_sql(
+            "INSERT INTO model_profiles (name, provider, model, temperature, max_tokens, "
+            "can_read_images, updated) "
+            "VALUES ('fast', 'openai', 'gpt-test', 0.2, 4096, 1, 'now')"
+        )
+        conn.exec_driver_sql(
+            "INSERT INTO app_settings (key, value_json, updated) "
+            "VALUES ('settings.chat', '{\"show_thinking\": false}', 'now')"
+        )
+    assert migrate(db.engine, db.path, tmp_path / "backups") is not None
+    with db.engine.begin() as conn:
+        assert conn.exec_driver_sql(
+            "SELECT name, provider, model, temperature, max_tokens, can_read_images, thinking "
+            "FROM model_profiles"
+        ).one() == ("fast", "openai", "gpt-test", 0.2, 4096, 1, None)
+        assert (
+            conn.exec_driver_sql(
+                "SELECT value_json FROM app_settings WHERE key = 'settings.chat'"
+            ).scalar()
+            == '{"show_thinking": false}'
+        )
     db.dispose()
 
 

@@ -3,6 +3,8 @@
 Resolution is database, then environment, then nothing (ADR 0003). Keys are never stored here.
 """
 
+from typing import cast
+
 from pydantic_ai.models import Model
 from pydantic_ai.settings import ModelSettings
 from sqlalchemy import text
@@ -12,6 +14,7 @@ from studiolo.agents.model_catalog import reads_images
 from studiolo.agents.profiles import (
     KEYLESS,
     ModelProfile,
+    can_turn_thinking_off,
     env_profile,
     find_api_key,
     model_settings,
@@ -19,11 +22,16 @@ from studiolo.agents.profiles import (
 )
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.ids import utc_now_iso
-from studiolo.contracts.profiles import DEFAULT_PROFILES, ProfileSaveInput, ProfileView
+from studiolo.contracts.profiles import (
+    DEFAULT_PROFILES,
+    ProfileSaveInput,
+    ProfileView,
+    ThinkingLevel,
+)
 from studiolo.kernel import Kernel
 from studiolo.storage.sqlutil import execute_dml
 
-_COLUMNS = "name, provider, model, base_url, temperature, max_tokens, can_read_images"
+_COLUMNS = "name, provider, model, base_url, temperature, max_tokens, can_read_images, thinking"
 
 
 def _row_profile(row: tuple[object, ...]) -> ModelProfile:
@@ -35,6 +43,7 @@ def _row_profile(row: tuple[object, ...]) -> ModelProfile:
         temperature=None if row[4] is None else float(str(row[4])),
         max_tokens=None if row[5] is None else int(str(row[5])),
         can_read_images=None if row[6] is None else bool(row[6]),
+        thinking=None if row[7] is None else cast("ThinkingLevel", str(row[7])),
     )
 
 
@@ -54,14 +63,16 @@ def save_profile(session: Session, data: ProfileSaveInput) -> None:
     session.execute(
         text(
             f"INSERT INTO model_profiles ({_COLUMNS}, updated) VALUES "
-            "(:n, :p, :m, :u, :t, :x, :i, :c) ON CONFLICT(name) DO UPDATE SET provider = :p, "
-            "model = :m, base_url = :u, temperature = :t, max_tokens = :x, updated = :c, "
+            "(:n, :p, :m, :u, :t, :x, :i, :th, :c) ON CONFLICT(name) DO UPDATE SET "
+            "provider = :p, model = :m, base_url = :u, temperature = :t, max_tokens = :x, "
+            "thinking = :th, updated = :c, "
             "can_read_images = CASE WHEN :named THEN :i "
             "WHEN provider = :p AND model = :m THEN can_read_images END"
         ),
         {"n": data.name, "p": data.provider, "m": data.model, "u": data.base_url,
          "t": data.temperature, "x": data.max_tokens, "c": utc_now_iso(),
-         "i": data.can_read_images, "named": "can_read_images" in data.model_fields_set},
+         "i": data.can_read_images, "named": "can_read_images" in data.model_fields_set,
+         "th": data.thinking},
     )  # fmt: skip
 
 
@@ -95,6 +106,8 @@ def view_of(name: str, profile: ModelProfile | None, source: str) -> ProfileView
             "base_url": profile.base_url,
             "temperature": profile.temperature,
             "max_tokens": profile.max_tokens,
+            "thinking": profile.thinking,
+            "can_turn_thinking_off": can_turn_thinking_off(profile),
             "can_read_images": reads_images(profile),
             "can_read_images_set": profile.can_read_images,
             "source": source,
@@ -139,10 +152,14 @@ def settings_for(kernel: Kernel, name: str) -> ModelSettings | None:
     return None if found is None else model_settings(found[0])
 
 
-def build_model(kernel: Kernel, name: str, *, thinking: bool = False) -> Model:
+def build_model(
+    kernel: Kernel, name: str, *, thinking: bool = False, apply_thinking: bool = True
+) -> Model:
     """Build the model a profile names, or raise MODEL_UNAVAILABLE in plain words.
 
-    `thinking` asks the provider to share its thinking; only chat, which shows it, sets it.
+    The profile's thinking level goes on every real run. `thinking` asks the provider to share
+    its thinking; only chat, which shows it, sets it. `apply_thinking=False` sends no thinking
+    ask at all; only the one-word connection test sets it.
 
     An injected `kernel.model_resolver` (tests, the e2e server) takes precedence over the real one.
     """
@@ -155,4 +172,4 @@ def build_model(kernel: Kernel, name: str, *, thinking: bool = False) -> Model:
             ErrorCode.MODEL_UNAVAILABLE,
             f"the '{name}' model profile is not set up yet: choose a model in Settings",
         )
-    return resolve_model(found[0], thinking=thinking)
+    return resolve_model(found[0], thinking=thinking, apply_thinking=apply_thinking)

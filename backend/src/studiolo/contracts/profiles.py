@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 Provider = Literal["anthropic", "openai", "google", "ollama", "openai_compatible"]
+ThinkingLevel = Literal["off", "minimal", "low", "medium", "high", "xhigh", "max"]
 # The three profiles every installation shows; owners can add more.
 DEFAULT_PROFILES = ("fast", "deep", "offline")
 _NAME = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
@@ -30,6 +31,10 @@ class ProfileView(BaseModel):
     base_url: str | None = None
     temperature: float | None = None
     max_tokens: int | None = None
+    # How much the model is asked to think; None uses the provider's default ask.
+    thinking: ThinkingLevel | None = None
+    # False for a model that only lowers its thinking; "off" cannot be saved for it.
+    can_turn_thinking_off: bool = True
     # Whether images are sent to this model: the owner's choice, else what is known about it.
     can_read_images: bool = False
     # The owner's choice itself; None leaves it to the model catalogue.
@@ -61,6 +66,7 @@ class ProfileSaveInput(BaseModel):
     base_url: str | None = Field(default=None, max_length=500)
     temperature: float | None = Field(default=None, ge=0, le=2)
     max_tokens: int | None = Field(default=None, ge=1, le=200_000)
+    thinking: ThinkingLevel | None = None
     # None leaves it to the catalogue. Left out, a saved choice stays while provider and model do.
     can_read_images: bool | None = None
 
