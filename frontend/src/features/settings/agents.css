@@ -1,0 +1,133 @@
+.agents-settings {
+  display: grid;
+  gap: 20px;
+}
+.agents-settings p,
+.agents-settings h2,
+.agents-settings h3 {
+  margin: 0;
+}
+.agents-title {
+  font: var(--panel-title-font);
+  color: var(--accent-ink);
+}
+.agents-intro {
+  display: grid;
+  gap: 4px;
+}
+.agents-intro .muted {
+  max-width: 68ch;
+}
+.agents-section {
+  display: grid;
+  gap: 10px;
+}
+.agents-section h3 {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.agents-score-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--lift);
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+}
+.agents-score-headline {
+  font-size: 17px;
+  font-weight: 650;
+}
+.agents-meter {
+  position: relative;
+  height: 10px;
+  margin-top: 10px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+.agents-meter-fill {
+  display: block;
+  height: 10px;
+  border-radius: var(--r-sm);
+  background: var(--ok);
+}
+.agents-meter-mark {
+  position: absolute;
+  left: 95%;
+  top: -4px;
+  width: 2px;
+  height: 18px;
+  background: var(--ink);
+}
+.agents-meter-note {
+  font-size: 13px;
+  text-align: right;
+}
+.agents-list {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--lift);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+}
+.agents-miss,
+.agents-tool {
+  align-items: center;
+  display: grid;
+  gap: 14px;
+  padding: 9px 14px;
+}
+.agents-miss {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.agents-tool {
+  grid-template-columns: minmax(0, 200px) minmax(0, 1fr) 118px 56px;
+}
+.agents-miss + .agents-miss,
+.agents-tool + .agents-tool {
+  border-top: 1px solid var(--line);
+}
+.agents-miss-question {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.agents-tool-desc {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.agents-id {
+  font-family: var(--f-mono);
+  font-size: 12.5px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.agents-tool-perm {
+  color: var(--muted);
+}
+.agents-tool-score {
+  font-family: var(--f-mono);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: right;
+  color: var(--muted);
+}
+.agents-score-ok {
+  color: var(--ok);
+}
+.agents-show-all {
+  align-self: flex-start;
+}
+@media (max-width: 720px) {
+  .agents-tool {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .agents-tool-desc {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+}

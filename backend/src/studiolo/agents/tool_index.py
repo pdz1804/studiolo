@@ -9,6 +9,7 @@ import base64
 import functools
 import hashlib
 import json
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -16,9 +17,12 @@ from typing import Any
 import numpy as np
 
 from studiolo.agents.tool_guides import SKILL_OPENER, ToolGuide
+from studiolo.contracts.settings import ToolCheckScore
 from studiolo.storage.embeddings import Embedder
 
+log = logging.getLogger(__name__)
 INDEX_PATH = Path(__file__).resolve().parent.parent / "system" / "tool_index.json"
+SCORE_PATH = Path(__file__).resolve().parent.parent / "system" / "tool_check.json"
 NEAREST = 3
 Vectors = np.ndarray[Any, np.dtype[np.float32]]
 
@@ -76,6 +80,17 @@ def parse(text: str) -> ToolIndex:
 def load_index() -> ToolIndex:
     """Load the index that ships with the app."""
     return parse(INDEX_PATH.read_text(encoding="utf-8"))
+
+
+def load_score() -> ToolCheckScore | None:
+    """Read the saved tool check score, or None when it is missing or unreadable."""
+    try:
+        if not SCORE_PATH.is_file():
+            return None
+        return ToolCheckScore.model_validate_json(SCORE_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        log.warning("the saved tool check score could not be read")
+        return None
 
 
 def stale_entries(index: ToolIndex, guides: dict[str, ToolGuide], model_id: str) -> list[str]:
