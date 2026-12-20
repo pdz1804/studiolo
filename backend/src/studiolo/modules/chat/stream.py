@@ -120,6 +120,8 @@ class Prepared:
     settling: ChatQuestion | None = None
     # The message a budget question held, sent now that the owner chose to send it.
     replay: str | None = None
+    # The button the owner pressed on a budget question, when this turn answers one.
+    budget_choice: str | None = None
 
 
 @dataclass
@@ -198,25 +200,6 @@ def prepare(
     # Said last, so a broken agent or model is reported as the cause even to a typed message.
     if answer is None and waiting is not None:
         raise AppError(ErrorCode.CONFLICT, "answer the question above first")
-    if answer is None and message is not None and message.strip():
-        moment = run_store.local_now(kernel)
-        with kernel.uow(write=False) as uow:
-            reached = budget.reached(uow.session, moment)
-        if reached:
-            with kernel.uow() as uow:
-                store.get_thread(uow.session, thread_id, live_only=True)
-                if questions.pending(uow.session, thread_id) is not None:
-                    raise AppError(ErrorCode.CONFLICT, "answer the question above first")
-                held = (
-                    questions.add_budget(uow.session, thread_id, message)
-                    if budget.reached(uow.session, moment)
-                    else None
-                )
-                if held is not None:
-                    enqueue(uow.session, "chat.thread_changed", {"thread_id": str(thread_id)})
-            if held is not None:
-                kernel.bus.relay()
-                return BudgetAsked(question=held)
 
     history: list[ModelMessage] = []
     earlier: list[ChatSource] = []
@@ -234,21 +217,42 @@ def prepare(
             raise AppError(ErrorCode.CONFLICT, "answer the question above first")
         if answer is not None and (waiting is None or now is None or now.id != waiting.id):
             raise AppError(ErrorCode.CONFLICT, "that question was already answered")
-        if budget_choice == BUDGET_ALLOW_LABEL:
-            local = run_store.local_now(kernel)
-            budget.set_allowance(session, local, True)
-            state = budget.status(session, local)
-            enqueue(session, budget.BUDGET_EVENT, {"allowed": state.allowed, "level": state.level})
+        if (
+            answer is None
+            and message is not None
+            and message.strip()
+            and budget.reached(session, run_store.local_now(kernel))
+        ):
+            raise AppError(ErrorCode.BUDGET_REACHED, "the monthly budget is reached")
         history = store.history(session, thread_id)
         earlier = store.thread_sources(session, thread_id)
         saved_summary = store.saved_summary(session, thread_id)
         retry_summary = summary.retry_needed(session, thread_id)
 
     profile = None if found is None else found[0]
-    run_id = run_store.start_run(
-        kernel, trigger="chat", agent_id=spec.id, subject=str(thread_id),
-        model_profile=spec.profile, profile=profile, exclusive=True, check=still_waiting,
-    )  # fmt: skip
+    while True:
+        try:
+            run_id = run_store.start_run(
+                kernel, trigger="chat", agent_id=spec.id, subject=str(thread_id),
+                model_profile=spec.profile, profile=profile, exclusive=True, check=still_waiting,
+            )  # fmt: skip
+            break
+        except AppError as exc:
+            if exc.code is not ErrorCode.BUDGET_REACHED:
+                raise
+            with kernel.uow() as uow:
+                store.get_thread(uow.session, thread_id, live_only=True)
+                if questions.pending(uow.session, thread_id) is not None:
+                    raise AppError(ErrorCode.CONFLICT, "answer the question above first") from exc
+                if budget.reached(uow.session, run_store.local_now(kernel)):
+                    held = questions.add_budget(uow.session, thread_id, message or "")
+                    enqueue(uow.session, "chat.thread_changed", {"thread_id": str(thread_id)})
+                else:
+                    held = None
+            if held is None:
+                continue
+            kernel.bus.relay()
+            return BudgetAsked(question=held)
     deps = RunDeps(kernel=kernel, spec=spec, run_id=run_id, tainted=thread.tainted)
     deps.skills = composed.open_skills
     deps.sources = {s.n: Source(s.note_id, s.title) for s in earlier}  # [1] keeps its meaning
@@ -271,7 +275,8 @@ def prepare(
         spec=spec, model=model, settings=settings_for(kernel, spec.profile), history=history,
         deps=deps, composed=composed, agent=agent, run_id=run_id, tainted=thread.tainted,
         summary=saved_summary, retry_summary=retry_summary,
-        answering=answering, settling=answered, replay=replay, profile=profile,
+        answering=answering, settling=answered, replay=replay, budget_choice=budget_choice,
+        profile=profile,
     )  # fmt: skip
 
 
@@ -569,15 +574,16 @@ async def chat_response(
         if not question.strip():
             recorder.finish(RunStatus.FAILED, error="empty message")
             raise AppError(ErrorCode.INVALID_INPUT, "write a message first")
-        try:
-            await asyncio.to_thread(
-                store.add_message, kernel, thread_id, role="user", body=question,
-                agent_id=prepared.spec.id, set_agent=True,
-            )  # fmt: skip
-        except Exception:
-            log.exception("could not save the message of run %s", prepared.run_id)
-            recorder.finish(RunStatus.FAILED, error="Your message could not be saved.")
-            raise
+        if prepared.replay is None:
+            try:
+                await asyncio.to_thread(
+                    store.add_message, kernel, thread_id, role="user", body=question,
+                    agent_id=prepared.spec.id, set_agent=True,
+                )  # fmt: skip
+            except Exception:
+                log.exception("could not save the message of run %s", prepared.run_id)
+                recorder.finish(RunStatus.FAILED, error="Your message could not be saved.")
+                raise
 
     reads_files = attached.READ_ACTION in prepared.composed.granted
     left_out_by_skill = (
@@ -651,6 +657,15 @@ async def chat_response(
                         answered.id,
                         QuestionAnswer(**answer.model_dump(exclude={"question_id"})),
                     )
+                if prepared.budget_choice == BUDGET_ALLOW_LABEL:
+                    local = run_store.local_now(kernel)
+                    if budget.reached(session, local):
+                        budget.set_allowance(session, local, True)
+                        state = budget.status(session, local)
+                        enqueue(
+                            session, budget.BUDGET_EVENT,
+                            {"allowed": state.allowed, "level": state.level},
+                        )  # fmt: skip
                 if asked is not None:
                     call_id, kept = asked
                     questions.add(
@@ -668,7 +683,7 @@ async def chat_response(
             store.add_message(
                 kernel, thread_id, role="assistant", body=text,
                 agent_id=prepared.spec.id, run_id=prepared.run_id, sources=sources,
-                new_history=history,
+                new_history=history, replay=prepared.replay,
                 also=together,
             )  # fmt: skip
 

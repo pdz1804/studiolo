@@ -20,7 +20,7 @@ from tests.test_chat_runtime import Script, action, ask, body_for, frames, new_t
 from tests.test_chat_summary import prompts, runs
 from tests.test_usage import PRICE_VERSION, _insert_run, _local, _utc_iso
 
-from studiolo.agents import budget, specs
+from studiolo.agents import budget, run_store, specs
 from studiolo.agents.distiller import DistillSource, run_distill
 from studiolo.agents.headless import run_headless
 from studiolo.agents.runtime import compose
@@ -211,6 +211,37 @@ def test_the_allowance_follows_local_time_and_resets_next_month(
     assert later.percent == pytest.approx(20.0)
 
 
+def test_a_run_crossing_the_budget_before_start_holds_the_chat_send(
+    chat: TestClient, script: Script, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    kernel: Kernel = chat.app.state.kernel  # type: ignore[union-attr]
+    kernel.clock = FakeClock(datetime(2026, 12, 15, 9, 0))
+    _insert_run(kernel, started_at=_utc_iso(_local(2026, 12, 15, 8, 0)), cost_usd=0.99)
+    action(chat, "settings.budget.set", {"kind": "money", "limit": 1.0})
+    crossed: list[int] = []
+    original = run_store.start_run
+
+    def cross(*args: Any, **kwargs: Any) -> Any:
+        if not crossed:
+            crossed.append(1)
+            _insert_run(kernel, started_at=_utc_iso(_local(2026, 12, 15, 8, 30)), cost_usd=0.02)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(run_store, "start_run", cross)
+    calls: list[str] = []
+    script.model = _answer_text(calls)
+    thread = new_thread(chat)
+    res = chat.post(f"/api/chat/{thread}/stream", json=body_for("held at the line"))
+    assert res.status_code == 200
+    assert crossed == [1] and calls == []
+    assert runs(chat, thread) == []
+    opened = detail(chat, thread)
+    assert opened["messages"] == []
+    [asked] = opened["questions"]
+    assert asked["kind"] == "budget" and asked["pending_text"] == "held at the line"
+    assert asked["answer"] is None
+
+
 # --- chat: the question at 100% -----------------------------------------------------------------
 
 
@@ -324,6 +355,65 @@ def test_allow_until_the_end_of_the_month_lets_the_send_and_the_month_through(
     assert following.status_code == 200 and "Allowed answer." in said(following)
     assert calls == ["hello", "next message"]
     assert len(detail(chat, thread)["questions"]) == 1
+
+
+@pytest.mark.parametrize("choice", [BUDGET_SEND_LABEL, BUDGET_ALLOW_LABEL])
+def test_a_failed_budget_answer_leaves_the_question_open_and_replays_once(
+    chat: TestClient, script: Script, choice: str
+) -> None:
+    kernel = _reach_money(chat)
+    calls: list[str] = []
+    thread = new_thread(chat)
+    chat.post(f"/api/chat/{thread}/stream", json=body_for("hello"))
+    [asked] = detail(chat, thread)["questions"]
+
+    def broken(_messages: list[ModelMessage], _info: AgentInfo) -> ModelResponse:
+        raise RuntimeError("the provider fell over")
+
+    script.model = streaming_model(broken)
+    chat.post(f"/api/chat/{thread}/stream", json=answer_body(asked["id"], choices=[choice]))
+    opened = detail(chat, thread)
+    assert opened["questions"][0]["answer"] is None and opened["messages"] == []
+    state = call(kernel, "settings.budget.get")
+    assert state.allowed is False
+
+    script.model = _answer_text(calls, "Here it is.")
+    res = chat.post(f"/api/chat/{thread}/stream", json=answer_body(asked["id"], choices=[choice]))
+    assert res.status_code == 200 and "Here it is." in said(res)
+    assert calls == ["hello"]
+    opened = detail(chat, thread)
+    assert [m["role"] for m in opened["messages"]] == ["user", "assistant"]
+    assert [m["text"] for m in opened["messages"]] == ["hello", "Here it is."]
+    assert opened["questions"][0]["answer"]["choices"] == [choice]
+    assert opened["questions"][0]["answered_at"] is not None
+    state = call(kernel, "settings.budget.get")
+    assert state.allowed is (choice == BUDGET_ALLOW_LABEL)
+
+
+def test_a_budget_question_answered_after_the_month_rolls_over_does_not_allow_the_new_month(
+    chat: TestClient, script: Script
+) -> None:
+    kernel = _reach_money(chat)
+    kernel.clock = FakeClock(datetime(2026, 12, 31, 23, 59))
+    calls: list[str] = []
+    script.model = _answer_text(calls, "Done.")
+    thread = new_thread(chat)
+    chat.post(f"/api/chat/{thread}/stream", json=body_for("hello"))
+    [asked] = detail(chat, thread)["questions"]
+    assert asked["kind"] == "budget"
+    kernel.clock = FakeClock(datetime(2027, 1, 1, 0, 1))
+
+    res = chat.post(
+        f"/api/chat/{thread}/stream", json=answer_body(asked["id"], choices=[BUDGET_ALLOW_LABEL])
+    )
+    assert res.status_code == 200 and "Done." in said(res)
+    state = call(kernel, "settings.budget.get")
+    assert state.month == "2027-01" and state.allowed is False and state.level == "ok"
+    assert calls == ["hello"]
+    opened = detail(chat, thread)
+    assert [m["role"] for m in opened["messages"]] == ["user", "assistant"]
+    assert [m["text"] for m in opened["messages"]] == ["hello", "Done."]
+    assert opened["questions"][0]["answer"]["choices"] == [BUDGET_ALLOW_LABEL]
 
 
 def test_a_streaming_answer_finishes_and_then_the_next_send_asks(
@@ -543,6 +633,67 @@ def test_a_waiting_capture_catches_up_next_month(kernel: Kernel, clock: FakeCloc
     finally:
         worker.stop()
         scheduler.stop()
+
+
+def _cross_budget_before_start(
+    kernel: Kernel, clock: FakeClock, monkeypatch: pytest.MonkeyPatch
+) -> list[int]:
+    kernel.clock = clock
+    _insert_run(kernel, started_at=_utc_iso(_local(2026, 12, 1, 8, 0)), cost_usd=0.99)
+    call(kernel, "settings.budget.set", {"kind": "money", "limit": 1.0})
+    crossed: list[int] = []
+    original = run_store.start_run
+
+    def cross(*args: Any, **kwargs: Any) -> Any:
+        if not crossed:
+            crossed.append(1)
+            _insert_run(kernel, started_at=_utc_iso(_local(2026, 12, 1, 8, 30)), cost_usd=0.02)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(run_store, "start_run", cross)
+    return crossed
+
+
+def test_a_headless_run_crossing_the_budget_before_start_is_refused(
+    kernel: Kernel, clock: FakeClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    crossed = _cross_budget_before_start(kernel, clock, monkeypatch)
+    calls: list[int] = []
+
+    def respond(_messages: list[ModelMessage], _n: int) -> ModelResponse:
+        calls.append(1)
+        return ModelResponse(parts=[TextPart("Done.")])
+
+    model = scripted_model(respond)
+    found = specs.find(kernel.home, "studiolo")
+    assert found.spec is not None
+    composed = compose(kernel, found.spec)
+    with pytest.raises(AppError) as err:
+        asyncio.run(
+            run_headless(
+                kernel,
+                found.spec,
+                composed,
+                model,
+                "Do the check",
+                subject=str(new_id()),
+                tainted=False,
+            )
+        )
+    assert err.value.code is ErrorCode.BUDGET_REACHED
+    assert crossed == [1] and calls == [] and len(call(kernel, "runs.list").runs) == 2
+
+
+def test_a_distill_run_crossing_the_budget_before_start_is_refused(
+    kernel: Kernel, clock: FakeClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    crossed = _cross_budget_before_start(kernel, clock, monkeypatch)
+    model = scripted_model(lambda _messages, _n: ModelResponse(parts=[TextPart("Done.")]))
+    source = DistillSource(new_id(), "http://site.test/x", "Title", "Some page text.")
+    with pytest.raises(AppError) as err:
+        run_distill(kernel, source, model, "fast")
+    assert err.value.code is ErrorCode.BUDGET_REACHED
+    assert crossed == [1] and len(call(kernel, "runs.list").runs) == 2
 
 
 def test_unattended_runs_refuse_to_start_at_the_budget(kernel: Kernel, clock: FakeClock) -> None:
