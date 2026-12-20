@@ -267,6 +267,9 @@ describe("UsagePage", () => {
     expect(within(chats).getByText("SQLite WAL")).toBeInTheDocument();
     expect(within(chats).getByText("Rust")).toBeInTheDocument();
     expect(within(chats).getByText("1,800")).toBeInTheDocument();
+    const num = within(chats).getByText("1,800").closest(".usage-num");
+    expect(num).toHaveTextContent("1,800 tokens");
+    expect(num?.querySelector("[aria-hidden='true']")).toBeNull();
 
     const used = await screen.findByText("$8.50");
     expect(used.closest(".usage-amount, .usage-cost")).toHaveTextContent("estimate");

@@ -133,7 +133,7 @@ function UsageSplits({ report }: { report: UsageReport }) {
                   <span className="usage-bar-fill" style={{ width: `${width}%` }} />
                 </span>
                 <span className="usage-num">
-                  <span aria-hidden="true">{formatCount(split.tokens)}</span>
+                  <span>{formatCount(split.tokens)}</span>
                   <span className="sr"> tokens</span>
                 </span>
                 <CostValue totals={split} />
@@ -161,7 +161,7 @@ function UsageSplits({ report }: { report: UsageReport }) {
                   {profiles.length > 0 && <span className="muted sm"> {profiles.join(", ")}</span>}
                 </span>
                 <span className="usage-num">
-                  <span aria-hidden="true">{formatCount(split.tokens)}</span>
+                  <span>{formatCount(split.tokens)}</span>
                   <span className="sr"> tokens</span>
                 </span>
                 <CostValue totals={split} />
@@ -181,7 +181,7 @@ function UsageSplits({ report }: { report: UsageReport }) {
             <li key={chat.thread_id} className="usage-row usage-row-chat">
               <span className="usage-name">{chat.title ?? "Untitled chat"}</span>
               <span className="usage-num">
-                <span aria-hidden="true">{formatCount(chat.tokens)}</span>
+                <span>{formatCount(chat.tokens)}</span>
                 <span className="sr"> tokens</span>
               </span>
               <CostValue totals={chat} />
