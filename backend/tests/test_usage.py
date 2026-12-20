@@ -1,0 +1,775 @@
+"""Usage totals, CSV export, storage sizes and the database backup."""
+
+import csv
+import io
+import sqlite3
+from contextlib import closing
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+from tests.fake_clock import SAIGON, FakeClock
+from tests.lib_helpers import call, dump
+
+from studiolo.contracts.ids import new_id
+from studiolo.contracts.permissions import Permission, Surface
+from studiolo.kernel import Kernel
+
+PRICE_VERSION = "2026.12.0"
+
+
+def _local(year: int, month: int, day: int, hour: int = 0, minute: int = 0) -> datetime:
+    """A local time in the test's +07:00 zone."""
+    return datetime(year, month, day, hour, minute, tzinfo=SAIGON)
+
+
+def _utc_iso(moment: datetime) -> str:
+    """Store a moment the way `runs.started_at` is stored."""
+    return moment.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def _add_thread(kernel: Kernel, title: str, thread_id: str | None = None) -> str:
+    """Insert a chat thread so runs can name it as a subject and join its title."""
+    tid = thread_id or str(new_id())
+    stamp = _utc_iso(_local(2026, 12, 1))
+    with kernel.uow() as uow:
+        uow.session.execute(
+            text(
+                "INSERT INTO chat_threads "
+                "(id, title, agent_id, tainted, history_json, created, updated) "
+                "VALUES (:id, :title, 'studiolo', 0, '[]', :created, :updated)"
+            ),
+            {"id": tid, "title": title, "created": stamp, "updated": stamp},
+        )
+    return tid
+
+
+def _insert_run(
+    kernel: Kernel,
+    *,
+    run_id: str | None = None,
+    trigger: str = "chat",
+    subject: str = "thread-1",
+    model_profile: str | None = "fast",
+    provider: str | None = "google",
+    model_id: str | None = "gemini-2.5-flash",
+    input_tokens: int = 0,
+    output_tokens: int = 0,
+    started_at: str,
+    cost_usd: float | None = None,
+    price_version: str | None = PRICE_VERSION,
+    is_local: int | None = 0,
+    finished: bool = True,
+) -> str:
+    """Insert one run row with explicit cost metadata, as the run log would store it."""
+    rid = run_id or str(new_id())
+    with kernel.uow() as uow:
+        uow.session.execute(
+            text(
+                "INSERT INTO runs (id, trigger, status, agent_id, subject, model_profile, steps, "
+                "input_tokens, output_tokens, started_at, finished_at, provider, model_id, "
+                "cost_usd, price_version, is_local) "
+                "VALUES (:id, :trigger, :status, 'studiolo', :subject, :profile, 0, :inp, "
+                ":out, :started, :finished, :provider, :model, :cost, :version, :local)"
+            ),
+            {
+                "id": rid,
+                "trigger": trigger,
+                "status": "succeeded" if finished else "running",
+                "subject": subject,
+                "profile": model_profile,
+                "inp": input_tokens,
+                "out": output_tokens,
+                "started": started_at,
+                "finished": started_at if finished else None,
+                "provider": provider,
+                "model": model_id,
+                "cost": cost_usd,
+                "version": price_version,
+                "local": is_local,
+            },
+        )
+    return rid
+
+
+def _assert_totals(
+    got: dict[str, Any],
+    *,
+    runs: int,
+    input_tokens: int,
+    output_tokens: int,
+    cost_usd: float | None,
+    priced_runs: int,
+    left_out_runs: int = 0,
+    price_unknown_runs: int = 0,
+    before_cost_tracking_runs: int = 0,
+    local_runs: int = 0,
+) -> None:
+    """Check every counter of one totals block."""
+    assert got["runs"] == runs
+    assert got["input_tokens"] == input_tokens
+    assert got["output_tokens"] == output_tokens
+    assert got["tokens"] == input_tokens + output_tokens
+    if cost_usd is None:
+        assert got["cost_usd"] is None
+    else:
+        assert got["cost_usd"] == pytest.approx(cost_usd)
+    assert got["priced_runs"] == priced_runs
+    assert got["left_out_runs"] == left_out_runs
+    assert got["price_unknown_runs"] == price_unknown_runs
+    assert got["before_cost_tracking_runs"] == before_cost_tracking_runs
+    assert got["local_runs"] == local_runs
+
+
+def _sql_totals(kernel: Kernel, start: datetime, end: datetime) -> tuple[int, int, int, float, int]:
+    """Count and sum finished runs in a local period, using SQL over the stored UTC stamps."""
+    with kernel.uow(write=False) as uow:
+        row = uow.session.execute(
+            text(
+                "SELECT COUNT(*), COALESCE(SUM(input_tokens), 0), COALESCE(SUM(output_tokens), 0), "
+                "COALESCE(SUM(cost_usd), 0), COUNT(cost_usd) FROM runs "
+                "WHERE finished_at IS NOT NULL AND started_at >= :start AND started_at < :end"
+            ),
+            {"start": _utc_iso(start), "end": _utc_iso(end)},
+        ).one()
+    return int(row[0]), int(row[1]), int(row[2]), float(row[3]), int(row[4])
+
+
+def test_period_totals_equal_sql_sums_grouped_by_local_time(kernel: Kernel) -> None:
+    kernel.clock = FakeClock(_local(2026, 12, 20, 9, 0))
+    runs = [
+        ("day-in", 2026, 12, 20, 0, 30, 100, 10, 0.010),
+        ("prev-day", 2026, 12, 19, 23, 30, 20, 5, 0.002),
+        ("week-in", 2026, 12, 14, 8, 0, 30, 3, 0.003),
+        ("prev-week", 2026, 12, 13, 23, 30, 40, 4, 0.004),
+        ("month-in", 2026, 12, 1, 0, 15, 50, 5, 0.005),
+        ("prev-month", 2026, 11, 30, 23, 45, 60, 6, 0.006),
+        ("year-in", 2026, 1, 1, 0, 10, 70, 7, 0.007),
+        ("prev-year", 2025, 12, 31, 23, 50, 80, 8, 0.008),
+    ]
+    for name, y, m, d, hh, mm, inp, out, cost in runs:
+        _insert_run(
+            kernel,
+            run_id=name,
+            subject=name,
+            input_tokens=inp,
+            output_tokens=out,
+            started_at=_utc_iso(_local(y, m, d, hh, mm)),
+            cost_usd=cost,
+        )
+    _insert_run(
+        kernel,
+        run_id="still-running",
+        subject="running",
+        input_tokens=999,
+        output_tokens=1,
+        started_at=_utc_iso(_local(2026, 12, 20, 8, 0)),
+        cost_usd=0.5,
+        finished=False,
+    )
+
+    periods = {
+        "day": (_local(2026, 12, 20), _local(2026, 12, 21), 1),
+        "week": (_local(2026, 12, 14), _local(2026, 12, 21), 3),
+        "month": (_local(2026, 12, 1), _local(2027, 1, 1), 5),
+        "year": (_local(2026, 1, 1), _local(2027, 1, 1), 7),
+    }
+    for period, (start, end, expected_runs) in periods.items():
+        report = dump(call(kernel, "settings.usage.get", {"period": period}))
+        count, inp, out, cost, priced = _sql_totals(kernel, start, end)
+        assert count == expected_runs
+        assert report["period"] == period
+        assert report["start"] == start.isoformat()
+        assert report["end"] == end.isoformat()
+        _assert_totals(
+            report["totals"],
+            runs=count,
+            input_tokens=inp,
+            output_tokens=out,
+            cost_usd=cost,
+            priced_runs=priced,
+        )
+
+    default = dump(call(kernel, "settings.usage.get"))
+    assert default["period"] == "month"
+    assert default["totals"]["runs"] == 5
+
+
+def test_splits_by_kind_and_model_and_dearest_chats(kernel: Kernel) -> None:
+    kernel.clock = FakeClock(_local(2026, 12, 20, 9, 0))
+    first = _add_thread(kernel, "Calculus review")
+    second = _add_thread(kernel, "History of Vietnam")
+    stamp = _utc_iso(_local(2026, 12, 10, 10, 0))
+    _insert_run(
+        kernel,
+        trigger="chat",
+        subject=first,
+        model_profile="fast",
+        provider="google",
+        model_id="gemini-2.5-flash",
+        input_tokens=100,
+        output_tokens=50,
+        started_at=stamp,
+        cost_usd=0.010,
+    )
+    _insert_run(
+        kernel,
+        trigger="chat.summary",
+        subject=first,
+        model_profile="fast",
+        provider="google",
+        model_id="gemini-2.5-flash",
+        input_tokens=40,
+        output_tokens=10,
+        started_at=stamp,
+        cost_usd=0.002,
+    )
+    _insert_run(
+        kernel,
+        trigger="chat",
+        subject=second,
+        model_profile="deep",
+        provider="anthropic",
+        model_id="claude-sonnet-4-5",
+        input_tokens=300,
+        output_tokens=100,
+        started_at=stamp,
+        cost_usd=0.050,
+    )
+    _insert_run(
+        kernel,
+        trigger="automation",
+        subject="auto-1",
+        model_profile="fast",
+        provider="google",
+        model_id="gemini-2.5-flash",
+        input_tokens=200,
+        output_tokens=100,
+        started_at=stamp,
+        cost_usd=0.030,
+    )
+    _insert_run(
+        kernel,
+        trigger="capture",
+        subject="snap-1",
+        model_profile="cheap",
+        provider="openai",
+        model_id="gpt-4o-mini",
+        input_tokens=60,
+        output_tokens=20,
+        started_at=stamp,
+        cost_usd=0.004,
+    )
+
+    report = dump(call(kernel, "settings.usage.get", {"period": "month"}))
+    _assert_totals(
+        report["totals"],
+        runs=5,
+        input_tokens=700,
+        output_tokens=280,
+        cost_usd=0.096,
+        priced_runs=5,
+    )
+
+    by_kind = {split["kind"]: split for split in report["by_kind"]}
+    assert [split["kind"] for split in report["by_kind"]] == [
+        "chat",
+        "automation",
+        "capture",
+        "summary",
+    ]
+    _assert_totals(
+        by_kind["chat"],
+        runs=2,
+        input_tokens=400,
+        output_tokens=150,
+        cost_usd=0.060,
+        priced_runs=2,
+    )
+    _assert_totals(
+        by_kind["automation"],
+        runs=1,
+        input_tokens=200,
+        output_tokens=100,
+        cost_usd=0.030,
+        priced_runs=1,
+    )
+    _assert_totals(
+        by_kind["capture"],
+        runs=1,
+        input_tokens=60,
+        output_tokens=20,
+        cost_usd=0.004,
+        priced_runs=1,
+    )
+    _assert_totals(
+        by_kind["summary"],
+        runs=1,
+        input_tokens=40,
+        output_tokens=10,
+        cost_usd=0.002,
+        priced_runs=1,
+    )
+
+    assert [
+        (split["provider"], split["model"], split["profiles"]) for split in report["by_model"]
+    ] == [
+        ("anthropic", "claude-sonnet-4-5", ["deep"]),
+        ("google", "gemini-2.5-flash", ["fast"]),
+        ("openai", "gpt-4o-mini", ["cheap"]),
+    ]
+    models = {(split["provider"], split["model"]): split for split in report["by_model"]}
+    _assert_totals(
+        models[("anthropic", "claude-sonnet-4-5")],
+        runs=1,
+        input_tokens=300,
+        output_tokens=100,
+        cost_usd=0.050,
+        priced_runs=1,
+    )
+    _assert_totals(
+        models[("google", "gemini-2.5-flash")],
+        runs=3,
+        input_tokens=340,
+        output_tokens=160,
+        cost_usd=0.042,
+        priced_runs=3,
+    )
+    _assert_totals(
+        models[("openai", "gpt-4o-mini")],
+        runs=1,
+        input_tokens=60,
+        output_tokens=20,
+        cost_usd=0.004,
+        priced_runs=1,
+    )
+
+    dearest = report["dearest_chats"]
+    assert [(chat["thread_id"], chat["title"]) for chat in dearest] == [
+        (second, "History of Vietnam"),
+        (first, "Calculus review"),
+    ]
+    _assert_totals(
+        dearest[0],
+        runs=1,
+        input_tokens=300,
+        output_tokens=100,
+        cost_usd=0.050,
+        priced_runs=1,
+    )
+    _assert_totals(
+        dearest[1],
+        runs=2,
+        input_tokens=140,
+        output_tokens=60,
+        cost_usd=0.012,
+        priced_runs=2,
+    )
+
+
+def test_unknown_cost_is_not_zero_and_totals_say_what_is_left_out(kernel: Kernel) -> None:
+    kernel.clock = FakeClock(_local(2026, 12, 20, 9, 0))
+    stamp = _utc_iso(_local(2026, 12, 10, 10, 0))
+    _insert_run(
+        kernel,
+        trigger="chat",
+        subject="thread-1",
+        provider="google",
+        model_id="gemini-2.5-flash",
+        model_profile="fast",
+        input_tokens=10,
+        output_tokens=5,
+        started_at=stamp,
+        cost_usd=0.0125,
+        price_version=PRICE_VERSION,
+        is_local=0,
+    )
+    _insert_run(
+        kernel,
+        trigger="chat",
+        subject="thread-1",
+        provider="custom",
+        model_id="my-model",
+        model_profile="custom",
+        input_tokens=100,
+        output_tokens=40,
+        started_at=stamp,
+        cost_usd=None,
+        price_version=PRICE_VERSION,
+        is_local=0,
+    )
+    _insert_run(
+        kernel,
+        trigger="automation",
+        subject="auto-1",
+        provider=None,
+        model_id=None,
+        model_profile="old",
+        input_tokens=50,
+        output_tokens=10,
+        started_at=stamp,
+        cost_usd=None,
+        price_version=None,
+        is_local=None,
+    )
+    _insert_run(
+        kernel,
+        trigger="capture",
+        subject="snap-1",
+        provider="ollama",
+        model_id="llama3.2",
+        model_profile="local",
+        input_tokens=30,
+        output_tokens=5,
+        started_at=stamp,
+        cost_usd=None,
+        price_version=PRICE_VERSION,
+        is_local=1,
+    )
+    _insert_run(
+        kernel,
+        trigger="chat",
+        subject="thread-2",
+        provider="openai-compatible",
+        model_id="qwen",
+        model_profile="local",
+        input_tokens=20,
+        output_tokens=5,
+        started_at=stamp,
+        cost_usd=None,
+        price_version=PRICE_VERSION,
+        is_local=1,
+    )
+    _insert_run(
+        kernel,
+        trigger="chat",
+        subject="thread-3",
+        provider="custom",
+        model_id="unpriced",
+        model_profile="custom",
+        input_tokens=7,
+        output_tokens=3,
+        started_at=_utc_iso(_local(2026, 11, 15, 10, 0)),
+        cost_usd=None,
+        price_version=PRICE_VERSION,
+        is_local=0,
+    )
+
+    report = dump(call(kernel, "settings.usage.get", {"period": "month"}))
+    _assert_totals(
+        report["totals"],
+        runs=5,
+        input_tokens=210,
+        output_tokens=65,
+        cost_usd=0.0125,
+        priced_runs=1,
+        left_out_runs=2,
+        price_unknown_runs=1,
+        before_cost_tracking_runs=1,
+        local_runs=2,
+    )
+    by_kind = {split["kind"]: split for split in report["by_kind"]}
+    _assert_totals(
+        by_kind["chat"],
+        runs=3,
+        input_tokens=130,
+        output_tokens=50,
+        cost_usd=0.0125,
+        priced_runs=1,
+        left_out_runs=1,
+        price_unknown_runs=1,
+        local_runs=1,
+    )
+    _assert_totals(
+        by_kind["automation"],
+        runs=1,
+        input_tokens=50,
+        output_tokens=10,
+        cost_usd=None,
+        priced_runs=0,
+        left_out_runs=1,
+        before_cost_tracking_runs=1,
+    )
+    _assert_totals(
+        by_kind["capture"],
+        runs=1,
+        input_tokens=30,
+        output_tokens=5,
+        cost_usd=None,
+        priced_runs=0,
+        local_runs=1,
+    )
+    models = {(split["provider"], split["model"]): split for split in report["by_model"]}
+    _assert_totals(
+        models[("custom", "my-model")],
+        runs=1,
+        input_tokens=100,
+        output_tokens=40,
+        cost_usd=None,
+        priced_runs=0,
+        left_out_runs=1,
+        price_unknown_runs=1,
+    )
+    _assert_totals(
+        models[("ollama", "llama3.2")],
+        runs=1,
+        input_tokens=30,
+        output_tokens=5,
+        cost_usd=None,
+        priced_runs=0,
+        local_runs=1,
+    )
+    _assert_totals(
+        models[("openai-compatible", "qwen")],
+        runs=1,
+        input_tokens=20,
+        output_tokens=5,
+        cost_usd=None,
+        priced_runs=0,
+        local_runs=1,
+    )
+    _assert_totals(
+        models[(None, None)],
+        runs=1,
+        input_tokens=50,
+        output_tokens=10,
+        cost_usd=None,
+        priced_runs=0,
+        left_out_runs=1,
+        before_cost_tracking_runs=1,
+    )
+
+    kernel.clock = FakeClock(_local(2026, 11, 20, 9, 0))
+    unknown_only = dump(call(kernel, "settings.usage.get", {"period": "month"}))
+    _assert_totals(
+        unknown_only["totals"],
+        runs=1,
+        input_tokens=7,
+        output_tokens=3,
+        cost_usd=None,
+        priced_runs=0,
+        left_out_runs=1,
+        price_unknown_runs=1,
+    )
+    assert unknown_only["by_kind"][0]["cost_usd"] is None
+
+
+def test_csv_rows_match_runs(kernel: Kernel) -> None:
+    kernel.clock = FakeClock(_local(2026, 12, 20, 9, 0))
+    thread = _add_thread(kernel, "CSV chat")
+    _insert_run(
+        kernel,
+        trigger="automation",
+        subject="auto-1",
+        provider="openai",
+        model_id="gpt-4o-mini",
+        model_profile="cheap",
+        input_tokens=60,
+        output_tokens=20,
+        started_at=_utc_iso(_local(2026, 11, 30, 23, 45)),
+        cost_usd=0.004,
+    )
+    _insert_run(
+        kernel,
+        trigger="capture",
+        subject="snap-1",
+        provider=None,
+        model_id=None,
+        model_profile=None,
+        input_tokens=50,
+        output_tokens=10,
+        started_at=_utc_iso(_local(2026, 12, 10, 12, 0)),
+        cost_usd=None,
+        price_version=None,
+        is_local=None,
+    )
+    _insert_run(
+        kernel,
+        trigger="chat.summary",
+        subject=thread,
+        provider="custom",
+        model_id="my-model",
+        model_profile="custom",
+        input_tokens=40,
+        output_tokens=10,
+        started_at=_utc_iso(_local(2026, 12, 19, 23, 30)),
+        cost_usd=None,
+        price_version=PRICE_VERSION,
+        is_local=0,
+    )
+    _insert_run(
+        kernel,
+        trigger="chat",
+        subject=thread,
+        provider="google",
+        model_id="gemini-2.5-flash",
+        model_profile="fast",
+        input_tokens=120,
+        output_tokens=30,
+        started_at=_utc_iso(_local(2026, 12, 20, 0, 30)),
+        cost_usd=0.0125,
+    )
+    _insert_run(
+        kernel,
+        trigger="chat",
+        subject=thread,
+        input_tokens=999,
+        output_tokens=1,
+        started_at=_utc_iso(_local(2026, 12, 20, 8, 0)),
+        cost_usd=0.5,
+        finished=False,
+    )
+
+    exported = call(kernel, "settings.usage.export", {})
+    assert exported.filename == "studiolo-usage-all-2026-12-20.csv"
+    assert exported.content_type == "text/csv; charset=utf-8"
+    assert exported.runs == 4
+    rows = list(csv.reader(io.StringIO(exported.content)))
+    assert rows[0] == ["time", "kind", "model", "tokens", "cost"]
+    assert len(rows) == 5
+
+    with kernel.uow(write=False) as uow:
+        db_rows = uow.session.execute(
+            text(
+                "SELECT trigger, model_id, input_tokens, output_tokens, started_at, cost_usd "
+                "FROM runs WHERE finished_at IS NOT NULL ORDER BY started_at, id"
+            )
+        ).all()
+    assert len(db_rows) == exported.runs
+    kind_by_trigger = {
+        "chat": "chat",
+        "chat.summary": "summary",
+        "automation": "automation",
+        "capture": "capture",
+    }
+    for row, db_row in zip(rows[1:], db_rows, strict=True):
+        trigger, model_id, inp, out, started_at, cost_usd = db_row
+        local_time = datetime.fromisoformat(str(started_at)).astimezone(SAIGON)
+        assert datetime.fromisoformat(row[0]) == local_time
+        assert row[1] == kind_by_trigger[str(trigger)]
+        assert row[2] == ("" if model_id is None else str(model_id))
+        assert int(row[3]) == int(inp) + int(out)
+        if cost_usd is None:
+            assert row[4] == ""
+        else:
+            assert float(row[4]) == pytest.approx(float(cost_usd))
+
+    assert [row[1] for row in rows[1:]] == ["automation", "capture", "summary", "chat"]
+    assert [row[4] for row in rows[1:]] == ["0.004", "", "", "0.0125"]
+
+    day_export = call(kernel, "settings.usage.export", {"period": "day"})
+    assert day_export.filename == "studiolo-usage-day-2026-12-20.csv"
+    assert day_export.runs == 1
+    day_rows = list(csv.reader(io.StringIO(day_export.content)))
+    assert day_rows[1][1:] == ["chat", "gemini-2.5-flash", "150", "0.0125"]
+
+    month_export = call(kernel, "settings.usage.export", {"period": "month"})
+    assert month_export.runs == 3
+    assert [row[1] for row in list(csv.reader(io.StringIO(month_export.content)))[1:]] == [
+        "capture",
+        "summary",
+        "chat",
+    ]
+
+
+def test_storage_sizes_and_backup(kernel: Kernel) -> None:
+    home = kernel.home
+    first_note = home.vault_dir / "alpha.md"
+    first_note.write_text("# Alpha\n", encoding="utf-8")
+    nested = home.vault_dir / "topics"
+    nested.mkdir()
+    second_note = nested / "beta.md"
+    second_note.write_text("# Beta\n\nMore text.\n", encoding="utf-8")
+    expected_vault_bytes = len(first_note.read_bytes()) + len(second_note.read_bytes())
+
+    first_thread = _add_thread(kernel, "Files one")
+    second_thread = _add_thread(kernel, "Files two")
+    attachment_rows = [
+        (new_id(), first_thread, "a.txt", b"abc"),
+        (new_id(), first_thread, "b.bin", b"12345"),
+        (new_id(), second_thread, "c.png", b"x"),
+    ]
+    stamp = _utc_iso(_local(2026, 12, 10))
+    for file_id, thread_id, name, data in attachment_rows:
+        (home.attachments_dir / str(file_id)).write_bytes(data)
+        with kernel.uow() as uow:
+            uow.session.execute(
+                text(
+                    "INSERT INTO chat_files "
+                    "(id, thread_id, name, media_type, size_bytes, created) "
+                    "VALUES (:id, :thread, :name, 'application/octet-stream', :size, :created)"
+                ),
+                {
+                    "id": str(file_id),
+                    "thread": thread_id,
+                    "name": name,
+                    "size": len(data),
+                    "created": stamp,
+                },
+            )
+
+    storage = call(kernel, "settings.storage.get", {})
+    assert storage.vault_notes == 2
+    assert storage.vault_bytes == expected_vault_bytes
+    assert storage.attachments_files == 3
+    assert storage.attachment_chats == 2
+    assert storage.attachments_bytes == 9
+    assert storage.database_bytes == home.db_path.stat().st_size
+    assert storage.database_bytes > 0
+
+    backup = call(kernel, "settings.storage.backup", {})
+    backup_path = Path(backup.path)
+    assert backup_path.is_file()
+    assert backup_path.parent == home.backups_dir
+    assert backup.filename == backup_path.name
+    assert backup.filename.startswith("studiolo-")
+    assert backup.filename.endswith("-manual.db")
+    assert backup.size_bytes == backup_path.stat().st_size
+    assert backup.size_bytes > 0
+
+    with closing(sqlite3.connect(backup_path)) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM chat_threads").fetchone() == (2,)
+    with closing(sqlite3.connect(home.db_path)) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM chat_threads").fetchone() == (2,)
+    assert list(home.backups_dir.glob("studiolo-*.db")) == [backup_path]
+
+
+def test_usage_and_storage_actions_are_ui_and_cli_only(kernel: Kernel) -> None:
+    expected = {
+        "settings.usage.get": Permission.READ,
+        "settings.usage.export": Permission.READ,
+        "settings.storage.get": Permission.READ,
+        "settings.storage.backup": Permission.WRITE,
+    }
+    for name, permission in expected.items():
+        spec = kernel.registry.get(name)
+        assert spec.permission is permission
+        assert spec.surfaces == frozenset({Surface.UI, Surface.CLI})
+    agent_names = [spec.name for spec in kernel.registry.for_surface(Surface.AGENT)]
+    assert not any(
+        name.startswith(("settings.usage.", "settings.storage.")) for name in agent_names
+    )
+
+
+def test_usage_and_storage_actions_over_http(client: TestClient) -> None:
+    read = client.post("/api/actions/settings.usage.get", json={})
+    assert read.status_code == 200
+    body = read.json()
+    assert body["period"] == "month"
+    assert body["totals"]["runs"] == 0
+    assert body["totals"]["cost_usd"] is None
+
+    exported = client.post("/api/actions/settings.usage.export", json={})
+    assert exported.status_code == 200
+    assert exported.json()["runs"] == 0
+
+    storage = client.post("/api/actions/settings.storage.get", json={})
+    assert storage.status_code == 200
+    assert storage.json()["database_bytes"] > 0
+
+    backup = client.post("/api/actions/settings.storage.backup", json={})
+    assert backup.status_code == 200
+    assert Path(backup.json()["path"]).is_file()
