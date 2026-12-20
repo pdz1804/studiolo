@@ -107,6 +107,7 @@ test("the ring fills toward the compaction point and its cards show context, cos
 
   // Keyboard focus opens the card too, and Escape closes it without losing focus.
   await expect(page.locator(".usage-card")).toHaveCount(0);
+  await ring.evaluate((element) => (element as HTMLElement).blur());
   await ring.focus();
   await expect(card).toBeVisible();
   await page.keyboard.press("Escape");
@@ -169,7 +170,7 @@ test("the ring fills toward the compaction point and its cards show context, cos
   ]);
   const describedBy = await answerWrap.getAttribute("aria-describedby");
   expect(describedBy).toBeTruthy();
-  await expect(page.locator(`#${describedBy}`)).toHaveAttribute("class", /answer-usage/);
+  await expect(page.locator(`[id="${describedBy}"]`)).toHaveAttribute("class", /answer-usage/);
 
   // Keyboard focus on the answer opens the same card, and Escape closes it keeping focus.
   await page.mouse.move(5, 5);
