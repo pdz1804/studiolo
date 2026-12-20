@@ -1034,6 +1034,20 @@ export type ChatQuestion = {
 };
 
 /**
+ * ChatSettings
+ *
+ * What a chat shows on screen.
+ */
+export type ChatSettings = {
+    /**
+     * Show Thinking
+     *
+     * Show the thinking box in chat.
+     */
+    show_thinking?: boolean;
+};
+
+/**
  * ChatSource
  *
  * A note an answer cited as [n].
@@ -2080,6 +2094,10 @@ export type ProfileSaveInput = {
      */
     max_tokens?: number | null;
     /**
+     * Thinking
+     */
+    thinking?: 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | null;
+    /**
      * Can Read Images
      */
     can_read_images?: boolean | null;
@@ -2135,6 +2153,10 @@ export type ProfileView = {
      * Max Tokens
      */
     max_tokens?: number | null;
+    /**
+     * Thinking
+     */
+    thinking?: 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | null;
     /**
      * Can Read Images
      */
@@ -7637,6 +7659,88 @@ export type SettingsAppearanceSetResponses = {
 };
 
 export type SettingsAppearanceSetResponse = SettingsAppearanceSetResponses[keyof SettingsAppearanceSetResponses];
+
+export type SettingsChatGetData = {
+    body: Empty;
+    path?: never;
+    query?: never;
+    url: '/api/actions/settings.chat.get';
+};
+
+export type SettingsChatGetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SettingsChatGetError = SettingsChatGetErrors[keyof SettingsChatGetErrors];
+
+export type SettingsChatGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ChatSettings;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type SettingsChatGetResponse = SettingsChatGetResponses[keyof SettingsChatGetResponses];
+
+export type SettingsChatSetData = {
+    body: ChatSettings;
+    path?: never;
+    query?: never;
+    url: '/api/actions/settings.chat.set';
+};
+
+export type SettingsChatSetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SettingsChatSetError = SettingsChatSetErrors[keyof SettingsChatSetErrors];
+
+export type SettingsChatSetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ChatSettings;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type SettingsChatSetResponse = SettingsChatSetResponses[keyof SettingsChatSetResponses];
 
 export type SkillsDeleteData = {
     body: SkillIdInput;

@@ -29,6 +29,7 @@ from pydantic_ai.models.wrapper import WrapperModel
 from pydantic_ai.settings import ModelSettings, ThinkingEffort
 
 from studiolo.contracts.errors import AppError, ErrorCode
+from studiolo.contracts.profiles import ThinkingLevel
 
 if TYPE_CHECKING:
     from pydantic_ai.profiles import ModelProfile as ProviderProfile
@@ -65,6 +66,8 @@ class ModelProfile:
     base_url: str | None = None
     temperature: float | None = None
     max_tokens: int | None = None
+    # The owner's "how much to think"; None uses the provider's default ask.
+    thinking: ThinkingLevel | None = None
     # The owner's answer to "can this model read images?"; None means they have not said.
     can_read_images: bool | None = None
 
@@ -218,14 +221,27 @@ def thinking_request(profile: ModelProfile) -> ModelSettings:
     nothing is sent there. A provider that returns no thinking simply streams none. A provider that
     refuses the request is retried without it (see `_ask_then_plain`).
     """
-    if profile.base_url is not None:
+    if profile.base_url is not None or profile.thinking == "off":
+        return ModelSettings()
+    small_cap = profile.max_tokens is not None and profile.max_tokens < ANTHROPIC_THINKING_FLOOR
+    if profile.thinking is not None:
+        if profile.provider == "anthropic":
+            if small_cap:
+                return ModelSettings()
+            return ModelSettings(thinking=profile.thinking, thinking_summary=True)
+        if profile.provider == "openai":
+            if small_cap or profile.temperature is not None:
+                return ModelSettings(thinking_summary=True)
+            return ModelSettings(thinking=profile.thinking, thinking_summary=True)
+        if profile.provider == "google":
+            return ModelSettings(thinking=profile.thinking, thinking_summary=True)
         return ModelSettings()
     if profile.provider == "openai" and _can_take_an_effort(profile):
         return ModelSettings(thinking="low", thinking_summary=True)
     if profile.provider in ("google", "openai"):
         return ModelSettings(thinking_summary=True)
     if profile.provider == "anthropic":
-        if profile.max_tokens is not None and profile.max_tokens < ANTHROPIC_THINKING_FLOOR:
+        if small_cap:
             return ModelSettings()
         for level, budget in _ANTHROPIC_LEVELS:
             if profile.max_tokens is None or budget * 2 <= profile.max_tokens:

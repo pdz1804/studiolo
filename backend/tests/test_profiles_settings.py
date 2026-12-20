@@ -1,7 +1,10 @@
 """Model Profiles in Settings: database storage, keychain-only keys, env override, test call."""
 
 import json
+import shutil
+from pathlib import Path
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
@@ -9,15 +12,27 @@ from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart
 from pydantic_ai.models import Model
 from pydantic_ai.models.fallback import FallbackModel
 from pydantic_ai.models.function import AgentInfo, FunctionModel
+from sqlalchemy import text
+from tests.conftest import LiveServer
 from tests.lib_helpers import call, dump
 from tests.memory_keyring import MemoryKeyring
 
 from studiolo.agents import profile_store
 from studiolo.agents.profile_actions import plain_failure
-from studiolo.agents.profiles import KEYRING_SERVICE, ModelProfile, env_profile, keyring_user
+from studiolo.agents.profiles import (
+    KEYRING_SERVICE,
+    ModelProfile,
+    env_profile,
+    keyring_user,
+    thinking_request,
+)
 from studiolo.contracts.errors import AppError, ErrorCode
+from studiolo.contracts.permissions import Surface
 from studiolo.contracts.profiles import ProfileSaveInput
 from studiolo.kernel import Kernel
+from studiolo.storage.database import Database
+from studiolo.storage.migrate import MIGRATIONS_DIR, current_revision, head_revision, migrate
+from studiolo.storage.paths import StudioloHome
 
 SECRET = "sk-test-very-secret-123"
 
@@ -156,12 +171,172 @@ def test_failure_text_hides_the_key() -> None:
 
 
 def test_profile_actions_are_not_agent_tools(client: TestClient, kernel: Kernel) -> None:
-    from studiolo.contracts.permissions import Surface
-
     for spec in kernel.registry.for_surface(Surface.AGENT):
         assert not spec.name.startswith("profiles.")
     res = client.post("/api/actions/profiles.list", json={})
     assert res.status_code == 200
+
+
+# --- how much to think and showing thinking in chat -------------------------------------------
+def test_profile_thinking_defaults_to_the_provider_ask(kernel: Kernel) -> None:
+    assert save(kernel)["thinking"] is None
+
+
+@pytest.mark.parametrize("level", ["off", "minimal", "low", "medium", "high", "xhigh", "max"])
+def test_profile_thinking_is_saved_and_read_back(kernel: Kernel, level: str) -> None:
+    assert save(kernel, thinking=level)["thinking"] == level
+    assert dump(call(kernel, "profiles.list"))["profiles"][0]["thinking"] == level
+    assert save(kernel, thinking=None)["thinking"] is None
+
+
+@pytest.mark.parametrize("bad", ["always", "none", 3])
+def test_unknown_profile_thinking_is_refused(bad: object) -> None:
+    with pytest.raises(ValidationError):
+        ProfileSaveInput.model_validate(
+            {"name": "fast", "provider": "openai", "model": "m", "thinking": bad}
+        )
+
+
+def test_profile_thinking_is_what_chat_asks_for() -> None:
+    high = ModelProfile("fast", "anthropic", "claude-test", thinking="high")
+    assert dict(thinking_request(high)) == {"thinking": "high", "thinking_summary": True}
+    off = ModelProfile("fast", "anthropic", "claude-test", thinking="off")
+    assert dict(thinking_request(off)) == {}
+
+
+def test_show_thinking_setting_defaults_to_on_and_saves(kernel: Kernel) -> None:
+    assert dump(call(kernel, "settings.chat.get")) == {"show_thinking": True}
+    assert dump(call(kernel, "settings.chat.set", {"show_thinking": False})) == {
+        "show_thinking": False
+    }
+    assert dump(call(kernel, "settings.chat.get")) == {"show_thinking": False}
+    events = [
+        event for event in kernel.bus.fetch_after(0) if event.topic == "settings.chat_changed"
+    ]
+    assert events and events[-1].payload == {"show_thinking": False}
+    assert dump(call(kernel, "settings.chat.set", {})) == {"show_thinking": True}
+    assert dump(call(kernel, "settings.chat.get")) == {"show_thinking": True}
+
+
+def test_invalid_show_thinking_setting_is_refused(kernel: Kernel) -> None:
+    with pytest.raises(AppError) as err:
+        call(kernel, "settings.chat.set", {"show_thinking": "maybe"})
+    assert err.value.code is ErrorCode.INVALID_INPUT
+    assert dump(call(kernel, "settings.chat.get")) == {"show_thinking": True}
+
+
+def test_chat_display_actions_are_not_agent_tools(client: TestClient, kernel: Kernel) -> None:
+    names = [spec.name for spec in kernel.registry.for_surface(Surface.AGENT)]
+    assert not any(name.startswith("settings.chat.") for name in names)
+    res = client.post("/api/actions/settings.chat.set", json={"show_thinking": False})
+    assert res.status_code == 200 and res.json() == {"show_thinking": False}
+    bad = client.post("/api/actions/settings.chat.set", json={"show_thinking": "maybe"})
+    assert bad.status_code == 422 and bad.json()["code"] == "invalid_input"
+
+
+def test_saved_profile_and_chat_display_survive_a_server_restart(
+    registry, isolated_home: Path
+) -> None:
+    first = LiveServer(registry)
+    first.start()
+    try:
+        saved = httpx.post(
+            f"{first.base}/api/actions/profiles.save",
+            json={
+                "name": "fast",
+                "provider": "openai",
+                "model": "gpt-test",
+                "thinking": "high",
+            },
+            headers=first.headers,
+            timeout=10,
+        )
+        assert saved.status_code == 200 and saved.json()["thinking"] == "high"
+        chat = httpx.post(
+            f"{first.base}/api/actions/settings.chat.set",
+            json={"show_thinking": False},
+            headers=first.headers,
+            timeout=10,
+        )
+        assert chat.status_code == 200 and chat.json() == {"show_thinking": False}
+    finally:
+        first.stop()
+
+    second = LiveServer(registry)
+    second.start()
+    try:
+        listed = httpx.post(
+            f"{second.base}/api/actions/profiles.list",
+            json={},
+            headers=second.headers,
+            timeout=10,
+        )
+        assert listed.status_code == 200
+        fast = next(p for p in listed.json()["profiles"] if p["name"] == "fast")
+        assert fast["thinking"] == "high"
+        read = httpx.post(
+            f"{second.base}/api/actions/settings.chat.get",
+            json={},
+            headers=second.headers,
+            timeout=10,
+        )
+        assert read.status_code == 200 and read.json() == {"show_thinking": False}
+    finally:
+        second.stop()
+
+
+def test_an_older_database_upgrades_and_keeps_profiles_and_settings(
+    registry, isolated_home: Path
+) -> None:
+    isolated_home.mkdir(parents=True, exist_ok=True)
+    scripts = isolated_home.parent / "migrations-0014"
+    shutil.copytree(MIGRATIONS_DIR, scripts, ignore=shutil.ignore_patterns("__pycache__"))
+    for script in (scripts / "versions").glob("*.py"):
+        if script.name[:4] > "0014":
+            script.unlink()
+    db = Database(isolated_home / "studiolo.db")
+    try:
+        migrate(db.engine, db.path, isolated_home / "backups", scripts)
+        assert current_revision(db.engine) == "0014"
+        with db.engine.begin() as conn:
+            conn.exec_driver_sql(
+                "INSERT INTO model_profiles (name, provider, model, temperature, updated) "
+                "VALUES ('fast', 'openai', 'gpt-test', 0.2, 'now')"
+            )
+            conn.exec_driver_sql(
+                "INSERT INTO app_settings (key, value_json, updated) "
+                "VALUES ('settings.chat', '{\"show_thinking\": false}', 'now')"
+            )
+    finally:
+        db.dispose()
+
+    kernel = Kernel(StudioloHome.resolve(), registry)
+    try:
+        assert current_revision(kernel.db.engine) == head_revision()
+        listed = dump(call(kernel, "profiles.list"))["profiles"]
+        fast = next(p for p in listed if p["name"] == "fast")
+        assert fast["thinking"] is None and fast["temperature"] == 0.2
+        assert dump(call(kernel, "settings.chat.get")) == {"show_thinking": False}
+        assert (
+            dump(
+                call(
+                    kernel,
+                    "profiles.save",
+                    {
+                        "name": "fast",
+                        "provider": "openai",
+                        "model": "gpt-test",
+                        "temperature": 0.2,
+                        "thinking": "low",
+                    },
+                )
+            )["thinking"]
+            == "low"
+        )
+        with kernel.uow(write=False) as uow:
+            assert uow.session.execute(text("SELECT count(*) FROM model_profiles")).scalar() == 1
+    finally:
+        kernel.close()
 
 
 def test_model_profile_dataclass_stays_compatible() -> None:
