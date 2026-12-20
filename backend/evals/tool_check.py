@@ -3,8 +3,10 @@
     uv run python evals/tool_check.py index    rebuild system/tool_index.json after a guide changed
     uv run python evals/tool_check.py check    fail unless everything below holds
 
-`check` wants: a guide for every tool and skill, an index built from those exact guides, at least
-five test questions each, and the right tool loaded for at least 95% of the questions. It runs the
+`index` also runs the questions and saves the score, date, question count and per-tool counts in
+system/tool_check.json. `check` wants: a guide for every tool and skill, an index built from those
+exact guides, at least five test questions each, the right tool loaded for at least 95% of the
+questions, and a saved score at or above 95% that counted the same number of questions. It runs the
 same model and the same picking code as the app.
 """
 
@@ -17,6 +19,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from studiolo import __version__
 from studiolo.agents import tool_index
 from studiolo.agents.skills import system_skills
 from studiolo.agents.tool_guides import (
@@ -28,7 +31,13 @@ from studiolo.agents.tool_guides import (
 )
 from studiolo.agents.tool_picker import pick
 from studiolo.api.app import default_registry
+from studiolo.contracts.ids import utc_now_iso
 from studiolo.contracts.permissions import Surface
+from studiolo.contracts.settings import (
+    MissedQuestion,
+    ToolCheckResult,
+    ToolCheckScore,
+)
 from studiolo.storage.local_model import LocalEmbedder, download, model_dir
 from studiolo.storage.paths import StudioloHome
 
@@ -66,18 +75,66 @@ def question_problems(questions: list[dict[str, Any]], guides: dict[str, ToolGui
     return problems
 
 
-def score(questions: list[dict[str, Any]], local: LocalEmbedder) -> tuple[float, list[str]]:
-    """Return the share of questions whose tool was loaded, and the misses."""
+def scored_questions(path: Path) -> list[dict[str, Any]]:
+    """Read the questions the finder is scored on; questions with no right tool are left out."""
+    return [q for q in json.loads(path.read_text(encoding="utf-8")) if q["want"] != "none"]
+
+
+def score(questions: list[dict[str, Any]], local: LocalEmbedder) -> ToolCheckScore:
+    """Run the finder on every question and return the score, misses and per-tool counts."""
     index = tool_index.load_index()
     granted = [a.name for a in default_registry().for_surface(Surface.AGENT)]
     texts = {s.id: s.manifest.description for s in system_skills() if s.manifest}
-    misses: list[str] = []
+    counts = Counter(str(q["want"]) for q in questions)
+    right: Counter[str] = Counter()
+    missed: list[MissedQuestion] = []
     for item in questions:
         picks = pick(local, index, [item["q"]], granted, texts)
         loaded = set(picks.tools) | {SKILL_PREFIX + s for s in picks.skills}
-        if not loaded & {item["want"], *item.get("also", [])}:
-            misses.append(f"{item['want']}: {item['q']}")
-    return 1 - len(misses) / len(questions), misses
+        want = str(item["want"])
+        if loaded & {want, *item.get("also", [])}:
+            right[want] += 1
+        else:
+            missed.append(MissedQuestion(question=str(item["q"]), want=want))
+    total = len(questions)
+    passed = total - len(missed)
+    return ToolCheckScore(
+        score=passed / total if total else 0.0,
+        questions=total,
+        passed=passed,
+        checked_at=utc_now_iso(),
+        version=__version__,
+        missed=missed,
+        tools={
+            tool_id: ToolCheckResult(passed=right[tool_id], asked=asked)
+            for tool_id, asked in sorted(counts.items())
+        },
+    )
+
+
+def write_score(result: ToolCheckScore, path: Path | None = None) -> Path:
+    """Save the check result next to the index, one field per line so a diff shows what moved."""
+    target = path or tool_index.SCORE_PATH
+    document = json.dumps(result.model_dump(mode="json"), indent=1, ensure_ascii=False)
+    target.write_text(document + "\n", encoding="utf-8", newline="\n")
+    return target
+
+
+def saved_score_problems(saved: ToolCheckScore | None, question_count: int) -> list[str]:
+    """Say why the saved score does not go with the questions this check asks."""
+    if saved is None:
+        return ["no saved tool check score: run `pnpm tools:index`"]
+    problems: list[str] = []
+    if saved.questions != question_count:
+        problems.append(
+            f"the saved check counted {saved.questions} questions, this check asks "
+            f"{question_count}: run `pnpm tools:index`"
+        )
+    if saved.score < PASS:
+        problems.append(
+            f"the saved check scored {saved.score:.1%}, needs {PASS:.0%}: run `pnpm tools:index`"
+        )
+    return problems
 
 
 def utf8_output() -> None:
@@ -96,22 +153,32 @@ def main() -> int:
     if command == "index":
         text = tool_index.render(tool_index.build(local, guides))
         tool_index.INDEX_PATH.write_text(text, encoding="utf-8", newline="\n")
+        tool_index.load_index.cache_clear()
+        result = score(scored_questions(path), local)
+        write_score(result)
         print(f"wrote {tool_index.INDEX_PATH.name}: {len(guides) - 1} tools and skills")
+        print(
+            f"saved {tool_index.SCORE_PATH.name}: "
+            f"{result.passed} of {result.questions} questions ({result.score:.1%})"
+        )
         return 0
     problems = guide_problems(default_registry(), guides)
     stale = tool_index.stale_entries(tool_index.load_index(), guides, local.model_id)
     problems += [f"{i}: the index is out of date, run `pnpm tools:index`" for i in stale]
-    questions: list[dict[str, Any]] = [
-        q for q in json.loads(path.read_text(encoding="utf-8")) if q["want"] != "none"
-    ]
+    questions = scored_questions(path)
     problems += question_problems(questions, guides)
     if problems:
         print("\n".join(f"  {p}" for p in problems))
         return 1
-    share, misses = score(questions, local)
-    print(f"right tool loaded: {share:.1%} of {len(questions)} questions (needs {PASS:.0%})")
-    print("\n".join(f"  missed {m}" for m in misses))
-    return 0 if share >= PASS else 1
+    result = score(questions, local)
+    saved_problems = saved_score_problems(tool_index.load_score(), len(questions))
+    print(
+        f"right tool loaded: {result.score:.1%} of {result.questions} questions (needs {PASS:.0%})"
+    )
+    print("\n".join(f"  missed {m.want}: {m.question}" for m in result.missed))
+    if saved_problems:
+        print("\n".join(f"  {p}" for p in saved_problems))
+    return 0 if result.score >= PASS and not saved_problems else 1
 
 
 if __name__ == "__main__":
