@@ -129,10 +129,14 @@ async function manualContrastFailures(page: Page, nodes: ContrastNode[]): Promis
       }
       return element;
     };
-    const background = (element: Element): Rgba => {
+    const background = (element: Element): Rgba | string => {
       const layers: Rgba[] = [];
       for (let node: Element | null = element; node; node = node.parentElement) {
-        const parsed = parse(getComputedStyle(node).backgroundColor);
+        const computed = getComputedStyle(node);
+        if (computed.backgroundImage !== "none") {
+          return "background is an image or gradient, cannot compute";
+        }
+        const parsed = parse(computed.backgroundColor);
         if (!parsed || parsed[3] === 0) continue;
         layers.push(parsed);
         if (parsed[3] >= 1) break;
@@ -158,6 +162,10 @@ async function manualContrastFailures(page: Page, nodes: ContrastNode[]): Promis
         continue;
       }
       const base = background(element);
+      if (typeof base === "string") {
+        failures.push(`${target}: ${base}`);
+        continue;
+      }
       const foreground = text[3] < 1 ? blend(text, base) : text;
       const ratio = contrast(foreground, base);
       const size = Number.parseFloat(style.fontSize);
