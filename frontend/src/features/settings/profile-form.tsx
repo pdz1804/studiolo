@@ -12,6 +12,7 @@ import { ApiError, toApiError } from "../../api/client";
 import { DiscardPrompt, useDirtyGuard } from "../../ui/dirty-guard";
 import { useToast } from "../../ui/toast";
 import { agentKeys, useProfiles } from "../agents/queries";
+import { ALL_THINKING_LEVELS, THINKING_LABELS, type ThinkingLevel } from "./thinking";
 
 type Provider = NonNullable<ProfileView["provider"]>;
 
@@ -44,21 +45,24 @@ function reveal(event: InvalidEvent<HTMLInputElement>) {
 type Props = {
   /** The profile being edited, or null when adding a new one. */
   profile: ProfileView | null;
+  /** The provider a new profile starts on when the owner arrived from that provider. */
+  initialProvider?: Provider;
   onClose: () => void;
 };
 
 /** Set up one profile: choose a provider, paste a key, choose a model from the provider's list. */
-export function ProfileForm({ profile, onClose }: Props) {
+export function ProfileForm({ profile, onClose, initialProvider = "openai" }: Props) {
   const client = useQueryClient();
   const toast = useToast();
   const formId = useId();
   const initial = {
     name: profile?.name ?? "",
-    provider: (profile?.provider ?? "openai") as Provider,
+    provider: (profile?.provider ?? initialProvider) as Provider,
     model: profile?.model ?? "",
     baseUrl: profile?.base_url ?? "",
     temperature: profile?.temperature == null ? "" : String(profile.temperature),
     maxTokens: profile?.max_tokens == null ? "" : String(profile.max_tokens),
+    thinking: (profile?.thinking ?? "") as ThinkingLevel | "",
     images: imagesChoice(profile?.can_read_images_set),
   };
   const [name, setName] = useState(initial.name);
@@ -67,6 +71,7 @@ export function ProfileForm({ profile, onClose }: Props) {
   const [baseUrl, setBaseUrl] = useState(initial.baseUrl);
   const [temperature, setTemperature] = useState(initial.temperature);
   const [maxTokens, setMaxTokens] = useState(initial.maxTokens);
+  const [thinking, setThinking] = useState<ThinkingLevel | "">(initial.thinking);
   const [images, setImages] = useState<Images>(initial.images);
   const [key, setKey] = useState("");
   const [typingModel, setTypingModel] = useState(false);
@@ -88,6 +93,7 @@ export function ProfileForm({ profile, onClose }: Props) {
     baseUrl !== initial.baseUrl ||
     temperature !== initial.temperature ||
     maxTokens !== initial.maxTokens ||
+    thinking !== initial.thinking ||
     images !== initial.images;
   const guard = useDirtyGuard(dirty);
 
@@ -199,6 +205,7 @@ export function ProfileForm({ profile, onClose }: Props) {
         base_url: url || null,
         temperature: temperature.trim() === "" ? null : Number(temperature),
         max_tokens: maxTokens.trim() === "" ? null : Number(maxTokens),
+        thinking: thinking === "" ? null : thinking,
         can_read_images: images === "auto" ? null : images === "yes",
       });
       // The key goes straight to the OS keychain and is never kept in this form afterwards.
@@ -459,11 +466,31 @@ export function ProfileForm({ profile, onClose }: Props) {
 
       <details
         className="more-options"
-        open={initial.temperature !== "" || initial.maxTokens !== ""}
+        open={initial.temperature !== "" || initial.maxTokens !== "" || initial.thinking !== ""}
       >
         <summary>More options</summary>
         <div className="more-options-body">
           {(keyless || provider === "openai") && baseUrlField}
+          <div className="field">
+            <label htmlFor={`${formId}-thinking`}>Thinking</label>
+            <select
+              id={`${formId}-thinking`}
+              className="input"
+              value={thinking}
+              aria-describedby={`${formId}-thinking-hint`}
+              onChange={(event) => setThinking(event.target.value as ThinkingLevel | "")}
+            >
+              <option value="">Provider default</option>
+              {ALL_THINKING_LEVELS.map((level) => (
+                <option key={level} value={level}>
+                  {THINKING_LABELS[level]}
+                </option>
+              ))}
+            </select>
+            <span className="muted sm" id={`${formId}-thinking-hint`}>
+              More thinking is slower and uses more tokens.
+            </span>
+          </div>
           <div className="field two">
             <div>
               <label htmlFor={`${formId}-temp`}>Temperature</label>

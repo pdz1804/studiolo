@@ -9,9 +9,9 @@ import { ProfileForm, providerLabel } from "./profile-form";
 
 const DEFAULT_NAMES = ["fast", "deep", "offline"];
 const PURPOSE: Record<string, string> = {
-  fast: "Quick answers and the Distiller.",
-  deep: "Slower, careful work.",
-  offline: "A model on this computer.",
+  fast: "Everyday chat and drafts from links.",
+  deep: "Harder questions and weekly digests.",
+  offline: "Runs models on this computer.",
 };
 
 function ProfileRow({ profile, onEdit }: { profile: ProfileView; onEdit: () => void }) {

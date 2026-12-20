@@ -39,7 +39,7 @@ const RUN = {
 };
 
 /** A chat endpoint the test drives by hand: it sends what the test pushes and ends when aborted. */
-function stubStream() {
+function stubStream(actions: Record<string, unknown> = {}) {
   const turns: { push: (chunk: object) => void; end: () => void; aborted: boolean }[] = [];
   vi.stubGlobal(
     "fetch",
@@ -48,6 +48,10 @@ function stubStream() {
       const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
       const path = new URL(url, "http://localhost").pathname;
       if (path.endsWith("/runs.get")) return Response.json(RUN);
+      if (path.startsWith("/api/actions/")) {
+        const action = path.replace("/api/actions/", "");
+        return Response.json(actions[action] ?? { skills: [] });
+      }
       if (!path.startsWith("/api/chat/")) return Response.json({ skills: [] });
       let controller!: ReadableStreamDefaultController<Uint8Array>;
       const turn = {
@@ -216,6 +220,28 @@ describe("Conversation: a turn with thinking", () => {
     // A stopped turn with nothing inside has no toggle that opens an empty body.
     expect(screen.queryByRole("button", { name: /Stopped after/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+  });
+
+  it("hides the thinking box and its words when show thinking is off", async () => {
+    const turns = stubStream({ "settings.chat.get": { show_thinking: false } });
+    show();
+    await ask("anything?");
+    await waitFor(() => expect(turns).toHaveLength(1));
+    // The settings load before anything streams; once loaded the box is gone even while working.
+    await waitFor(() => expect(screen.queryByText("Thinking")).toBeNull());
+    const first = turns[0];
+    first?.push({ type: "start", messageId: "a1" });
+    first?.push({ type: "reasoning-start", id: "r1" });
+    first?.push({ type: "reasoning-delta", id: "r1", delta: "Hidden working." });
+    first?.push({ type: "text-start", id: "x1" });
+    first?.push({ type: "text-delta", id: "x1", delta: "Visible answer." });
+    first?.push({ type: "text-end", id: "x1" });
+    first?.push({ type: "finish" });
+    first?.end();
+    expect(await screen.findByText("Visible answer.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "What the agent did" })).toBeNull();
+    expect(screen.queryByText("Hidden working.")).toBeNull();
+    expect(screen.queryByText(/Thought/)).toBeNull();
   });
 
   it("announces that the turn failed instead of staying on Working", async () => {
