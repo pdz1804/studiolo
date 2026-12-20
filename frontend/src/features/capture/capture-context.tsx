@@ -74,6 +74,7 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
             if (issued.current.get(id) !== ticket) return; // an older answer arrived late
             const stalled =
               s.status !== "failed" &&
+              s.status !== "waiting_for_budget" &&
               s.draft_ids.length === 0 &&
               Date.now() - capture.startedAt > STALL_MS;
             const next: TrackedCapture = {

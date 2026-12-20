@@ -126,6 +126,57 @@ describe("QuestionCard", () => {
     expect(screen.getByText("You answered: you decide")).toBeInTheDocument();
   });
 
+  it("asks a budget question with only its two choices and the held message", () => {
+    const onAnswer = vi.fn();
+    const question = asked({
+      kind: "budget",
+      call_id: "",
+      question: "This month's budget is reached. What should happen to this message?",
+      pending_text: "Write a long essay",
+      options: ["Send this one", "Allow until the end of the month"],
+    });
+    render(<QuestionCard question={question} onAnswer={onAnswer} />);
+    expect(screen.getByText(question.question)).toBeInTheDocument();
+    expect(screen.getByText("Write a long essay")).toBeInTheDocument();
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Send this one",
+      "Allow until the end of the month",
+    ]);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "You decide" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Send this one" }));
+    expect(onAnswer).toHaveBeenLastCalledWith(question, {
+      choices: ["Send this one"],
+      text: "",
+      you_decide: false,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Allow until the end of the month" }));
+    expect(onAnswer).toHaveBeenLastCalledWith(question, {
+      choices: ["Allow until the end of the month"],
+      text: "",
+      you_decide: false,
+    });
+  });
+
+  it("folds an answered budget question to the choice that was made", () => {
+    render(
+      <QuestionCard
+        question={asked({
+          kind: "budget",
+          call_id: "",
+          answer: { choices: ["Allow until the end of the month"], text: "", you_decide: false },
+          answered_at: "x",
+          options: ["Send this one", "Allow until the end of the month"],
+        })}
+        onAnswer={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("You answered: Allow until the end of the month")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("cannot be answered twice while an answer is on its way", () => {
     const onAnswer = vi.fn();
     render(<QuestionCard question={asked()} disabled onAnswer={onAnswer} />);

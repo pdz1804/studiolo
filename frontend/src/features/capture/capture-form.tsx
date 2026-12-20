@@ -42,6 +42,7 @@ export function CaptureForm() {
 
 function statusText(c: TrackedCapture): string {
   if (c.status === "failed") return `failed: ${c.error ?? "the page could not be fetched"}`;
+  if (c.status === "waiting_for_budget") return "waiting for budget";
   if (c.status === "fetched" && c.draftCount > 0) return `drafted (${c.draftCount})`;
   if (c.stalled) {
     return c.status === "fetched"

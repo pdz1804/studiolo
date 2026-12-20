@@ -11,6 +11,7 @@ import { chatStreamPhase, describeChatError, pairAnswers, toUiMessages } from ".
 import { Composer } from "./composer";
 import { MessageView } from "./message-view";
 import { refreshThreads } from "./queries";
+import { QuestionCard } from "./question-card";
 import { ASK_TOOL, waitingQuestion } from "./questions";
 import { ThinkingBox } from "./thinking-box";
 
@@ -99,7 +100,16 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
       if (isAbort || isError) setGiven(new Map());
       // A turn that ended by asking the owner is announced by the question, not as an answer.
       const asked = message.parts.some((part) => part.type === `tool-${ASK_TOOL}`);
-      if (!isAbort && !isError && !asked) setAnnounce("Answered.");
+      const wrote = message.parts.some((part) => part.type === "text" && part.text.trim() !== "");
+      if (!isAbort && !isError && !asked) {
+        if (!wrote) {
+          // A wordless finish, as at the budget: the question is the answer, not an empty bubble.
+          setMessages((all) => all.filter((m) => m.id !== message.id));
+          setAnnounce("Waiting for your answer.");
+        } else {
+          setAnnounce("Answered.");
+        }
+      }
       void refreshThreads(client);
       void refreshAgents(client);
       void client.invalidateQueries({ queryKey: ["memory"] });
@@ -209,6 +219,16 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
             />
           );
         })}
+        {waiting?.kind === "budget" && (
+          <div className="msg agent">
+            <QuestionCard
+              question={waiting}
+              answered={given.get(waiting.id)}
+              disabled={busy}
+              onAnswer={answerQuestion}
+            />
+          </div>
+        )}
         {busy && tidying && (
           <p className="msg agent muted sm" role="status">
             Tidying up this chat…
