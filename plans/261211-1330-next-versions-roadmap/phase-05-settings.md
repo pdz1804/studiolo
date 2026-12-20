@@ -1,6 +1,6 @@
 ---
 title: "v0.5: Settings that cover the whole app"
-status: pending
+status: completed
 priority: P2
 ---
 
