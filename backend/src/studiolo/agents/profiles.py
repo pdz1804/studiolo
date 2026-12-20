@@ -72,6 +72,12 @@ class ModelProfile:
     thinking: ThinkingLevel | None = None
     # The owner's answer to "can this model read images?"; None means they have not said.
     can_read_images: bool | None = None
+    # The owner's own price in US dollars per million tokens; None uses shipped prices.
+    input_price_per_mtok: float | None = None
+    cached_input_price_per_mtok: float | None = None
+    output_price_per_mtok: float | None = None
+    # The owner's context window size in tokens, replacing the unknown default and shipped data.
+    window_size: int | None = None
 
 
 def is_loopback_url(url: str) -> bool:
@@ -113,10 +119,13 @@ def context_window(profile: ModelProfile | None) -> int:
 
 
 def known_context_window(profile: ModelProfile | None) -> int | None:
-    """Use bundled context data only for a model at its provider's own address."""
+    """Use the owner's window size, else bundled data only at a provider's own address."""
+    if profile is None:
+        return None
+    if profile.window_size is not None:
+        return profile.window_size
     if not uses_shipped_price(profile):
         return None
-    assert profile is not None
     try:
         _, model = get_snapshot().find_provider_model(profile.model, None, profile.provider, None)
     except LookupError:

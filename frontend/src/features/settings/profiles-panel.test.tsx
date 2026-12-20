@@ -392,3 +392,51 @@ describe("thinking in the profile form", () => {
     expect(screen.getByLabelText("Thinking")).toHaveDisplayValue("Provider default");
   });
 });
+
+describe("own price and window size", () => {
+  const priced = {
+    ...fast,
+    input_price_per_mtok: 1.5,
+    cached_input_price_per_mtok: 0.25,
+    output_price_per_mtok: 4,
+    window_size: 32768,
+  };
+  const saved = async (calls: ReturnType<typeof start>) => {
+    fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
+    await waitFor(() => expect(calls.some((c) => c.action === "profiles.save")).toBe(true));
+    return calls.find((c) => c.action === "profiles.save")?.body;
+  };
+
+  it("shows saved prices and window size and sends edits as numbers", async () => {
+    const calls = start({ "profiles.list": () => ({ profiles: [priced] }) });
+    await openForm("Edit");
+    expect(screen.getByLabelText("Input price")).toHaveDisplayValue("1.5");
+    expect(screen.getByLabelText("Cached price")).toHaveDisplayValue("0.25");
+    expect(screen.getByLabelText("Output price")).toHaveDisplayValue("4");
+    expect(screen.getByLabelText("Window size")).toHaveDisplayValue("32768");
+    expect(screen.getByLabelText("Input price").closest("details")).toHaveAttribute("open");
+
+    fireEvent.change(screen.getByLabelText("Input price"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Cached price"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Output price"), { target: { value: "6" } });
+    fireEvent.change(screen.getByLabelText("Window size"), { target: { value: "65536" } });
+    expect(await saved(calls)).toMatchObject({
+      input_price_per_mtok: 2,
+      cached_input_price_per_mtok: null,
+      output_price_per_mtok: 6,
+      window_size: 65536,
+    });
+  });
+
+  it("sends null when prices and window size are left empty", async () => {
+    const calls = start();
+    await openForm("Edit");
+    expect(screen.getByLabelText("Input price").closest("details")).not.toHaveAttribute("open");
+    expect(await saved(calls)).toMatchObject({
+      input_price_per_mtok: null,
+      cached_input_price_per_mtok: null,
+      output_price_per_mtok: null,
+      window_size: null,
+    });
+  });
+});

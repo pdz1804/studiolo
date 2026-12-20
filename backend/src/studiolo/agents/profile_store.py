@@ -10,6 +10,7 @@ from pydantic_ai.settings import ModelSettings
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from studiolo.agents import model_prices
 from studiolo.agents.model_catalog import reads_images
 from studiolo.agents.profiles import (
     KEYLESS,
@@ -31,7 +32,10 @@ from studiolo.contracts.profiles import (
 from studiolo.kernel import Kernel
 from studiolo.storage.sqlutil import execute_dml
 
-_COLUMNS = "name, provider, model, base_url, temperature, max_tokens, can_read_images, thinking"
+_COLUMNS = (
+    "name, provider, model, base_url, temperature, max_tokens, can_read_images, thinking, "
+    "input_price_per_mtok, cached_input_price_per_mtok, output_price_per_mtok, window_size"
+)
 
 
 def _row_profile(row: tuple[object, ...]) -> ModelProfile:
@@ -44,6 +48,10 @@ def _row_profile(row: tuple[object, ...]) -> ModelProfile:
         max_tokens=None if row[5] is None else int(str(row[5])),
         can_read_images=None if row[6] is None else bool(row[6]),
         thinking=None if row[7] is None else cast("ThinkingLevel", str(row[7])),
+        input_price_per_mtok=None if row[8] is None else float(str(row[8])),
+        cached_input_price_per_mtok=None if row[9] is None else float(str(row[9])),
+        output_price_per_mtok=None if row[10] is None else float(str(row[10])),
+        window_size=None if row[11] is None else int(str(row[11])),
     )
 
 
@@ -63,17 +71,23 @@ def save_profile(session: Session, data: ProfileSaveInput) -> None:
     session.execute(
         text(
             f"INSERT INTO model_profiles ({_COLUMNS}, updated) VALUES "
-            "(:n, :p, :m, :u, :t, :x, :i, :th, :c) ON CONFLICT(name) DO UPDATE SET "
+            "(:n, :p, :m, :u, :t, :x, :i, :th, :ip, :cp, :op, :ws, :c) "
+            "ON CONFLICT(name) DO UPDATE SET "
             "provider = :p, model = :m, base_url = :u, temperature = :t, max_tokens = :x, "
-            "thinking = :th, updated = :c, "
+            "thinking = :th, input_price_per_mtok = :ip, "
+            "cached_input_price_per_mtok = :cp, output_price_per_mtok = :op, "
+            "window_size = :ws, updated = :c, "
             "can_read_images = CASE WHEN :named THEN :i "
             "WHEN provider = :p AND model = :m THEN can_read_images END"
         ),
         {"n": data.name, "p": data.provider, "m": data.model, "u": data.base_url,
          "t": data.temperature, "x": data.max_tokens, "c": utc_now_iso(),
          "i": data.can_read_images, "named": "can_read_images" in data.model_fields_set,
-         "th": data.thinking},
+         "th": data.thinking,
+         "ip": data.input_price_per_mtok, "cp": data.cached_input_price_per_mtok,
+         "op": data.output_price_per_mtok, "ws": data.window_size},
     )  # fmt: skip
+    model_prices.install_prices(db_profiles(session).values())
 
 
 def delete_profile(session: Session, name: str) -> None:
@@ -81,6 +95,7 @@ def delete_profile(session: Session, name: str) -> None:
     gone = execute_dml(session, "DELETE FROM model_profiles WHERE name = :n", {"n": name})
     if gone.rowcount != 1:
         raise AppError(ErrorCode.NOT_FOUND, f"no saved model profile named '{name}'")
+    model_prices.install_prices(db_profiles(session).values())
 
 
 def resolve_profile(session: Session, name: str) -> tuple[ModelProfile, str] | None:
@@ -106,6 +121,10 @@ def view_of(name: str, profile: ModelProfile | None, source: str) -> ProfileView
             "base_url": profile.base_url,
             "temperature": profile.temperature,
             "max_tokens": profile.max_tokens,
+            "input_price_per_mtok": profile.input_price_per_mtok,
+            "cached_input_price_per_mtok": profile.cached_input_price_per_mtok,
+            "output_price_per_mtok": profile.output_price_per_mtok,
+            "window_size": profile.window_size,
             "thinking": profile.thinking,
             "can_turn_thinking_off": can_turn_thinking_off(profile),
             "can_read_images": reads_images(profile),
@@ -167,6 +186,7 @@ def build_model(
         return kernel.model_resolver(name)
     with kernel.uow(write=False) as uow:
         found = resolve_profile(uow.session, name)
+        model_prices.install_prices(db_profiles(uow.session).values())
     if found is None:
         raise AppError(
             ErrorCode.MODEL_UNAVAILABLE,
