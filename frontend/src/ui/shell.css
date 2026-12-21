@@ -714,11 +714,11 @@ textarea.editor {
   font-size: 16.5px;
   line-height: 1.65;
 }
-.md h3 {
+.md :is(h1, h2, h3) {
   font: 700 17px var(--f-ui);
   margin-top: 8px;
 }
-.md h4 {
+.md :is(h4, h5, h6) {
   font: 700 15px var(--f-ui);
   margin-top: 6px;
 }
@@ -728,6 +728,12 @@ textarea.editor {
   padding-left: 22px;
   display: grid;
   gap: 6px;
+}
+.md li > p {
+  margin: 0;
+}
+.md li > :is(ul, ol) {
+  margin-top: 4px;
 }
 .md-link {
   color: var(--link);
@@ -739,12 +745,48 @@ textarea.editor {
   border-radius: var(--r-sm);
   padding: 0 5px;
 }
+.md pre {
+  font: 13px / 1.6 var(--f-mono);
+  background: var(--surface-2);
+  border-radius: var(--r);
+  padding: 12px 14px;
+  overflow-x: auto;
+}
+.md pre code {
+  background: none;
+  padding: 0;
+  font: inherit;
+}
 .md blockquote {
   margin: 0;
   padding: 10px 14px;
   border-radius: var(--r);
   background: var(--accent-soft);
   font-style: italic;
+}
+.md hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  width: 100%;
+}
+.answer-table {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.answer-table table {
+  border-collapse: collapse;
+  font-size: 14.5px;
+  min-width: max-content;
+}
+.answer-table :is(th, td) {
+  border: 1px solid var(--line);
+  padding: 6px 12px;
+  text-align: left;
+  overflow-wrap: normal;
+}
+.answer-table th {
+  background: var(--surface-2);
+  font-weight: 700;
 }
 .code {
   font: 13px / 1.6 var(--f-mono);

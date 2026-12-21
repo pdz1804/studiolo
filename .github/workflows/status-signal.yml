@@ -1,0 +1,20 @@
+name: status-signal
+# Keep the check successful on every review while only trusted reviews request a refresh.
+run-name: >-
+  ${{ github.event.pull_request.head.repo.full_name == github.repository &&
+      (contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.review.author_association) ||
+       contains(fromJSON(vars.PDZ_STATUS_REVIEWERS || '[]'), github.event.review.user.login)) &&
+      'Trusted review' || 'Ignored review' }}
+
+on:
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+permissions: {}
+
+jobs:
+  signal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: echo review event received
