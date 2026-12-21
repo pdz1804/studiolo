@@ -12,12 +12,38 @@ describe("Markdown", () => {
     expect(screen.getByText("y").tagName).toBe("EM");
   });
 
-  it("links only http(s) addresses", () => {
+  it("renders tables and task lists", () => {
+    render(<Markdown source={"| a | b |\n|---|---|\n| 1 | 2 |\n\n- [x] done\n- [ ] todo"} />);
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(screen.getAllByRole("columnheader")).toHaveLength(2);
+    expect(screen.getByRole("cell", { name: "1" })).toBeInTheDocument();
+    const boxes = screen.getAllByRole("checkbox");
+    expect(boxes).toHaveLength(2);
+    expect(boxes[0]).toBeChecked();
+    expect(boxes[1]).not.toBeChecked();
+  });
+
+  it("links only http(s) addresses and opens them outside the app", () => {
     render(<Markdown source={"[ok](https://example.org) [bad](javascript:alert(1))"} />);
     const link = screen.getByRole("link", { name: "ok" });
     expect(link).toHaveAttribute("href", "https://example.org");
-    expect(link).toHaveAttribute("rel", "noreferrer noopener");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
     expect(screen.getAllByRole("link")).toHaveLength(1);
+  });
+
+  it("renders unsafe and relative links as plain text", () => {
+    const { container } = render(
+      <Markdown
+        source={
+          "[js](javascript:alert(1)) [file](file:///x) [data](data:text/html,hi) [rel](/somewhere) [dot](./sibling) [hash](#part)"
+        }
+      />,
+    );
+    for (const name of ["js", "file", "data", "rel", "dot", "hash"]) {
+      expect(screen.getByText(name).tagName).not.toBe("A");
+    }
+    expect(container.querySelector("a")).toBeNull();
   });
 
   it("never injects HTML from untrusted text", () => {
