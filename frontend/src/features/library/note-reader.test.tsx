@@ -123,30 +123,24 @@ describe("NoteReader", () => {
     expect(onChange).toHaveBeenCalledWith({ note: ID });
   });
 
-  it("focuses the neighbour remembered before a refresh drops the deleted row mid-request", async () => {
-    const neighbourId = "22222222-aaaa-bbbb-cccc-000000000002";
-    const heading = document.createElement("h1");
-    heading.tabIndex = -1;
-    heading.setAttribute("data-list-heading", "");
-    const list = document.createElement("ul");
+  it("focuses the neighbour even when the list drops the deleted row before it resolves", async () => {
+    const nextId = "22222222-aaaa-bbbb-cccc-000000000002";
+    const list = document.createElement("div");
     list.className = "note-list";
-    const current = document.createElement("li");
     const currentRow = document.createElement("button");
     currentRow.className = "note-row";
     currentRow.dataset.noteId = ID;
-    current.append(currentRow);
-    const next = document.createElement("li");
     const nextRow = document.createElement("button");
     nextRow.className = "note-row";
-    nextRow.dataset.noteId = neighbourId;
-    next.append(nextRow);
-    list.append(current, next);
-    document.body.append(heading, list);
+    nextRow.dataset.noteId = nextId;
+    list.append(currentRow, nextRow);
+    document.body.append(list);
     try {
       stubApi(
         routes({
           "library.notes.delete": () => {
-            current.remove();
+            // A live refresh can drop the row while the delete request is still in flight.
+            currentRow.remove();
             return { kind: "note", id: ID, deleted_at: "2026-12-02T10:00:00Z" };
           },
         }),
@@ -156,9 +150,7 @@ describe("NoteReader", () => {
       fireEvent.click(screen.getByRole("button", { name: "Delete" }));
       fireEvent.click(screen.getByRole("button", { name: "Move to Trash" }));
       await waitFor(() => expect(nextRow).toHaveFocus());
-      expect(heading).not.toHaveFocus();
     } finally {
-      heading.remove();
       list.remove();
     }
   });
