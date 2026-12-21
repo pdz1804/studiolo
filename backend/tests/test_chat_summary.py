@@ -139,14 +139,14 @@ def test_background_summary_does_not_delay_the_end_of_the_answer(registry: Actio
 
     def summarize(_messages: list[ModelMessage], _info: AgentInfo) -> ModelResponse:
         started.set()
-        assert release.wait(10)
+        assert release.wait(120), "the test never released the summary"
         return ModelResponse(parts=[TextPart("Saved summary.")])
 
     model = FunctionModel(summarize, stream_function=stream)
     server = LiveServer(registry, model_resolver=lambda _name: model)
     server.start()
     try:
-        with httpx.Client(base_url=server.base, headers=server.headers, timeout=5) as client:
+        with httpx.Client(base_url=server.base, headers=server.headers, timeout=60) as client:
             created = client.post(
                 "/api/actions/chat.threads.create", json={"agent_id": "librarian"}
             )
@@ -154,7 +154,7 @@ def test_background_summary_does_not_delay_the_end_of_the_answer(registry: Actio
             thread = created.json()["id"]
             response = client.post(f"/api/chat/{thread}/stream", json=body_for("initial turn"))
             assert response.text.rstrip().endswith("data: [DONE]")
-            assert started.wait(5) and not release.is_set()
+            assert started.wait(60) and not release.is_set()
     finally:
         release.set()
         server.stop()

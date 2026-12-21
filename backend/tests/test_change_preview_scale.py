@@ -1,13 +1,14 @@
-"""Long and repetitive edits: each change is found, or the card is told it was not, and quickly.
+"""Long and repetitive edits: each change is found, or the card is told it was not, within a budget.
 
 "Found" means the removed or added piece that holds the planted change is short enough to read.
+The scale tests count the work done, never the wall-clock time, so a busy machine cannot fail them.
 """
 
-import time
 from random import Random
 from typing import Any
 
 import pytest
+from tests.diff_work import assert_bounded, counted_work
 from tests.lib_helpers import call
 
 from studiolo.contracts.approvals import DiffPiece
@@ -17,9 +18,6 @@ from studiolo.kernel import change_preview as engine
 from studiolo.kernel.change_preview import HIDDEN, TextDiff, word_diff
 
 AGENT = CallerContext(surface=Surface.AGENT, actor="agent:board-keeper")
-# Timed tests run without line tracing (`no_cover`), which would make this work several times
-# slower than it is in the app.
-LIMIT_S = 1.5
 SHORT = 200
 
 
@@ -30,10 +28,10 @@ def compare_afresh() -> None:
 
 
 def timed(before: str, after: str) -> TextDiff:
-    """Diff two texts in time, and check that only unchanged text was left out."""
-    started = time.perf_counter()
-    diff = word_diff(before, after)
-    assert time.perf_counter() - started < LIMIT_S
+    """Diff two texts, check that only unchanged text was left out, and that the work is bounded."""
+    with counted_work() as work:
+        diff = word_diff(before, after)
+    assert_bounded(work, len(before) + len(after))
     old = "".join(p.text for p in diff.pieces if p.op != "add")
     new = "".join(p.text for p in diff.pieces if p.op != "del")
     for shown, full in ((old, before), (new, after)):
@@ -162,6 +160,34 @@ def test_equal_runs_just_short_of_a_block_stay_quick() -> None:
     timed(old, old.replace("X ", "Y "))
 
 
+@pytest.mark.no_cover
+def test_approvals_list_does_not_compare_texts_and_each_preview_is_bounded(
+    kernel: Kernel, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    held = hold_edits(kernel, 20)
+    before = "".join("left\n" if i % 2 == 0 else "right\n" for i in range(199))
+    after = before.replace("right", "wrong")
+
+    def no_diffs(*_: object) -> None:
+        raise AssertionError("a list must not compare texts")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(engine, "_compare", no_diffs)
+        listed = call(kernel, "approvals.list", {}).approvals
+        proposals = call(kernel, "board.proposals.list").proposals
+    assert len(listed) == len(proposals) == 20
+    assert all(record.preview is None and record.summary for record in listed)
+
+    for approval_id in held:
+        with counted_work() as work:
+            record = call(kernel, "approvals.get", {"approval_id": approval_id})
+        assert_bounded(work, len(before) + len(after))
+        assert record.preview is not None
+        (field,) = record.preview.fields
+        assert field.diff is not None
+        assert not field.pinpointed or max(len(p.text) for p in field.diff if p.op != "keep") <= 8
+
+
 def test_reading_a_card_again_does_not_compare_again(
     kernel: Kernel, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -195,34 +221,6 @@ def hold_edits(kernel: Kernel, count: int) -> list[Any]:
         assert approval is not None
         held.append(approval.approval_id)
     return held
-
-
-@pytest.mark.no_cover
-def test_twenty_waiting_edits_list_quickly_and_each_preview_is_quick(
-    kernel: Kernel, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    held = hold_edits(kernel, 20)
-
-    def no_diffs(*_: object) -> None:
-        raise AssertionError("a list must not compare texts")
-
-    with monkeypatch.context() as patched:
-        patched.setattr(engine, "_compare", no_diffs)
-        started = time.perf_counter()
-        listed = call(kernel, "approvals.list", {}).approvals
-        proposals = call(kernel, "board.proposals.list").proposals
-        assert time.perf_counter() - started < LIMIT_S
-    assert len(listed) == len(proposals) == 20
-    assert all(record.preview is None and record.summary for record in listed)
-
-    for approval_id in held:
-        started = time.perf_counter()
-        record = call(kernel, "approvals.get", {"approval_id": approval_id})
-        assert time.perf_counter() - started < LIMIT_S
-        assert record.preview is not None
-        (field,) = record.preview.fields
-        assert field.diff is not None
-        assert not field.pinpointed or max(len(p.text) for p in field.diff if p.op != "keep") <= 8
 
 
 def test_the_field_carries_the_flag_and_the_request_can_still_be_approved(
