@@ -44,8 +44,7 @@ export function toApiError(error: unknown): ApiError {
 
 /** The result of an action: done, or held by the approval gate until the owner decides. */
 export type ActionResult<T> =
-  | { kind: "ok"; data: T }
-  | { kind: "approval"; approvalId: string; action: string };
+  { kind: "ok"; data: T } | { kind: "approval"; approvalId: string; action: string };
 
 type Raw<T> = { data: T | ApprovalRequired };
 
