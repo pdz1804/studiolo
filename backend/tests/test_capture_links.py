@@ -48,6 +48,63 @@ def test_only_absolute_web_links_are_stored() -> None:
     assert targets and all(t.startswith(("http://", "https://")) for t in targets)
 
 
+def _extract_html(fragment: str) -> str:
+    html = f"""<!doctype html><html><head><title>Links</title></head><body>
+    <article><h1>A page with links</h1>{fragment}
+    <p>Another paragraph with enough readable words to pass the extractor's minimum length.</p>
+    </article></body></html>"""
+    page = FetchedPage(
+        url="https://example.com/blog/post",
+        final_url="https://example.com/blog/post",
+        content_type="text/html",
+        body=html.encode(),
+    )
+    return extract_readable(page).text
+
+
+def test_unclosed_javascript_anchor_is_unwrapped() -> None:
+    text = _extract_html(
+        "<p>Read the following sentence with enough ordinary words: "
+        '<a href="javascript:alert(1)">unclosed script text and more words without a close tag'
+    )
+    assert "javascript:" not in text.lower()
+    assert "[unclosed script text" not in text
+    assert "unclosed script text" in text
+
+
+def test_fake_href_inside_title_does_not_hide_javascript_href() -> None:
+    text = _extract_html(
+        """<p>Read the following sentence with enough ordinary words: """
+        """<a title=" href='https://evil.example'" """
+        """href="javascript:alert(1)">titled script link</a> and keep going with some text.</p>"""
+    )
+    assert "javascript:" not in text.lower()
+    assert "evil.example" not in text
+    assert "[titled script link]" not in text
+    assert "titled script link" in text
+
+
+def test_angle_bracket_inside_title_keeps_valid_link() -> None:
+    text = _extract_html(
+        "<p>Read the following sentence with enough ordinary words: "
+        '<a title="a > b" href="https://ok.example/">quoted title link</a> '
+        "and keep going with some text.</p>"
+    )
+    assert "[quoted title link](https://ok.example/)" in text
+    assert "a > b" not in text
+
+
+def test_malformed_url_is_dropped_without_failing_extraction() -> None:
+    text = _extract_html(
+        "<p>Read the following sentence with enough ordinary words: keep "
+        '<a href="https://example.org/good">the good link</a> and drop '
+        '<a href="http://[">bad link</a> with some more text after it.</p>'
+    )
+    assert "[the good link](https://example.org/good)" in text
+    assert "[bad link]" not in text
+    assert "bad link" in text
+
+
 def test_github_fixture_draft_source_holds_readme_headings() -> None:
     assert len(GITHUB_PAGES) == 3
     for name, url in GITHUB_PAGES.items():

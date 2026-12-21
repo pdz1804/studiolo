@@ -1,8 +1,8 @@
 """Readable-text extraction from a fetched page (trafilatura)."""
 
-import re
 from dataclasses import dataclass
-from html import escape, unescape
+from html import unescape
+from typing import Any
 from urllib.parse import urljoin, urlsplit
 
 import trafilatura
@@ -14,12 +14,6 @@ from studiolo.modules.capture.fetch import FetchedPage
 
 MIN_CHARS = 40  # below this a page is a stub (login wall, empty shell), not an article
 WEB_SCHEMES = frozenset({"http", "https"})
-_ANCHOR = re.compile(
-    r"<a\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*>(?:(?!</?a\b).)*?</a>", re.IGNORECASE | re.DOTALL
-)
-_HREF = re.compile(r"""\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""", re.IGNORECASE)
-_TAG = re.compile(r"<[^>]+>")
-_IMAGE = re.compile(r"<img\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -31,28 +25,27 @@ class Extracted:
     text: str
 
 
-def _sanitize_links(html: str, base_url: str) -> str:
+def _sanitize_links(tree: Any, base_url: str) -> None:
     """Absolute web links only; icon-only anchors are removed so headings survive."""
-
-    def replace(match: re.Match[str]) -> str:
-        block = match.group(0)
-        opening_end = block.find(">") + 1
-        opening, inner = block[:opening_end], block[opening_end:-4]
-        text = _TAG.sub("", inner).strip()
-        if not text and not _IMAGE.search(inner):
-            return ""
-        href = _HREF.search(opening)
+    for anchor in tree.xpath("//a"):
+        if not anchor.text_content().strip() and not anchor.xpath(".//img"):
+            anchor.drop_tree()
+            continue
+        href = anchor.get("href")
         if href is None:
-            return inner
-        raw = next(group for group in href.groups() if group is not None)
-        absolute = urljoin(base_url, unescape(raw).strip())
-        parts = urlsplit(absolute)
-        if parts.scheme.lower() in WEB_SCHEMES and parts.hostname:
-            link = f' href="{escape(absolute, quote=True)}"'
-            return opening[: href.start()] + link + opening[href.end() :] + inner + "</a>"
-        return inner
-
-    return _ANCHOR.sub(replace, html)
+            anchor.drop_tag()
+            continue
+        try:
+            absolute = urljoin(base_url, unescape(href).strip())
+            parts = urlsplit(absolute)
+            hostname = parts.hostname
+        except ValueError:
+            anchor.drop_tag()
+            continue
+        if parts.scheme.lower() in WEB_SCHEMES and hostname:
+            anchor.set("href", absolute)
+        else:
+            anchor.drop_tag()
 
 
 def extract_readable(page: FetchedPage) -> Extracted:
@@ -65,9 +58,12 @@ def extract_readable(page: FetchedPage) -> Extracted:
         title, attribution = None, None
     else:
         html = decode_file(page.body)
+        tree: Any = trafilatura.load_html(html)
+        if tree is not None:
+            _sanitize_links(tree, page.final_url)
         text = (
             trafilatura.extract(
-                _sanitize_links(html, page.final_url), url=page.final_url,
+                tree if tree is not None else html, url=page.final_url,
                 output_format="markdown", include_comments=False, include_tables=True,
                 favor_precision=True, include_links=True,
             )
