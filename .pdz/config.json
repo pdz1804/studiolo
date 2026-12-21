@@ -16,5 +16,7 @@
   ],
   "humanApproval": false,
   "reviewBot": true,
+  "timezone": "Asia/Saigon",
+  "trustedReviewers": ["pdz1804"],
   "worktreeSafeIgnored": ["node_modules/", "dist/", "build/", ".venv/", "__pycache__/", "coverage/", ".pytest_cache/", ".ruff_cache/", "test-results/", ".mypy_cache/", ".import_linter_cache/", ".coverage", "backend/packaging/out/", "backend/packaging/work/"]
 }
