@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { BudgetStatus } from "../../api/actions";
 import { type Handler, renderWithProviders, stubApi } from "../../test/api-stub";
 import { UsagePage } from "./usage-page";
 
@@ -139,7 +140,7 @@ const REPORT = {
   ],
 };
 
-const BUDGET = {
+const BUDGET: BudgetStatus = {
   kind: "money",
   limit: 10,
   level: "warning",
@@ -184,7 +185,7 @@ function start(
   routes: Record<string, Handler> = {},
   overrides: {
     report?: typeof REPORT;
-    budget?: typeof BUDGET;
+    budget?: BudgetStatus;
   } = {},
 ) {
   const calls = stubApi({
@@ -332,6 +333,28 @@ describe("UsagePage", () => {
     await waitFor(() =>
       expect(document.querySelector(".usage-budget-used")?.textContent).toContain(
         "of 500,000 tokens",
+      ),
+    );
+  });
+
+  it("says no limit is set when the budget is off", async () => {
+    start(
+      {},
+      {
+        budget: {
+          ...BUDGET,
+          limit: 0,
+          level: "ok",
+          used_usd: 0.0044,
+          percent: null,
+          note: null,
+        },
+      },
+    );
+    await screen.findByRole("heading", { name: "Monthly budget" });
+    await waitFor(() =>
+      expect(document.querySelector(".usage-budget-used")?.textContent).toBe(
+        "$0.0044 estimate this month, no limit set",
       ),
     );
   });

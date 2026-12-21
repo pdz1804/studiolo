@@ -231,9 +231,13 @@ function BudgetSection() {
     ) : (
       <span>{formatCount(current?.used_tokens ?? 0)} tokens</span>
     );
-  const limitText = money
-    ? `of ${formatUsd(current?.limit ?? 0)} limit`
-    : `of ${formatCount(current?.limit ?? 0)} tokens`;
+  const budgetLimit = current?.limit ?? 0;
+  const limitText =
+    budgetLimit <= 0
+      ? "this month, no limit set"
+      : money
+        ? `of ${formatUsd(budgetLimit)} limit`
+        : `of ${formatCount(budgetLimit)} tokens`;
   const notes =
     current?.note ??
     (money && (current?.left_out_runs ?? 0) > 0
