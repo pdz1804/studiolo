@@ -31,7 +31,7 @@ import {
 import { Composer } from "./composer";
 import { MessageQueue } from "./message-queue";
 import { MessageView } from "./message-view";
-import { refreshThreads } from "./queries";
+import { chatKeys, refreshThreads } from "./queries";
 import { QuestionCard } from "./question-card";
 import { ASK_TOOL, waitingQuestion } from "./questions";
 import { newQueuedId } from "./queue-store";
@@ -221,7 +221,11 @@ export function Conversation({
         : all;
     });
   const busy = chat.status === "submitted" || chat.status === "streaming";
-  const waiting = waitingQuestion(detail.questions);
+  // A finished turn's reload settles in the query cache before the page renders with the new
+  // `detail` prop. Read the settled thread from the cache so the queue never sends the next
+  // message before a question or approval the turn left waiting pauses it.
+  const settled = client.getQueryData<ThreadDetail>(chatKeys.thread(threadId)) ?? detail;
+  const waiting = waitingQuestion(settled.questions);
   const waitingId = waiting?.id;
   const questionWaiting = Boolean(waiting && !given.has(waiting.id));
   // A pending approval holds only this chat's queue: approvals list every chat, so match the
@@ -239,15 +243,15 @@ export function Conversation({
     if (pendingApprovalIds.size === 0 || queue.items.length === 0) return [];
     const ids: string[] = [];
     const seen = new Set<string>();
-    for (let index = detail.messages.length - 1; index >= 0 && ids.length < 10; index -= 1) {
-      const id = detail.messages[index]?.run_id;
+    for (let index = settled.messages.length - 1; index >= 0 && ids.length < 10; index -= 1) {
+      const id = settled.messages[index]?.run_id;
       if (id && !seen.has(id)) {
         seen.add(id);
         ids.push(id);
       }
     }
     return ids;
-  }, [detail.messages, pendingApprovalIds, queue.items.length]);
+  }, [settled.messages, pendingApprovalIds, queue.items.length]);
   const chatRuns = useQueries({
     queries: chatRunIds.map((id) => ({
       queryKey: agentKeys.run(id),
@@ -352,7 +356,7 @@ export function Conversation({
     void chat.sendMessage({ text: "answer", metadata: { kind: "answer" } });
   }
 
-  const savedByMessage = pairAnswers(chat.messages, detail.messages, stopped);
+  const savedByMessage = pairAnswers(chat.messages, settled.messages, stopped);
   const error = chat.error ? describeChatError(chat.error) : null;
 
   return (
@@ -395,7 +399,7 @@ export function Conversation({
               startedAt={last ? sentAt.current : undefined}
               showThinking={showThinking}
               onOpenFullResult={onOpenFullResult}
-              questions={detail.questions}
+              questions={settled.questions}
               answers={given}
               answering={busy}
               onAnswer={answerQuestion}

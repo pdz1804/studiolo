@@ -17,6 +17,7 @@ import { UploadsProvider } from "./attachments";
 import type { QueueState } from "./chat-logic";
 import { ChatPage, validateChatSearch } from "./chat-page";
 import { Conversation } from "./conversation";
+import { chatKeys } from "./queries";
 import { QueueProvider } from "./queue-store";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -208,8 +209,10 @@ function fail(turn: Turn) {
   });
 }
 
-function mount(ui: ReactElement) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function mount(
+  ui: ReactElement,
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   const root = createRootRoute({ component: () => ui });
   const router = createRouter({
     routeTree: root,
@@ -593,6 +596,45 @@ describe("message queue", () => {
     answer(turns[0] as Turn, "Blue it is.");
     await waitFor(() => expect(turns).toHaveLength(2));
     expect((turns[1] as Turn).text).toBe("send after the answer");
+  });
+
+  it("waits when the reloaded thread cache holds a question before the page renders it", async () => {
+    const { turns } = stubServer();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // A finished turn's reload fills the query cache before the page passes the new thread to
+    // the conversation; the queue must still see the question the turn left waiting.
+    client.setQueryData(
+      chatKeys.thread("t1"),
+      detail({
+        questions: [
+          {
+            id: "q1",
+            run_id: "r1",
+            call_id: "call_1",
+            question: "Which colour?",
+            style: "buttons",
+            options: ["Red", "Blue"],
+            answer: null,
+            created: "x",
+            answered_at: null,
+          },
+        ],
+      }),
+    );
+    const queued: QueueState = {
+      items: [{ id: "q2", text: "after the answer", agentId: "studiolo" }],
+      pause: null,
+    };
+    mount(<QueueHarness detail={detail()} initial={queued} />, client);
+
+    await waitFor(() =>
+      expect(within(queue()).getByRole("status")).toHaveTextContent(
+        "Answer the question above to carry on.",
+      ),
+    );
+    expect(within(queue()).getByRole("listitem")).toHaveTextContent("after the answer");
+    expect(box()).toBeDisabled();
+    expect(turns).toHaveLength(0);
   });
 
   it("pauses while an approval waits and resumes when the approval is decided", async () => {
