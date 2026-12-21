@@ -157,10 +157,11 @@ def test_several_changes_spread_through_a_long_repeated_text_are_found() -> None
 
 
 @pytest.mark.no_cover
-def test_equal_runs_just_short_of_a_block_stay_quick() -> None:
-    old = ("a " * 15 + "X ") * 3_000
+def test_long_equal_runs_are_compared_a_block_at_a_time() -> None:
+    old = ("a " * 1_000 + "X ") * 50
     after = old.replace("X ", "Y ")
-    timed(old, after, max_token_reads=5 * (len(old) + len(after)))
+    diff = timed(old, after, max_token_reads=len(old) + len(after))
+    assert diff.pinpointed
 
 
 @pytest.mark.no_cover

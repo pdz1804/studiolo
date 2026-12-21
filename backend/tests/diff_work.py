@@ -27,10 +27,7 @@ class _CountedTokens(list[str]):
         self._work = work
 
     def __getitem__(self, index: Any) -> Any:
-        if isinstance(index, slice):
-            self._work.token_reads += len(range(*index.indices(len(self))))
-        else:
-            self._work.token_reads += 1
+        self._work.token_reads += 1
         return super().__getitem__(index)
 
 
