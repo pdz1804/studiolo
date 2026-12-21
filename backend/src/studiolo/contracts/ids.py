@@ -25,6 +25,13 @@ def parse_id(value: str) -> UUID:
         raise AppError(ErrorCode.INVALID_INPUT, f"not a valid id: {value!r}") from exc
 
 
+def iso_utc(moment: datetime) -> str:
+    """Return an aware datetime as the sortable UTC ISO-8601 form stored in the database."""
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    return moment.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
 def utc_now_iso() -> str:
     """Return the current UTC time as a sortable ISO-8601 string with millisecond precision."""
-    return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    return iso_utc(datetime.now(UTC))

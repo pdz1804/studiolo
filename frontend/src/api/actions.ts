@@ -93,6 +93,7 @@ import {
   libraryTrashList,
   libraryTrashPurge,
   libraryTrashRestore,
+  libraryWeekGet,
   memoryAdd,
   memoryEdit,
   memoryForget,
@@ -188,6 +189,7 @@ export type {
   UsageModelSplit,
   UsageReport,
   UsageTotals,
+  WeekCountsOutput,
 } from "./generated";
 
 export type UsagePeriod = "day" | "week" | "month" | "year";
@@ -348,6 +350,7 @@ export const api = {
 
   recall: (noteId: string) => actOk(() => libraryRecallGet({ ...opts, body: { note_id: noteId } })),
   gradeRecall: (body: RecallGradeInput) => actOk(() => libraryRecallGrade({ ...opts, body })),
+  weekCounts: () => actOk(() => libraryWeekGet({ ...opts, body: {} })),
 
   approvals: (status?: "pending" | "approved" | "denied", action_prefix?: string) =>
     actOk(() => approvalsList({ ...opts, body: { status, action_prefix, limit: 100 } })),

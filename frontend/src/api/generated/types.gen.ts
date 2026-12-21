@@ -3910,6 +3910,12 @@ export type TasksListInput = {
     column?: Column | null;
     priority?: Priority | null;
     /**
+     * Due On Or Before
+     *
+     * Only tasks due on this day or earlier; tasks without a due date are left out.
+     */
+    due_on_or_before?: string | null;
+    /**
      * Owner
      */
     owner?: string | null;
@@ -4565,6 +4571,22 @@ export type ValidationError = {
     ctx?: {
         [key: string]: unknown;
     };
+};
+
+/**
+ * WeekCountsOutput
+ *
+ * Activity in the last seven days: notes accepted and reviews finished.
+ */
+export type WeekCountsOutput = {
+    /**
+     * Notes Accepted
+     */
+    notes_accepted: number;
+    /**
+     * Reviews Finished
+     */
+    reviews_finished: number;
 };
 
 export type GetHealthData = {
@@ -7666,6 +7688,47 @@ export type LibraryTrashRestoreResponses = {
 };
 
 export type LibraryTrashRestoreResponse = LibraryTrashRestoreResponses[keyof LibraryTrashRestoreResponses];
+
+export type LibraryWeekGetData = {
+    body: Empty;
+    path?: never;
+    query?: never;
+    url: '/api/actions/library.week.get';
+};
+
+export type LibraryWeekGetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LibraryWeekGetError = LibraryWeekGetErrors[keyof LibraryWeekGetErrors];
+
+export type LibraryWeekGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: WeekCountsOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type LibraryWeekGetResponse = LibraryWeekGetResponses[keyof LibraryWeekGetResponses];
 
 export type MemoryAddData = {
     body: FactText;

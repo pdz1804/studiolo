@@ -89,6 +89,20 @@ def test_list_filters_and_folded_search(kernel: Kernel) -> None:
     assert len(out.tasks) == 1 and out.total == 3
 
 
+def test_list_filters_by_due_on_or_before(kernel: Kernel) -> None:
+    make(kernel, "Overdue", due="2026-12-01")
+    make(kernel, "On the day", due="2026-12-10")
+    make(kernel, "Later", due="2026-12-20")
+    make(kernel, "Undated")
+    assert [t.title for t in board(kernel, due_on_or_before="2026-12-10")] == [
+        "Overdue", "On the day",
+    ]  # fmt: skip
+    assert [t.title for t in board(kernel, due_on_or_before="2026-11-30")] == []
+    assert [t.title for t in board(kernel, due_on_or_before="2026-12-31")] == [
+        "Overdue", "On the day", "Later",
+    ]  # fmt: skip
+
+
 def test_board_order_is_column_order_not_alphabetical(kernel: Kernel) -> None:
     for col in ("done", "blocked", "doing", "inbox", "review", "todo"):
         make(kernel, col, column=col)

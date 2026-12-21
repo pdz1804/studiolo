@@ -2586,7 +2586,7 @@
           "board"
         ],
         "summary": "board.tasks.list",
-        "description": "List live tasks in board order, filtered by column, priority, owner and text.",
+        "description": "List live tasks in board order, filtered by column, priority, due date, owner or text.",
         "operationId": "boardTasksList",
         "requestBody": {
           "content": {
@@ -6365,6 +6365,91 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RestoredOutput"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRequired"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/actions/library.week.get": {
+      "post": {
+        "tags": [
+          "library"
+        ],
+        "summary": "library.week.get",
+        "description": "Count notes accepted and reviews graded in the last seven days.",
+        "operationId": "libraryWeekGet",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Empty"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekCountsOutput"
                 }
               }
             }
@@ -16112,6 +16197,19 @@
               }
             ]
           },
+          "due_on_or_before": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On Or Before",
+            "description": "Only tasks due on this day or earlier; tasks without a due date are left out."
+          },
           "owner": {
             "anyOf": [
               {
@@ -17079,6 +17177,27 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WeekCountsOutput": {
+        "properties": {
+          "notes_accepted": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Notes Accepted"
+          },
+          "reviews_finished": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Reviews Finished"
+          }
+        },
+        "type": "object",
+        "required": [
+          "notes_accepted",
+          "reviews_finished"
+        ],
+        "title": "WeekCountsOutput",
+        "description": "Activity in the last seven days: notes accepted and reviews finished."
       }
     }
   }

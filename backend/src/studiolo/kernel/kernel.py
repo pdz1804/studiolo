@@ -43,10 +43,12 @@ class Kernel:
         self.embedder: Embedder | None = embedder or embedder_from_env()
         # The small local model that finds tools by meaning; unused until its files are there.
         self.local_model: LocalModel = LocalEmbedder(model_dir(home))
+        # The injected clock: schedules, review dates and "today" in prompts all read it.
+        self.clock: Clock = clock or local_now
         self.db = Database(home.db_path)
         self.last_backup = migrate(self.db.engine, home.db_path, home.backups_dir)
         self.vault = VaultService(home.vault_dir)
-        self.bus = EventBus(self.db.engine)
+        self.bus = EventBus(self.db.engine, clock=lambda: self.clock())
         # Flush anything a previous run committed but never relayed, then trim old history.
         self.bus.relay()
         self.bus.prune()
@@ -54,8 +56,6 @@ class Kernel:
         self.model_resolver: Callable[[str], Model] | None = None
         # Lists a provider's models (provider, key, base URL). None means "ask the real provider".
         self.model_catalog: ModelCatalog | None = None
-        # The injected clock: schedules, review dates and "today" in prompts all read it.
-        self.clock: Clock = clock or local_now
         # Set by the running app (None in the CLI/MCP): starts automations in the background.
         self.scheduler: Scheduler | None = None
 

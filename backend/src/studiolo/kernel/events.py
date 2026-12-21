@@ -6,12 +6,13 @@ import logging
 import threading
 import time
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 
 from pydantic import BaseModel
 from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session
 
-from studiolo.contracts.ids import utc_cutoff_iso, utc_now_iso
+from studiolo.contracts.ids import iso_utc
 from studiolo.storage.sqlutil import execute_dml
 from studiolo.storage.uow import unit_of_work
 
@@ -36,9 +37,10 @@ Subscriber = Callable[[Event], None]
 class EventBus:
     """Outbox relay plus in-process fan-out."""
 
-    def __init__(self, engine: Engine) -> None:
+    def __init__(self, engine: Engine, clock: Callable[[], datetime] | None = None) -> None:
         """Bind to the database engine."""
         self._engine = engine
+        self._clock = clock or (lambda: datetime.now(UTC))
         self._relay_lock = threading.Lock()
         self._subs: list[Subscriber] = []
         self._subs_lock = threading.Lock()
@@ -87,7 +89,7 @@ class EventBus:
                 {"n": BATCH},
             ).all()
             for row in rows:
-                now = utc_now_iso()
+                now = iso_utc(self._clock())
                 # The conditional update claims the row, so concurrent relays never duplicate it.
                 claimed = execute_dml(
                     uow.session,
@@ -118,7 +120,7 @@ class EventBus:
         Event ids keep counting up (AUTOINCREMENT), so a client resuming past the cut loses nothing.
         """
         self._last_prune = time.monotonic()
-        cutoff = utc_cutoff_iso(days)
+        cutoff = iso_utc(self._clock() - timedelta(days=days))
         with unit_of_work(self._engine) as uow:
             old_outbox = execute_dml(
                 uow.session,
