@@ -27,11 +27,13 @@ def compare_afresh() -> None:
     word_diff.cache_clear()
 
 
-def timed(before: str, after: str) -> TextDiff:
+def timed(before: str, after: str, *, max_token_reads: int | None = None) -> TextDiff:
     """Diff two texts, check that only unchanged text was left out, and that the work is bounded."""
     with counted_work() as work:
         diff = word_diff(before, after)
     assert_bounded(work, len(before) + len(after))
+    if max_token_reads is not None:
+        assert work.token_reads <= max_token_reads
     old = "".join(p.text for p in diff.pieces if p.op != "add")
     new = "".join(p.text for p in diff.pieces if p.op != "del")
     for shown, full in ((old, before), (new, after)):
@@ -157,7 +159,8 @@ def test_several_changes_spread_through_a_long_repeated_text_are_found() -> None
 @pytest.mark.no_cover
 def test_equal_runs_just_short_of_a_block_stay_quick() -> None:
     old = ("a " * 15 + "X ") * 3_000
-    timed(old, old.replace("X ", "Y "))
+    after = old.replace("X ", "Y ")
+    timed(old, after, max_token_reads=5 * (len(old) + len(after)))
 
 
 @pytest.mark.no_cover
@@ -179,6 +182,7 @@ def test_approvals_list_does_not_compare_texts_and_each_preview_is_bounded(
     assert all(record.preview is None and record.summary for record in listed)
 
     for approval_id in held:
+        word_diff.cache_clear()
         with counted_work() as work:
             record = call(kernel, "approvals.get", {"approval_id": approval_id})
         assert_bounded(work, len(before) + len(after))
