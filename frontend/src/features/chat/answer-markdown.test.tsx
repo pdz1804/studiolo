@@ -2,15 +2,14 @@ import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ChatSource } from "../../api/actions";
 import { renderWithProviders } from "../../test/api-stub";
-import { AnswerMarkdown } from "./answer-markdown";
+import { Markdown } from "../../ui/markdown";
 
 const sources: ChatSource[] = [
   { n: 1, note_id: "n-1", title: "Spaced repetition" },
   { n: 2, note_id: "n-2", title: "Active recall" },
 ];
 
-const show = (text: string) =>
-  renderWithProviders(<AnswerMarkdown text={text} sources={sources} />);
+const show = (text: string) => renderWithProviders(<Markdown source={text} sources={sources} />);
 
 describe("AnswerMarkdown", () => {
   it("renders headings, lists, bold, code and tables as elements", async () => {
@@ -54,39 +53,35 @@ describe("AnswerMarkdown", () => {
     expect(container).toHaveTextContent('<img src=x onerror="alert(2)">');
   });
 
-  it("opens web and mail links outside the app", async () => {
-    show("[ok](https://example.org) and [mail](mailto:a@example.org)");
-    for (const name of ["ok", "mail"]) {
-      const link = await screen.findByRole("link", { name });
-      expect(link).toHaveAttribute("target", "_blank");
-      expect(link).toHaveAttribute("rel", "noopener noreferrer");
-    }
+  it("opens only web links outside the app", async () => {
+    const { container } = show("[ok](https://example.org) and [mail](mailto:a@example.org)");
+    const link = await screen.findByRole("link", { name: "ok" });
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.getByText("mail").tagName).not.toBe("A");
+    expect(container.querySelector('a[href^="mailto:"]')).toBeNull();
   });
 
-  it("never nests a link inside an in-page link, even around a picture", async () => {
+  it("never nests a link around a picture, and a relative link stays plain text", async () => {
     const { container } = show("[![inside](https://t.example/i.png)](#fn)");
-    await screen.findByText("inside");
+    await screen.findByRole("link", { name: "inside" });
     expect(container.querySelector("a a")).toBeNull();
     expect(container.querySelector("img")).toBeNull();
-    expect(container.querySelector('a[href="#fn"]')?.textContent).toBe("inside");
+    expect(container.querySelector('a[href="#fn"]')).toBeNull();
   });
 
   it("shows a link with an unsafe or relative address as plain text, not an anchor", async () => {
     const { container } = show(
-      "[bad](javascript:alert(1)) [file](file:///x) [rel](/somewhere) <javascript:alert(1)>",
+      "[bad](javascript:alert(1)) [file](file:///x) [data](data:text/html,hi) [rel](/somewhere) <javascript:alert(1)>",
     );
     await screen.findByText("bad");
     expect(container.querySelector("a")).toBeNull();
   });
 
-  it("keeps an in-page footnote link in the chat", async () => {
+  it("shows an in-page footnote link as plain text", async () => {
     const { container } = show("claim[^1]\n\n[^1]: the note");
     await screen.findByText(/the note/);
-    const anchors = [...container.querySelectorAll("a")].filter((a) =>
-      a.getAttribute("href")?.startsWith("#"),
-    );
-    expect(anchors.length).toBeGreaterThan(0);
-    for (const a of anchors) expect(a).not.toHaveAttribute("target");
+    expect(container.querySelector("a")).toBeNull();
   });
 
   it("never loads an image: inline, reference and linked images become links", async () => {
@@ -121,7 +116,7 @@ describe("AnswerMarkdown", () => {
   it("handles adjacent, two-digit and in-label citations", async () => {
     const many: ChatSource[] = [...sources, { n: 10, note_id: "n-10", title: "Tenth" }];
     const { container } = renderWithProviders(
-      <AnswerMarkdown text={"[1][2] [10] [see [1]](https://e.org) x[^1]"} sources={many} />,
+      <Markdown source={"[1][2] [10] [see [1]](https://e.org) x[^1]"} sources={many} />,
     );
     await screen.findByRole("link", { name: "Source 10: Tenth" });
     expect(container.querySelectorAll("a.cite")).toHaveLength(3);

@@ -1,5 +1,5 @@
 import type { UIMessage } from "ai";
-import type { AgentRecord, ChatMessage, ChatSource, SkillRecord } from "../../api/actions";
+import type { AgentRecord, ChatMessage, SkillRecord } from "../../api/actions";
 
 /** The assistant a new chat starts with: it can use every tool. Others are picked with "@". */
 export const DEFAULT_AGENT = "studiolo";
@@ -10,32 +10,6 @@ export function chatStreamPhase(part: { type: string; data: unknown }) {
   if (!("phase" in part.data)) return;
   const { phase } = part.data;
   if (phase === "compacting" || phase === "answering") return phase;
-}
-
-/** A piece of an answer: plain text, or a [n] that points at a note the answer was built from. */
-export type AnswerPart =
-  { kind: "text"; text: string } | { kind: "cite"; n: number; source: ChatSource };
-
-const CITE = /\[(\d{1,3})\]/g;
-
-/**
- * Split an answer into text and citations. Only a [n] that names a real source becomes a link, so
- * a stray "[3]" the model invented stays plain text instead of pointing nowhere.
- */
-export function splitCitations(text: string, sources: ChatSource[]): AnswerPart[] {
-  const byNumber = new Map(sources.map((s) => [s.n, s]));
-  const parts: AnswerPart[] = [];
-  let last = 0;
-  for (const match of text.matchAll(CITE)) {
-    const source = byNumber.get(Number(match[1]));
-    if (!source) continue;
-    const start = match.index ?? 0;
-    if (start > last) parts.push({ kind: "text", text: text.slice(last, start) });
-    parts.push({ kind: "cite", n: source.n, source });
-    last = start + match[0].length;
-  }
-  if (last < text.length) parts.push({ kind: "text", text: text.slice(last) });
-  return parts;
 }
 
 /** What the owner has typed so far that may be a picker trigger: `@agent` or `/skill`. */
