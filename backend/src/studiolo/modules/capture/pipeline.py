@@ -23,12 +23,36 @@ from studiolo.contracts.runs import RunStatus
 from studiolo.kernel import Event, Kernel
 from studiolo.modules.capture import failures, snapshots
 from studiolo.modules.capture.actions import QUEUED_TOPIC, RETRIED_TOPIC, WAITING_TOPIC
-from studiolo.modules.capture.extract import extract_readable
-from studiolo.modules.capture.fetch import Fetcher
+from studiolo.modules.capture.extract import MIN_CHARS, Extracted, extract_readable
+from studiolo.modules.capture.failures import CaptureFailureError
+from studiolo.modules.capture.fetch import FetchedPage, Fetcher
+from studiolo.storage.document_text import DocumentReadError, read_document
 from studiolo.storage.outbox import enqueue
 
 log = logging.getLogger(__name__)
 ModelFactory = Callable[[], Model]
+
+
+def _extract_pdf(page: FetchedPage) -> Extracted:
+    try:
+        pages, title = read_document(page.body, "paper.pdf")
+    except DocumentReadError as exc:
+        code = "too_large" if exc.reason == "too_large" else "no_readable_text"
+        raise CaptureFailureError(ErrorCode.CAPTURE_REJECTED, exc.message, code) from exc
+    text = "\n\n".join(part for part in pages if part.strip()).strip()
+    if len(text) < MIN_CHARS:
+        raise CaptureFailureError(
+            ErrorCode.CAPTURE_REJECTED,
+            "no readable content was found in that PDF",
+            "no_readable_text",
+        )
+    return Extracted(title=title, attribution=None, text=text)
+
+
+def _extract(page: FetchedPage) -> Extracted:
+    if page.content_type == "application/pdf":
+        return _extract_pdf(page)
+    return extract_readable(page)
 
 
 class CapturePipeline:
@@ -89,7 +113,7 @@ class CapturePipeline:
             self._fail(snapshot_id, failures.internal("fetch"))
             return self._status(snapshot_id)
         try:
-            page_text = extract_readable(page)
+            page_text = _extract(page)
         except AppError as exc:
             log.warning("capture %s had nothing to extract: %s", snapshot_id, exc.message)
             self._fail(snapshot_id, failures.from_fetch_error(exc, "extract"))

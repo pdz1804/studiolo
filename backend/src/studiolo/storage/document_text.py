@@ -79,6 +79,14 @@ def read_pages(data: bytes, filename: str) -> list[str]:
     long as the reading takes, and before that while `MAX_READS` others are reading, so call it
     from a worker thread.
     """
+    return read_document(data, filename)[0]
+
+
+def read_document(data: bytes, filename: str) -> tuple[list[str], str | None]:
+    """Return the pages and the document's own title (a PDF's metadata title), if any.
+
+    Raises `DocumentReadError`. Blocks like `read_pages`.
+    """
     suffix = PurePath(filename).suffix.lower()
     if suffix not in _SUFFIXES:
         raise DocumentReadError("unsupported")
@@ -106,7 +114,9 @@ def read_pages(data: bytes, filename: str) -> list[str]:
     try:
         answer = json.loads(child.stdout)
         if "pages" in answer:
-            return [str(page) for page in answer["pages"]]
+            title = answer.get("title")
+            pages = [str(page) for page in answer["pages"]]
+            return pages, str(title) if isinstance(title, str) and title else None
         reason: Reason = answer["reason"]
         cause = str(answer.get("cause", ""))
     except (ValueError, KeyError, TypeError) as exc:  # it crashed before it could answer

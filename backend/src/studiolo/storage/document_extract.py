@@ -72,10 +72,15 @@ def extract_pages(data: bytes, suffix: str) -> list[str]:
 
     Only the child process and the tests call this: nothing here can stop a library that runs on.
     """
+    return extract_document(data, suffix)[0]
+
+
+def extract_document(data: bytes, suffix: str) -> tuple[list[str], str | None]:
+    """Return the pages and the file's own title (a PDF's metadata title)."""
     deadline = time.monotonic() + limits.MAX_SECONDS
     with _memory_watch() as ran_out:
         try:
-            pages = _parse(data, suffix, deadline)
+            title, pages = _parse(data, suffix, deadline)
         except AppError:
             raise
         except (LimitReachedError, MemoryError) as exc:  # pypdf's guard, or the memory cap
@@ -86,7 +91,8 @@ def extract_pages(data: bytes, suffix: str) -> list[str]:
         if ran_out[0]:
             raise DocumentReadError("too_large")
     # Broken files can yield lone surrogates, which cannot be stored or sent.
-    return [page.encode("utf-8", "replace").decode("utf-8") for page in pages]
+    clean_title = title.encode("utf-8", "replace").decode("utf-8").strip() if title else None
+    return [page.encode("utf-8", "replace").decode("utf-8") for page in pages], clean_title or None
 
 
 @contextlib.contextmanager
@@ -111,15 +117,15 @@ def _memory_watch() -> Generator[list[bool]]:
         monitoring.free_tool_id(tool)
 
 
-def _parse(data: bytes, suffix: str, deadline: float) -> list[str]:
+def _parse(data: bytes, suffix: str, deadline: float) -> tuple[str | None, list[str]]:
     if suffix == ".pdf":
         return _pdf_pages(data, deadline)
     if suffix == ".docx":
-        return _paginate(_docx_blocks(data, deadline))
+        return None, _paginate(_docx_blocks(data, deadline))
     if suffix == ".csv":
         records = _csv_records(_decode(data))
-        return _paginate(records[1:], records[0] if records else "")
-    return _paginate(_decode(data).splitlines())
+        return None, _paginate(records[1:], records[0] if records else "")
+    return None, _paginate(_decode(data).splitlines())
 
 
 def _check_time(deadline: float) -> None:
@@ -193,7 +199,7 @@ class _DroppedText(logging.Handler):
         self.seen = self.seen or bool(_DROPPED_FOR_A_LIMIT.search(record.getMessage()))
 
 
-def _pdf_pages(data: bytes, deadline: float) -> list[str]:
+def _pdf_pages(data: bytes, deadline: float) -> tuple[str | None, list[str]]:
     reader = PdfReader(BytesIO(data))
     # Many PDFs are encrypted only to restrict printing or copying and open with no password.
     if reader.is_encrypted:
@@ -205,6 +211,12 @@ def _pdf_pages(data: bytes, deadline: float) -> list[str]:
             raise DocumentReadError("encrypted")
     if len(reader.pages) > limits.MAX_PDF_PAGES:
         raise DocumentReadError("too_large")
+    try:
+        metadata = reader.metadata
+        raw_title = metadata.title if metadata is not None else None
+    except Exception:  # damaged metadata must not stop the pages
+        raw_title = None
+    title = str(raw_title).strip() if raw_title else None
 
     pages: list[str] = []
     total = 0
@@ -237,7 +249,7 @@ def _pdf_pages(data: bytes, deadline: float) -> list[str]:
             check()
     finally:
         log.removeHandler(dropped)
-    return pages
+    return title, pages
 
 
 def _docx_blocks(data: bytes, deadline: float) -> Iterator[str]:
@@ -464,9 +476,10 @@ def main() -> None:
     sys.stdout = sys.stderr  # nothing a library prints may get into the answer
     limit_process(limits.MAX_MEMORY, math.ceil(limits.MAX_SECONDS) + 1)
     try:
-        answer: dict[str, object] = {
-            "pages": extract_pages(sys.stdin.buffer.read(), request["suffix"])
-        }
+        pages, title = extract_document(sys.stdin.buffer.read(), request["suffix"])
+        answer: dict[str, object] = {"pages": pages}
+        if title:
+            answer["title"] = title
     except DocumentReadError as exc:
         answer = {"reason": exc.reason, "cause": repr(exc.__cause__)[:500]}
     except MemoryError:  # raised while handling the file's own failure
