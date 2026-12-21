@@ -36,7 +36,12 @@ pre-push:
           echo "gitleaks is not installed. Install it to run the secret scan: winget install Gitleaks.Gitleaks, brew install gitleaks, or see https://github.com/gitleaks/gitleaks#installing" >&2
           exit 1
         fi
-        gitleaks git --redact --log-opts=origin/main..HEAD
+        opts="--all --not --remotes"
+        if ! git log -1 $opts >/dev/null 2>&1; then
+          echo "secret scan cannot read the git history" >&2
+          exit 1
+        fi
+        gitleaks git --redact "--log-opts=$opts"
     - name: pyright
       run: uv run --project backend --directory backend pyright
     - name: pytest

@@ -87,7 +87,7 @@ No AI attribution trailers. Never commit secrets, `.env` files, keys or `*.db` f
 |---|---|
 | pre-commit | `ruff format` and `ruff check` on staged Python; `biome check` on staged frontend files; `gitleaks` on staged changes |
 | commit-msg | `commitlint` (conventional commits) |
-| pre-push | `gitleaks` on commits not yet on `origin/main`; `pyright`, `pytest`, `tsc --noEmit`, `vitest run` |
+| pre-push | `gitleaks` on commits not yet on any remote; `pyright`, `pytest`, `tsc --noEmit`, `vitest run` |
 
 Hooks install on `pnpm install`. They need `gitleaks` installed; the secret scan fails with an install hint when it is missing. Never bypass them with `--no-verify`.
 
