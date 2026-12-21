@@ -39,8 +39,8 @@ function NoteView({ note, search, onChange }: { note: NoteDetail } & Props) {
 
   const remove = useMutation({
     mutationFn: () => api.deleteNote(note.id),
-    onSuccess: async () => {
-      const next = neighbourNoteId(note.id);
+    onMutate: (): string | undefined => neighbourNoteId(note.id),
+    onSuccess: async (_deleted, _input, next) => {
       setConfirming(false);
       // Leave the note first and only then drop its cache, so it never flashes "no longer exists".
       await onChange({ note: undefined, tab: undefined, edit: undefined });
