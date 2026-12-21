@@ -25,7 +25,7 @@ from studiolo.modules.capture import failures, snapshots
 from studiolo.modules.capture.actions import QUEUED_TOPIC, RETRIED_TOPIC, WAITING_TOPIC
 from studiolo.modules.capture.extract import MIN_CHARS, Extracted, extract_readable
 from studiolo.modules.capture.failures import CaptureFailureError
-from studiolo.modules.capture.fetch import FetchedPage, Fetcher
+from studiolo.modules.capture.fetch import PDF_TYPE, FetchedPage, Fetcher
 from studiolo.storage.document_text import DocumentReadError, read_document
 from studiolo.storage.outbox import enqueue
 
@@ -33,11 +33,20 @@ log = logging.getLogger(__name__)
 ModelFactory = Callable[[], Model]
 
 
+_DOCUMENT_FAILURE_CODES: dict[str, str] = {
+    "encrypted": "document_encrypted",
+    "unreadable": "document_unreadable",
+    "too_large": "document_too_large",
+    "too_slow": "document_too_slow",
+    "unsupported": "document_unreadable",
+}
+
+
 def _extract_pdf(page: FetchedPage) -> Extracted:
     try:
         pages, title = read_document(page.body, "paper.pdf")
     except DocumentReadError as exc:
-        code = "too_large" if exc.reason == "too_large" else "no_readable_text"
+        code = _DOCUMENT_FAILURE_CODES[exc.reason]
         raise CaptureFailureError(ErrorCode.CAPTURE_REJECTED, exc.message, code) from exc
     text = "\n\n".join(part for part in pages if part.strip()).strip()
     if len(text) < MIN_CHARS:
@@ -50,7 +59,7 @@ def _extract_pdf(page: FetchedPage) -> Extracted:
 
 
 def _extract(page: FetchedPage) -> Extracted:
-    if page.content_type == "application/pdf":
+    if page.content_type == PDF_TYPE:
         return _extract_pdf(page)
     return extract_readable(page)
 

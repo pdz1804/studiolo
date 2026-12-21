@@ -1,7 +1,8 @@
 """Parses one document; `document_text.read_pages` runs this module as a capped child process.
 
 Standard input is a JSON request on the first line, then the file. Standard output is one JSON
-object: `{"pages": [...]}`, or `{"reason": ..., "cause": ...}` for a file that cannot be read.
+object: `{"pages": [...]}` with an optional `title`, or `{"reason": ..., "cause": ...}` for a file
+that cannot be read.
 """
 
 import codecs
@@ -92,6 +93,8 @@ def extract_document(data: bytes, suffix: str) -> tuple[list[str], str | None]:
             raise DocumentReadError("too_large")
     # Broken files can yield lone surrogates, which cannot be stored or sent.
     clean_title = title.encode("utf-8", "replace").decode("utf-8").strip() if title else None
+    if clean_title:
+        clean_title = clean_title[: limits.MAX_TITLE_CHARS].strip() or None
     return [page.encode("utf-8", "replace").decode("utf-8") for page in pages], clean_title or None
 
 
@@ -211,6 +214,7 @@ def _pdf_pages(data: bytes, deadline: float) -> tuple[str | None, list[str]]:
             raise DocumentReadError("encrypted")
     if len(reader.pages) > limits.MAX_PDF_PAGES:
         raise DocumentReadError("too_large")
+    _check_time(deadline)
     try:
         metadata = reader.metadata
         raw_title = metadata.title if metadata is not None else None

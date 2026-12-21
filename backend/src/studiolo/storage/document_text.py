@@ -29,6 +29,7 @@ MAX_MEMORY = 1024 * 1024 * 1024  # of the reading process
 MAX_CHARS = 5_000_000
 MAX_PDF_PAGES = 5_000
 MAX_PAGE_STREAM_BYTES = 10 * 1024 * 1024  # drawing instructions of one PDF page, decompressed
+MAX_TITLE_CHARS = 500  # a PDF's metadata title is shown and sent to the Distiller
 MAX_DOCX_ENTRIES = 2_000
 MAX_DOCX_BYTES = 64 * 1024 * 1024  # all parts of a .docx, decompressed
 MAX_DOCX_MARKUP = 2_000_000  # "<" characters in all parts: bounds how many XML nodes are built
@@ -43,6 +44,7 @@ LIMITS = (
     "MAX_CHARS",
     "MAX_PDF_PAGES",
     "MAX_PAGE_STREAM_BYTES",
+    "MAX_TITLE_CHARS",
     "MAX_DOCX_ENTRIES",
     "MAX_DOCX_BYTES",
     "MAX_DOCX_MARKUP",
