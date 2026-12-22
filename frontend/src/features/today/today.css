@@ -1,0 +1,155 @@
+/* Today: what is due and waiting, in the notebook's tokens. */
+.today {
+  padding: var(--page-pad);
+  display: grid;
+  gap: var(--page-gap);
+  align-content: start;
+  max-width: 960px;
+}
+.today > * {
+  min-width: 0;
+}
+.today-sec,
+.today-approvals {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.today-sec-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 700 15px / 1.5 var(--f-ui);
+  color: var(--ink);
+}
+.today-count {
+  font: 500 12.5px var(--f-mono);
+  color: var(--muted);
+}
+.today-count.has {
+  background: var(--danger);
+  color: var(--on-danger);
+  border-radius: var(--r-sm);
+  padding: 0 7px;
+}
+.today-week {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+}
+.today-stat {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 210px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--lift);
+}
+.today-stat dt {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.today-stat dd {
+  margin: 0;
+  font: 500 20px var(--f-mono);
+  color: var(--accent-ink);
+}
+.today-list,
+.today-approval-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.today-row {
+  display: grid;
+  gap: 5px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--lift);
+}
+.today-row:hover {
+  border-color: var(--line-strong);
+}
+.today-row-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.today-title {
+  align-self: start;
+  font-size: 15.5px;
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.today-src {
+  overflow-wrap: anywhere;
+}
+.today-snip.md {
+  gap: 2px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--muted);
+  max-height: 4.4em;
+  overflow: hidden;
+}
+.today-snip.md :is(h1, h2, h3, h4, h5, h6) {
+  margin: 0;
+  font-size: 14px;
+}
+.today-approval {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.today-approval-inline {
+  display: grid;
+  gap: 8px;
+  align-items: start;
+}
+.today-approval-text {
+  flex: 1 1 280px;
+}
+.today-approval-text > b {
+  color: var(--danger);
+}
+.today-digest {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+.today-digest-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.digest-act {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.digest-act .tag {
+  margin-right: 0;
+}
+.digest-err {
+  margin-top: 0;
+}

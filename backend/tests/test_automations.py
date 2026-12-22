@@ -1,8 +1,9 @@
 """Automations: cron parsing, the scheduler on a fake clock, retries, approvals and triggers."""
 
 import json
+import threading
 from collections.abc import Callable, Iterator
-from concurrent.futures import Executor, Future
+from concurrent.futures import Executor, Future, ThreadPoolExecutor
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -134,6 +135,30 @@ def test_save_validates_and_computes_the_next_run(kernel: Kernel, clock: FakeClo
             make(kernel, **bad)
         unknown = "agent_id" in bad or bad.get("skill") == "no-such-skill"
         assert exc.value.code is (ErrorCode.NOT_FOUND if unknown else ErrorCode.INVALID_INPUT), bad
+
+
+def test_only_one_live_weekly_digest_can_be_created(kernel: Kernel) -> None:
+    barrier = threading.Barrier(2)
+
+    def create(_: int) -> Any:
+        barrier.wait()
+        try:
+            return make(kernel)
+        except AppError as exc:
+            return exc
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(create, range(2)))
+    saved = [r for r in results if not isinstance(r, AppError)]
+    refused = [r for r in results if isinstance(r, AppError)]
+    assert len(saved) == 1 and len(refused) == 1
+    assert refused[0].code is ErrorCode.CONFLICT
+    listing = call(kernel, "automations.list")
+    assert [a.id for a in listing.automations] == [saved[0].id]
+
+    call(kernel, "automations.delete", {"id": str(saved[0].id)})
+    again = make(kernel, name="Weekly digest again")
+    assert again.id != saved[0].id
 
 
 def test_nothing_fires_before_its_time(

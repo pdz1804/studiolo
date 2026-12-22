@@ -5,11 +5,9 @@ on:
     types: [opened, edited, deleted, transferred, pinned, unpinned, closed, reopened, labeled, unlabeled, milestoned, demilestoned, assigned, unassigned]
   issue_comment: # zizmor: ignore[dangerous-triggers] trusted comment events only request a refresh of live API data
     types: [created, edited, deleted]
-  pull_request_target: # zizmor: ignore[dangerous-triggers] the publisher uses only the default branch and a pinned harness
-    types: [opened, reopened, closed, synchronize, edited, ready_for_review, converted_to_draft, labeled, unlabeled, milestoned, demilestoned, assigned, unassigned, review_requested, review_request_removed]
   milestone:
     types: [created, edited, closed, opened, deleted]
-  workflow_run: # zizmor: ignore[dangerous-triggers] requires a successful trusted review signal from this repo and uses no code or artifacts from it
+  workflow_run: # zizmor: ignore[dangerous-triggers] requires a successful trusted signal from this repo and uses no code or artifacts from it
     workflows: [status-signal]
     types: [completed]
   schedule:
@@ -29,14 +27,13 @@ jobs:
        (github.event.issue.pull_request != null &&
         (contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) ||
          contains(fromJSON(vars.PDZ_STATUS_REVIEWERS || '[]'), github.event.comment.user.login)))) &&
-      (github.event_name != 'pull_request_target' ||
-       github.event.pull_request.head.repo.full_name == github.repository ||
-       (github.event.action == 'closed' && github.event.pull_request.merged)) &&
       (github.event_name != 'workflow_run' ||
-       (github.event.workflow_run.event == 'pull_request_review' &&
-        github.event.workflow_run.conclusion == 'success' &&
+       (github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.head_repository.full_name == github.repository &&
-        github.event.workflow_run.display_title == 'Trusted review'))
+        ((github.event.workflow_run.event == 'pull_request_review' &&
+          github.event.workflow_run.display_title == 'Trusted review') ||
+         (github.event.workflow_run.event == 'pull_request' &&
+          github.event.workflow_run.display_title == 'Trusted pull request'))))
     permissions:
       contents: read
       pull-requests: read

@@ -470,13 +470,17 @@ export type ApprovalsListInput = {
 /**
  * ApprovalsListOutput
  *
- * Approvals, newest first.
+ * Approvals, newest first, plus how many matched.
  */
 export type ApprovalsListOutput = {
     /**
      * Approvals
      */
     approvals: Array<ApprovalRecord>;
+    /**
+     * Total
+     */
+    total: number;
 };
 
 /**
@@ -2899,6 +2903,10 @@ export type ReviewListOutput = {
      * Items
      */
     items: Array<ReviewItem>;
+    /**
+     * Total
+     */
+    total: number;
 };
 
 /**
@@ -3948,6 +3956,12 @@ export type TasksListInput = {
      * Only tasks due on this day or earlier; tasks without a due date are left out.
      */
     due_on_or_before?: string | null;
+    /**
+     * Include Done
+     *
+     * Include tasks in the done column. Set false to leave them out before the limit is applied; total then counts only the remaining tasks.
+     */
+    include_done?: boolean;
     /**
      * Owner
      */

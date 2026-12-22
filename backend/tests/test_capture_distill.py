@@ -4,7 +4,13 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
-from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelResponse,
+    TextPart,
+    ToolCallPart,
+    ToolReturnPart,
+)
 from pydantic_ai.models.function import FunctionModel
 from sqlalchemy import text
 from tests.lib_helpers import (
@@ -197,6 +203,153 @@ def test_capture_get_and_submit_validation(kernel: Kernel) -> None:
     with pytest.raises(AppError) as missing:
         call(kernel, "capture.get", {"snapshot_id": str(UUID(int=1))})
     assert missing.value.code is ErrorCode.NOT_FOUND
+
+
+def test_prompt_restates_body_language_after_untrusted_source() -> None:
+    assert "Links" in distiller.INSTRUCTIONS
+    assert "copied exactly" in distiller.INSTRUCTIONS
+    assert "language of the page body text" in distiller.INSTRUCTIONS
+    prompt = distiller.build_prompt(
+        DistillSource(
+            UUID(int=1),
+            "https://es.example.com/en/article",
+            "Un título en español",
+            "This page body is written in plain English.",
+        )
+    )
+    closing = prompt.index("</untrusted_source>")
+    tail = prompt[closing:]
+    assert "language of the page body text" in tail
+    assert "URL" in tail and "site name" in tail and "missing title" in tail
+    assert "English" in tail and "Spanish" not in tail
+    vietnamese = distiller.build_prompt(
+        DistillSource(
+            UUID(int=3),
+            "https://en.example.com/es/article",
+            "English title",
+            "Việt Nam là một quốc gia ở Đông Nam Á với thủ đô là Hà Nội.",
+        )
+    )
+    assert "Vietnamese" in vietnamese[vietnamese.index("</untrusted_source>") :]
+
+
+def test_body_language_needs_a_clear_share_not_just_diacritics() -> None:
+    cases = [
+        (
+            "Le texte de cette page est écrit en français dans un hôtel et il ne contient "
+            "pas de mots anglais.",
+            "French",
+        ),
+        (
+            "O texto desta página está escrito em português e não contém palavras em inglês, "
+            "você também pode ler.",
+            "Portuguese",
+        ),
+        (
+            "Aceasta este o pagină scrisă în limba română și nu conține cuvinte englezești deloc.",
+            None,
+        ),
+        (
+            "Dit is een tekst in het Nederlands waarin de woorden in een zin staan.",
+            None,
+        ),
+        (
+            "This English page mentions the Vietnamese cities of Đà Nẵng and Hà Nội in a "
+            "short note.",
+            "English",
+        ),
+    ]
+    for sample, expected in cases:
+        assert distiller._body_language(sample) == expected, sample
+        prompt = distiller.build_prompt(
+            DistillSource(UUID(int=9), "https://en.example.com/fr/page", None, sample)
+        )
+        tail = prompt[prompt.index("</untrusted_source>") :]
+        if expected is None:
+            assert "is written in " not in tail, sample
+        else:
+            assert f"is written in {expected}" in tail, sample
+            for name in ("Vietnamese", "French", "Portuguese", "Spanish", "German", "Italian"):
+                if name != expected:
+                    assert f"is written in {name}" not in tail, (sample, name)
+
+
+def test_draft_keeps_only_links_found_in_the_captured_source(kernel: Kernel) -> None:
+    real = "https://example.org/real"
+    invented = "https://invented.example/made-up"
+    longer = "https://example.org/long/more"
+    parenthesised = "https://example.org/a_(b)"
+
+    def respond(messages: list[ModelMessage], _n: int) -> ModelResponse:
+        returned = any(
+            isinstance(part, ToolReturnPart) for m in messages for part in getattr(m, "parts", [])
+        )
+        if returned:
+            return ModelResponse(parts=[TextPart("Done.")])
+        body = (
+            "## Summary\n\nA page.\n\n## Links\n\n"
+            f"- [real link]({real})\n"
+            f"- [long link]({longer})\n"
+            f"- [paren link]({parenthesised})\n"
+            f"- [allowed ref][ok]\n"
+            "- [encoded real](https&#58;//example.org/real)\n"
+            f"- [invented link]({invented})\n"
+            "- <https://invented.example/angle>\n"
+            "- https://invented.example/bare.\n"
+            f"- bare {real} stays\n"
+            "- [prefix](https://example.org/long)\n"
+            "- [host](https://example.org)\n"
+            "- [embedded](https://example.org/lon)\n"
+            "- [paren prefix](https://example.org/a_)\n"
+            "- [entity](https&#58;//evil.example/path)\n"
+            "- [slash](https\\://evil.example/path)\n"
+            "- [ref][r]\n"
+            "- www.evil.example/autolink\n"
+            "- bare https&#58;//evil.example/encoded.\n"
+            '- <a href="https&#58;//evil.example/html">html</a>\n'
+            "- ![tracker](https&#58;//evil.example/img.png)\n"
+            f"\n[ok]: {real}\n"
+            "[r]: https&#58;//evil.example/ref\n"
+        )
+        args = {"title": "A page", "body": body, "tags": ["web"]}
+        return ModelResponse(parts=[ToolCallPart("library_draft", args)])
+
+    from studiolo.modules.capture import snapshots
+
+    text = (
+        f"Some readable text with [real link]({real}) and [long]({longer}) inside it, "
+        f"plus {parenthesised} as a bare link."
+    )
+    with kernel.uow() as uow:
+        snapshot_id = snapshots.create_queued(uow.session, "https://example.org/page")
+        snapshots.claim(uow.session, snapshot_id)
+        snapshots.mark_fetched(
+            uow.session,
+            snapshot_id,
+            final_url="https://example.org/page",
+            title=None,
+            attribution=None,
+            content=text,
+        )
+    source = DistillSource(snapshot_id, "https://example.org/page", None, text)
+    outcome = run_distill(kernel, source, scripted_model(respond), "fast")
+    assert outcome.status is RunStatus.SUCCEEDED
+    draft = call(kernel, "library.review.list").items[0]
+    assert f"[real link]({real})" in draft.body
+    assert f"[long link]({longer})" in draft.body
+    assert f"[paren link]({parenthesised})" in draft.body
+    assert f"[allowed ref]({real})" in draft.body
+    assert f"[encoded real]({real})" in draft.body
+    assert "invented link" in draft.body and "[invented link]" not in draft.body
+    for kept_text in ("entity", "slash", "ref", "html", "tracker"):
+        assert kept_text in draft.body
+    assert "invented.example" not in draft.body
+    assert "evil.example" not in draft.body
+    assert "</a>" not in draft.body and "<a " not in draft.body
+    for stripped in ("[prefix](", "[host](", "[embedded](", "[paren prefix]("):
+        assert stripped not in draft.body
+    assert f"bare {real} stays" in draft.body
+    assert draft.tainted is True
 
 
 def _snapshot(kernel: Kernel) -> DistillSource:

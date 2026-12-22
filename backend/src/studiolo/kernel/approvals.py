@@ -114,6 +114,18 @@ def run_of(session: Session, approval_id: UUID) -> UUID | None:
     return None if row is None or row[0] is None else UUID(str(row[0]))
 
 
+def _filter(status: ApprovalStatus | None, action_prefix: str | None) -> tuple[str, dict[str, Any]]:
+    clauses: list[str] = []
+    params: dict[str, Any] = {}
+    if status:
+        clauses.append("status = :s")
+        params["s"] = status.value
+    if action_prefix:
+        clauses.append("substr(action, 1, length(:p)) = :p")
+        params["p"] = action_prefix
+    return (f"WHERE {' AND '.join(clauses)}" if clauses else ""), params
+
+
 def list_records(
     session: Session,
     status: ApprovalStatus | None,
@@ -121,23 +133,26 @@ def list_records(
     action_prefix: str | None = None,
 ) -> list[ApprovalRecord]:
     """Approvals, newest first, optionally filtered by status and by action-name prefix."""
-    clauses: list[str] = []
-    params: dict[str, Any] = {"n": limit}
-    if status:
-        clauses.append("status = :s")
-        params["s"] = status.value
-    if action_prefix:
-        clauses.append("substr(action, 1, length(:p)) = :p")
-        params["p"] = action_prefix
-    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    where, params = _filter(status, action_prefix)
     rows = session.execute(
         text(
             f"SELECT {_COLUMNS} FROM approvals {where} "
             "ORDER BY created_at DESC, rowid DESC LIMIT :n"
         ),
-        params,
+        {**params, "n": limit},
     ).all()
     return [_record(r) for r in rows]
+
+
+def count_records(
+    session: Session,
+    status: ApprovalStatus | None,
+    action_prefix: str | None = None,
+) -> int:
+    """How many approvals match the same filters, before the limit is applied."""
+    where, params = _filter(status, action_prefix)
+    total = session.execute(text(f"SELECT COUNT(*) FROM approvals {where}"), params).scalar_one()
+    return int(total)
 
 
 def claim(
