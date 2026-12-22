@@ -1,12 +1,21 @@
 name: status-signal
-# Keep the check successful on every review while only trusted reviews request a refresh.
+# Keep the check successful on every event while only trusted events request a refresh.
 run-name: >-
-  ${{ github.event.pull_request.head.repo.full_name == github.repository &&
-      (contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.review.author_association) ||
-       contains(fromJSON(vars.PDZ_STATUS_REVIEWERS || '[]'), github.event.review.user.login)) &&
-      'Trusted review' || 'Ignored review' }}
+  ${{
+    (github.event_name == 'pull_request_review' &&
+     github.event.pull_request.head.repo.full_name == github.repository &&
+     (contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.review.author_association) ||
+      contains(fromJSON(vars.PDZ_STATUS_REVIEWERS || '[]'), github.event.review.user.login)) &&
+     'Trusted review') ||
+    (github.event_name == 'pull_request' &&
+     github.event.pull_request.head.repo.full_name == github.repository &&
+     'Trusted pull request') ||
+    'Ignored signal'
+  }}
 
 on:
+  pull_request:
+    types: [opened, reopened, closed, synchronize, edited, ready_for_review, converted_to_draft, labeled, unlabeled, milestoned, demilestoned, assigned, unassigned, review_requested, review_request_removed]
   pull_request_review:
     types: [submitted, edited, dismissed]
 
@@ -17,4 +26,4 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 1
     steps:
-      - run: echo review event received
+      - run: echo event received
