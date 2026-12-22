@@ -82,11 +82,13 @@ until the owner adds a certificate; until then each release publishes a SHA-256 
    only when the secrets `WINDOWS_CERTIFICATE` (base64 of the `.pfx`) and
    `WINDOWS_CERTIFICATE_PASSWORD` exist. It then imports the certificate into the runner's store and
    writes `tauri.windows.conf.json` with its thumbprint, so Tauri signs during the build, before it
-   writes the updater `.sig`; the updater signature still covers the same installer. With no
-   certificate the import step is skipped and the build runs unsigned. The certificate itself comes
-   from the owner (identity check; free for open-source projects through SignPath Foundation, or a
-   paid certificate); never commit it. It is separate from the updater signature: updates work
-   either way.
+   writes the updater `.sig`; the updater signature still covers the same installer. The sidecar
+   build signs its `.exe` and `.dll` files with the same certificate before it writes
+   `sidecar-manifest.json`, so Tauri leaves those files untouched and the manifest still matches the
+   bundled server. With no certificate the import step is skipped and the build runs unsigned. The
+   certificate itself comes from the owner (identity check; free for open-source projects through
+   SignPath Foundation, or a paid certificate); never commit it. It is separate from the updater
+   signature: updates work either way.
 6. **Install check.** The release workflow's smoke test runs on a fresh GitHub Windows runner (but
    one with dev tools and WebView2). v0.1.0 was also installed from the published release on the
    owner's PC: launch and close confirmed, left installed. The smoke test refuses to run for a
@@ -105,12 +107,13 @@ release assets and in the workflow artifact. Its single line is the lowercase SH
 two spaces and the file name, the shape `sha256sum` writes. To check the downloaded installer:
 
 ```powershell
-Get-FileHash .\Studiolo_<version>_x64-setup.exe -Algorithm SHA256
+(Get-FileHash .\Studiolo_<version>_x64-setup.exe -Algorithm SHA256).Hash.ToLowerInvariant()
 ```
 
-The `Hash` line (lowercase) must match the first field of the `.sha256` file. `certutil -hashfile
-Studiolo_<version>_x64-setup.exe SHA256` does the same. A mismatch means the download is incomplete
-or was tampered with: delete it and download again from the release page.
+The lowercase hash must match the first field of the `.sha256` file. `Get-FileHash` prints uppercase
+hex; the `.sha256` file is lowercase, so lowercase it or compare without regard to case.
+`certutil -hashfile Studiolo_<version>_x64-setup.exe SHA256` does the same. A mismatch means the
+download is incomplete or was tampered with: delete it and download again from the release page.
 
 The default install folder `%LOCALAPPDATA%\Studiolo` is also the data folder (Windows paths ignore
 case). The uninstaller removes only its own files and deletes the folder only when it is empty, so

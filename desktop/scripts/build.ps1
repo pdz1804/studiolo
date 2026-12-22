@@ -7,9 +7,17 @@ backend/packaging/build.ps1 records in the sidecar manifest, so the shell accept
 
 -Release adds the updater overlay (tauri.release.conf.json): it needs the owner's updater key in
 TAURI_SIGNING_PRIVATE_KEY(_PASSWORD) and a real public key in the overlay. See docs/desktop.md.
+
+-CertificateThumbprint (or STUDIOLO_CERT_THUMBPRINT) signs the sidecar files with that Authenticode
+certificate before their manifest is written, and Tauri signs the installer with the same one.
 #>
 [CmdletBinding()]
-param([switch]$SkipSidecar, [switch]$SkipFrontend, [switch]$Release)
+param(
+    [switch]$SkipSidecar,
+    [switch]$SkipFrontend,
+    [switch]$Release,
+    [string]$CertificateThumbprint = $env:STUDIOLO_CERT_THUMBPRINT
+)
 
 $ErrorActionPreference = "Stop"
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
@@ -42,6 +50,7 @@ if ($Release) {
 if (-not $SkipSidecar) {
     $sidecarArgs = @{}
     if ($SkipFrontend) { $sidecarArgs.SkipFrontend = $true }
+    if ($CertificateThumbprint) { $sidecarArgs.CertificateThumbprint = $CertificateThumbprint }
     & "$Root\backend\packaging\build.ps1" @sidecarArgs
 }
 if (-not (Test-Path "$Root\backend\packaging\out\studiolo\sidecar-manifest.json")) {
