@@ -18,6 +18,7 @@ from studiolo.api.actions import mount_actions
 from studiolo.api.chat import router as chat_router
 from studiolo.api.events import router as events_router
 from studiolo.api.health import router as health_router
+from studiolo.api.library import router as library_router
 from studiolo.api.problems import install_problem_handlers
 from studiolo.api.security import (
     SecurityMiddleware,
@@ -136,6 +137,7 @@ def create_app(
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
     install_problem_handlers(app)
     app.include_router(health_router, prefix="/api")
+    app.include_router(library_router, prefix="/api")
     app.include_router(events_router, prefix="/api")
     app.include_router(chat_router, prefix="/api")
     mount_actions(app, registry)

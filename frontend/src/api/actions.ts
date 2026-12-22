@@ -10,6 +10,8 @@ import type {
   ChatFile,
   CollectionCreateInput,
   CollectionUpdateInput,
+  ImportInput,
+  ImportOutput,
   NoteCreateInput,
   NotesListInput,
   NoteUpdateInput,
@@ -76,6 +78,7 @@ import {
   libraryCollectionsList,
   libraryCollectionsRestore,
   libraryCollectionsUpdate,
+  libraryImport,
   libraryNotesCreate,
   libraryNotesDelete,
   libraryNotesDuplicate,
@@ -354,6 +357,8 @@ export const api = {
   automationRuns: (id: string) =>
     actOk(() => automationsRuns({ ...opts, body: { id, limit: 20 } })),
 
+  importNotes: (body: ImportInput) => actOk(() => libraryImport({ ...opts, body })),
+
   recall: (noteId: string) => actOk(() => libraryRecallGet({ ...opts, body: { note_id: noteId } })),
   dueReviews: () => actOk(() => libraryRecallDue({ ...opts, body: { limit: 50 } })),
   gradeRecall: (body: RecallGradeInput) => actOk(() => libraryRecallGrade({ ...opts, body })),
@@ -362,6 +367,23 @@ export const api = {
   approvals: (status?: "pending" | "approved" | "denied", action_prefix?: string) =>
     actOk(() => approvalsList({ ...opts, body: { status, action_prefix, limit: 100 } })),
 };
+
+/** Import one Markdown file with its folder-relative path; the bytes travel raw, not in JSON. */
+export async function importMarkdownFile(path: string, file: File): Promise<ImportOutput> {
+  const response = await fetch(`/api/library/import?path=${encodeURIComponent(path)}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/octet-stream" },
+    body: file,
+  });
+  let answer: unknown;
+  try {
+    answer = await response.json();
+  } catch {
+    throw toApiError(undefined);
+  }
+  if (!response.ok) throw toApiError(answer);
+  return answer as ImportOutput;
+}
 
 // A chat file's bytes travel as they are, not inside an action, so these two are plain requests.
 const chatFilesPath = (threadId: string) => `/api/chat/${encodeURIComponent(threadId)}/files`;

@@ -20,6 +20,7 @@ from studiolo.contracts.approvals import ApprovalDecideOutput, ApprovalsListOutp
 from studiolo.contracts.errors import AppError
 from studiolo.contracts.library import (
     CollectionsListOutput,
+    ImportOutput,
     NoteDetail,
     NotesListOutput,
     SearchQueryOutput,
@@ -28,6 +29,7 @@ from studiolo.contracts.permissions import Surface
 from studiolo.kernel import CallerContext, Kernel, invoke
 from studiolo.kernel.transport_security import new_token, write_token_file
 from studiolo.mcp import build_server, mcp_tools, run_http, run_stdio
+from studiolo.modules.library import importer
 from studiolo.storage.paths import StudioloHome
 
 JsonOption = Annotated[bool, typer.Option("--json", help="Print machine-readable JSON.")]
@@ -138,6 +140,33 @@ def note_search(
     for hit in found.hits:
         typer.echo(f"{hit.note_id}  {hit.title}  [{hit.origin}]")
     typer.echo(f"{len(found.hits)} hits ({found.mode})")
+
+
+def import_folder(
+    folder: Annotated[Path, typer.Argument(help="Folder of Markdown notes to read.")],
+    as_json: JsonOption = False,
+) -> None:
+    """Import a folder of Markdown notes; the source folder is never changed."""
+    try:
+        files, read_problems = importer.read_folder(folder)
+    except AppError as exc:
+        typer.echo(f"{exc.code.value}: {exc.message}", err=True)
+        raise typer.Exit(1) from exc
+    with _kernel() as kernel:
+        payload = {"files": [file.model_dump() for file in files]}
+        output = _call(kernel, "library.import", payload)
+    assert isinstance(output, ImportOutput)
+    merged = ImportOutput(
+        imported=output.imported,
+        skipped=output.skipped,
+        problems=read_problems + output.problems,
+    )
+    if as_json:
+        _emit_json(merged.model_dump(mode="json"))
+        return
+    typer.echo(f"imported {len(merged.imported)} notes, skipped {merged.skipped} duplicates")
+    for problem in merged.problems:
+        typer.echo(f"  {problem.path}: {problem.reason}", err=True)
 
 
 @approvals_app.command("list")
