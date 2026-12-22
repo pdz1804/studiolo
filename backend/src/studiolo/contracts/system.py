@@ -25,6 +25,23 @@ class SystemInfoOutput(BaseModel):
     action_count: int
 
 
+class ConnectInfoInput(BaseModel):
+    """`system.connect.info` takes no arguments."""
+
+
+class ConnectInfoOutput(BaseModel):
+    """How an outside agent reaches this installation on this computer."""
+
+    # The full command: the frozen executable's path, or `uv run --project <backend> studiolo`.
+    command: str
+    # The same command as [program, *arguments], ready for a client config file.
+    argv: list[str]
+    # "frozen" for the installed app, "source" for a checkout run through uv.
+    install: Literal["frozen", "source"]
+    # Set only when the data folder is not the OS default; pass it as STUDIOLO_HOME.
+    data_dir: str | None
+
+
 class ReindexInput(BaseModel):
     """Options of `vault.reindex`."""
 
