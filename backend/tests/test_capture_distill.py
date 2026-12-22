@@ -278,6 +278,7 @@ def test_draft_keeps_only_links_found_in_the_captured_source(kernel: Kernel) -> 
     real = "https://example.org/real"
     invented = "https://invented.example/made-up"
     longer = "https://example.org/long/more"
+    parenthesised = "https://example.org/a_(b)"
 
     def respond(messages: list[ModelMessage], _n: int) -> ModelResponse:
         returned = any(
@@ -289,6 +290,7 @@ def test_draft_keeps_only_links_found_in_the_captured_source(kernel: Kernel) -> 
             "## Summary\n\nA page.\n\n## Links\n\n"
             f"- [real link]({real})\n"
             f"- [long link]({longer})\n"
+            f"- [paren link]({parenthesised})\n"
             f"- [allowed ref][ok]\n"
             "- [encoded real](https&#58;//example.org/real)\n"
             f"- [invented link]({invented})\n"
@@ -298,6 +300,7 @@ def test_draft_keeps_only_links_found_in_the_captured_source(kernel: Kernel) -> 
             "- [prefix](https://example.org/long)\n"
             "- [host](https://example.org)\n"
             "- [embedded](https://example.org/lon)\n"
+            "- [paren prefix](https://example.org/a_)\n"
             "- [entity](https&#58;//evil.example/path)\n"
             "- [slash](https\\://evil.example/path)\n"
             "- [ref][r]\n"
@@ -313,7 +316,10 @@ def test_draft_keeps_only_links_found_in_the_captured_source(kernel: Kernel) -> 
 
     from studiolo.modules.capture import snapshots
 
-    text = f"Some readable text with [real link]({real}) and [long]({longer}) inside it."
+    text = (
+        f"Some readable text with [real link]({real}) and [long]({longer}) inside it, "
+        f"plus {parenthesised} as a bare link."
+    )
     with kernel.uow() as uow:
         snapshot_id = snapshots.create_queued(uow.session, "https://example.org/page")
         snapshots.claim(uow.session, snapshot_id)
@@ -331,6 +337,7 @@ def test_draft_keeps_only_links_found_in_the_captured_source(kernel: Kernel) -> 
     draft = call(kernel, "library.review.list").items[0]
     assert f"[real link]({real})" in draft.body
     assert f"[long link]({longer})" in draft.body
+    assert f"[paren link]({parenthesised})" in draft.body
     assert f"[allowed ref]({real})" in draft.body
     assert f"[encoded real]({real})" in draft.body
     assert "invented link" in draft.body and "[invented link]" not in draft.body
@@ -339,7 +346,7 @@ def test_draft_keeps_only_links_found_in_the_captured_source(kernel: Kernel) -> 
     assert "invented.example" not in draft.body
     assert "evil.example" not in draft.body
     assert "</a>" not in draft.body and "<a " not in draft.body
-    for stripped in ("[prefix](", "[host](", "[embedded]("):
+    for stripped in ("[prefix](", "[host](", "[embedded](", "[paren prefix]("):
         assert stripped not in draft.body
     assert f"bare {real} stays" in draft.body
     assert draft.tainted is True

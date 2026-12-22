@@ -11,7 +11,7 @@ import json
 import logging
 import re
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from uuid import UUID
 
@@ -125,7 +125,8 @@ def _neutralise(value: str) -> str:
 
 
 _MD = MarkdownIt("commonmark").enable(["table", "strikethrough"])
-_URL_TOKEN = re.compile(r"""(?<![\w])(?:https?://|www\.)[^\s<>()\[\]"']+""", re.IGNORECASE)
+_URL_START = re.compile(r"""(?<![\w])(?:https?://|www\.)""", re.IGNORECASE)
+_URL_STOP = frozenset(" \t\r\n<>[]\"'")
 _TRAILING_PUNCTUATION = ".,;:!?"
 
 _WORD = re.compile(r"[^\W\d_]+")
@@ -210,13 +211,38 @@ def _bare_candidate(raw: str) -> str:
     return trimmed
 
 
+def _url_spans(text: str) -> Iterator[tuple[int, int]]:
+    """Yield bare web URLs, keeping balanced parentheses and stopping at an unmatched `)`."""
+    pos = 0
+    while True:
+        match = _URL_START.search(text, pos)
+        if match is None:
+            return
+        end = match.end()
+        depth = 0
+        while end < len(text):
+            char = text[end]
+            if char in _URL_STOP:
+                break
+            if char == "(":
+                depth += 1
+            elif char == ")":
+                if depth == 0:
+                    break
+                depth -= 1
+            end += 1
+        if end > match.end():
+            yield match.start(), end
+        pos = max(end, match.end())
+
+
 def _captured_urls(source: DistillSource) -> frozenset[str]:
     """Collect the exact set of whole web URLs the captured page holds."""
     allowed = {_normalise_url(source.url)}
 
     def add_text(text: str) -> None:
-        for match in _URL_TOKEN.finditer(text):
-            candidate = _bare_candidate(match.group(0))
+        for start, end in _url_spans(text):
+            candidate = _bare_candidate(text[start:end])
             if candidate:
                 allowed.add(_normalise_url(candidate))
 
@@ -252,16 +278,16 @@ def _escape_md(text: str) -> str:
 def _clean_text(text: str, allowed: frozenset[str]) -> str:
     parts: list[str] = []
     last = 0
-    for match in _URL_TOKEN.finditer(text):
-        parts.append(_escape_md(text[last : match.start()]))
-        raw = match.group(0)
+    for start, end in _url_spans(text):
+        parts.append(_escape_md(text[last:start]))
+        raw = text[start:end]
         trimmed = raw.rstrip(_TRAILING_PUNCTUATION)
         trailing = raw[len(trimmed) :]
         if trimmed and _normalise_url(_bare_candidate(trimmed)) in allowed:
             parts.append(raw)
         else:
             parts.append(_escape_md(trailing))
-        last = match.end()
+        last = end
     parts.append(_escape_md(text[last:]))
     return "".join(parts)
 
