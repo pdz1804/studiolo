@@ -88,10 +88,10 @@ concept/    design concepts (not shipped)
 | Errors | typed `AppError` with a code | typed result from the generated client |
 
 - **Commits:** conventional commits. No AI attribution trailers.
-- **Hooks:**
-  - pre-commit runs format and lint on staged files;
+- **Hooks:** (require `gitleaks`; the secret scan fails with an install hint when it is missing)
+  - pre-commit runs format and lint on staged files and scans staged changes for secrets;
   - commit-msg checks the commit message format;
-  - pre-push runs types and unit tests.
+  - pre-push scans new commits for secrets and runs types and unit tests.
 - **CI:**
   - lint and types;
   - tests with coverage;
