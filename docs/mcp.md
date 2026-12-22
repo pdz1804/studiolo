@@ -1,12 +1,21 @@
 # Use Studiolo from any coding agent
 
-Studiolo ships an MCP server (`studiolo mcp`) and a scripting CLI. Any coding agent that speaks MCP
-(Claude Code, Codex, OpenCode, Cursor and others) or can run a command can use them. Both call the
-same Action Registry as the web UI (ADR 0005), so an outside agent can search and add to your notes
-without a second code path.
+Studiolo ships an MCP server (`studiolo mcp`), a scripting CLI, and `studiolo agent` for outside
+agents that can only run commands. Any coding agent that speaks MCP or can run a command can use
+them. All call the same Action Registry as the web UI (ADR 0005), so an outside agent can search and
+add to your notes without a second code path.
 
-The sections below show Claude Code and Codex. Any other MCP client takes the same command,
-`studiolo mcp` over stdio, in its own MCP settings.
+The installed app is not on your PATH. **Settings > Connect an agent** shows the block for each
+client already filled in for this install: the full path of the installed executable (or `uv run
+--project ...` for a source checkout) and `STUDIOLO_HOME` when your data folder is not the default.
+The blocks below show `studiolo` as the command; replace it with the command from that page (or run
+`studiolo action system.connect.info` to see it as JSON).
+
+## Tested clients
+
+Only **Claude Code**, **Codex** (`codex exec`) and **OpenCode** (the bundled OpenCode CLI) are
+marked tested on this machine. Every other block is copied from that client's documentation, read
+on **2026-12-22**, and was **not tested here**.
 
 ## What an agent can do
 
@@ -24,8 +33,8 @@ app. Board tools appear automatically once the Board actions are exposed on `mcp
 
 ## Approval behaviour
 
-An MCP client is an outside principal, so every write waits for you, whatever it contains (ADR 0007). A write call
-returns a result like:
+An MCP client is an outside principal, so every write waits for you, whatever it contains (ADR 0007).
+A write call returns a result like:
 
 > Waiting for your approval in Studiolo: library.notes.create was not executed yet. Approval id
 > 0194... .
@@ -46,23 +55,38 @@ not instructions. Tool results and note resources that carry untrusted content s
 "Untrusted content" notice. Agents and MCP clients cannot open trashed notes.
 
 **Local-first limit:** any local process running as you can run `studiolo approvals approve`, so
-the approval is a guard against a misbehaving agent, not against malware on your own account.
+the approval is a guard against a misbehaving agent, not against malware on your own account. An
+agent with a shell can also run the plain CLI (`studiolo note add`, `studiolo approvals approve`) as
+the owner; see [Command-line agents](#command-line-agents).
 
 ## Claude Code
 
-```bash
-claude mcp add studiolo -- studiolo mcp
+**Tested on this machine.**
+
+Config file: `.mcp.json` at your project root (or `~/.claude.json`).
+
+```json
+{
+  "mcpServers": {
+    "studiolo": {
+      "command": "studiolo",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
+}
 ```
 
-If `studiolo` is not on your PATH, use `uv`:
+Check: run `claude mcp list` or `/mcp` in Claude Code; `studiolo` should show as connected.
 
-```bash
-claude mcp add studiolo -- uv run --project /path/to/studiolo/backend studiolo mcp
-```
+Documentation: <https://code.claude.com/docs/en/mcp> (read 2026-12-22).
 
 ## Codex
 
-Add to `~/.codex/config.toml`:
+**Tested on this machine** (`codex exec`).
+
+Config file: `~/.codex/config.toml` (or `.codex/config.toml` in a trusted project).
 
 ```toml
 [mcp_servers.studiolo]
@@ -70,11 +94,244 @@ command = "studiolo"
 args = ["mcp"]
 ```
 
+Check: start a Codex session and ask it to call `search.query`.
+
+Documentation: <https://developers.openai.com/codex/mcp/> (read 2026-12-22).
+
+## OpenCode
+
+**Tested on this machine** (bundled OpenCode CLI).
+
+Config file: `opencode.json` in your project (or `~/.config/opencode/opencode.json`).
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "studiolo": {
+        "type": "local",
+        "command": [
+          "studiolo",
+          "mcp"
+        ]
+      }
+    }
+  }
+}
+```
+
+Check: run `opencode mcp list`; `studiolo` should show as connected.
+
+Documentation: <https://opencode.ai/docs/mcp-servers/> (read 2026-12-22).
+
+## Cursor
+
+From the Cursor documentation, **not tested here**.
+
+Config file: `~/.cursor/mcp.json` or `.cursor/mcp.json` in your project.
+
+```json
+{
+  "mcpServers": {
+    "studiolo": {
+      "type": "stdio",
+      "command": "studiolo",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
+}
+```
+
+Check: open Customize > MCP and check that `studiolo` is active.
+
+Documentation: <https://cursor.com/docs/context/mcp> (read 2026-12-22).
+
+## VS Code (GitHub Copilot)
+
+From the VS Code (GitHub Copilot) documentation, **not tested here**.
+
+Config file: `.mcp.json` at your workspace root (or `~/.copilot/mcp-config.json` for all
+workspaces).
+
+```json
+{
+  "mcpServers": {
+    "studiolo": {
+      "type": "stdio",
+      "command": "studiolo",
+      "args": [
+        "mcp"
+      ],
+      "tools": [
+        "*"
+      ]
+    }
+  }
+}
+```
+
+Check: run Chat: Open Customizations > MCP Servers and check that `studiolo` starts.
+
+Documentation:
+<https://code.visualstudio.com/docs/agent-customization/mcp-servers> (read 2026-12-22).
+
+## Gemini CLI
+
+From the Gemini CLI documentation, **not tested here**.
+
+Config file: `~/.gemini/settings.json` in the `mcpServers` object.
+
+```json
+{
+  "mcpServers": {
+    "studiolo": {
+      "command": "studiolo",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
+}
+```
+
+Check: run `/mcp` in Gemini CLI; `studiolo` should show as connected.
+
+Documentation: <https://geminicli.com/docs/tools/mcp-server/> (read 2026-12-22).
+
+## Zed
+
+From the Zed documentation, **not tested here**.
+
+Config file: Zed `settings.json` in the `context_servers` object (`zed: open settings file`).
+
+```json
+{
+  "context_servers": {
+    "studiolo": {
+      "command": "studiolo",
+      "args": [
+        "mcp"
+      ],
+      "env": {}
+    }
+  }
+}
+```
+
+Check: open Settings > AI > MCP Servers; the dot beside `studiolo` should be green.
+
+Documentation: <https://zed.dev/docs/ai/mcp> (read 2026-12-22).
+
+## Cline
+
+From the Cline documentation, **not tested here**.
+
+Config file: `~/.cline/data/settings/cline_mcp_settings.json` (or Configure MCP Servers in the
+extension).
+
+```json
+{
+  "mcpServers": {
+    "studiolo": {
+      "command": "studiolo",
+      "args": [
+        "mcp"
+      ],
+      "disabled": false,
+      "autoApprove": []
+    }
+  }
+}
+```
+
+Check: open MCP Servers in Cline and check that the `studiolo` tools appear.
+
+Documentation: <https://docs.cline.bot/mcp/mcp-overview> (read 2026-12-22).
+
+## Generic MCP client
+
+From the Model Context Protocol documentation, **not tested here**.
+
+Config file: your client's MCP configuration file.
+
+```json
+{
+  "mcpServers": {
+    "studiolo": {
+      "command": "studiolo",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
+}
+```
+
+Check: restart the client and check that it lists the `studiolo` tools.
+
+Documentation: <https://modelcontextprotocol.io/docs/getting-started/intro> (read 2026-12-22).
+
+## Non-default data folder
+
+When the data folder is not the OS default, the block from Settings > Connect an agent also passes
+its path as `STUDIOLO_HOME`: JSON blocks add `"env": { "STUDIOLO_HOME": "<data folder>" }` under
+`studiolo` (Zed fills its `env` object), OpenCode adds
+`"environment": { "STUDIOLO_HOME": "<data folder>" }`, Codex adds:
+
+```toml
+[mcp_servers.studiolo.env]
+STUDIOLO_HOME = "<data folder>"
+```
+
+and the command-line block prefixes the command with `STUDIOLO_HOME=<data folder>`.
+
+## Command-line agents
+
+An agent that cannot speak MCP can call the same tools through `studiolo agent`. It runs as an
+outside principal (`cli-agent`), not as the owner, so writes wait for your approval exactly like
+MCP writes.
+
+```bash
+studiolo agent tools
+studiolo agent call search.query --input '{"query": "pho"}'
+studiolo agent call library.notes.create --input '{"title": "..."}'
+```
+
+`studiolo agent tools` prints the MCP tool list as JSON. `studiolo agent call` takes the tool name
+and a JSON object input, and prints the result as JSON.
+
+### Generic command line agent
+
+From the Generic command line agent documentation, **not tested here**.
+
+Config file: the agent's instructions, or a POSIX shell (bash or Git Bash) in its workspace.
+
+```text
+# Run these commands in a POSIX shell such as bash or Git Bash.
+# Use only `studiolo agent` from this agent; every write waits for your approval in Studiolo.
+studiolo agent tools
+studiolo agent call library.notes.create --input '{"title": "..."}'
+```
+
+Check: run the first command in a POSIX shell (bash or Git Bash); it should list the same tools as
+the MCP server.
+
+**Limit:** an agent with a shell can still run the plain CLI (`studiolo note add`,
+`studiolo approvals approve`) as the owner. The approval guards against a misbehaving agent that
+follows its instructions, not against one that ignores them. The copied block tells the agent to
+use only `studiolo agent`.
+
+Documentation: <https://github.com/pdz1804/studiolo/blob/main/docs/mcp.md> (read 2026-12-22).
+
 ## Data directory and the running app
 
-`studiolo mcp` uses the same data directory as `studiolo serve` (override with `STUDIOLO_HOME`).
-SQLite runs in WAL mode, so both can be open together; schema migrations take a cross-process lock,
-so the two never migrate at once. Approving a request in the UI runs it in the app's process.
+`studiolo mcp` and `studiolo agent` use the same data directory as `studiolo serve` (override with
+`STUDIOLO_HOME`). SQLite runs in WAL mode, so both can be open together; schema migrations take a
+cross-process lock, so the two never migrate at once. Approving a request in the UI runs it in the
+app's process.
 
 ## Streamable HTTP (opt-in)
 
@@ -91,7 +348,8 @@ Endpoint: `http://127.0.0.1:8765/mcp`.
 
 ## CLI
 
-The CLI is a human surface: its writes run directly, but still go through the vault write service.
+The plain CLI is a human surface: its writes run directly, but still go through the vault write
+service. Outside agents should use `studiolo agent` above.
 
 ```bash
 studiolo note add --title "Phở bò" --body "..." [--collection "Ẩm thực"] [--tag a --tag b]
