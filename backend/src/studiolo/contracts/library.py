@@ -363,11 +363,11 @@ class SearchQueryOutput(BaseModel):
 
 # --- import ------------------------------------------------------------------------------------
 ImportProblemReason = Literal[
-    "duplicate",
     "invalid_path",
     "not_markdown",
     "too_large",
     "too_many_files",
+    "total_too_large",
     "not_utf8",
     "invalid_frontmatter",
     "unreadable",

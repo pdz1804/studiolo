@@ -1820,7 +1820,7 @@ export type ImportProblem = {
     /**
      * Reason
      */
-    reason: 'duplicate' | 'invalid_path' | 'not_markdown' | 'too_large' | 'too_many_files' | 'not_utf8' | 'invalid_frontmatter' | 'unreadable' | 'outside_folder';
+    reason: 'invalid_path' | 'not_markdown' | 'too_large' | 'too_many_files' | 'total_too_large' | 'not_utf8' | 'invalid_frontmatter' | 'unreadable' | 'outside_folder';
 };
 
 /**

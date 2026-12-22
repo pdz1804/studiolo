@@ -1,6 +1,7 @@
 """Import a folder of Markdown notes: read-only source, new ids, duplicates and refusals."""
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -110,6 +111,84 @@ def test_folder_import_reports_bad_files_without_crashing(isolated_home: Path) -
     assert snapshot(folder) == before
     missing = runner.invoke(app, ["import", str(folder / "gone")])
     assert missing.exit_code == 1
+
+
+def test_unreadable_subfolder_is_reported(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    folder = tmp_path / "folder"
+    write(folder / "ok.md", "# Ok")
+    locked = folder / "locked"
+    write(locked / "secret.md", "# Secret")
+    real_scandir = os.scandir
+    target = locked.resolve()
+
+    def fake_scandir(path: Any = ".") -> Any:
+        if Path(os.fspath(path)).resolve() == target:
+            raise PermissionError(13, "Permission denied", str(path))
+        return real_scandir(path)
+
+    monkeypatch.setattr(os, "scandir", fake_scandir)
+
+    files, problems = importer.read_folder(folder)
+    assert [item.path for item in files] == ["ok.md"]
+    assert {(problem.path, problem.reason) for problem in problems} == {("locked", "unreadable")}
+
+
+def test_folder_without_list_permission_is_reported(tmp_path: Path) -> None:
+    folder = tmp_path / "folder"
+    write(folder / "ok.md", "# Ok")
+    locked = folder / "locked"
+    write(locked / "hidden.md", "# Hidden")
+    locked.chmod(0)
+    try:
+        try:
+            os.scandir(locked).close()
+        except PermissionError:
+            pass
+        else:
+            pytest.skip("listing permission cannot be removed on this machine")
+        files, problems = importer.read_folder(folder)
+    finally:
+        locked.chmod(0o755)
+    assert [item.path for item in files] == ["ok.md"]
+    assert {(problem.path, problem.reason) for problem in problems} == {("locked", "unreadable")}
+
+
+def test_folder_import_caps_total_bytes(
+    isolated_home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(importer, "MAX_IMPORT_TOTAL_BYTES", 150)
+    folder = isolated_home.parent / "many"
+    for letter in ("a", "b", "c"):
+        write(folder / f"{letter}.md", f"# {letter.upper()}\n\n" + letter * 60)
+
+    result = json.loads(run("import", str(folder), "--json").output)
+    assert [item["title"] for item in result["imported"]] == ["A", "B"]
+    assert [(item["path"], item["reason"]) for item in result["problems"]] == [
+        ("c.md", "total_too_large")
+    ]
+    assert json.loads(run("note", "list", "--json").output)["total"] == 2
+
+
+def test_action_caps_total_bytes(kernel: Kernel, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(importer, "MAX_IMPORT_TOTAL_BYTES", 150)
+    caller = CallerContext(surface=Surface.UI, actor="user")
+    output = invoke(
+        kernel,
+        "library.import",
+        {
+            "files": [
+                {"path": "a.md", "content": "a" * 65},
+                {"path": "b.md", "content": "b" * 65},
+                {"path": "c.md", "content": "c" * 65},
+            ]
+        },
+        caller,
+    ).output
+    assert isinstance(output, ImportOutput)
+    assert [item.path for item in output.imported] == ["a.md", "b.md"]
+    assert [(problem.path, problem.reason) for problem in output.problems] == [
+        ("c.md", "total_too_large")
+    ]
 
 
 def test_symlinks_that_leave_the_folder_are_refused(tmp_path: Path) -> None:

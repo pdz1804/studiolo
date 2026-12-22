@@ -356,6 +356,27 @@ def test_budget_waiting_upgrade_marks_old_rows_as_not_waiting(tmp_path: Path) ->
     db.dispose()
 
 
+def test_import_hash_upgrade_adds_column_and_keeps_note_props(tmp_path: Path) -> None:
+    db = Database(tmp_path / "s.db")
+    migrate(db.engine, db.path, tmp_path / "backups", _scripts_up_to(tmp_path, "0018"))
+    with db.engine.begin() as conn:
+        conn.exec_driver_sql(
+            "INSERT INTO notes (id, path, title, status, tainted, content_hash, created, "
+            "updated) VALUES ('n1','notes/n1.md','Note','accepted',0,'h','now','now')"
+        )
+        conn.exec_driver_sql(
+            "INSERT INTO note_props (note_id, source_url, author) "
+            "VALUES ('n1','http://site.test/a','user')"
+        )
+    assert migrate(db.engine, db.path, tmp_path / "backups") is not None
+    assert current_revision(db.engine) == head_revision()
+    with db.engine.begin() as conn:
+        assert conn.exec_driver_sql(
+            "SELECT note_id, source_url, author, import_hash FROM note_props"
+        ).one() == ("n1", "http://site.test/a", "user", None)
+    db.dispose()
+
+
 def test_failed_migration_raises_typed_error(tmp_path: Path) -> None:
     import pytest
 
