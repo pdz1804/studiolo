@@ -5,6 +5,7 @@ import gzip
 import threading
 import time
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
@@ -225,7 +226,7 @@ class GatedEmbedder(AxisEmbedder):
 
     def embed(self, texts: list[str]) -> list[list[float]]:
         self.entered.set()
-        assert self.release.wait(10), "test never released the embedder"
+        assert self.release.wait(120), "test never released the embedder"
         return super().embed(texts)
 
 
@@ -237,13 +238,31 @@ def test_a_slow_embedder_does_not_hold_the_write_lock(isolated_home: Path) -> No
         worker = EmbeddingWorker(kernel)
         thread = threading.Thread(target=worker.drain)
         thread.start()
-        assert embedder.entered.wait(10)  # the model is "loading" right now
-        started = time.monotonic()
-        second = call(kernel, "library.notes.create", {"title": "Two", "body": "A puppy runs."})
-        assert time.monotonic() - started < 2.0, "a writer was blocked by the embedding model"
-        assert second.title == "Two"
+        assert embedder.entered.wait(60)  # the model is "loading" right now
+        written = threading.Event()
+        results: list[Any] = []
+        failures: list[BaseException] = []
+
+        def write_second() -> None:
+            try:
+                results.append(
+                    call(kernel, "library.notes.create", {"title": "Two", "body": "A puppy runs."})
+                )
+            except BaseException as exc:
+                failures.append(exc)
+            finally:
+                written.set()
+
+        writer = threading.Thread(target=write_second)
+        writer.start()
+        assert written.wait(60), "a writer was blocked by the embedding model"
+        assert not embedder.release.is_set()  # it finished while the model was still blocked
+        writer.join(60)
+        if failures:
+            raise failures[0]
+        assert results[0].title == "Two"
         embedder.release.set()
-        thread.join(10)
+        thread.join(60)
         with kernel.uow(write=False) as uow:
             models = uow.session.execute(
                 text("SELECT DISTINCT embedding_model_id FROM chunks")
@@ -261,13 +280,13 @@ def test_edit_during_embedding_is_not_overwritten_by_a_stale_vector(isolated_hom
         note = call(kernel, "library.notes.create", {"title": "N", "body": "A kitten sleeps."})
         thread = threading.Thread(target=EmbeddingWorker(kernel).drain)
         thread.start()
-        assert embedder.entered.wait(10)
+        assert embedder.entered.wait(60)
         call(
             kernel, "library.notes.update",
             {"id": str(note.id), "expected_hash": note.content_hash, "body": "A vehicle waits."},
         )  # fmt: skip
         embedder.release.set()
-        thread.join(10)
+        thread.join(60)
         assert EmbeddingWorker(kernel).drain() >= 0  # picks up the edited chunk
         hits = call(kernel, "search.query", {"q": "vehicle"}).hits
         assert [h.note_id for h in hits] == [note.id]

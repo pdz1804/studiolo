@@ -123,6 +123,38 @@ describe("NoteReader", () => {
     expect(onChange).toHaveBeenCalledWith({ note: ID });
   });
 
+  it("focuses the neighbour even when the list drops the deleted row before it resolves", async () => {
+    const nextId = "22222222-aaaa-bbbb-cccc-000000000002";
+    const list = document.createElement("div");
+    list.className = "note-list";
+    const currentRow = document.createElement("button");
+    currentRow.className = "note-row";
+    currentRow.dataset.noteId = ID;
+    const nextRow = document.createElement("button");
+    nextRow.className = "note-row";
+    nextRow.dataset.noteId = nextId;
+    list.append(currentRow, nextRow);
+    document.body.append(list);
+    try {
+      stubApi(
+        routes({
+          "library.notes.delete": () => {
+            // A live refresh can drop the row while the delete request is still in flight.
+            currentRow.remove();
+            return { kind: "note", id: ID, deleted_at: "2026-12-02T10:00:00Z" };
+          },
+        }),
+      );
+      renderWithProviders(<NoteReader search={{ note: ID }} onChange={vi.fn()} />);
+      await screen.findByRole("heading", { name: "Plain note", level: 2 });
+      fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+      fireEvent.click(screen.getByRole("button", { name: "Move to Trash" }));
+      await waitFor(() => expect(nextRow).toHaveFocus());
+    } finally {
+      list.remove();
+    }
+  });
+
   it("Ctrl+Z undoes the delete when focus is not in a text field", async () => {
     const calls = stubApi(
       routes({

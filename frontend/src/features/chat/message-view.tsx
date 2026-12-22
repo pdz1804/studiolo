@@ -19,8 +19,8 @@ import {
   type QuestionAnswer,
   type RunDetail,
 } from "../../api/actions";
+import { Markdown } from "../../ui/markdown";
 import { agentKeys } from "../agents/queries";
-import { AnswerMarkdown } from "./answer-markdown";
 import { ApprovalCard } from "./approval-card";
 import { QuestionCard } from "./question-card";
 import { reasoningOf, stepsFromParts, stepsFromRun } from "./steps";
@@ -277,7 +277,7 @@ function AgentMessage({
           }}
         >
           <div className={streaming ? "answer typing" : "answer"}>
-            <AnswerMarkdown text={text} sources={saved?.sources ?? NO_SOURCES} />
+            <Markdown source={text} sources={saved?.sources ?? NO_SOURCES} className="" />
           </div>
           {showUsage && run.data && (
             <AnswerUsage

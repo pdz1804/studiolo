@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AgentRecord, ChatMessage } from "../../api/actions";
-import {
-  describeChatError,
-  findTrigger,
-  pairAnswers,
-  pickableAgents,
-  splitCitations,
-} from "./chat-logic";
+import { splitCitations } from "../../ui/markdown";
+import { describeChatError, findTrigger, pairAnswers, pickableAgents } from "./chat-logic";
 
 const sources = [
   { n: 1, note_id: "note-1", title: "Rust ownership" },
