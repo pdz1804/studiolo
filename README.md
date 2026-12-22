@@ -42,13 +42,14 @@ First e2e run needs the browser: `pnpm --dir frontend exec playwright install ch
 
 ## Use Studiolo from a coding agent
 
-Any coding agent that speaks MCP or can run a command can use Studiolo. For example, Claude Code:
-
-```bash
-claude mcp add studiolo -- studiolo mcp
-```
-
-Codex: add `[mcp_servers.studiolo]` with `command = "studiolo"` and `args = ["mcp"]` to `~/.codex/config.toml`. Other MCP clients take the same command, `studiolo mcp` over stdio, in their own MCP settings. Agents can search and read notes; any write waits for your approval in Studiolo (or `studiolo approvals approve <id>`). Details in [docs/mcp.md](docs/mcp.md).
+Any coding agent that speaks MCP or can run a command can use Studiolo. The installed app is not on
+your PATH, so **Settings > Connect an agent** shows each client's ready-to-copy block with the full
+path of your executable and, when needed, `STUDIOLO_HOME`. Claude Code, Codex and OpenCode were
+tested; the other client blocks come from each client's documentation and were not tested here.
+Agents that only run commands use `studiolo agent tools` and `studiolo agent call`, which expose the
+same tools as the MCP server. Agents can search and read notes; any write waits for your approval
+in Studiolo (or `studiolo approvals approve <id>`). Per-client setup and the CLI limit are in
+[docs/mcp.md](docs/mcp.md).
 
 ## Layout
 
