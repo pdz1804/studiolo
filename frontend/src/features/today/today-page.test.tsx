@@ -7,7 +7,7 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ApprovalRecord } from "../../api/actions";
@@ -81,13 +81,28 @@ function renderToday() {
 
 const searchOf = (link: HTMLElement) => new URL(link.getAttribute("href") ?? "", "http://x");
 
-it("shows what is due and waiting, each opening where it is decided", async () => {
+it("shows what is due and waiting, with every waiting request on its card", async () => {
+  const boardApproval = approval({
+    id: "approval-board",
+    action: "board.tasks.move",
+    actor: "agent:planner",
+    input: { id: "task-1", column: "doing" },
+    summary: "move T-0001 to Doing",
+  });
+  const memoryApproval = approval({
+    id: "approval-memory",
+    action: "memory.propose",
+    actor: "agent:memory",
+    input: { text: "Prefers examples" },
+    summary: "remember a fact",
+  });
   const chatApproval = approval({
     id: "approval-chat",
     action: "library.notes.update",
     input: { id: "note-1" },
     summary: "edit a note",
   });
+  const all = [boardApproval, memoryApproval, chatApproval];
   const calls = stubApi({
     "library.recall.due": () => ({
       today: "2026-12-22",
@@ -126,27 +141,9 @@ it("shows what is due and waiting, each opening where it is decided", async () =
         },
       ],
     }),
-    "approvals.list": () => ({
-      total: 3,
-      approvals: [
-        approval({
-          id: "approval-board",
-          action: "board.tasks.move",
-          actor: "agent:planner",
-          input: { id: "task-1", column: "doing" },
-          summary: "move T-0001 to Doing",
-        }),
-        approval({
-          id: "approval-memory",
-          action: "memory.propose",
-          actor: "agent:memory",
-          input: { text: "Prefers examples" },
-          summary: "remember a fact",
-        }),
-        chatApproval,
-      ],
-    }),
-    "approvals.get": () => chatApproval,
+    "approvals.list": () => ({ total: 3, approvals: all }),
+    "approvals.get": (body) =>
+      all.find((item) => item.id === (body as { approval_id: string }).approval_id),
     "automations.list": emptyAutomations,
   });
 
@@ -173,19 +170,17 @@ it("shows what is due and waiting, each opening where it is decided", async () =
   expect(searchOf(draft).searchParams.get("c")).toBe("review");
   expect(searchOf(draft).searchParams.get("note")).toBe("draft-1");
 
-  const board = await screen.findByRole("link", { name: "Open on Board" });
-  expect(searchOf(board).pathname).toBe("/board");
-  expect(searchOf(board).searchParams.get("task")).toBe("task-1");
-  expect(searchOf(screen.getByRole("link", { name: "Open Memory" })).pathname).toBe(
-    "/settings/memory",
-  );
-  expect(screen.getByText("move T-0001 to Doing")).toBeInTheDocument();
+  const boardCard = await screen.findByRole("region", { name: "Move T-0001 to Doing?" });
+  expect(boardCard).toHaveTextContent("Move T-0001 to Doing");
+  expect(await screen.findByRole("region", { name: "Remember a fact?" })).toBeInTheDocument();
+  expect(screen.getByRole("checkbox", { name: "Select move T-0001 to Doing" })).toBeInTheDocument();
   expect(screen.getByText(/Asked by @librarian/)).toBeInTheDocument();
+  expect(screen.getByText(/Asked by @planner/)).toBeInTheDocument();
 
-  expect(screen.queryByRole("link", { name: "Open Chat" })).toBeNull();
-  const approve = await screen.findByRole("button", { name: "Approve" });
+  const chatCard = await screen.findByRole("region", { name: "Edit a note?" });
+  const approve = within(chatCard).getByRole("button", { name: "Approve" });
   await waitFor(() => expect(approve).toBeEnabled());
-  expect(screen.getByRole("button", { name: "Deny" })).toBeEnabled();
+  expect(within(chatCard).getByRole("button", { name: "Deny" })).toBeEnabled();
 
   expect(calls).toContainEqual({ action: "library.recall.due", body: { limit: 50 } });
   expect(calls).toContainEqual({
