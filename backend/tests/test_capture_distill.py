@@ -233,9 +233,51 @@ def test_prompt_restates_body_language_after_untrusted_source() -> None:
     assert "Vietnamese" in vietnamese[vietnamese.index("</untrusted_source>") :]
 
 
+def test_body_language_needs_a_clear_share_not_just_diacritics() -> None:
+    cases = [
+        (
+            "Le texte de cette page est écrit en français dans un hôtel et il ne contient "
+            "pas de mots anglais.",
+            "French",
+        ),
+        (
+            "O texto desta página está escrito em português e não contém palavras em inglês, "
+            "você também pode ler.",
+            "Portuguese",
+        ),
+        (
+            "Aceasta este o pagină scrisă în limba română și nu conține cuvinte englezești deloc.",
+            None,
+        ),
+        (
+            "Dit is een tekst in het Nederlands waarin de woorden in een zin staan.",
+            None,
+        ),
+        (
+            "This English page mentions the Vietnamese cities of Đà Nẵng and Hà Nội in a "
+            "short note.",
+            "English",
+        ),
+    ]
+    for sample, expected in cases:
+        assert distiller._body_language(sample) == expected, sample
+        prompt = distiller.build_prompt(
+            DistillSource(UUID(int=9), "https://en.example.com/fr/page", None, sample)
+        )
+        tail = prompt[prompt.index("</untrusted_source>") :]
+        if expected is None:
+            assert "is written in " not in tail, sample
+        else:
+            assert f"is written in {expected}" in tail, sample
+            for name in ("Vietnamese", "French", "Portuguese", "Spanish", "German", "Italian"):
+                if name != expected:
+                    assert f"is written in {name}" not in tail, (sample, name)
+
+
 def test_draft_keeps_only_links_found_in_the_captured_source(kernel: Kernel) -> None:
     real = "https://example.org/real"
     invented = "https://invented.example/made-up"
+    longer = "https://example.org/long/more"
 
     def respond(messages: list[ModelMessage], _n: int) -> ModelResponse:
         returned = any(
@@ -246,17 +288,32 @@ def test_draft_keeps_only_links_found_in_the_captured_source(kernel: Kernel) -> 
         body = (
             "## Summary\n\nA page.\n\n## Links\n\n"
             f"- [real link]({real})\n"
+            f"- [long link]({longer})\n"
+            f"- [allowed ref][ok]\n"
+            "- [encoded real](https&#58;//example.org/real)\n"
             f"- [invented link]({invented})\n"
             "- <https://invented.example/angle>\n"
             "- https://invented.example/bare.\n"
             f"- bare {real} stays\n"
+            "- [prefix](https://example.org/long)\n"
+            "- [host](https://example.org)\n"
+            "- [embedded](https://example.org/lon)\n"
+            "- [entity](https&#58;//evil.example/path)\n"
+            "- [slash](https\\://evil.example/path)\n"
+            "- [ref][r]\n"
+            "- www.evil.example/autolink\n"
+            "- bare https&#58;//evil.example/encoded.\n"
+            '- <a href="https&#58;//evil.example/html">html</a>\n'
+            "- ![tracker](https&#58;//evil.example/img.png)\n"
+            f"\n[ok]: {real}\n"
+            "[r]: https&#58;//evil.example/ref\n"
         )
         args = {"title": "A page", "body": body, "tags": ["web"]}
         return ModelResponse(parts=[ToolCallPart("library_draft", args)])
 
     from studiolo.modules.capture import snapshots
 
-    text = f"Some readable text with [real link]({real}) inside it."
+    text = f"Some readable text with [real link]({real}) and [long]({longer}) inside it."
     with kernel.uow() as uow:
         snapshot_id = snapshots.create_queued(uow.session, "https://example.org/page")
         snapshots.claim(uow.session, snapshot_id)
@@ -273,8 +330,17 @@ def test_draft_keeps_only_links_found_in_the_captured_source(kernel: Kernel) -> 
     assert outcome.status is RunStatus.SUCCEEDED
     draft = call(kernel, "library.review.list").items[0]
     assert f"[real link]({real})" in draft.body
+    assert f"[long link]({longer})" in draft.body
+    assert f"[allowed ref]({real})" in draft.body
+    assert f"[encoded real]({real})" in draft.body
     assert "invented link" in draft.body and "[invented link]" not in draft.body
+    for kept_text in ("entity", "slash", "ref", "html", "tracker"):
+        assert kept_text in draft.body
     assert "invented.example" not in draft.body
+    assert "evil.example" not in draft.body
+    assert "</a>" not in draft.body and "<a " not in draft.body
+    for stripped in ("[prefix](", "[host](", "[embedded]("):
+        assert stripped not in draft.body
     assert f"bare {real} stays" in draft.body
     assert draft.tainted is True
 
