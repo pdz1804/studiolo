@@ -1,7 +1,7 @@
 ---
 title: "v0.6: a reason to open it every day"
 release: v0.6.0
-status: ready
+status: in-progress
 ---
 
 # v0.6: a reason to open it every day
