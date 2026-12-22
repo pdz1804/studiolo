@@ -1,6 +1,6 @@
 ---
 title: "v0.6: a reason to open it every day"
-status: in-progress
+status: completed
 priority: P1
 ---
 
@@ -36,9 +36,9 @@ Tasks 1, 2 and 4 run side by side.
 - [x] Today lists what is due and waiting, and the week's counts match the database.
 - [x] The weekly digest is on after one click.
 - [x] The fake-clock week (task 7) passes.
-- [ ] Retested in the installed app.
+- [x] Retested in the installed app (v0.6.1; results in #80).
 
-**Progress (2026-12-22):** tasks 1 to 7 are merged and v0.6.0 is prepared. The installed-app retest is still open.
+**Progress (2026-12-23):** tasks 1 to 7 are merged, v0.6.0 is released and the installed-app retest passed on v0.6.1 (results in #80).
 
 **Owner only:** "10 accepted notes and 5 finished reviews in one real week" needs the owner's own week; not done yet. Shipped instead: task 7, and the week's counts on Today so the owner can read the real number. The stop rule before v0.7 is set aside by the owner (`docs/decisions/log.md`).
 
