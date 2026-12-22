@@ -12,6 +12,7 @@ import { validateLibrarySearch } from "../features/library/library-search";
 import { AboutPage } from "../features/settings/about-page";
 import { AgentsPage as SettingsAgentsPage } from "../features/settings/agents-page";
 import { AppearancePage } from "../features/settings/appearance-page";
+import { ConnectPage } from "../features/settings/connect-page";
 import { MemoryPage } from "../features/settings/memory-page";
 import { SettingsPage } from "../features/settings/settings-page";
 import { UsagePage } from "../features/settings/usage-page";
@@ -72,6 +73,11 @@ const settingsAgentsRoute = createRoute({
   path: "/settings/agents",
   component: SettingsAgentsPage,
 });
+const settingsConnectRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/connect",
+  component: ConnectPage,
+});
 const settingsUsageRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/usage",
@@ -112,6 +118,7 @@ const routeTree = rootRoute.addChildren([
   appearanceRoute,
   memoryRoute,
   settingsAgentsRoute,
+  settingsConnectRoute,
   settingsUsageRoute,
   settingsAboutRoute,
   chatRoute,

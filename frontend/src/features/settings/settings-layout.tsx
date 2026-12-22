@@ -13,6 +13,7 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
         <Link to="/settings/appearance">Appearance</Link>
         <Link to="/settings/memory">Memory</Link>
         <Link to="/settings/agents">Agents &amp; tools</Link>
+        <Link to="/settings/connect">Connect an agent</Link>
         <Link to="/settings/usage">Usage &amp; storage</Link>
         <Link to="/settings/about">About</Link>
       </nav>
