@@ -1,6 +1,6 @@
 ---
 title: "v0.6: a reason to open it every day"
-status: pending
+status: in-progress
 priority: P1
 ---
 
@@ -31,13 +31,15 @@ Tasks 1, 2 and 4 run side by side.
 
 ## Done when
 
-- A captured page's links are clickable in the note and open in the system browser; a `javascript:` link in a page is never clickable.
-- A PDF link and an arXiv link each give a draft.
-- Today lists what is due and waiting, and the week's counts match the database.
-- The weekly digest is on after one click.
-- The fake-clock week (task 7) passes.
-- Retested in the installed app.
+- [x] A captured page's links are clickable in the note and open in the system browser; a `javascript:` link in a page is never clickable.
+- [x] A PDF link and an arXiv link each give a draft.
+- [x] Today lists what is due and waiting, and the week's counts match the database.
+- [x] The weekly digest is on after one click.
+- [x] The fake-clock week (task 7) passes.
+- [ ] Retested in the installed app.
 
-**Owner only:** "10 accepted notes and 5 finished reviews in one real week" needs the owner's own week. Shipped instead: task 7, and the week's counts on Today so the owner can read the real number. The stop rule before v0.7 is set aside by the owner (`docs/decisions/log.md`).
+**Progress (2026-12-22):** tasks 1 to 7 are merged and v0.6.0 is prepared. The installed-app retest is still open.
+
+**Owner only:** "10 accepted notes and 5 finished reviews in one real week" needs the owner's own week; not done yet. Shipped instead: task 7, and the week's counts on Today so the owner can read the real number. The stop rule before v0.7 is set aside by the owner (`docs/decisions/log.md`).
 
 Rollback: revert the task's commit. Task 1 is the only one that removes a file; reverting it brings the old note reader back.
