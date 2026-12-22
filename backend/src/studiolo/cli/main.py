@@ -15,7 +15,7 @@ from studiolo.api import create_app
 from studiolo.api.app import default_registry
 from studiolo.api.static import DESKTOP_CSP, default_static_dir
 from studiolo.cli.bundle_checks import run_bundle_checks
-from studiolo.cli.commands import approvals_app, mcp_command, note_app
+from studiolo.cli.commands import agent_app, approvals_app, mcp_command, note_app
 from studiolo.contracts.capture import CaptureSubmitOutput
 from studiolo.contracts.errors import AppError
 from studiolo.contracts.notes import ReindexReport
@@ -35,6 +35,7 @@ LOOPBACK_HOST = "127.0.0.1"
 
 app.add_typer(note_app, name="note")
 app.add_typer(approvals_app, name="approvals")
+app.add_typer(agent_app, name="agent")
 app.command("mcp")(mcp_command)
 
 
