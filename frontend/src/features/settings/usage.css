@@ -107,6 +107,9 @@
 .usage-row-chat {
   grid-template-columns: minmax(0, 1.6fr) 90px minmax(150px, 1fr);
 }
+.usage-row-writer {
+  grid-template-columns: minmax(0, 1.6fr) 90px;
+}
 .usage-name {
   min-width: 0;
   overflow-wrap: anywhere;
