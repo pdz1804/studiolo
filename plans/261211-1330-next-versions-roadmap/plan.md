@@ -24,7 +24,7 @@ created: 2026-12-11
 | 3 | [v0.3: A chat that shows its work](./phase-03-new-chat.md) | Done: released and retested 2026-12-17 (v0.3.1) |
 | 4 | [v0.4: Files in chat, and memory](./phase-04-files-and-memory.md) | In progress |
 | 5 | [v0.5: Settings that cover the whole app](./phase-05-settings.md) | Pending |
-| 6 | [v0.6: A reason to open it every day](./phase-06-daily-loop.md) | Pending |
+| 6 | [v0.6: A reason to open it every day](./phase-06-daily-loop.md) | Done: released and retested 2026-12-22 (v0.6.1) |
 | 7 | [v0.7: Any coding agent writes into it](./phase-07-agent-bridge.md) | Pending |
 | 8 | [v0.8: Ready for other people](./phase-08-ready-for-others.md) | Pending |
 

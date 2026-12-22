@@ -253,7 +253,7 @@ Documentation: <https://docs.cline.bot/mcp/mcp-overview> (read 2026-12-22).
 
 ## Generic MCP client
 
-From the Model Context Protocol documentation, **not tested here**.
+From the Generic MCP client documentation, **not tested here**.
 
 Config file: your client's MCP configuration file.
 
@@ -296,7 +296,7 @@ MCP writes.
 
 ```bash
 studiolo agent tools
-studiolo agent call search.query --input '{"query": "pho"}'
+studiolo agent call search.query --input '{"q": "pho"}'
 studiolo agent call library.notes.create --input '{"title": "..."}'
 ```
 
