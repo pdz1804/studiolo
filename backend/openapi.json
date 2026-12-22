@@ -12910,7 +12910,6 @@
           "status": {
             "type": "string",
             "enum": [
-              "open",
               "finished",
               "dismissed"
             ],

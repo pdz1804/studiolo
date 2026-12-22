@@ -1,7 +1,6 @@
 """Model Profiles in Settings: database storage, keychain-only keys, env override, test call."""
 
 import json
-import shutil
 from pathlib import Path
 
 import httpx
@@ -14,6 +13,7 @@ from pydantic_ai.models.fallback import FallbackModel
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from sqlalchemy import text
 from tests.conftest import LiveServer
+from tests.helpers import scripts_up_to
 from tests.lib_helpers import call, dump
 from tests.memory_keyring import MemoryKeyring
 
@@ -31,7 +31,7 @@ from studiolo.contracts.permissions import Surface
 from studiolo.contracts.profiles import ProfileSaveInput
 from studiolo.kernel import Kernel
 from studiolo.storage.database import Database
-from studiolo.storage.migrate import MIGRATIONS_DIR, current_revision, head_revision, migrate
+from studiolo.storage.migrate import current_revision, head_revision, migrate
 from studiolo.storage.paths import StudioloHome
 
 SECRET = "sk-test-very-secret-123"
@@ -337,11 +337,7 @@ def test_an_older_database_upgrades_and_keeps_profiles_and_settings(
     registry, isolated_home: Path
 ) -> None:
     isolated_home.mkdir(parents=True, exist_ok=True)
-    scripts = isolated_home.parent / "migrations-0014"
-    shutil.copytree(MIGRATIONS_DIR, scripts, ignore=shutil.ignore_patterns("__pycache__"))
-    for script in (scripts / "versions").glob("*.py"):
-        if script.name[:4] > "0014":
-            script.unlink()
+    scripts = scripts_up_to(isolated_home.parent, "0014")
     db = Database(isolated_home / "studiolo.db")
     try:
         migrate(db.engine, db.path, isolated_home / "backups", scripts)

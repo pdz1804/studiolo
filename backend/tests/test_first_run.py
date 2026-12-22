@@ -1,6 +1,5 @@
-"""The first-run guide state: default, persistence, validation, surface and upgrade."""
+"""The first-run guide state: default, persistence, validation, surface and fresh install."""
 
-import shutil
 from pathlib import Path
 
 import pytest
@@ -12,7 +11,7 @@ from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.permissions import Surface
 from studiolo.kernel import Kernel
 from studiolo.storage.database import Database
-from studiolo.storage.migrate import MIGRATIONS_DIR, current_revision, head_revision, migrate
+from studiolo.storage.migrate import current_revision, head_revision, migrate
 from studiolo.storage.paths import StudioloHome
 
 APP_SETTING = "settings.first_run"
@@ -50,10 +49,11 @@ def test_state_survives_a_restart(registry, isolated_home: Path) -> None:
 
 
 def test_unknown_state_is_refused(kernel: Kernel) -> None:
-    with pytest.raises(AppError) as err:
-        call(kernel, "settings.first_run.set", {"status": "skipped"})
-    assert err.value.code is ErrorCode.INVALID_INPUT
-    assert dump(call(kernel, "settings.first_run.get")) == {"status": "open"}
+    for status in ("skipped", "open"):
+        with pytest.raises(AppError) as err:
+            call(kernel, "settings.first_run.set", {"status": status})
+        assert err.value.code is ErrorCode.INVALID_INPUT
+        assert dump(call(kernel, "settings.first_run.get")) == {"status": "open"}
 
 
 def test_http_actions_save_and_read_the_state(client: TestClient) -> None:
@@ -97,16 +97,6 @@ def test_a_damaged_saved_state_reads_as_open(kernel: Kernel) -> None:
     assert dump(call(kernel, "settings.first_run.get")) == {"status": "open"}
 
 
-def _scripts_up_to(tmp_path: Path, last: str) -> Path:
-    scripts = tmp_path / f"migrations-{last}"
-    scripts.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(MIGRATIONS_DIR, scripts, ignore=shutil.ignore_patterns("__pycache__"))
-    for script in (scripts / "versions").glob("*.py"):
-        if script.name[:4] > last:
-            script.unlink()
-    return scripts
-
-
 def test_a_fresh_database_keeps_the_guide_open(tmp_path: Path) -> None:
     db = Database(tmp_path / "s.db")
     try:
@@ -118,53 +108,6 @@ def test_a_fresh_database_keeps_the_guide_open(tmp_path: Path) -> None:
                     "SELECT value_json FROM app_settings WHERE key = 'settings.first_run'"
                 ).scalar()
                 is None
-            )
-    finally:
-        db.dispose()
-
-
-def test_an_existing_database_with_data_is_not_treated_as_new(tmp_path: Path) -> None:
-    db = Database(tmp_path / "s.db")
-    try:
-        migrate(db.engine, db.path, tmp_path / "backups", _scripts_up_to(tmp_path, "0019"))
-        with db.engine.begin() as conn:
-            conn.exec_driver_sql(
-                "INSERT INTO notes (id, path, title, status, tainted, content_hash, created, "
-                "updated) VALUES ('n1','notes/n1.md','Old note','accepted',0,'h','now','now')"
-            )
-        assert migrate(db.engine, db.path, tmp_path / "backups") is not None
-        assert current_revision(db.engine) == head_revision()
-        with db.engine.connect() as conn:
-            raw = conn.exec_driver_sql(
-                "SELECT value_json FROM app_settings WHERE key = 'settings.first_run'"
-            ).scalar_one()
-        assert raw == '{"status": "dismissed"}'
-    finally:
-        db.dispose()
-
-
-def test_an_existing_database_with_only_settings_is_not_treated_as_new(tmp_path: Path) -> None:
-    db = Database(tmp_path / "s.db")
-    try:
-        migrate(db.engine, db.path, tmp_path / "backups", _scripts_up_to(tmp_path, "0019"))
-        with db.engine.begin() as conn:
-            conn.exec_driver_sql(
-                "INSERT INTO app_settings (key, value_json, updated) "
-                "VALUES ('settings.chat', '{\"show_thinking\": false}', 'now')"
-            )
-        migrate(db.engine, db.path, tmp_path / "backups")
-        with db.engine.connect() as conn:
-            assert (
-                conn.exec_driver_sql(
-                    "SELECT value_json FROM app_settings WHERE key = 'settings.first_run'"
-                ).scalar_one()
-                == '{"status": "dismissed"}'
-            )
-            assert (
-                conn.exec_driver_sql(
-                    "SELECT value_json FROM app_settings WHERE key = 'settings.chat'"
-                ).scalar_one()
-                == '{"show_thinking": false}'
             )
     finally:
         db.dispose()

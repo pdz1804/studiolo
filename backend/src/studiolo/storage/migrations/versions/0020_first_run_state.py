@@ -24,6 +24,8 @@ DATA_TABLES = (
     "approvals",
     "runs",
     "events",
+    "review_items",
+    "agent_state",
 )
 
 

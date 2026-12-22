@@ -54,7 +54,7 @@ class FirstRunState(BaseModel):
 class FirstRunSetInput(BaseModel):
     """The new state of the first-run guide."""
 
-    status: FirstRunStatus
+    status: Literal["finished", "dismissed"]
 
 
 class ReindexInput(BaseModel):

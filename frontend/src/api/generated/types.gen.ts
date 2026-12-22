@@ -1678,7 +1678,7 @@ export type FirstRunSetInput = {
     /**
      * Status
      */
-    status: 'open' | 'finished' | 'dismissed';
+    status: 'finished' | 'dismissed';
 };
 
 /**
