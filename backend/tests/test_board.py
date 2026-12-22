@@ -103,6 +103,20 @@ def test_list_filters_by_due_on_or_before(kernel: Kernel) -> None:
     ]  # fmt: skip
 
 
+def test_due_list_can_leave_done_tasks_out_before_the_limit(kernel: Kernel) -> None:
+    make(kernel, "Old one", column="done", due="2026-11-01")
+    make(kernel, "Old two", column="done", due="2026-11-02")
+    make(kernel, "Still open", column="blocked", due="2026-12-10")
+    all_due = call(kernel, "board.tasks.list", {"due_on_or_before": "2026-12-31", "limit": 1})
+    assert len(all_due.tasks) == 1 and all_due.total == 3
+    open_due = call(
+        kernel,
+        "board.tasks.list",
+        {"due_on_or_before": "2026-12-31", "include_done": False, "limit": 1},
+    )
+    assert [t.title for t in open_due.tasks] == ["Still open"] and open_due.total == 1
+
+
 def test_board_order_is_column_order_not_alphabetical(kernel: Kernel) -> None:
     for col in ("done", "blocked", "doing", "inbox", "review", "todo"):
         make(kernel, col, column=col)
@@ -387,6 +401,20 @@ def test_approvals_held_in_the_same_millisecond_are_listed_newest_first(
     assert [a.id for a in call(kernel, "approvals.list", {}).approvals] == newest_first
     proposals = call(kernel, "board.proposals.list", {}).proposals
     assert [p.approval_id for p in proposals] == newest_first
+
+
+def test_approvals_list_total_counts_matches_before_the_limit(kernel: Kernel) -> None:
+    task = make(kernel, "Busy agent")
+    held: list[UUID] = []
+    for body in ("one", "two", "three"):
+        result = invoke(kernel, "board.comments.add", {"id": task.id, "body": body}, AGENT)
+        assert result.approval is not None
+        held.append(result.approval.approval_id)
+    call(kernel, "approvals.decide", {"approval_id": held[0], "decision": "deny"})
+    pending = call(kernel, "approvals.list", {"status": "pending", "limit": 1})
+    assert len(pending.approvals) == 1 and pending.total == 2
+    all_rows = call(kernel, "approvals.list", {"limit": 1})
+    assert len(all_rows.approvals) == 1 and all_rows.total == 3
 
 
 # --- notes <-> tasks --------------------------------------------------------------------------

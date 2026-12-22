@@ -3,9 +3,9 @@ import { formatDue, localDay } from "../board/board-logic";
 
 /** Where a waiting approval is decided. */
 export type ApprovalTarget =
-  { where: "board"; taskId?: string } | { where: "memory" } | { where: "chat" };
+  { where: "board"; taskId?: string } | { where: "memory" } | { where: "inline" };
 
-/** Board proposals open on their task (when one exists), memory requests on Memory, the rest in Chat. */
+/** Board proposals open on their task (when one exists), memory requests on Memory, the rest inline. */
 export function approvalTarget(approval: Pick<ApprovalRecord, "action" | "input">): ApprovalTarget {
   if (approval.action.startsWith("board.")) {
     const id = approval.input?.id;
@@ -14,7 +14,7 @@ export function approvalTarget(approval: Pick<ApprovalRecord, "action" | "input"
       : { where: "board" };
   }
   if (approval.action.startsWith("memory.")) return { where: "memory" };
-  return { where: "chat" };
+  return { where: "inline" };
 }
 
 /** Open tasks due on or before today, earliest due first, keeping board order for the same day. */

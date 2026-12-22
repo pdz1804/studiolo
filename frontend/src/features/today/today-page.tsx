@@ -1,10 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import type { ApprovalRecord } from "../../api/actions";
 import { toApiError } from "../../api/client";
-import { formatDate, formatDateTime, shortenIds, shortId } from "../../ui/format";
+import { formatDate, formatDateTime, shortId } from "../../ui/format";
 import { Markdown } from "../../ui/markdown";
 import { Tag } from "../../ui/tag";
 import { dueState, localDay } from "../board/board-logic";
+import { proposerName } from "../board/proposal-strip";
+import { ApprovalCard } from "../chat/approval-card";
 import { useReviewItems } from "../library/queries";
 import { useDueReviews, useDueTasks, usePendingApprovals, useWeekCounts } from "./queries";
 import {
@@ -39,29 +41,45 @@ function LoadError({ message, onRetry }: { message: string; onRetry: () => void 
   );
 }
 
+function TruncLine({ shown, total }: { shown: number; total: number }) {
+  if (total <= shown) return null;
+  return (
+    <p className="muted sm">
+      Showing the first {shown} of {total}.
+    </p>
+  );
+}
+
 function ApprovalRow({ approval }: { approval: ApprovalRecord }) {
   const target = approvalTarget(approval);
   const summary = approval.summary ?? approval.action;
+  const text = (
+    <div className="today-approval-text">
+      <b>{summary}</b>
+      <span className="muted sm">
+        {" "}
+        Asked by {proposerName(approval.actor)}. Nothing changes until you decide.
+      </span>
+    </div>
+  );
+  if (target.where === "inline") {
+    return (
+      <li className="today-approval today-approval-inline">
+        {text}
+        <ApprovalCard approvalId={approval.id} action={approval.action} listedApproval={approval} />
+      </li>
+    );
+  }
   return (
     <li className="today-approval">
-      <div className="today-approval-text">
-        <b>{summary}</b>
-        <span className="muted sm">
-          {" "}
-          Asked by {shortenIds(approval.actor)}. Nothing changes until you decide.
-        </span>
-      </div>
+      {text}
       {target.where === "board" ? (
         <Link className="btn sm" to="/board" search={target.taskId ? { task: target.taskId } : {}}>
           Open on Board
         </Link>
-      ) : target.where === "memory" ? (
+      ) : (
         <Link className="btn sm" to="/settings/memory">
           Open Memory
-        </Link>
-      ) : (
-        <Link className="btn sm" to="/chat">
-          Open Chat
         </Link>
       )}
     </li>
@@ -122,7 +140,7 @@ export function TodayPage() {
         <SectionHead
           id="today-approvals-h"
           title="Approvals waiting"
-          count={approvals.data ? pending.length : undefined}
+          count={approvals.data ? approvals.data.total : undefined}
         />
         {approvals.isError && (
           <LoadError
@@ -134,12 +152,15 @@ export function TodayPage() {
         {approvals.data && pending.length === 0 && (
           <p className="muted sm">Nothing is waiting for your approval.</p>
         )}
-        {pending.length > 0 && (
-          <ul className="today-approval-list">
-            {pending.map((approval) => (
-              <ApprovalRow key={approval.id} approval={approval} />
-            ))}
-          </ul>
+        {approvals.data && pending.length > 0 && (
+          <>
+            <TruncLine shown={pending.length} total={approvals.data.total} />
+            <ul className="today-approval-list">
+              {pending.map((approval) => (
+                <ApprovalRow key={approval.id} approval={approval} />
+              ))}
+            </ul>
+          </>
         )}
       </section>
 
@@ -154,11 +175,7 @@ export function TodayPage() {
         )}
         {due.data && dueRows.length > 0 && (
           <>
-            {due.data.total > dueRows.length && (
-              <p className="muted sm">
-                Showing the first {dueRows.length} of {due.data.total}.
-              </p>
-            )}
+            <TruncLine shown={dueRows.length} total={due.data.total} />
             <ul className="today-list">
               {dueRows.map((item) => (
                 <li key={item.note_id} className="today-row" data-recall-id={item.note_id}>
@@ -188,7 +205,7 @@ export function TodayPage() {
         <SectionHead
           id="today-tasks-h"
           title="Tasks due"
-          count={tasks.data ? taskRows.length : undefined}
+          count={tasks.data ? tasks.data.total : undefined}
         />
         {tasks.isError && (
           <LoadError
@@ -198,26 +215,29 @@ export function TodayPage() {
         )}
         {tasks.isPending && <p className="muted sm">Loading</p>}
         {tasks.data && taskRows.length === 0 && <p className="muted sm">No tasks are due today.</p>}
-        {taskRows.length > 0 && (
-          <ul className="today-list">
-            {taskRows.map((task) => {
-              const state = dueState(task.due, task.column, now);
-              return (
-                <li key={task.id} className="today-row" data-task-id={task.id}>
-                  <div className="today-row-top">
-                    <span className="idf">{task.ref}</span>
-                    <Tag>{task.priority}</Tag>
-                    <span className={state === "overdue" ? "late sm" : "muted sm"}>
-                      {task.due ? taskDueLabel(task.due, task.column, now) : ""}
-                    </span>
-                  </div>
-                  <Link className="lnk strong today-title" to="/board" search={{ task: task.id }}>
-                    {task.title}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+        {tasks.data && taskRows.length > 0 && (
+          <>
+            <TruncLine shown={taskRows.length} total={tasks.data.total} />
+            <ul className="today-list">
+              {taskRows.map((task) => {
+                const state = dueState(task.due, task.column, now);
+                return (
+                  <li key={task.id} className="today-row" data-task-id={task.id}>
+                    <div className="today-row-top">
+                      <span className="idf">{task.ref}</span>
+                      <Tag>{task.priority}</Tag>
+                      <span className={state === "overdue" ? "late sm" : "muted sm"}>
+                        {task.due ? taskDueLabel(task.due, task.column, now) : ""}
+                      </span>
+                    </div>
+                    <Link className="lnk strong today-title" to="/board" search={{ task: task.id }}>
+                      {task.title}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
         )}
       </section>
 
@@ -225,7 +245,7 @@ export function TodayPage() {
         <SectionHead
           id="today-drafts-h"
           title="Drafts waiting"
-          count={drafts.data ? draftRows.length : undefined}
+          count={drafts.data ? drafts.data.total : undefined}
         />
         {drafts.isError && (
           <LoadError
@@ -237,27 +257,30 @@ export function TodayPage() {
         {drafts.data && draftRows.length === 0 && (
           <p className="muted sm">No drafts are waiting.</p>
         )}
-        {draftRows.length > 0 && (
-          <ul className="today-list">
-            {draftRows.map((item) => (
-              <li key={item.id} className="today-row" data-draft-id={item.id}>
-                <div className="today-row-top">
-                  <span className="idf">{shortId(item.id)}</span>
-                  <Tag kind="draft">Draft</Tag>
-                  {item.tainted && <Tag kind="web">From the web</Tag>}
-                  <span className="muted sm">{formatDateTime(item.created)}</span>
-                </div>
-                <Link
-                  className="lnk strong today-title"
-                  to="/library"
-                  search={{ c: "review", note: item.id }}
-                >
-                  {item.title}
-                </Link>
-                {item.source_url && <span className="muted sm today-src">{item.source_url}</span>}
-              </li>
-            ))}
-          </ul>
+        {drafts.data && draftRows.length > 0 && (
+          <>
+            <TruncLine shown={draftRows.length} total={drafts.data.total} />
+            <ul className="today-list">
+              {draftRows.map((item) => (
+                <li key={item.id} className="today-row" data-draft-id={item.id}>
+                  <div className="today-row-top">
+                    <span className="idf">{shortId(item.id)}</span>
+                    <Tag kind="draft">Draft</Tag>
+                    {item.tainted && <Tag kind="web">From the web</Tag>}
+                    <span className="muted sm">{formatDateTime(item.created)}</span>
+                  </div>
+                  <Link
+                    className="lnk strong today-title"
+                    to="/library"
+                    search={{ c: "review", note: item.id }}
+                  >
+                    {item.title}
+                  </Link>
+                  {item.source_url && <span className="muted sm today-src">{item.source_url}</span>}
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </section>
     </div>

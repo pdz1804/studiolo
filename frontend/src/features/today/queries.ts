@@ -18,7 +18,7 @@ export const useWeekCounts = () => useQuery({ queryKey: todayKeys.week, queryFn:
 export const useDueTasks = (day: string) =>
   useQuery({
     queryKey: todayKeys.tasksDue(day),
-    queryFn: () => api.tasks({ due_on_or_before: day, limit: 200 }),
+    queryFn: () => api.tasks({ due_on_or_before: day, include_done: false, limit: 200 }),
   });
 
 export const usePendingApprovals = () =>

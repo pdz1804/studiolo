@@ -6,6 +6,7 @@ from sqlalchemy import text
 
 from studiolo.contracts.board import (
     COLUMN_LABELS,
+    Column,
     TaskCreateInput,
     TaskDetail,
     TaskForNoteInput,
@@ -76,6 +77,8 @@ def list_tasks(ctx: ActionContext, data: TasksListInput) -> TasksListOutput:
     if data.due_on_or_before is not None:
         cutoff = data.due_on_or_before
         found = [t for t in found if t.due is not None and t.due <= cutoff]
+    if not data.include_done:
+        found = [t for t in found if t.column is not Column.DONE]
     if data.owner is not None:
         wanted = data.owner.strip().casefold()
         found = [t for t in found if t.owner.strip().casefold() == wanted]

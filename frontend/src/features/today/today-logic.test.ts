@@ -24,12 +24,12 @@ describe("approval destinations", () => {
     });
   });
 
-  it("sends memory requests to Memory and other requests to Chat", () => {
+  it("sends memory requests to Memory and keeps the rest inline", () => {
     expect(approvalTarget({ action: "memory.propose", input: { text: "x" } })).toEqual({
       where: "memory",
     });
     expect(approvalTarget({ action: "library.notes.update", input: {} })).toEqual({
-      where: "chat",
+      where: "inline",
     });
   });
 });

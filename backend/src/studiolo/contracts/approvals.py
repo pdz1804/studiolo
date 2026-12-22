@@ -96,9 +96,10 @@ class ApprovalsListInput(BaseModel):
 
 
 class ApprovalsListOutput(BaseModel):
-    """Approvals, newest first."""
+    """Approvals, newest first, plus how many matched."""
 
     approvals: list[ApprovalRecord]
+    total: int
 
 
 class ApprovalGetInput(BaseModel):

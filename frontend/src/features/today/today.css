@@ -114,6 +114,11 @@
   flex-wrap: wrap;
   gap: 8px 16px;
 }
+.today-approval-inline {
+  display: grid;
+  gap: 8px;
+  align-items: start;
+}
 .today-approval-text {
   flex: 1 1 280px;
 }
