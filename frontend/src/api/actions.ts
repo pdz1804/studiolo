@@ -107,6 +107,8 @@ import {
   profilesTest,
   runsGet,
   searchQuery,
+  settingsChatGet,
+  settingsChatSet,
   skillsDelete,
   skillsDuplicate,
   skillsList,
@@ -127,6 +129,7 @@ export type {
   ChatFile,
   ChatMessage,
   ChatQuestion,
+  ChatSettings,
   ChatSource,
   ChecklistItem,
   CollectionRecord,
@@ -178,6 +181,9 @@ export const api = {
   setMemorySetting: (ask_before_remembering: boolean) =>
     actOk(() => memorySettingsSet({ ...opts, body: { ask_before_remembering } })),
   systemInfo: () => actOk(() => systemInfo({ ...opts, body: {} })),
+  chatSetting: () => actOk(() => settingsChatGet({ ...opts, body: {} })),
+  setChatSetting: (show_thinking: boolean) =>
+    actOk(() => settingsChatSet({ ...opts, body: { show_thinking } })),
 
   collections: () => actOk(() => libraryCollectionsList({ ...opts, body: {} })),
   createCollection: (body: CollectionCreateInput) =>

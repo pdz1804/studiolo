@@ -9,6 +9,7 @@ forged client message cannot rewrite what the agent "remembers".
 """
 
 import asyncio
+import json
 import logging
 import re
 from collections.abc import AsyncGenerator, AsyncIterator, Callable
@@ -45,6 +46,7 @@ from pydantic_ai.ui import NativeEvent
 from pydantic_ai.ui.vercel_ai import VercelAIAdapter, VercelAIEventStream
 from pydantic_ai.ui.vercel_ai.response_types import BaseChunk, DataChunk
 from pydantic_ai.usage import RunUsage, UsageLimits
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 from starlette.background import BackgroundTask
 from starlette.responses import Response
@@ -68,6 +70,7 @@ from studiolo.contracts.chat import (
 )
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.runs import RunStatus
+from studiolo.contracts.settings import ChatSettings
 from studiolo.kernel import Kernel
 from studiolo.modules.chat import attached, memory, questions, store, summary
 
@@ -106,6 +109,22 @@ class Prepared:
     profile: ModelProfile | None = None
     # The question this turn answers (the turn then has no new message from the owner).
     answering: ChatQuestion | None = None
+
+
+def show_thinking(session: Session) -> bool:
+    """Whether chat asks the model to share its thinking, so the box can show it."""
+    raw = session.execute(
+        text("SELECT value_json FROM app_settings WHERE key = :key"), {"key": "settings.chat"}
+    ).scalar_one_or_none()
+    if raw is None:
+        return True
+    try:
+        stored = json.loads(str(raw))
+        if not isinstance(stored, dict):
+            raise ValueError("the saved chat settings are not an object")
+        return ChatSettings.model_validate(stored).show_thinking
+    except ValueError:
+        return True
 
 
 def _keep_text_only(messages: list[ModelMessage]) -> None:
@@ -155,6 +174,7 @@ def prepare(
         record = specs.find(kernel.home, agent_id)
         enabled = agent_enabled(uow.session, agent_id)
         found = None if record.spec is None else resolve_profile(uow.session, record.spec.profile)
+        ask_for_thinking = show_thinking(uow.session)
     if answer is not None:
         if waiting is None or waiting.id != answer.question_id:
             raise AppError(ErrorCode.CONFLICT, "that question is not waiting for an answer")
@@ -167,7 +187,7 @@ def prepare(
     if not enabled:
         raise AppError(ErrorCode.CONFLICT, f"'{spec.name}' is turned off: turn it on in Agents")
     composed = compose(kernel, spec, skill)  # a bad /skill fails before any run starts
-    model = build_model(kernel, spec.profile, thinking=True)
+    model = build_model(kernel, spec.profile, thinking=ask_for_thinking)
     # Said last, so a broken agent or model is reported as the cause even to a typed message.
     if answer is None and waiting is not None:
         raise AppError(ErrorCode.CONFLICT, "answer the question above first")

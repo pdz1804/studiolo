@@ -56,6 +56,7 @@ export const EVENT_TOPICS = [
   "profile.saved",
   "profile.deleted",
   "profile.key_changed",
+  "settings.chat_changed",
 ] as const;
 
 export type LiveStatus = "live" | "reconnecting" | "stopped";

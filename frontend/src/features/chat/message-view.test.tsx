@@ -144,6 +144,33 @@ describe("MessageView", () => {
     expect(screen.getByText("Looked at your Board")).toBeInTheDocument();
   });
 
+  it("shows no thinking box when thinking is hidden in chat", async () => {
+    stubApi({ "settings.chat.get": () => ({ show_thinking: false }) });
+    const parts = [
+      { type: "reasoning", text: "Checking the Board.", state: "done" },
+      {
+        type: "tool-board_tasks_list",
+        toolCallId: "c1",
+        state: "output-available",
+        input: {},
+        output: '{"tasks":[1]}',
+      },
+      { type: "text", text: "One task." },
+    ] as UIMessage["parts"];
+    const { container } = renderWithProviders(
+      <MessageView
+        message={{ id: "m1", role: "assistant", parts }}
+        saved={undefined}
+        fallbackAgent="studiolo"
+        streaming={false}
+      />,
+    );
+    expect(await screen.findByText("One task.")).toBeInTheDocument();
+    await waitFor(() => expect(container.querySelector(".think")).toBeNull());
+    expect(screen.queryByText("Checking the Board.")).toBeNull();
+    expect(screen.queryByText("Looked at your Board")).toBeNull();
+  });
+
   it("keeps a row's details open when the saved run replaces the streamed rows", async () => {
     let asked = 0;
     stubApi({

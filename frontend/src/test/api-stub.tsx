@@ -27,7 +27,9 @@ export function stubApi(routes: Record<string, Handler>): Calls {
       const text = await request.text();
       const body = text ? JSON.parse(text) : undefined;
       calls.push({ action, body });
-      const handler = routes[action];
+      const handler =
+        routes[action] ??
+        (action === "settings.chat.get" ? () => ({ show_thinking: true }) : undefined);
       if (!handler) return Response.json({ detail: `unrouted ${action}` }, { status: 500 });
       const result = handler(body);
       return result instanceof Response ? result : Response.json(result);

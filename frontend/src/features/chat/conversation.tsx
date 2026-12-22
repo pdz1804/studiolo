@@ -9,7 +9,7 @@ import { useSkills } from "../skills/queries";
 import { chatStreamPhase, describeChatError, pairAnswers, toUiMessages } from "./chat-logic";
 import { Composer } from "./composer";
 import { MessageView } from "./message-view";
-import { refreshThreads } from "./queries";
+import { refreshThreads, useChatSettings } from "./queries";
 import { ASK_TOOL, waitingQuestion } from "./questions";
 import { ThinkingBox } from "./thinking-box";
 
@@ -158,6 +158,7 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
 
   const savedByMessage = pairAnswers(chat.messages, detail.messages, stopped);
   const error = chat.error ? describeChatError(chat.error) : null;
+  const showThinking = useChatSettings().data?.show_thinking ?? true;
 
   return (
     <>
@@ -215,13 +216,15 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
             <div className="who">
               <b>@{agentId}</b> · working
             </div>
-            <ThinkingBox
-              reasoning={null}
-              steps={[]}
-              live
-              stopped={false}
-              startedAt={sentAt.current}
-            />
+            {showThinking && (
+              <ThinkingBox
+                reasoning={null}
+                steps={[]}
+                live
+                stopped={false}
+                startedAt={sentAt.current}
+              />
+            )}
           </div>
         )}
         {stoppedEarly !== null && chat.messages[chat.messages.length - 1]?.role === "user" && (
@@ -229,14 +232,16 @@ export function Conversation({ detail, agents, starter, onStarterUsed, onOpenFul
             <div className="who">
               <b>@{agentId}</b>
             </div>
-            <ThinkingBox
-              reasoning={null}
-              steps={[]}
-              live={false}
-              stopped
-              startedAt={sentAt.current}
-              stoppedAt={stoppedEarly}
-            />
+            {showThinking && (
+              <ThinkingBox
+                reasoning={null}
+                steps={[]}
+                live={false}
+                stopped
+                startedAt={sentAt.current}
+                stoppedAt={stoppedEarly}
+              />
+            )}
             <p className="muted sm">Stopped before the end. No answer was written.</p>
           </div>
         )}

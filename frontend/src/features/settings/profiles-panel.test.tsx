@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Handler, problem, renderWithProviders, stubApi } from "../../test/api-stub";
 import { ProfilesPanel } from "./profiles-panel";
@@ -105,6 +105,154 @@ describe("ProfilesPanel", () => {
   });
 });
 
+describe("providers", () => {
+  it("shows which providers are connected and saves a key from their row", async () => {
+    const calls = start({
+      "profiles.key.set": () => ({ provider: "anthropic", key_set: true }),
+    });
+    const openai = (await screen.findByText("OpenAI", { selector: ".provider-name" })).closest(
+      "li",
+    );
+    if (!openai) throw new Error("no OpenAI provider row");
+    expect(await within(openai).findByText("Connected")).toBeInTheDocument();
+    expect(within(openai).getByRole("button", { name: "Change key" })).toBeInTheDocument();
+
+    const anthropic = screen.getByText("Anthropic", { selector: ".provider-name" }).closest("li");
+    if (!anthropic) throw new Error("no Anthropic provider row");
+    expect(within(anthropic).queryByText("Connected")).toBeNull();
+    fireEvent.click(within(anthropic).getByRole("button", { name: "Add key" }));
+    fireEvent.change(within(anthropic).getByLabelText("Anthropic API key"), {
+      target: { value: "sk-ant-123" },
+    });
+    fireEvent.click(within(anthropic).getByRole("button", { name: "Save key" }));
+
+    await waitFor(() =>
+      expect(calls.find((c) => c.action === "profiles.key.set")?.body).toEqual({
+        provider: "anthropic",
+        key: "sk-ant-123",
+      }),
+    );
+    expect(await screen.findByText("Saved the Anthropic key")).toBeInTheDocument();
+    expect(within(anthropic).getByText("Connected")).toBeInTheDocument();
+  });
+});
+
+describe("which model does what", () => {
+  const own = { ...fast, thinking: null, can_turn_thinking_off: true };
+
+  it("shows each purpose's thinking level and saves a new one", async () => {
+    let saved: typeof own = own;
+    const calls = start({
+      "profiles.list": () => ({
+        profiles: [saved, unset("deep"), unset("offline")],
+      }),
+      "profiles.save": (body) => {
+        saved = { ...own, ...(body as object), source: "database" };
+        return saved;
+      },
+    });
+    const fastGroup = await screen.findByRole("group", { name: "Thinking for Fast" });
+    await waitFor(() =>
+      expect(within(fastGroup).getByRole("button", { name: "Off" })).toBeEnabled(),
+    );
+    expect(within(fastGroup).getByRole("button", { name: "Low" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    const deepGroup = screen.getByRole("group", { name: "Thinking for Deep" });
+    expect(within(deepGroup).getByRole("button", { name: "Medium" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    fireEvent.click(within(fastGroup).getByRole("button", { name: "High" }));
+    await waitFor(() => expect(calls.some((c) => c.action === "profiles.save")).toBe(true));
+    expect(calls.find((c) => c.action === "profiles.save")?.body).toMatchObject({
+      name: "fast",
+      provider: "openai",
+      model: "gpt-4.1-mini",
+      thinking: "high",
+    });
+    await waitFor(() =>
+      expect(within(fastGroup).getByRole("button", { name: "High" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      ),
+    );
+  });
+
+  it("changes the model of a purpose from the provider's list", async () => {
+    const calls = start();
+    const select = await screen.findByRole("combobox", { name: /Fast/ });
+    await waitFor(() =>
+      expect(within(select).getByRole("option", { name: "gpt-new" })).toBeInTheDocument(),
+    );
+    fireEvent.change(select, { target: { value: "gpt-new" } });
+    await waitFor(() => expect(calls.some((c) => c.action === "profiles.save")).toBe(true));
+    expect(calls.find((c) => c.action === "profiles.save")?.body).toMatchObject({
+      name: "fast",
+      provider: "openai",
+      model: "gpt-new",
+      thinking: null,
+    });
+  });
+
+  it("does not offer off for a model that always thinks", async () => {
+    start({
+      "profiles.list": () => ({
+        profiles: [
+          {
+            ...own,
+            provider: "anthropic",
+            model: "claude-test",
+            thinking: "low",
+            can_turn_thinking_off: false,
+          },
+          unset("deep"),
+          unset("offline"),
+        ],
+      }),
+    });
+    const group = await screen.findByRole("group", { name: "Thinking for Fast" });
+    await waitFor(() => expect(within(group).getByRole("button", { name: "Low" })).toBeEnabled());
+    expect(within(group).getByRole("button", { name: "Off" })).toBeDisabled();
+    expect(within(group).getByRole("button", { name: "Low" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+});
+
+describe("show thinking in chat", () => {
+  it("saves the choice through the app setting", async () => {
+    let show = true;
+    const calls = start({
+      "settings.chat.get": () => ({ show_thinking: show }),
+      "settings.chat.set": (body) => {
+        show = (body as { show_thinking: boolean }).show_thinking;
+        return { show_thinking: show };
+      },
+    });
+    const box = await screen.findByRole("checkbox", { name: /Show its thinking in chat/ });
+    expect(box).toBeChecked();
+    fireEvent.click(box);
+    await waitFor(() =>
+      expect(calls.find((c) => c.action === "settings.chat.set")?.body).toEqual({
+        show_thinking: false,
+      }),
+    );
+    expect(await screen.findByText("Thinking is hidden in chat")).toBeInTheDocument();
+    await waitFor(() => expect(box).not.toBeChecked());
+  });
+
+  it("starts unchecked when thinking is already hidden", async () => {
+    start({ "settings.chat.get": () => ({ show_thinking: false }) });
+    const box = await screen.findByRole("checkbox", { name: /Show its thinking in chat/ });
+    await waitFor(() => expect(box).not.toBeChecked());
+    expect(box).toBeEnabled();
+  });
+});
+
 describe("setting up a profile", () => {
   it("goes provider, pasted key, model from the list, and sends the key to the keychain", async () => {
     const calls = start({
@@ -139,7 +287,8 @@ describe("setting up a profile", () => {
   it("loads the list by itself when a key is already saved", async () => {
     start();
     await openForm("Set up");
-    expect(await screen.findByRole("option", { name: "gpt-new" })).toBeInTheDocument();
+    const model = screen.getByLabelText("Model");
+    expect(await within(model).findByRole("option", { name: "gpt-new" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Load models" })).toBeNull();
   });
 
@@ -220,8 +369,9 @@ describe("setting up a profile", () => {
     const old = { ...fast, model: "gpt-retired", temperature: 0.4, max_tokens: 900 };
     const calls = start({ "profiles.list": () => ({ profiles: [old] }) });
     await openForm("Edit");
-    expect(await screen.findByRole("option", { name: "gpt-new" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Model")).toHaveValue("gpt-retired");
+    const model = screen.getByLabelText("Model");
+    expect(await within(model).findByRole("option", { name: "gpt-new" })).toBeInTheDocument();
+    expect(model).toHaveValue("gpt-retired");
     fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
     await waitFor(() => expect(calls.some((c) => c.action === "profiles.save")).toBe(true));
     expect(calls.find((c) => c.action === "profiles.save")?.body).toMatchObject({

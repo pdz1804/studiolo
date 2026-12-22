@@ -11,6 +11,7 @@ import {
 import { agentKeys } from "../agents/queries";
 import { AnswerMarkdown } from "./answer-markdown";
 import { ApprovalCard } from "./approval-card";
+import { useChatSettings } from "./queries";
 import { QuestionCard } from "./question-card";
 import { reasoningOf, stepsFromParts, stepsFromRun } from "./steps";
 import { ThinkingBox } from "./thinking-box";
@@ -112,21 +113,24 @@ function AgentMessage({
   });
   const asked = runId === null ? NO_QUESTIONS : questions.filter((q) => q.run_id === runId);
   const steps = !streaming && run.data ? stepsFromRun(run.data) : stepsFromParts(message);
+  const showThinking = useChatSettings().data?.show_thinking ?? true;
   return (
     <div className="msg agent">
       <div className="who">
         <b>@{saved?.agent_id ?? fallbackAgent}</b>
         {streaming ? (text ? " · writing" : " · working") : ""}
       </div>
-      <ThinkingBox
-        reasoning={reasoningOf(message)}
-        steps={steps}
-        live={streaming && !text}
-        working={streaming}
-        stopped={Boolean(stopped) && !text}
-        startedAt={startedAt}
-        onOpenFullResult={onOpenFullResult}
-      />
+      {showThinking && (
+        <ThinkingBox
+          reasoning={reasoningOf(message)}
+          steps={steps}
+          live={streaming && !text}
+          working={streaming}
+          stopped={Boolean(stopped) && !text}
+          startedAt={startedAt}
+          onOpenFullResult={onOpenFullResult}
+        />
+      )}
       {steps.map((step) =>
         step.kind === "approval" ? (
           <ApprovalCard key={step.id} approvalId={step.approvalId} action={step.action} />

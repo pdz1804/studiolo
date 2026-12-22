@@ -14,6 +14,7 @@ import { useToast } from "../../ui/toast";
 import { agentKeys, useProfiles } from "../agents/queries";
 
 type Provider = NonNullable<ProfileView["provider"]>;
+type Thinking = NonNullable<ProfileView["thinking"]>;
 
 const PROVIDERS: ReadonlyArray<{ id: Provider; label: string }> = [
   { id: "anthropic", label: "Anthropic" },
@@ -21,6 +22,16 @@ const PROVIDERS: ReadonlyArray<{ id: Provider; label: string }> = [
   { id: "google", label: "Google" },
   { id: "ollama", label: "Ollama (on this computer)" },
   { id: "openai_compatible", label: "OpenAI-compatible server" },
+];
+
+const THINKING_LEVELS: ReadonlyArray<{ id: Thinking; label: string }> = [
+  { id: "off", label: "Off" },
+  { id: "minimal", label: "Minimal" },
+  { id: "low", label: "Low" },
+  { id: "medium", label: "Medium" },
+  { id: "high", label: "High" },
+  { id: "xhigh", label: "Extra high" },
+  { id: "max", label: "Maximum" },
 ];
 
 /** The owner's answer to "Can read images"; automatic leaves it to the server. */
@@ -45,21 +56,24 @@ type Props = {
   /** The profile being edited, or null when adding a new one. */
   profile: ProfileView | null;
   onClose: () => void;
+  /** Preselected provider when the owner comes from a provider row. */
+  defaultProvider?: Provider;
 };
 
 /** Set up one profile: choose a provider, paste a key, choose a model from the provider's list. */
-export function ProfileForm({ profile, onClose }: Props) {
+export function ProfileForm({ profile, onClose, defaultProvider }: Props) {
   const client = useQueryClient();
   const toast = useToast();
   const formId = useId();
   const initial = {
     name: profile?.name ?? "",
-    provider: (profile?.provider ?? "openai") as Provider,
+    provider: (profile?.provider ?? defaultProvider ?? "openai") as Provider,
     model: profile?.model ?? "",
     baseUrl: profile?.base_url ?? "",
     temperature: profile?.temperature == null ? "" : String(profile.temperature),
     maxTokens: profile?.max_tokens == null ? "" : String(profile.max_tokens),
     images: imagesChoice(profile?.can_read_images_set),
+    thinking: (profile?.thinking ?? "") as Thinking | "",
   };
   const [name, setName] = useState(initial.name);
   const [provider, setProvider] = useState<Provider>(initial.provider);
@@ -68,6 +82,7 @@ export function ProfileForm({ profile, onClose }: Props) {
   const [temperature, setTemperature] = useState(initial.temperature);
   const [maxTokens, setMaxTokens] = useState(initial.maxTokens);
   const [images, setImages] = useState<Images>(initial.images);
+  const [thinking, setThinking] = useState<Thinking | "">(initial.thinking);
   const [key, setKey] = useState("");
   const [typingModel, setTypingModel] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -88,7 +103,8 @@ export function ProfileForm({ profile, onClose }: Props) {
     baseUrl !== initial.baseUrl ||
     temperature !== initial.temperature ||
     maxTokens !== initial.maxTokens ||
-    images !== initial.images;
+    images !== initial.images ||
+    thinking !== initial.thinking;
   const guard = useDirtyGuard(dirty);
 
   const keyless = provider === "ollama";
@@ -199,6 +215,7 @@ export function ProfileForm({ profile, onClose }: Props) {
         base_url: url || null,
         temperature: temperature.trim() === "" ? null : Number(temperature),
         max_tokens: maxTokens.trim() === "" ? null : Number(maxTokens),
+        thinking: thinking === "" ? null : thinking,
         can_read_images: images === "auto" ? null : images === "yes",
       });
       // The key goes straight to the OS keychain and is never kept in this form afterwards.
@@ -437,6 +454,37 @@ export function ProfileForm({ profile, onClose }: Props) {
           {listFailed && !loading && typeModelButton}
         </div>
       )}
+
+      <div className="field">
+        <label htmlFor={`${formId}-thinking`}>Thinking</label>
+        <select
+          id={`${formId}-thinking`}
+          className="input"
+          value={thinking}
+          aria-describedby={`${formId}-thinking-hint`}
+          onChange={(event) => setThinking(event.target.value as Thinking | "")}
+        >
+          <option value="">Provider default</option>
+          {THINKING_LEVELS.map((level) => (
+            <option
+              key={level.id}
+              value={level.id}
+              disabled={
+                level.id === "off" &&
+                profile != null &&
+                profile.can_turn_thinking_off === false &&
+                provider === initial.provider &&
+                model.trim() === initial.model
+              }
+            >
+              {level.label}
+            </option>
+          ))}
+        </select>
+        <span className="muted sm" id={`${formId}-thinking-hint`}>
+          More thinking is slower and uses more tokens. Some models cannot turn thinking off.
+        </span>
+      </div>
 
       <div className="field">
         <label htmlFor={`${formId}-images`}>Can read images</label>

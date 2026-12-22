@@ -39,7 +39,7 @@ const RUN = {
 };
 
 /** A chat endpoint the test drives by hand: it sends what the test pushes and ends when aborted. */
-function stubStream() {
+function stubStream(showThinking = true) {
   const turns: { push: (chunk: object) => void; end: () => void; aborted: boolean }[] = [];
   vi.stubGlobal(
     "fetch",
@@ -48,6 +48,9 @@ function stubStream() {
       const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
       const path = new URL(url, "http://localhost").pathname;
       if (path.endsWith("/runs.get")) return Response.json(RUN);
+      if (path.endsWith("/settings.chat.get")) {
+        return Response.json({ show_thinking: showThinking });
+      }
       if (!path.startsWith("/api/chat/")) return Response.json({ skills: [] });
       let controller!: ReadableStreamDefaultController<Uint8Array>;
       const turn = {
@@ -169,6 +172,30 @@ describe("Conversation: a turn with thinking", () => {
     second?.end();
     expect(await screen.findByText("Second answer.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+  });
+
+  it("shows no thinking box while working or after an answer when thinking is hidden", async () => {
+    const turns = stubStream(false);
+    show();
+    await ask("anything?");
+    await waitFor(() => expect(turns).toHaveLength(1));
+    expect(screen.getByRole("button", { name: "Stop" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("Thinking")).toBeNull());
+    expect(document.querySelector(".think")).toBeNull();
+
+    const first = turns[0];
+    first?.push({ type: "start", messageId: "a1" });
+    first?.push({ type: "reasoning-start", id: "r1" });
+    first?.push({ type: "reasoning-delta", id: "r1", delta: "Looking at the Board first." });
+    first?.push({ type: "text-start", id: "x1" });
+    first?.push({ type: "text-delta", id: "x1", delta: "Here is the answer." });
+    first?.push({ type: "text-end", id: "x1" });
+    first?.push({ type: "finish" });
+    first?.end();
+    expect(await screen.findByText("Here is the answer.")).toBeInTheDocument();
+    expect(screen.queryByText(/Looking at the Board first/)).toBeNull();
+    expect(screen.queryByText(/Thought for/)).toBeNull();
+    expect(document.querySelector(".think")).toBeNull();
   });
 
   it("marks a turn stopped while it was still thinking", async () => {

@@ -30,6 +30,7 @@ from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.permissions import Surface
 from studiolo.contracts.profiles import ProfileSaveInput
 from studiolo.kernel import Kernel
+from studiolo.modules.chat.stream import show_thinking
 from studiolo.storage.database import Database
 from studiolo.storage.migrate import MIGRATIONS_DIR, current_revision, head_revision, migrate
 from studiolo.storage.paths import StudioloHome
@@ -246,6 +247,17 @@ def test_show_thinking_setting_defaults_to_on_and_saves(kernel: Kernel) -> None:
     assert events and events[-1].payload == {"show_thinking": False}
     assert dump(call(kernel, "settings.chat.set", {})) == {"show_thinking": True}
     assert dump(call(kernel, "settings.chat.get")) == {"show_thinking": True}
+
+
+def test_chat_asks_for_thinking_only_while_the_setting_is_on(kernel: Kernel) -> None:
+    with kernel.uow(write=False) as uow:
+        assert show_thinking(uow.session) is True
+    call(kernel, "settings.chat.set", {"show_thinking": False})
+    with kernel.uow(write=False) as uow:
+        assert show_thinking(uow.session) is False
+    call(kernel, "settings.chat.set", {"show_thinking": True})
+    with kernel.uow(write=False) as uow:
+        assert show_thinking(uow.session) is True
 
 
 def test_invalid_show_thinking_setting_is_refused(kernel: Kernel) -> None:
