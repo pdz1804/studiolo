@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Studiolo",
-    "version": "0.5.1"
+    "version": "0.6.1"
   },
   "paths": {
     "/api/health": {
@@ -10424,14 +10424,19 @@
             },
             "type": "array",
             "title": "Approvals"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
           }
         },
         "type": "object",
         "required": [
-          "approvals"
+          "approvals",
+          "total"
         ],
         "title": "ApprovalsListOutput",
-        "description": "Approvals, newest first."
+        "description": "Approvals, newest first, plus how many matched."
       },
       "AutomationIdInput": {
         "properties": {
@@ -14415,11 +14420,16 @@
             },
             "type": "array",
             "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
           }
         },
         "type": "object",
         "required": [
-          "items"
+          "items",
+          "total"
         ],
         "title": "ReviewListOutput",
         "description": "Review items, newest first."
@@ -16209,6 +16219,12 @@
             ],
             "title": "Due On Or Before",
             "description": "Only tasks due on this day or earlier; tasks without a due date are left out."
+          },
+          "include_done": {
+            "type": "boolean",
+            "title": "Include Done",
+            "description": "Include tasks in the done column. Set false to leave them out before the limit is applied; total then counts only the remaining tasks.",
+            "default": true
           },
           "owner": {
             "anyOf": [

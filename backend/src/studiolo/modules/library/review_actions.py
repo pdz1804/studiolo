@@ -122,7 +122,11 @@ def register(registry: ActionRegistry) -> None:
                  "ORDER BY created DESC, id LIMIT :n"),
             {"s": data.status.value, "n": data.limit},
         ).all()  # fmt: skip
-        return ReviewListOutput(items=[_item(tuple(r)) for r in rows])
+        total = ctx.session.execute(
+            text("SELECT COUNT(*) FROM review_items WHERE status = :s"),
+            {"s": data.status.value},
+        ).scalar_one()
+        return ReviewListOutput(items=[_item(tuple(r)) for r in rows], total=int(total))
 
     @registry.action(
         name="library.review.accept", input=ReviewAcceptInput, output=ReviewAcceptOutput,

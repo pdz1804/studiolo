@@ -130,6 +130,11 @@ class TasksListInput(BaseModel):
         default=None,
         description="Only tasks due on this day or earlier; tasks without a due date are left out.",
     )
+    include_done: bool = Field(
+        default=True,
+        description="Include tasks in the done column. Set false to leave them out before the "
+        "limit is applied; total then counts only the remaining tasks.",
+    )
     owner: str | None = Field(default=None, max_length=120)
     q: str | None = Field(
         default=None,

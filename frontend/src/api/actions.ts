@@ -84,6 +84,7 @@ import {
   libraryNotesRestore,
   libraryNotesRestoreVersion,
   libraryNotesUpdate,
+  libraryRecallDue,
   libraryRecallGet,
   libraryRecallGrade,
   libraryReviewAccept,
@@ -165,6 +166,8 @@ export type {
   ProfileTestOutput,
   ProfileView,
   QuestionAnswer,
+  RecallDueOutput,
+  RecallItem,
   RecallState,
   ReviewItem,
   RunDetail,
@@ -349,6 +352,7 @@ export const api = {
     actOk(() => automationsRuns({ ...opts, body: { id, limit: 20 } })),
 
   recall: (noteId: string) => actOk(() => libraryRecallGet({ ...opts, body: { note_id: noteId } })),
+  dueReviews: () => actOk(() => libraryRecallDue({ ...opts, body: { limit: 50 } })),
   gradeRecall: (body: RecallGradeInput) => actOk(() => libraryRecallGrade({ ...opts, body })),
   weekCounts: () => actOk(() => libraryWeekGet({ ...opts, body: {} })),
 

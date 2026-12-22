@@ -1,5 +1,30 @@
 import type { AutomationRecord } from "../../api/actions";
 
+/** The one-click weekly digest: the existing weekly-digest skill on the Digest Clerk. */
+export const DIGEST_AUTOMATION = {
+  id: null,
+  name: "Weekly digest",
+  kind: "cron",
+  cron: "0 20 * * 0",
+  topic: null,
+  watch_path: null,
+  agent_id: "digest-clerk",
+  skill: "weekly-digest",
+  prompt: "",
+} as const;
+
+/** Whether an automation is the weekly digest, whatever the owner renamed it to. */
+export function isWeeklyDigest(auto: Pick<AutomationRecord, "skill">): boolean {
+  return auto.skill === DIGEST_AUTOMATION.skill;
+}
+
+/** The live weekly digest automation, when the owner already turned it on. */
+export function findWeeklyDigest(
+  automations: readonly AutomationRecord[],
+): AutomationRecord | undefined {
+  return automations.find(isWeeklyDigest);
+}
+
 /** Plain labels for the app events an automation may listen to. */
 export const TOPIC_LABEL: Record<string, string> = {
   "capture.fetched": "A page is captured",
