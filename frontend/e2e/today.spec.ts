@@ -18,7 +18,7 @@ test("Today is first in the sidebar and lists what is due and waiting", async ({
   await main.getByRole("link", { name: "Today" }).click();
   await expect(page).toHaveURL(/\/today(\?|$)/);
   await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
-  for (const heading of ["Notes to review", "Tasks due", "Drafts waiting", "Approvals waiting"]) {
+  for (const heading of ["Notes to review", "Tasks due", "Drafts waiting", "Waiting for you"]) {
     await expect(page.getByRole("heading", { name: new RegExp(`^${heading}`) })).toBeVisible();
   }
   const week = page.getByRole("region", { name: "This week" });

@@ -40,7 +40,13 @@ export function BoardPage() {
     [navigate],
   );
 
-  const proposals: TaskProposal[] = proposalsQuery.data?.proposals ?? [];
+  const liveProposals: TaskProposal[] = proposalsQuery.data?.proposals ?? [];
+  const [heldProposals, setHeldProposals] = useState<TaskProposal[] | null>(null);
+  const proposals = heldProposals ?? liveProposals;
+  const holdProposals = useCallback(
+    (dragging: boolean) => setHeldProposals(dragging ? liveProposals : null),
+    [liveProposals],
+  );
   const byTask = useMemo(() => {
     const map = new Map<string, TaskProposal>();
     for (const p of proposals) if (p.task_id && !map.has(p.task_id)) map.set(p.task_id, p);
@@ -162,6 +168,7 @@ export function BoardPage() {
             onAdding={setAdding}
             onOpen={open}
             announce={announce}
+            onDraggingChange={holdProposals}
           />
         ))}
       {search.task && (

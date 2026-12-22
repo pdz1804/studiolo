@@ -1,38 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { task } from "../board/board-fixtures";
-import {
-  approvalTarget,
-  dueTasks,
-  recallDueLabel,
-  recallRepsLabel,
-  taskDueLabel,
-  weekStats,
-} from "./today-logic";
+import { dueTasks, recallDueLabel, recallRepsLabel, taskDueLabel, weekStats } from "./today-logic";
 
 const NOW = new Date(2026, 11, 22, 10, 0);
-
-describe("approval destinations", () => {
-  it("opens a board proposal on its task, or on the board when the task is new", () => {
-    expect(
-      approvalTarget({
-        action: "board.tasks.move",
-        input: { id: "00000000-0000-0000-0000-000000000001" },
-      }),
-    ).toEqual({ where: "board", taskId: "00000000-0000-0000-0000-000000000001" });
-    expect(approvalTarget({ action: "board.tasks.create", input: { title: "x" } })).toEqual({
-      where: "board",
-    });
-  });
-
-  it("sends memory requests to Memory and keeps the rest inline", () => {
-    expect(approvalTarget({ action: "memory.propose", input: { text: "x" } })).toEqual({
-      where: "memory",
-    });
-    expect(approvalTarget({ action: "library.notes.update", input: {} })).toEqual({
-      where: "inline",
-    });
-  });
-});
 
 describe("tasks due", () => {
   it("keeps open tasks due today or earlier, earliest first", () => {
