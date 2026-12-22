@@ -8,6 +8,7 @@ from studiolo.modules.library import (
     review_actions,
     search_actions,
     trash_actions,
+    week_actions,
 )
 
 
@@ -20,6 +21,7 @@ def register_library_actions(registry: ActionRegistry) -> None:
         review_actions,
         search_actions,
         recall_actions,
+        week_actions,
     ):
         part.register(registry)
 

@@ -67,12 +67,15 @@ def _matches(task: TaskSummary, query: str, description: str) -> bool:
 
 
 def list_tasks(ctx: ActionContext, data: TasksListInput) -> TasksListOutput:
-    """Live tasks in board order, filtered by column, priority, owner and text."""
+    """Live tasks in board order, filtered by column, priority, due date, owner and text."""
     found = store.list_summaries(ctx.session)
     if data.column is not None:
         found = [t for t in found if t.column is data.column]
     if data.priority is not None:
         found = [t for t in found if t.priority is data.priority]
+    if data.due_on_or_before is not None:
+        cutoff = data.due_on_or_before
+        found = [t for t in found if t.due is not None and t.due <= cutoff]
     if data.owner is not None:
         wanted = data.owner.strip().casefold()
         found = [t for t in found if t.owner.strip().casefold() == wanted]
@@ -232,7 +235,7 @@ def register(registry: ActionRegistry) -> None:
         permission=Permission.READ, surfaces=READERS,
     )  # fmt: skip
     def tasks_list(ctx: ActionContext, data: TasksListInput) -> TasksListOutput:
-        """List live tasks in board order, filtered by column, priority, owner and text."""
+        """List live tasks in board order, filtered by column, priority, due date, owner or text."""
         return list_tasks(ctx, data)
 
     @registry.action(

@@ -283,6 +283,13 @@ class ReviewAcceptOutput(BaseModel):
     note: NoteSummary
 
 
+class WeekCountsOutput(BaseModel):
+    """Activity in the last seven days: notes accepted and reviews finished."""
+
+    notes_accepted: int = Field(ge=0)
+    reviews_finished: int = Field(ge=0)
+
+
 class DraftInput(BaseModel):
     """What an agent may propose. Only the owner's accept makes it a note."""
 

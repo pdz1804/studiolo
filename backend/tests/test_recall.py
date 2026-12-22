@@ -7,6 +7,7 @@ from tests.fake_clock import FakeClock
 from tests.lib_helpers import call
 
 from studiolo.contracts.errors import AppError, ErrorCode
+from studiolo.contracts.permissions import Surface
 from studiolo.kernel import Kernel
 from studiolo.modules.library.recall_actions import next_schedule
 from studiolo.storage.migrate import head_revision
@@ -69,6 +70,34 @@ def test_a_web_captured_note_stays_tainted_in_the_due_list(kernel: Kernel) -> No
     items = {i.title: i for i in call(kernel, "library.recall.due", {}).items}
     assert items["From the web"].tainted is True
     assert items["Clean"].tainted is False and clean.id
+
+
+def test_week_counts_follow_the_clock(kernel: Kernel) -> None:
+    clock = FakeClock(datetime(2026, 12, 1, 9, 0))
+    kernel.clock = clock
+    first = call(kernel, "library.notes.create", {"title": "Alpha", "body": "Alpha body"})
+    call(kernel, "library.notes.create", {"title": "Beta", "body": "Beta body"})
+    rejected = None
+    for title in ("First draft", "Second draft", "Rejected draft"):
+        draft = call(
+            kernel, "library.draft", {"title": title, "body": "Draft body"}, surface=Surface.AGENT
+        )
+        if title == "Rejected draft":
+            rejected = call(kernel, "library.review.reject", {"id": str(draft.review_id)})
+        else:
+            call(kernel, "library.review.accept", {"id": str(draft.review_id)})
+    assert rejected is not None and rejected.created == "2026-12-01T02:00:00.000Z"
+    call(kernel, "library.recall.grade", {"note_id": str(first.id), "grade": "good"})
+    counts = call(kernel, "library.week.get")
+    assert (counts.notes_accepted, counts.reviews_finished) == (2, 1)
+
+    clock.advance(days=6)
+    counts = call(kernel, "library.week.get")
+    assert (counts.notes_accepted, counts.reviews_finished) == (2, 1)
+
+    clock.advance(days=2)
+    counts = call(kernel, "library.week.get")
+    assert (counts.notes_accepted, counts.reviews_finished) == (0, 0)
 
 
 def test_grading_an_unknown_note_is_not_found(kernel: Kernel) -> None:

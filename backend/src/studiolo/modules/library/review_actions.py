@@ -12,7 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from studiolo.contracts.errors import AppError, ErrorCode
-from studiolo.contracts.ids import new_id, utc_now_iso
+from studiolo.contracts.ids import iso_utc, new_id
 from studiolo.contracts.library import (
     DraftInput,
     DraftOutput,
@@ -104,7 +104,8 @@ def register(registry: ActionRegistry) -> None:
                 "s": None if snapshot_id is None else str(snapshot_id),
                 "r": None if run_id is None else str(run_id), "a": author,
                 # The invoke path says whether untrusted content influenced this call.
-                "x": int(ctx.caller.tainted or ctx.caller.outside_principal), "c": utc_now_iso(),
+                "x": int(ctx.caller.tainted or ctx.caller.outside_principal),
+                "c": iso_utc(ctx.kernel.clock()),
             },
         )  # fmt: skip
         ctx.emit("review.drafted", {"id": str(review_id), "title": data.title.strip()})
@@ -143,7 +144,7 @@ def register(registry: ActionRegistry) -> None:
                 "snapshot_id": None if item.snapshot_id is None else str(item.snapshot_id),
             },
         )  # fmt: skip
-        now = utc_now_iso()
+        now = iso_utc(ctx.kernel.clock())
         ctx.session.execute(
             text("UPDATE review_items SET status = 'accepted', decided_at = :d, note_id = :n "
                  "WHERE id = :i"),
@@ -163,7 +164,7 @@ def register(registry: ActionRegistry) -> None:
         item = _pending(ctx.session, data.id)
         ctx.session.execute(
             text("UPDATE review_items SET status = 'rejected', decided_at = :d WHERE id = :i"),
-            {"d": utc_now_iso(), "i": str(item.id)},
+            {"d": iso_utc(ctx.kernel.clock()), "i": str(item.id)},
         )
         ctx.emit("review.rejected", {"id": str(item.id)})
         return get_item(ctx.session, item.id)

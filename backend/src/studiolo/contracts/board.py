@@ -126,6 +126,10 @@ class TasksListInput(BaseModel):
         "todo, doing and blocked, so one column is never all of them.",
     )
     priority: Priority | None = None
+    due_on_or_before: date | None = Field(
+        default=None,
+        description="Only tasks due on this day or earlier; tasks without a due date are left out.",
+    )
     owner: str | None = Field(default=None, max_length=120)
     q: str | None = Field(
         default=None,
