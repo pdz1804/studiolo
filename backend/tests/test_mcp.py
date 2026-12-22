@@ -7,9 +7,12 @@ from uuid import UUID
 
 import anyio
 import httpx
+import mcp_types as types
 import pytest
+from anyio.streams.memory import MemoryObjectReceiveStream, MemoryObjectSendStream
 from mcp import Client
 from mcp.server.lowlevel import Server
+from mcp.shared.message import SessionMessage
 from tests.lib_helpers import call, dump
 
 from studiolo.contracts.errors import AppError, ErrorCode
@@ -18,6 +21,7 @@ from studiolo.contracts.permissions import Permission, Surface
 from studiolo.kernel import ActionContext, CallerContext, Kernel, invoke
 from studiolo.kernel.transport_security import bearer_matches
 from studiolo.mcp import build_http_app, build_server, run_http
+from studiolo.mcp.server import _serve_stdio
 from studiolo.modules.capture.fetch import HttpFetcher
 from studiolo.modules.capture.pipeline import CapturePipeline
 
@@ -217,6 +221,126 @@ def test_a_private_ip_capture_over_mcp_is_held_then_refused_by_the_fetcher(
     assert status.status == "failed"
     assert status.failed_step == "fetch" and status.failure_code == "blocked_address"
     assert status.error is not None and "own network" in status.error  # plain reason, no host
+
+
+MODERN_META = {
+    types.PROTOCOL_VERSION_META_KEY: "2026-07-28",
+    types.CLIENT_INFO_META_KEY: {"name": "opencode", "version": "2.5.1"},
+    types.CLIENT_CAPABILITIES_META_KEY: {},
+}
+
+
+InStream = MemoryObjectSendStream[SessionMessage | Exception]
+OutStream = MemoryObjectReceiveStream[SessionMessage]
+
+
+def run_stdio_scenario(
+    kernel: Kernel,
+    scenario: Callable[[InStream, OutStream], Awaitable[Any]],
+) -> Any:
+    server: Server[Any] = build_server(kernel)
+
+    async def main() -> Any:
+        in_send, in_recv = anyio.create_memory_object_stream[SessionMessage | Exception](0)
+        out_send, out_recv = anyio.create_memory_object_stream[SessionMessage](0)
+        async with anyio.create_task_group() as tg:
+            tg.start_soon(
+                _serve_stdio,
+                server,
+                in_recv,
+                out_send,
+                None,
+                server.create_initialization_options(),
+            )
+            try:
+                with anyio.fail_after(5):
+                    return await scenario(in_send, out_recv)
+            finally:
+                await in_send.aclose()
+                tg.cancel_scope.cancel()
+
+    return anyio.run(main)
+
+
+async def send_json(
+    send: InStream,
+    message: types.JSONRPCRequest | types.JSONRPCNotification,
+) -> None:
+    await send.send(SessionMessage(message))
+
+
+def test_a_legacy_initialize_after_a_modern_probe_is_accepted(kernel: Kernel) -> None:
+    discover = types.JSONRPCRequest(
+        jsonrpc="2.0",
+        id="server-discover-probe-1",
+        method="server/discover",
+        params={"_meta": MODERN_META},
+    )
+    initialize = types.JSONRPCRequest(
+        jsonrpc="2.0",
+        id="init-1",
+        method="initialize",
+        params={
+            "protocolVersion": "2025-11-25",
+            "capabilities": {},
+            "clientInfo": {"name": "opencode", "version": "2.5.1"},
+        },
+    )
+
+    async def scenario(send: InStream, recv: OutStream) -> list[types.JSONRPCMessage]:
+        # The client stopped waiting for its probe and fell back on the same connection.
+        await send_json(send, discover)
+        await send_json(send, initialize)
+        replies = [(await recv.receive()).message for _ in range(2)]
+        await send_json(
+            send,
+            types.JSONRPCNotification(jsonrpc="2.0", method="notifications/initialized"),
+        )
+        await send_json(
+            send,
+            types.JSONRPCRequest(jsonrpc="2.0", id="tools-1", method="tools/list"),
+        )
+        replies.append((await recv.receive()).message)
+        return replies
+
+    discovered, initialized, tools = run_stdio_scenario(kernel, scenario)
+    assert isinstance(discovered, types.JSONRPCResponse)
+    assert discovered.id == "server-discover-probe-1"
+    assert "2026-07-28" in discovered.result["supportedVersions"]
+    assert isinstance(initialized, types.JSONRPCResponse)
+    assert initialized.id == "init-1"
+    assert initialized.result["protocolVersion"] == "2025-11-25"
+    assert initialized.result["serverInfo"]["name"] == "studiolo"
+    assert isinstance(tools, types.JSONRPCResponse)
+    assert "search.query" in {tool["name"] for tool in tools.result["tools"]}
+
+
+def test_a_modern_client_stays_on_the_modern_protocol_after_discover(kernel: Kernel) -> None:
+    discover = types.JSONRPCRequest(
+        jsonrpc="2.0",
+        id="server-discover-probe-1",
+        method="server/discover",
+        params={"_meta": MODERN_META},
+    )
+    list_tools = types.JSONRPCRequest(
+        jsonrpc="2.0",
+        id="modern-1",
+        method="tools/list",
+        params={"_meta": MODERN_META},
+    )
+
+    async def scenario(send: InStream, recv: OutStream) -> list[types.JSONRPCMessage]:
+        await send_json(send, discover)
+        await send_json(send, list_tools)
+        return [(await recv.receive()).message for _ in range(2)]
+
+    discovered, tools = run_stdio_scenario(kernel, scenario)
+    assert isinstance(discovered, types.JSONRPCResponse)
+    assert "2026-07-28" in discovered.result["supportedVersions"]
+    assert isinstance(tools, types.JSONRPCResponse)
+    assert tools.id == "modern-1"
+    assert tools.result["resultType"] == "complete"
+    assert "search.query" in {tool["name"] for tool in tools.result["tools"]}
 
 
 def test_tool_names_must_be_valid_mcp_names(kernel: Kernel) -> None:
