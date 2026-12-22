@@ -137,6 +137,7 @@ export function ApprovalsList({ approvals }: { approvals: ApprovalRecord[] }) {
   };
   const runBatch = (decision: Decision) => {
     if (chosen.length === 0) return;
+    setResults(null);
     const summaries = Object.fromEntries(
       approvals.map((approval) => [approval.id, approval.summary ?? approval.action]),
     );
@@ -147,39 +148,41 @@ export function ApprovalsList({ approvals }: { approvals: ApprovalRecord[] }) {
 
   return (
     <>
-      <div className="ap-batch-bar">
-        <p className="muted sm ap-batch-hint">
-          Select requests to decide together. Out-of-date cards and changes that could not be found
-          stay on their own card.
-        </p>
-        <div className="row-acts">
-          <label className="ap-batch-all">
-            <input
-              type="checkbox"
-              checked={allChosen}
-              disabled={busy || eligible.size === 0}
-              onChange={(event) => toggleAll(event.target.checked)}
-            />
-            <span className="sm">Select all that can join</span>
-          </label>
-          <button
-            type="button"
-            className="btn primary sm"
-            disabled={busy || chosen.length === 0}
-            onClick={() => runBatch("approve")}
-          >
-            {approving ? "Approving…" : `Approve selected (${chosen.length})`}
-          </button>
-          <button
-            type="button"
-            className="btn sm"
-            disabled={busy || chosen.length === 0}
-            onClick={() => runBatch("deny")}
-          >
-            {denying ? "Denying…" : `Deny selected (${chosen.length})`}
-          </button>
+      {approvals.length > 0 && (
+        <div className="ap-batch-bar">
+          <p className="muted sm ap-batch-hint">
+            Select requests to decide together. Out-of-date cards and changes that could not be
+            found stay on their own card.
+          </p>
+          <div className="row-acts">
+            <label className="ap-batch-all">
+              <input
+                type="checkbox"
+                checked={allChosen}
+                disabled={busy || eligible.size === 0}
+                onChange={(event) => toggleAll(event.target.checked)}
+              />
+              <span className="sm">Select all that can join</span>
+            </label>
+            <button
+              type="button"
+              className="btn primary sm"
+              disabled={busy || chosen.length === 0}
+              onClick={() => runBatch("approve")}
+            >
+              {approving ? "Approving…" : `Approve selected (${chosen.length})`}
+            </button>
+            <button
+              type="button"
+              className="btn sm"
+              disabled={busy || chosen.length === 0}
+              onClick={() => runBatch("deny")}
+            >
+              {denying ? "Denying…" : `Deny selected (${chosen.length})`}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
       {results && (
         <div className="ap-batch-results" role="status">
           <p className="sm">
@@ -202,18 +205,22 @@ export function ApprovalsList({ approvals }: { approvals: ApprovalRecord[] }) {
           </ul>
         </div>
       )}
-      <ul className="today-approval-list">
-        {approvals.map((approval, index) => (
-          <BatchRow
-            key={approval.id}
-            approval={approval}
-            check={checks[index] ?? { canSelect: false, reason: null }}
-            selected={eligible.has(approval.id) && selected.has(approval.id)}
-            busy={busy}
-            onToggle={toggle}
-          />
-        ))}
-      </ul>
+      {approvals.length === 0 ? (
+        <p className="muted sm">Nothing is waiting for your approval.</p>
+      ) : (
+        <ul className="today-approval-list">
+          {approvals.map((approval, index) => (
+            <BatchRow
+              key={approval.id}
+              approval={approval}
+              check={checks[index] ?? { canSelect: false, reason: null }}
+              selected={eligible.has(approval.id) && selected.has(approval.id)}
+              busy={busy}
+              onToggle={toggle}
+            />
+          ))}
+        </ul>
+      )}
     </>
   );
 }

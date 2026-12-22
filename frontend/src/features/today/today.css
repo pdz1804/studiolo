@@ -119,12 +119,6 @@
   gap: 8px;
   align-items: start;
 }
-.today-approval-text {
-  flex: 1 1 280px;
-}
-.today-approval-text > b {
-  color: var(--danger);
-}
 .ap-batch-bar {
   display: flex;
   align-items: center;

@@ -120,10 +120,7 @@ export function TodayPage() {
           />
         )}
         {approvals.isPending && <p className="muted sm">Loading</p>}
-        {approvals.data && pending.length === 0 && (
-          <p className="muted sm">Nothing is waiting for your approval.</p>
-        )}
-        {approvals.data && pending.length > 0 && (
+        {approvals.data && (
           <>
             <TruncLine shown={pending.length} total={approvals.data.total} />
             <ApprovalsList approvals={pending} />

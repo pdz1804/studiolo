@@ -297,6 +297,107 @@ it("counts all waiting rows and says when it shows only the first page", async (
   expect(document.getElementById("today-drafts-h")).toHaveTextContent("60");
 });
 
+const movePreview = {
+  kind: "move" as const,
+  summary: "move T-0001 to Doing",
+  target: "T-0001 Read the outline",
+  fields: [{ key: "column", label: "Column", before: "Inbox", after: "Doing" }],
+  stale: false,
+  can_apply: true,
+};
+
+function eligibleApproval(id: string, summary: string): ApprovalRecord {
+  return approval({
+    id,
+    action: "board.tasks.move",
+    actor: "agent:planner",
+    input: { id: `task-${id}`, column: "doing" },
+    summary,
+    preview: movePreview,
+  });
+}
+
+it("keeps per-request results when approving every request empties the waiting list", async () => {
+  const first = eligibleApproval("ap-1", "move T-0001 to Doing");
+  const second = eligibleApproval("ap-2", "move T-0002 to Doing");
+  const waiting = [first, second];
+  stubApi({
+    ...emptyRoutes(),
+    "approvals.list": () => ({ total: waiting.length, approvals: waiting }),
+    "approvals.get": (body) =>
+      waiting.find((item) => item.id === (body as { approval_id: string }).approval_id),
+    "approvals.decide": (body) => {
+      const { approval_id } = body as { approval_id: string };
+      waiting.splice(
+        waiting.findIndex((item) => item.id === approval_id),
+        1,
+      );
+      return { approval_id, status: "approved" };
+    },
+  });
+
+  renderToday();
+  const selectAll = await screen.findByRole("checkbox", { name: /^Select all/ });
+  await waitFor(() => expect(selectAll).toBeEnabled());
+  fireEvent.click(selectAll);
+  fireEvent.click(screen.getByRole("button", { name: "Approve selected (2)" }));
+
+  const status = (await screen.findByText("Batch results")).closest(".ap-batch-results");
+  expect(status).not.toBeNull();
+  await waitFor(() =>
+    expect(within(status as HTMLElement).getAllByRole("listitem")).toHaveLength(2),
+  );
+  expect(screen.getByText("Nothing is waiting for your approval.")).toBeInTheDocument();
+  expect(
+    within(status as HTMLElement)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent),
+  ).toEqual([
+    expect.stringContaining("Approved move T-0001 to Doing"),
+    expect.stringContaining("Approved move T-0002 to Doing"),
+  ]);
+});
+
+it("keeps failed results visible when a partial batch failure empties the waiting list", async () => {
+  const first = eligibleApproval("ap-1", "move T-0001 to Doing");
+  const second = eligibleApproval("ap-2", "move T-0002 to Doing");
+  const waiting = [first, second];
+  stubApi({
+    ...emptyRoutes(),
+    "approvals.list": () => ({ total: waiting.length, approvals: waiting }),
+    "approvals.get": (body) =>
+      waiting.find((item) => item.id === (body as { approval_id: string }).approval_id),
+    "approvals.decide": (body) => {
+      const { approval_id } = body as { approval_id: string };
+      waiting.splice(
+        waiting.findIndex((item) => item.id === approval_id),
+        1,
+      );
+      if (approval_id === "ap-2") {
+        return problem(409, "conflict", "This task changed after you opened it.");
+      }
+      return { approval_id, status: "approved" };
+    },
+  });
+
+  renderToday();
+  const selectAll = await screen.findByRole("checkbox", { name: /^Select all/ });
+  await waitFor(() => expect(selectAll).toBeEnabled());
+  fireEvent.click(selectAll);
+  fireEvent.click(screen.getByRole("button", { name: "Approve selected (2)" }));
+
+  const status = (await screen.findByText("Batch results")).closest(".ap-batch-results");
+  expect(status).not.toBeNull();
+  await waitFor(() =>
+    expect(within(status as HTMLElement).getAllByRole("listitem")).toHaveLength(2),
+  );
+  expect(screen.getByText("Nothing is waiting for your approval.")).toBeInTheDocument();
+  const items = within(status as HTMLElement).getAllByRole("listitem");
+  expect(items[0]).toHaveTextContent("Approved move T-0001 to Doing");
+  expect(items[1]).toHaveTextContent("Not approved move T-0002 to Doing");
+  expect(items[1]).toHaveTextContent("This task changed after you opened it.");
+});
+
 it("keeps query keys under the prefixes live refresh invalidates", () => {
   expect(todayKeys.dueReviews[0]).toBe("recall");
   expect(todayKeys.week[0]).toBe("recall");
