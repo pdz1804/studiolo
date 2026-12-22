@@ -48,7 +48,9 @@ itself never leaves the app.
 
 ## Releasing and updating
 
-The updater key and its public half are set up; Authenticode signing is optional and not done.
+The updater key and its public half are set up. Authenticode signing is optional and switched off
+until the owner adds a certificate; until then each release publishes a SHA-256 with the installer
+(see [Installer trust without a certificate](#installer-trust-without-a-certificate)).
 
 1. **Updater key.** Generated with `tauri signer generate`. The private key and its password are in
    the CI secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` and in the
@@ -60,8 +62,8 @@ The updater key and its public half are set up; Authenticode signing is optional
    `latest.json` of the newest published (not draft) release.
 3. **Release build.** `.github/workflows/release.yml`.
    - A manual run builds `build.ps1 -Release` (updater feature, signed update artifact), runs the
-     smoke test on the clean runner and keeps installer, `.sig` and `latest.json` as workflow
-     artifacts. Nothing is published.
+     smoke test on the clean runner and keeps installer, `.sha256`, `.sig` and `latest.json` as
+     workflow artifacts. Nothing is published.
    - Pushing a tag `vX.Y.Z` (it must match the app version) does the same and creates a **draft**
      release. Publishing the draft is what offers the update to installed apps.
    - Both refuse to build without release notes for the version, `docs/releases/vX.Y.Z.md`
@@ -76,16 +78,39 @@ The updater key and its public half are set up; Authenticode signing is optional
    job runs `update-manifest.mjs finalize --platforms ...` into the one `latest.json`. Finalize fails
    on a missing, duplicate, unexpected, mismatched or unsigned platform. Only Windows is built
    today, so the platform list is `windows-x86_64`.
-5. **Windows code signing (optional, not done).** Needs an Authenticode certificate issued to the
-   owner (identity check; free for open-source projects through SignPath Foundation, or a paid
-   certificate), then `bundle.windows.certificateThumbprint` or `bundle.windows.signCommand`.
-   Without it SmartScreen shows "Windows protected your PC" on install and the user clicks
-   More info → Run anyway once. It is separate from the updater signature: updates work either way.
+5. **Windows code signing (optional, dormant).** The workflow signs the installer with Authenticode
+   only when the secrets `WINDOWS_CERTIFICATE` (base64 of the `.pfx`) and
+   `WINDOWS_CERTIFICATE_PASSWORD` exist. It then imports the certificate into the runner's store and
+   writes `tauri.windows.conf.json` with its thumbprint, so Tauri signs during the build, before it
+   writes the updater `.sig`; the updater signature still covers the same installer. With no
+   certificate the import step is skipped and the build runs unsigned. The certificate itself comes
+   from the owner (identity check; free for open-source projects through SignPath Foundation, or a
+   paid certificate); never commit it. It is separate from the updater signature: updates work
+   either way.
 6. **Install check.** The release workflow's smoke test runs on a fresh GitHub Windows runner (but
    one with dev tools and WebView2). v0.1.0 was also installed from the published release on the
    owner's PC: launch and close confirmed, left installed. The smoke test refuses to run for a
    user who has Studiolo installed, because its own uninstall would remove that install's
    shortcuts and uninstall entry. Run it on CI or as another Windows user.
+
+## Installer trust without a certificate
+
+Without Authenticode signing, SmartScreen shows "Windows protected your PC" when the installer is
+downloaded from a browser. The owner of the PC clicks **More info → Run anyway** to continue. The
+installer still updates and is signed by the updater key (above), but Windows does not show that
+signature in this dialog.
+
+Every release publishes `Studiolo_<version>_x64-setup.exe.sha256` next to the installer, in the
+release assets and in the workflow artifact. Its single line is the lowercase SHA-256 hex digest,
+two spaces and the file name, the shape `sha256sum` writes. To check the downloaded installer:
+
+```powershell
+Get-FileHash .\Studiolo_<version>_x64-setup.exe -Algorithm SHA256
+```
+
+The `Hash` line (lowercase) must match the first field of the `.sha256` file. `certutil -hashfile
+Studiolo_<version>_x64-setup.exe SHA256` does the same. A mismatch means the download is incomplete
+or was tampered with: delete it and download again from the release page.
 
 The default install folder `%LOCALAPPDATA%\Studiolo` is also the data folder (Windows paths ignore
 case). The uninstaller removes only its own files and deletes the folder only when it is empty, so
@@ -94,7 +119,8 @@ the vault and database stay.
 ## Not covered yet
 
 macOS and Linux shells (no Job Object equivalent; the sidecar exits when its stdin closes),
-Authenticode signing, and showing release notes in the app (it updates silently at launch).
+an Authenticode certificate (the signing step is ready but dormant), and showing release notes in
+the app (it updates silently at launch).
 
 ## Updates
 
