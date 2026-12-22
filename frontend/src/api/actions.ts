@@ -123,6 +123,8 @@ import {
   settingsBudgetSet,
   settingsChatGet,
   settingsChatSet,
+  settingsSearchGet,
+  settingsSearchSet,
   settingsStorageBackup,
   settingsStorageGet,
   settingsUsageExport,
@@ -177,6 +179,7 @@ export type {
   ReviewItem,
   RunDetail,
   SearchHit,
+  SearchMeaningSettings,
   SkillRecord,
   SkillsListOutput,
   StorageBackupOutput,
@@ -222,6 +225,9 @@ export const api = {
   chatSettings: () => actOk(() => settingsChatGet({ ...opts, body: {} })),
   setChatSettings: (show_thinking: boolean) =>
     actOk(() => settingsChatSet({ ...opts, body: { show_thinking } })),
+  searchMeaning: () => actOk(() => settingsSearchGet({ ...opts, body: {} })),
+  setSearchMeaning: (enabled: boolean) =>
+    actOk(() => settingsSearchSet({ ...opts, body: { enabled } })),
   usageReport: (period: UsagePeriod) =>
     actOk(() => settingsUsageGet({ ...opts, body: { period } })),
   exportUsage: (period?: UsagePeriod) =>

@@ -12,7 +12,7 @@ import os
 import sys
 import threading
 import time
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -253,11 +253,22 @@ class ModelDownloader:
     the next start removes what it left and tries again.
     """
 
-    def __init__(self, folder: Path, transport: httpx.BaseTransport | None = None) -> None:
-        """Nothing starts until `start`."""
+    def __init__(
+        self,
+        folder: Path,
+        transport: httpx.BaseTransport | None = None,
+        on_ready: Callable[[], None] | None = None,
+    ) -> None:
+        """Nothing starts until `start`; `on_ready` runs after the files are complete."""
         self._folder = folder
         self._transport = transport
+        self._on_ready = on_ready
         self._thread = threading.Thread(target=self._run, name="model-download", daemon=True)
+
+    @property
+    def running(self) -> bool:
+        """Whether the download thread is still working."""
+        return self._thread.is_alive()
 
     def start(self) -> None:
         """Start the download unless the files are already there."""
@@ -277,5 +288,7 @@ class ModelDownloader:
                         log.warning("still waiting for another Studiolo to download the model")
                     time.sleep(WAIT_SECONDS)
             log.info("the local model is installed in %s", self._folder)
+            if self._on_ready is not None:
+                self._on_ready()
         except Exception as exc:  # offline, blocked or full disk: chat works without the model
             log.warning("the local model could not be downloaded, will try again later: %s", exc)

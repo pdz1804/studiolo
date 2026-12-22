@@ -11,8 +11,17 @@ from studiolo.kernel.events import EventBus
 from studiolo.kernel.registry import ActionRegistry
 from studiolo.kernel.scheduler import Scheduler, local_now
 from studiolo.storage.database import Database
-from studiolo.storage.embeddings import Embedder, embedder_from_env
-from studiolo.storage.local_model import LocalEmbedder, LocalModel, model_dir
+from studiolo.storage.embeddings import (
+    Embedder,
+    embedder_from_env,
+    search_by_meaning_enabled,
+)
+from studiolo.storage.local_model import (
+    LocalEmbedder,
+    LocalModel,
+    ModelDownloader,
+    model_dir,
+)
 from studiolo.storage.migrate import current_revision, migrate
 from studiolo.storage.paths import StudioloHome
 from studiolo.storage.uow import UnitOfWork, unit_of_work
@@ -31,18 +40,25 @@ class Kernel:
         registry: ActionRegistry,
         embedder: Embedder | None = None,
         clock: Clock | None = None,
+        local_model: LocalModel | None = None,
     ) -> None:
         """Open the data dir: create it, back up and migrate the DB, start the bus.
 
-        `embedder` enables hybrid search; by default it comes from STUDIOLO_EMBEDDING_MODEL
-        (None keeps search keyword-only).
+        `embedder` enables hybrid search when search by meaning is off; by default it comes from
+        STUDIOLO_EMBEDDING_MODEL (None keeps that off-state keyword-only). `local_model` replaces
+        the pinned local model in tests.
         """
         home.ensure()
         self.home = home
         self.registry = registry
-        self.embedder: Embedder | None = embedder or embedder_from_env()
-        # The small local model that finds tools by meaning; unused until its files are there.
-        self.local_model: LocalModel = LocalEmbedder(model_dir(home))
+        self._default_embedder: Embedder | None = (
+            embedder if embedder is not None else embedder_from_env()
+        )
+        self.model_folder = model_dir(home)
+        self.local_model: LocalModel = local_model or LocalEmbedder(self.model_folder)
+        self._search_by_meaning = False
+        self._model_downloader: ModelDownloader | None = None
+        self.embedding_wake: Callable[[], None] | None = None
         # The injected clock: schedules, review dates and "today" in prompts all read it.
         self.clock: Clock = clock or local_now
         self.db = Database(home.db_path)
@@ -52,6 +68,9 @@ class Kernel:
         # Flush anything a previous run committed but never relayed, then trim old history.
         self.bus.relay()
         self.bus.prune()
+        with self.uow(write=False) as uow:
+            self._search_by_meaning = search_by_meaning_enabled(uow.session)
+        self.embedder: Embedder | None = self._active_embedder()
         # Set by the app: turns a Model Profile name into a model. None means "use the real one".
         self.model_resolver: Callable[[str], Model] | None = None
         # Lists a provider's models (provider, key, base URL). None means "ask the real provider".
@@ -69,6 +88,47 @@ class Kernel:
     def schema_revision(self) -> str | None:
         """Return the current Alembic revision of the database."""
         return current_revision(self.db.engine)
+
+    @property
+    def search_by_meaning(self) -> bool:
+        """Whether the owner turned on search by meaning."""
+        return self._search_by_meaning
+
+    def _active_embedder(self) -> Embedder | None:
+        if self._search_by_meaning:
+            return self.local_model if self.local_model.ready() else None
+        return self._default_embedder
+
+    def refresh_embedder(self) -> Embedder | None:
+        """Pick the embedder that matches the saved setting and whether its model is ready."""
+        self.embedder = self._active_embedder()
+        return self.embedder
+
+    def apply_search_by_meaning(self, enabled: bool) -> None:
+        """Switch search by meaning at runtime, fetching the local model when needed."""
+        self._search_by_meaning = enabled
+        self.refresh_embedder()
+        if enabled:
+            self.ensure_local_model()
+        if self.embedding_wake is not None:
+            self.embedding_wake()
+
+    def ensure_local_model(self) -> None:
+        """Download the local model in the background when it is missing."""
+        if self.local_model.ready():
+            self.refresh_embedder()
+            return
+        if self._model_downloader is not None and self._model_downloader.running:
+            return
+        self._model_downloader = ModelDownloader(
+            self.model_folder, on_ready=self._local_model_ready
+        )
+        self._model_downloader.start()
+
+    def _local_model_ready(self) -> None:
+        self.refresh_embedder()
+        if self.embedding_wake is not None:
+            self.embedding_wake()
 
     def close(self) -> None:
         """Release the local model and the database connections."""

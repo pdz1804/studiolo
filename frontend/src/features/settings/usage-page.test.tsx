@@ -159,6 +159,13 @@ const BUDGET: BudgetStatus = {
   note: "Money budget cannot count 2 runs with unknown cost; a token budget counts them.",
 };
 
+const SEARCH = {
+  enabled: false,
+  model_ready: false,
+  downloaded_bytes: 0,
+  total_bytes: 2_000,
+};
+
 const STORAGE = {
   vault_notes: 9,
   vault_bytes: 1_100_000,
@@ -214,6 +221,12 @@ function start(
     "settings.budget.allow": (body) => ({
       ...(overrides.budget ?? BUDGET),
       ...(body as object),
+    }),
+    "settings.search.get": () => SEARCH,
+    "settings.search.set": (body) => ({
+      ...SEARCH,
+      ...(body as object),
+      downloaded_bytes: 500,
     }),
     "settings.storage.get": () => STORAGE,
     "settings.storage.backup": () => BACKUP,
@@ -448,6 +461,26 @@ describe("UsagePage", () => {
     expect(blob.type).toBe(EXPORT.content_type);
     expect(await blob.text()).toBe(EXPORT.content);
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:usage-csv");
+  });
+
+  it("turns on search by meaning and shows download progress and size", async () => {
+    const calls = start();
+    const toggle = await screen.findByRole("switch", { name: "Search notes by meaning" });
+    await waitFor(() => expect(toggle).toBeEnabled());
+    expect(toggle).not.toBeChecked();
+    expect(screen.getByText(/\(2\.0 KB\)/)).toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    await waitFor(() =>
+      expect(calls.filter((call) => call.action === "settings.search.set")).toContainEqual({
+        action: "settings.search.set",
+        body: { enabled: true },
+      }),
+    );
+    expect(await screen.findByText("Downloading the search model: 500 B of 2.0 KB.")).toBeVisible();
+    expect(
+      screen.getByRole("progressbar", { name: "Downloading the search model" }),
+    ).toHaveAttribute("value", "500");
   });
 
   it("shows storage sizes and backs up the database", async () => {

@@ -114,7 +114,10 @@ def create_app(
         app.state.capture_pipeline = pipeline
         worker.start()
         embedding = EmbeddingWorker(kernel)  # fills vectors after commit, off the write lock
+        kernel.embedding_wake = embedding.wake
         embedding.start()
+        if kernel.search_by_meaning:
+            kernel.ensure_local_model()
         scheduler = AutomationScheduler(kernel)  # runs only while the app is open
         scheduler.start()
         try:
