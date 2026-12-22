@@ -129,6 +129,7 @@ import {
   skillsList,
   skillsRestore,
   skillsSave,
+  systemConnectInfo,
   systemInfo,
 } from "./generated";
 
@@ -153,6 +154,7 @@ export type {
   CollectionRecord,
   CollectionsListOutput,
   Column,
+  ConnectInfoOutput,
   DiffPiece,
   FieldChange,
   GrantableAction,
@@ -227,6 +229,7 @@ export const api = {
   setBudget: (body: BudgetSettings) => actOk(() => settingsBudgetSet({ ...opts, body })),
   allowBudget: (allowed: boolean) =>
     actOk(() => settingsBudgetAllow({ ...opts, body: { allowed } })),
+  connectInfo: () => actOk(() => systemConnectInfo({ ...opts, body: {} })),
   systemInfo: () => actOk(() => systemInfo({ ...opts, body: {} })),
 
   collections: () => actOk(() => libraryCollectionsList({ ...opts, body: {} })),
