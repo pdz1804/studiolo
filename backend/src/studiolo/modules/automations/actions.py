@@ -87,6 +87,11 @@ def register(registry: ActionRegistry) -> None:
             "u": store.stamp(now),
         }  # fmt: skip
         if data.id is None:
+            if (
+                data.skill == "weekly-digest"
+                and store.find_live_by_skill(ctx.session, data.skill) is not None
+            ):
+                raise AppError(ErrorCode.CONFLICT, "the weekly digest is already turned on")
             auto_id = store.new_automation_id()
             ctx.session.execute(
                 text(

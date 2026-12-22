@@ -33,9 +33,16 @@ export function DigestTurnOn() {
         saving.current = false;
       }
     },
-    onError: (e) => {
-      saving.current = false;
-      setError(toApiError(e).message);
+    onError: async (e) => {
+      const problem = toApiError(e);
+      try {
+        await refreshAutomations(client);
+        const list = client.getQueryData<AutomationsListOutput>(automationKeys.list);
+        const exists = findWeeklyDigest(list?.automations ?? []) !== undefined;
+        setError(problem.code === "conflict" || exists ? null : problem.message);
+      } finally {
+        saving.current = false;
+      }
     },
   });
 
@@ -66,7 +73,11 @@ export function DigestTurnOn() {
   return (
     <fieldset className="digest-act" aria-label="Weekly digest">
       {digest ? (
-        <Tag kind="ok">On</Tag>
+        digest.enabled ? (
+          <Tag kind="ok">On</Tag>
+        ) : (
+          <Tag>Off</Tag>
+        )
       ) : (
         <button className="btn" type="button" disabled={save.isPending} onClick={turnOn}>
           Turn on weekly digest

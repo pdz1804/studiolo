@@ -105,6 +105,51 @@ it("turns the digest on once, even when the button is clicked twice quickly", as
   );
 });
 
+it("shows On when the save fails after the server already stored the digest", async () => {
+  let automations: AutomationRecord[] = [];
+  const calls = stubApi({
+    "automations.list": () => listOf(automations),
+    "automations.save": (body) => {
+      automations = [digest({ ...(body as Partial<AutomationRecord>), id: "a-new" })];
+      return problem(500, "INTERNAL", "Response was lost");
+    },
+  });
+
+  renderWithProviders(<DigestTurnOn />);
+  fireEvent.click(await screen.findByRole("button", { name: "Turn on weekly digest" }));
+
+  expect(await screen.findByRole("group", { name: "Weekly digest" })).toHaveTextContent("On");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Turn on weekly digest" })).toBeNull();
+  expect(calls.filter((call) => call.action === "automations.save")).toHaveLength(1);
+});
+
+it("refreshes and shows On when the server refuses a second digest", async () => {
+  let automations: AutomationRecord[] = [];
+  const calls = stubApi({
+    "automations.list": () => listOf(automations),
+    "automations.save": () => {
+      automations = [digest({ id: "a-other-tab" })];
+      return problem(409, "CONFLICT", "the weekly digest is already turned on");
+    },
+  });
+
+  renderWithProviders(<DigestTurnOn />);
+  fireEvent.click(await screen.findByRole("button", { name: "Turn on weekly digest" }));
+
+  expect(await screen.findByRole("group", { name: "Weekly digest" })).toHaveTextContent("On");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(calls.filter((call) => call.action === "automations.save")).toHaveLength(1);
+});
+
+it("shows Off when the digest exists but is switched off", async () => {
+  stubApi({ "automations.list": () => listOf([digest({ enabled: false })]) });
+
+  renderWithProviders(<DigestTurnOn />);
+  expect(await screen.findByRole("group", { name: "Weekly digest" })).toHaveTextContent("Off");
+  expect(screen.queryByRole("button", { name: "Turn on weekly digest" })).toBeNull();
+});
+
 it("shows On and no button when the digest already exists", async () => {
   const calls = stubApi({
     "automations.list": () => listOf([digest({ name: "Sunday summary" })]),

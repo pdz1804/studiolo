@@ -106,7 +106,7 @@ export function AutomationsPage() {
           A trigger starts an agent. They run only while Studiolo is open.
         </span>
         <div className="view-acts">
-          {automations.data && <DigestTurnOn />}
+          <DigestTurnOn />
           <button
             className="btn primary"
             type="button"
