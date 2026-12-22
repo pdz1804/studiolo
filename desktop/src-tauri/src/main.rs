@@ -4,6 +4,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod deep_link;
 mod external;
 mod job;
 mod release;
@@ -21,6 +22,7 @@ use tauri::webview::NewWindowResponse;
 #[cfg(feature = "updater")]
 use tauri::window::{ProgressBarState, ProgressBarStatus};
 use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri_plugin_deep_link::DeepLinkExt;
 
 use sidecar::Sidecar;
 
@@ -32,6 +34,17 @@ const WINDOW_TITLE: &str = "Studiolo";
 
 /// The one port the window may navigate to; 0 until the sidecar is up.
 static SERVER_PORT: AtomicU16 = AtomicU16::new(0);
+
+/// A capture link that arrived before the app was ready, held until the first page opens.
+struct CaptureNav {
+    started: bool,
+    pending: Option<String>,
+}
+
+static CAPTURE_NAV: Mutex<CaptureNav> = Mutex::new(CaptureNav {
+    started: false,
+    pending: None,
+});
 
 /// Set once the owner agreed to close with messages still queued, so the close goes through.
 static ALLOW_CLOSE: AtomicBool = AtomicBool::new(false);
@@ -143,6 +156,50 @@ fn show_error(app: &AppHandle, message: &str) {
     let _ = window.navigate(url);
 }
 
+fn capture_link_urls(app: &AppHandle, urls: Vec<Url>) {
+    let mut accepted = None;
+    for url in urls {
+        match deep_link::capture_path(url.as_str()) {
+            Some(path) => accepted = Some(path),
+            None => log_shell_error("dropped a capture link that was not an http or https page"),
+        }
+    }
+    if let Some(path) = accepted {
+        open_capture(app, path);
+    }
+}
+
+/// Open the capture page with the validated address prefilled. The page never captures by itself.
+fn open_capture(app: &AppHandle, path: String) {
+    let Some(window) = app.get_webview_window("main") else {
+        CAPTURE_NAV
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .pending = Some(path);
+        return;
+    };
+    let target = {
+        let mut nav = CAPTURE_NAV.lock().unwrap_or_else(|e| e.into_inner());
+        let port = SERVER_PORT.load(Ordering::SeqCst);
+        if !nav.started || port == 0 {
+            nav.pending = Some(path);
+            return;
+        }
+        Url::parse(&format!("http://127.0.0.1:{port}{path}"))
+    };
+    match target {
+        Ok(url) => {
+            if let Err(error) = window.navigate(url) {
+                log_shell_error(&format!("could not open a capture link: {error}"));
+            }
+            let _ = window.unminimize();
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+        Err(error) => log_shell_error(&format!("could not open a capture link: {error}")),
+    }
+}
+
 /// Top-level navigation guard: the window stays on the splash and the sidecar origin. A link to
 /// the wider web opens in the system browser instead; anything else is dropped.
 fn navigation_guard(url: &Url) -> bool {
@@ -230,11 +287,18 @@ fn start(app: AppHandle) {
         Ok(url) => {
             let watcher = app.clone();
             std::thread::spawn(move || watch_server(watcher));
+            let mut nav = CAPTURE_NAV.lock().unwrap_or_else(|e| e.into_inner());
+            let port = SERVER_PORT.load(Ordering::SeqCst);
+            let target = match nav.pending.take() {
+                Some(path) => Url::parse(&format!("http://127.0.0.1:{port}{path}")).unwrap_or(url),
+                None => url,
+            };
             if let Some(window) = app.get_webview_window("main") {
-                if let Err(e) = window.navigate(url) {
+                if let Err(e) = window.navigate(target) {
                     show_error(&app, &format!("Could not open the app window: {e}"));
                 }
             }
+            nav.started = true;
         }
         Err(message) => show_error(&app, &message),
     }
@@ -329,13 +393,14 @@ fn check_for_update(app: AppHandle) {
 }
 
 fn main() {
-    let builder =
-        tauri::Builder::default().plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
                 let _ = window.set_focus();
             }
-        }));
+        }))
+        .plugin(tauri_plugin_deep_link::init());
     #[cfg(feature = "updater")]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
 
@@ -376,6 +441,15 @@ fn main() {
             job::init().map_err(|e| format!("job object: {e}"))?;
             create_window_with_retry(app)?;
             let handle = app.handle().clone();
+            app.deep_link().on_open_url({
+                let handle = handle.clone();
+                move |event: tauri_plugin_deep_link::OpenUrlEvent| {
+                    capture_link_urls(&handle, event.urls());
+                }
+            });
+            if let Ok(Some(urls)) = app.deep_link().get_current() {
+                capture_link_urls(&handle, urls);
+            }
             std::thread::spawn(move || start(handle));
             #[cfg(feature = "updater")]
             check_for_update(app.handle().clone());

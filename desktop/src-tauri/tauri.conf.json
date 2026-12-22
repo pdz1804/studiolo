@@ -8,6 +8,11 @@
     "windows": [],
     "security": { "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" }
   },
+  "plugins": {
+    "deep-link": {
+      "desktop": { "schemes": ["studiolo"] }
+    }
+  },
   "bundle": {
     "active": true,
     "targets": ["nsis"],

@@ -5,18 +5,17 @@ import "./capture-strip.css";
 
 /** The topbar field: paste a link, press Capture. */
 export function CaptureForm() {
-  const { submit } = useCaptures();
-  const [value, setValue] = useState("");
+  const { submit, draft, setDraft } = useCaptures();
   const [busy, setBusy] = useState(false);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    const url = value.trim();
+    const url = draft.trim();
     if (!url) return;
     setBusy(true);
     const ok = await submit(url);
     setBusy(false);
-    if (ok) setValue("");
+    if (ok) setDraft("");
   }
 
   return (
@@ -30,8 +29,8 @@ export function CaptureForm() {
         type="url"
         placeholder="Paste a link to capture"
         autoComplete="off"
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
       />
       <button className="btn" type="submit" disabled={busy}>
         Capture

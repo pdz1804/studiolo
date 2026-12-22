@@ -6,6 +6,8 @@ import {
 } from "../features/automations/automations-page";
 import { BoardPage } from "../features/board/board-page";
 import { validateBoardSearch } from "../features/board/board-search";
+import { validateCaptureSearch } from "../features/capture/capture-link";
+import { CaptureLinkPage } from "../features/capture/capture-link-page";
 import { ChatPage, validateChatSearch } from "../features/chat/chat-page";
 import { LibraryPage } from "../features/library/library-page";
 import { validateLibrarySearch } from "../features/library/library-search";
@@ -51,6 +53,12 @@ const trashRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/trash",
   component: TrashPage,
+});
+const captureRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/capture",
+  validateSearch: validateCaptureSearch,
+  component: CaptureLinkPage,
 });
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -108,12 +116,13 @@ const automationsRoute = createRoute({
   component: AutomationsPage,
 });
 
-const routeTree = rootRoute.addChildren([
+export const routeTree = rootRoute.addChildren([
   indexRoute,
   todayRoute,
   libraryRoute,
   boardRoute,
   trashRoute,
+  captureRoute,
   settingsRoute,
   appearanceRoute,
   memoryRoute,
