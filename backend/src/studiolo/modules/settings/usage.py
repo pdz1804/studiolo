@@ -1,6 +1,6 @@
 """Usage & storage: totals, CSV export, disk sizes and the database backup."""
 
-from datetime import UTC, datetime
+from datetime import datetime
 
 from sqlalchemy import text
 
@@ -59,7 +59,7 @@ def _notes_by_writer(ctx: ActionContext, report: UsageReport) -> list[NewNotesBy
         except ValueError:
             continue
         if created.tzinfo is None:
-            created = created.replace(tzinfo=UTC)
+            created = created.replace(tzinfo=start.tzinfo)
         if not start <= created < end:
             continue
         author = None if author_raw is None else str(author_raw)

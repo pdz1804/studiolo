@@ -16,8 +16,10 @@ from tests.fake_clock import SAIGON, FakeClock
 from tests.lib_helpers import call, dump
 
 from studiolo.contracts.ids import new_id
+from studiolo.contracts.library import DraftOutput
 from studiolo.contracts.permissions import Permission, Surface
-from studiolo.kernel import Kernel
+from studiolo.kernel import CallerContext, Kernel, invoke
+from studiolo.storage.reindex import reindex
 
 PRICE_VERSION = "2026.12.0"
 
@@ -827,24 +829,57 @@ def test_period_totals_follow_local_day_across_dst(kernel: Kernel) -> None:
         )
 
 
-def test_new_notes_are_counted_by_writer_in_the_period(kernel: Kernel) -> None:
-    kernel.clock = FakeClock(_local(2026, 12, 20, 9, 0))
-    _insert_note(kernel, title="Owner", created=_utc_iso(_local(2026, 12, 5, 10)))
-    _insert_note(kernel, title="Owner today", created=_utc_iso(_local(2026, 12, 20, 8)))
-    _insert_note(kernel, title="Prev month", created=_utc_iso(_local(2026, 11, 30, 23)))
-    _insert_note(
-        kernel, title="App agent", created=_utc_iso(_local(2026, 12, 6)), author="agent:run-1"
-    )
-    _insert_note(kernel, title="MCP", created=_utc_iso(_local(2026, 12, 7)), author="mcp")
-    _insert_note(
-        kernel, title="CLI agent", created=_utc_iso(_local(2026, 12, 8)), author="cli-agent"
-    )
-    _insert_note(
+def test_new_notes_are_counted_by_writer_through_write_paths(kernel: Kernel) -> None:
+    owner = call(kernel, "library.notes.create", {"title": "Owner", "body": "Mine."})
+    assert owner.author == "user"
+
+    for actor, title in (("mcp", "MCP note"), ("cli-agent", "CLI agent note")):
+        held = invoke(
+            kernel,
+            "library.notes.create",
+            {"title": title, "body": f"From {actor}."},
+            CallerContext(surface=Surface.MCP, actor=actor),
+        )
+        assert held.approval is not None and held.output is None
+        call(
+            kernel,
+            "approvals.decide",
+            {"approval_id": held.approval.approval_id, "decision": "approve"},
+        )
+
+    run_id = new_id()
+    drafted = invoke(
         kernel,
-        title="Imported",
-        created=_utc_iso(_local(2026, 12, 9)),
-        author="user",
-        import_hash="abc123",
+        "library.draft",
+        {"title": "Agent note", "body": "Drafted."},
+        CallerContext(surface=Surface.AGENT, actor="agent:distiller", tainted=True, run_id=run_id),
+    ).output
+    assert isinstance(drafted, DraftOutput)
+    call(kernel, "library.review.accept", {"id": str(drafted.review_id)})
+
+    imported = call(
+        kernel,
+        "library.import",
+        {"files": [{"path": "imported.md", "content": "# Imported\n\nA folder note."}]},
+    )
+    assert len(imported.imported) == 1
+
+    kernel.clock = FakeClock(datetime.now(UTC))
+    month = dump(call(kernel, "settings.usage.get", {"period": "month"}))
+    assert month["notes_by_writer"] == [
+        {"writer": "owner", "notes": 1},
+        {"writer": "app_agent", "notes": 1},
+        {"writer": "outside_agent", "notes": 2},
+        {"writer": "import", "notes": 1},
+    ]
+
+
+def test_notes_with_missing_or_unrecognised_writer_are_unknown_and_trashed_skip(
+    kernel: Kernel,
+) -> None:
+    kernel.clock = FakeClock(_local(2026, 12, 20, 9, 0))
+    _insert_note(
+        kernel, title="Prev month", created=_utc_iso(_local(2026, 11, 30, 23)), author="someone"
     )
     _insert_note(kernel, title="No props", created=_utc_iso(_local(2026, 12, 10)), author=None)
     _insert_note(
@@ -858,20 +893,34 @@ def test_new_notes_are_counted_by_writer_in_the_period(kernel: Kernel) -> None:
     )
 
     month = dump(call(kernel, "settings.usage.get", {"period": "month"}))
-    assert month["notes_by_writer"] == [
-        {"writer": "owner", "notes": 2},
-        {"writer": "app_agent", "notes": 1},
-        {"writer": "outside_agent", "notes": 2},
-        {"writer": "import", "notes": 1},
-        {"writer": "unknown", "notes": 2},
-    ]
-
-    day = dump(call(kernel, "settings.usage.get", {"period": "day"}))
-    assert day["notes_by_writer"] == [{"writer": "owner", "notes": 1}]
+    assert month["notes_by_writer"] == [{"writer": "unknown", "notes": 2}]
 
     kernel.clock = FakeClock(_local(2027, 1, 2, 9, 0))
     empty = dump(call(kernel, "settings.usage.get", {"period": "month"}))
     assert empty["notes_by_writer"] == []
+
+
+def test_a_naive_created_value_is_read_in_the_local_period(kernel: Kernel) -> None:
+    zone = ZoneInfo("America/New_York")
+    path = kernel.vault.root / "notes" / "old.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        f"---\nid: {new_id()}\ntitle: Old\nstatus: accepted\ncreated: 2026-02-01\n"
+        "author: user\n---\nOld body.\n",
+        encoding="utf-8",
+    )
+    with kernel.uow() as uow:
+        reindex(kernel.vault, uow)
+    with kernel.uow(write=False) as uow:
+        assert uow.session.execute(text("SELECT created FROM notes")).scalar_one() == "2026-02-01"
+
+    kernel.clock = FakeClock(datetime(2026, 2, 10, 9, 0, tzinfo=zone))
+    february = dump(call(kernel, "settings.usage.get", {"period": "month"}))
+    assert february["notes_by_writer"] == [{"writer": "owner", "notes": 1}]
+
+    kernel.clock = FakeClock(datetime(2026, 1, 31, 9, 0, tzinfo=zone))
+    january = dump(call(kernel, "settings.usage.get", {"period": "month"}))
+    assert january["notes_by_writer"] == []
 
 
 def test_storage_sizes_and_backup(kernel: Kernel) -> None:

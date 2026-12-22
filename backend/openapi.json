@@ -17677,7 +17677,8 @@
           "totals",
           "by_kind",
           "by_model",
-          "dearest_chats"
+          "dearest_chats",
+          "notes_by_writer"
         ],
         "title": "UsageReport",
         "description": "Usage totals for the selected local period, split by kind, model and chat."

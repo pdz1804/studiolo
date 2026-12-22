@@ -87,7 +87,6 @@ class UsageReport(BaseModel):
     by_model: list[UsageModelSplit]
     dearest_chats: list[DearestChat]
     notes_by_writer: list[NewNotesByWriter] = Field(
-        default_factory=list[NewNotesByWriter],
         description=(
             "New live notes created in the period, split by who wrote them. Notes without a "
             "recorded writer are counted as unknown instead of being guessed."

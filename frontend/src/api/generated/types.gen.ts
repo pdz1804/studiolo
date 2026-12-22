@@ -4681,7 +4681,7 @@ export type UsageReport = {
      *
      * New live notes created in the period, split by who wrote them. Notes without a recorded writer are counted as unknown instead of being guessed.
      */
-    notes_by_writer?: Array<NewNotesByWriter>;
+    notes_by_writer: Array<NewNotesByWriter>;
 };
 
 /**

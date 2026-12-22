@@ -125,7 +125,7 @@ function Coverage({ totals }: { totals: UsageTotals }) {
 
 function UsageSplits({ report }: { report: UsageReport }) {
   const total = report.totals.tokens;
-  const writers = report.notes_by_writer ?? [];
+  const writers = report.notes_by_writer;
   return (
     <>
       <section className="usage-section" aria-labelledby="usage-writers-h">

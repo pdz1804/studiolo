@@ -525,6 +525,7 @@ def usage_report(kernel: Kernel, period: UsagePeriod) -> UsageReport:
         by_kind=by_kind,
         by_model=by_model,
         dearest_chats=dearest_chats[:DEAREST_CHAT_LIMIT],
+        notes_by_writer=[],
     )
 
 
