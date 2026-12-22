@@ -29,6 +29,8 @@ async function addTask(page: Page, title: string, columnLabel = "Inbox") {
 
 /** Press, move in small steps and release: dnd-kit needs real pointer movement to start a drag. */
 async function dragTo(page: Page, from: ReturnType<typeof card>, to: ReturnType<typeof column>) {
+  // Other tests add cards to the shared board, which can push this one below the fold.
+  await from.scrollIntoViewIfNeeded();
   const source = await from.boundingBox();
   if (!source) throw new Error("drag source is not visible");
   await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
@@ -41,7 +43,7 @@ async function dragTo(page: Page, from: ReturnType<typeof card>, to: ReturnType<
   await expect(async () => {
     const target = await to.locator("ul.col-body").boundingBox();
     if (!target) throw new Error("drop target is not visible");
-    await page.mouse.move(target.x + target.width / 2, target.y + 12, { steps: 10 });
+    await page.mouse.move(target.x + target.width / 2, Math.max(0, target.y) + 12, { steps: 10 });
     await expect(to).toHaveClass(/(^| )drop( |$)/, { timeout: 1000 });
   }).toPass({ timeout: 10_000 });
   await page.mouse.up();
@@ -124,6 +126,8 @@ test("an agent proposal shows the red pen, and Approve runs it once", async ({ p
   const title = `Proposal-${unique()}`;
   await page.goto("/board");
   await addTask(page, title);
+  const ref = (await card(page, title).locator(".idf").textContent()) ?? "";
+  expect(ref).toMatch(/^T-\d+$/);
 
   const ask = (to: string) =>
     execFileSync(
@@ -141,8 +145,9 @@ test("an agent proposal shows the red pen, and Approve runs it once", async ({ p
 
   // the strip and the card flag arrive over the live connection, no reload
   const strip = page.getByRole("region", { name: "Agent proposals" });
-  await expect(strip).toContainText("wants to move");
-  await expect(strip).toContainText("to Doing");
+  const line = (to: string) =>
+    strip.getByRole("listitem").filter({ hasText: `move ${ref} to ${to}` });
+  await expect(line("Doing")).toContainText("wants to move");
   await expect(card(page, title)).toContainText("Waiting for your approval");
   await expect(column(page, "inbox").locator("li.card", { hasText: title })).toBeVisible();
 
@@ -154,19 +159,21 @@ test("an agent proposal shows the red pen, and Approve runs it once", async ({ p
   await expect(panel.getByRole("group", { name: "Agent proposal" })).toContainText("wants to move");
   await page.getByRole("button", { name: "Close panel" }).click();
 
-  const approve = page.getByRole("button", { name: /^Approve: move T-\d+ to Doing/ });
+  const approve = line("Doing").getByRole("button", { name: `Approve: move ${ref} to Doing` });
   await approve.click();
   await expect(column(page, "doing").locator("li.card", { hasText: title })).toBeVisible();
   await expect(card(page, title)).not.toContainText("Waiting for your approval");
-  await expect(strip).toHaveCount(0);
+  await expect(line("Doing")).toHaveCount(0);
   await page.reload();
   await expect(column(page, "doing").locator("li.card", { hasText: title })).toBeVisible();
 
   // a second proposal can be rejected: nothing moves
   ask("done");
-  await expect(strip).toContainText("to Done");
-  await page.getByRole("button", { name: /^Reject: move T-\d+ to Done/ }).click();
-  await expect(strip).toHaveCount(0);
+  await expect(line("Done")).toContainText(`move ${ref} to Done`);
+  await line("Done")
+    .getByRole("button", { name: `Reject: move ${ref} to Done` })
+    .click();
+  await expect(line("Done")).toHaveCount(0);
   await expect(column(page, "doing").locator("li.card", { hasText: title })).toBeVisible();
 });
 

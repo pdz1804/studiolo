@@ -199,6 +199,8 @@ type KanbanProps = {
   onOpen: (id: string) => void;
   /** Spoken through the page's live region. */
   announce: (message: string) => void;
+  /** Lets the page hold anything above the board still while a card is dragged. */
+  onDraggingChange?: (dragging: boolean) => void;
 };
 
 /** Six columns with drag and drop; every drag has an Alt+arrow keyboard twin. */
@@ -210,6 +212,7 @@ export function Kanban({
   onAdding,
   onOpen,
   announce,
+  onDraggingChange,
 }: KanbanProps) {
   const move = useMoveTask();
   const [dragging, setDragging] = useState<TaskSummary | null>(null);
@@ -252,6 +255,7 @@ export function Kanban({
   function onDragEnd(event: DragEndEvent) {
     setDragging(null);
     setFrozen(null);
+    onDraggingChange?.(false);
     const over = String(event.over?.id ?? "");
     if (!over.startsWith(DROP_PREFIX)) return;
     const column = over.slice(DROP_PREFIX.length) as Column;
@@ -297,11 +301,13 @@ export function Kanban({
       onDragStart={(event) => {
         setFrozen(tasks);
         setDragging(tasks.find((t) => t.id === String(event.active.id)) ?? null);
+        onDraggingChange?.(true);
       }}
       onDragEnd={onDragEnd}
       onDragCancel={() => {
         setDragging(null);
         setFrozen(null);
+        onDraggingChange?.(false);
       }}
     >
       <div className="cols" id="cols">

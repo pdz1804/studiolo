@@ -1,23 +1,14 @@
 import { Link } from "@tanstack/react-router";
-import type { ApprovalRecord } from "../../api/actions";
 import { toApiError } from "../../api/client";
 import { formatDate, formatDateTime, shortId } from "../../ui/format";
 import { Markdown } from "../../ui/markdown";
 import { Tag } from "../../ui/tag";
 import { dueState, localDay } from "../board/board-logic";
-import { proposerName } from "../board/proposal-strip";
-import { ApprovalCard } from "../chat/approval-card";
 import { useReviewItems } from "../library/queries";
+import { ApprovalsList } from "./approvals-list";
 import { DigestTurnOn } from "./digest-turn-on";
 import { useDueReviews, useDueTasks, usePendingApprovals, useWeekCounts } from "./queries";
-import {
-  approvalTarget,
-  dueTasks,
-  recallDueLabel,
-  recallRepsLabel,
-  taskDueLabel,
-  weekStats,
-} from "./today-logic";
+import { dueTasks, recallDueLabel, recallRepsLabel, taskDueLabel, weekStats } from "./today-logic";
 import "./today.css";
 
 function SectionHead({ id, title, count }: { id: string; title: string; count?: number }) {
@@ -48,42 +39,6 @@ function TruncLine({ shown, total }: { shown: number; total: number }) {
     <p className="muted sm">
       Showing the first {shown} of {total}.
     </p>
-  );
-}
-
-function ApprovalRow({ approval }: { approval: ApprovalRecord }) {
-  const target = approvalTarget(approval);
-  const summary = approval.summary ?? approval.action;
-  const text = (
-    <div className="today-approval-text">
-      <b>{summary}</b>
-      <span className="muted sm">
-        {" "}
-        Asked by {proposerName(approval.actor)}. Nothing changes until you decide.
-      </span>
-    </div>
-  );
-  if (target.where === "inline") {
-    return (
-      <li className="today-approval today-approval-inline">
-        {text}
-        <ApprovalCard approvalId={approval.id} action={approval.action} listedApproval={approval} />
-      </li>
-    );
-  }
-  return (
-    <li className="today-approval">
-      {text}
-      {target.where === "board" ? (
-        <Link className="btn sm" to="/board" search={target.taskId ? { task: target.taskId } : {}}>
-          Open on Board
-        </Link>
-      ) : (
-        <Link className="btn sm" to="/settings/memory">
-          Open Memory
-        </Link>
-      )}
-    </li>
   );
 }
 
@@ -155,7 +110,7 @@ export function TodayPage() {
       >
         <SectionHead
           id="today-approvals-h"
-          title="Approvals waiting"
+          title="Waiting for you"
           count={approvals.data ? approvals.data.total : undefined}
         />
         {approvals.isError && (
@@ -165,17 +120,10 @@ export function TodayPage() {
           />
         )}
         {approvals.isPending && <p className="muted sm">Loading</p>}
-        {approvals.data && pending.length === 0 && (
-          <p className="muted sm">Nothing is waiting for your approval.</p>
-        )}
-        {approvals.data && pending.length > 0 && (
+        {approvals.data && (
           <>
             <TruncLine shown={pending.length} total={approvals.data.total} />
-            <ul className="today-approval-list">
-              {pending.map((approval) => (
-                <ApprovalRow key={approval.id} approval={approval} />
-              ))}
-            </ul>
+            <ApprovalsList approvals={pending} />
           </>
         )}
       </section>
