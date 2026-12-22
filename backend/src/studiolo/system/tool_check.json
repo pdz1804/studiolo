@@ -3,7 +3,7 @@
  "questions": 431,
  "passed": 424,
  "checked_at": "2026-12-22T13:36:56.876Z",
- "version": "0.6.0",
+ "version": "0.6.1",
  "missed": [
   {
    "question": "Add to my hydroponics task: the pH strips arrived this morning.",
