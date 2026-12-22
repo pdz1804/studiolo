@@ -69,6 +69,32 @@ describe("ConnectPage", () => {
     expect(screen.getByRole("button", { name: "Copy block" })).toBeInTheDocument();
   });
 
+  it("shows a bookmarklet that only builds a capture link from the page address", async () => {
+    stubApi({ "system.connect.info": () => FROZEN });
+    renderWithProviders(<ConnectPage />);
+
+    const link = await screen.findByRole("link", { name: "Save to Studiolo" });
+    const href = link.getAttribute("href") ?? "";
+    expect(href.startsWith("javascript:")).toBe(true);
+    expect(href).not.toMatch(/token|authorization|api\//i);
+
+    const script = href.slice("javascript:".length);
+    const run = (protocol: string, address: string) => {
+      const page = { protocol, href: address };
+      new Function("location", script)(page);
+      return page.href;
+    };
+
+    expect(run("https:", "https://example.org/a?b=1&c=2#top")).toBe(
+      `studiolo://capture?url=${encodeURIComponent("https://example.org/a?b=1&c=2#top")}`,
+    );
+    expect(run("http:", "http://example.org/plain")).toBe(
+      `studiolo://capture?url=${encodeURIComponent("http://example.org/plain")}`,
+    );
+    expect(run("file:", "file:///C:/notes.txt")).toBe("file:///C:/notes.txt");
+    expect(run("javascript:", "javascript:void(0)")).toBe("javascript:void(0)");
+  });
+
   it("reports a connect info error", async () => {
     stubApi({
       "system.connect.info": () => problem(400, "unavailable", "connect info unavailable"),
