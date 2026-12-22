@@ -69,17 +69,18 @@ function codexBlock(connect: ConnectInfo): string {
 }
 
 function shellQuote(value: string): string {
-  return /^[A-Za-z0-9_./:\\-]+$/.test(value) ? value : `'${value.replace(/'/g, "'\\''")}'`;
+  return /^[A-Za-z0-9_./:-]+$/.test(value) ? value : `'${value.replace(/'/g, "'\\''")}'`;
 }
 
 function cliBlock(connect: ConnectInfo): string {
   const parts = [
     ...(connect.dataFolder ? [`${STUDIOLO_HOME}=${shellQuote(connect.dataFolder)}`] : []),
     shellQuote(connect.command),
-    ...(connect.prefixArgs ?? []),
+    ...(connect.prefixArgs ?? []).map(shellQuote),
   ];
   const command = parts.join(" ");
   return [
+    "# Run these commands in a POSIX shell such as bash or Git Bash.",
     "# Use only `studiolo agent` from this agent; every write waits for your approval in Studiolo.",
     `${command} agent tools`,
     `${command} agent call library.notes.create --input '{"title": "..."}'`,
@@ -242,7 +243,7 @@ function client(
     readOn: READ_ON,
     testedNote: entry.tested
       ? "Tested on this machine"
-      : `From ${entry.name}'s documentation, not tested here`,
+      : `From the ${entry.name} documentation, not tested here`,
   };
 }
 
@@ -375,10 +376,12 @@ export function buildAgentClients(connect: ConnectInfo): AgentClient[] {
         kind: "cli",
         name: "Generic command line agent",
         format: "shell",
-        configFile: "The agent's instructions or a terminal in its workspace",
+        configFile:
+          "The agent's instructions, or a POSIX shell (bash or Git Bash) in its workspace",
         docsUrl: "https://github.com/pdz1804/studiolo/blob/main/docs/mcp.md",
         tested: false,
-        check: "Run the first command; it should list the same tools as the MCP server.",
+        check:
+          "Run the first command in a POSIX shell (bash or Git Bash); it should list the same tools as the MCP server.",
       },
       connect,
     ),

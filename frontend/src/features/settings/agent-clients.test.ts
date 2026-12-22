@@ -251,6 +251,10 @@ describe("buildAgentClients", () => {
     for (const entry of entries.filter((item) => !item.tested)) {
       expect(entry.testedNote, entry.name).toContain("not tested here");
     }
+    const copilot = entries.find((entry) => entry.id === "vscode-copilot");
+    expect(copilot?.testedNote).toBe(
+      "From the VS Code (GitHub Copilot) documentation, not tested here",
+    );
   });
 
   it("parses every JSON and TOML block and keeps the installed command in each", () => {
@@ -287,8 +291,9 @@ describe("buildAgentClients", () => {
             : [];
       if (entry.format === "shell") {
         expect(entry.block, entry.name).toContain(
-          `${SOURCE.command} ${(SOURCE.prefixArgs ?? []).join(" ")} agent tools`,
+          `${SOURCE.command} run --project 'D:\\work\\studiolo\\backend' studiolo agent tools`,
         );
+        expect(entry.block, entry.name).not.toContain("--project D:\\work\\studiolo\\backend");
       } else {
         expect(strings, entry.name).toContain(SOURCE.command);
         for (const arg of SOURCE.prefixArgs ?? []) {
@@ -299,6 +304,22 @@ describe("buildAgentClients", () => {
       expect(entry.block, entry.name).not.toContain(INSTALLED.command);
       expect(entry.block, entry.name).not.toContain("STUDIOLO_HOME");
     }
+  });
+
+  it("quotes shell paths that contain spaces or backslashes", () => {
+    const installed = buildAgentClients(INSTALLED).find((entry) => entry.format === "shell");
+    expect(installed?.block).toContain(
+      "STUDIOLO_HOME='D:\\Study Data' 'C:\\Program Files\\Studiolo\\studiolo.exe' agent tools",
+    );
+    const source = buildAgentClients(SOURCE).find((entry) => entry.format === "shell");
+    expect(source?.block).toContain("'D:\\work\\studiolo\\backend'");
+  });
+
+  it("labels the generic command line entry as a POSIX shell", () => {
+    const entry = buildAgentClients(INSTALLED).find((item) => item.id === "generic-cli");
+    expect(entry?.configFile).toContain("POSIX shell (bash or Git Bash)");
+    expect(entry?.check).toContain("POSIX shell (bash or Git Bash)");
+    expect(entry?.block).toContain("POSIX shell such as bash or Git Bash");
   });
 
   it("rejects malformed TOML blocks in the parser the tests rely on", () => {
