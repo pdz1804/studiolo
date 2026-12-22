@@ -5,3 +5,62 @@
   align-items: center;
   margin: 10px 0 2px;
 }
+.rail-acts {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.import-dialog {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--ink);
+  padding: 16px 18px;
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(70vh, 520px);
+  margin-top: 10vh;
+  box-shadow: var(--panel-shadow);
+}
+.import-dialog::backdrop {
+  background: var(--backdrop);
+}
+.import-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.import-head h2 {
+  margin: 0;
+  font: 700 18px / 1.3 var(--f-ui);
+  color: var(--accent-ink);
+}
+.import-summary {
+  margin: 8px 0 4px;
+  font-weight: 600;
+}
+.import-sub {
+  margin: 14px 0 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.import-issues {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 40vh;
+  overflow: auto;
+  display: grid;
+  gap: 6px;
+}
+.import-issues li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.import-path {
+  font-family: var(--f-mono);
+}

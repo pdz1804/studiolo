@@ -3,6 +3,7 @@ import { type FormEvent, useState } from "react";
 import { api, type CollectionRecord } from "../../api/actions";
 import { toApiError } from "../../api/client";
 import { useToast } from "../../ui/toast";
+import { ImportNotes } from "./import-notes";
 import type { LibrarySearch } from "./library-search";
 import { refreshLibrary, useCollections, useTags } from "./queries";
 
@@ -147,13 +148,16 @@ export function CollectionsRail({ search, reviewCount, onChange }: Props) {
     <nav className="rail" aria-label="Collections">
       <div className="rail-h">
         <span>Library</span>
-        <button
-          className="btn ghost sm"
-          type="button"
-          onClick={() => onChange({ note: "new", edit: true, tab: undefined })}
-        >
-          New note
-        </button>
+        <div className="rail-acts">
+          <ImportNotes />
+          <button
+            className="btn ghost sm"
+            type="button"
+            onClick={() => onChange({ note: "new", edit: true, tab: undefined })}
+          >
+            New note
+          </button>
+        </div>
       </div>
       <button
         type="button"
