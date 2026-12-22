@@ -1,5 +1,12 @@
 /** Sidebar destinations. `ready` ones have a real screen; the rest say so honestly. */
 export const NAV_ITEMS = [
+  {
+    to: "/today",
+    label: "Today",
+    blurb: "What is due and waiting.",
+    group: "main",
+    ready: true,
+  },
   { to: "/library", label: "Library", blurb: "What you learned.", group: "main", ready: true },
   {
     to: "/board",

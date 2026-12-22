@@ -1,0 +1,64 @@
+import { expect, test } from "@playwright/test";
+
+// Real stack: the actual backend, the production build, no mocks. The data dir is shared by every
+// test in the run, so each test uses titles no other test can collide with and never asserts on
+// global counts.
+const unique = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+function localDay(now = new Date()): string {
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+test("Today is first in the sidebar and lists what is due and waiting", async ({ page }) => {
+  await page.goto("/");
+  const main = page.getByRole("navigation", { name: "Main" });
+  await expect(main.getByRole("link").first()).toHaveText("Today");
+  await main.getByRole("link", { name: "Today" }).click();
+  await expect(page).toHaveURL(/\/today(\?|$)/);
+  await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
+  for (const heading of ["Notes to review", "Tasks due", "Drafts waiting", "Approvals waiting"]) {
+    await expect(page.getByRole("heading", { name: new RegExp(`^${heading}`) })).toBeVisible();
+  }
+  const week = page.getByRole("region", { name: "This week" });
+  await expect(week).toContainText("Notes accepted");
+  await expect(week).toContainText("Reviews finished");
+  await expect(week.locator("dd")).toHaveCount(2);
+});
+
+test("a task due today shows on Today and opens its board panel", async ({ page }) => {
+  const title = `Due today ${unique()}`;
+  await page.goto("/board");
+  await page.getByRole("button", { name: "Add a task to Inbox" }).click();
+  await page.getByLabel("New task in Inbox").fill(title);
+  await page.getByLabel("New task in Inbox").press("Enter");
+  const card = page.locator("li.card", { hasText: title });
+  await expect(card).toBeVisible();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await card.getByRole("button", { name: /^Open T-/ }).click();
+
+  const panel = page.getByRole("dialog", { name: /^Task T-/ });
+  await expect(panel).toBeVisible();
+  await panel.getByRole("button", { name: "Edit" }).click();
+  await page.getByLabel("Due date").fill(localDay());
+  const saved = page.waitForResponse(
+    (r) =>
+      r.url().includes("/api/actions/board.tasks.update") &&
+      r.request().method() === "POST" &&
+      r.ok(),
+  );
+  await page.getByRole("button", { name: "Save task" }).click();
+  await saved;
+  await expect(panel.getByRole("heading", { name: title })).toBeVisible();
+
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Today" }).click();
+  const due = page.getByRole("region", { name: /^Tasks due/ });
+  const link = due.getByRole("link", { name: title });
+  await expect(link).toBeVisible();
+  await link.click();
+  await expect(page).toHaveURL(/\/board\?.*task=/);
+  await expect(
+    page.getByRole("dialog", { name: /^Task T-/ }).getByRole("heading", { name: title }),
+  ).toBeVisible();
+});
