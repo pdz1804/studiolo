@@ -359,3 +359,53 @@ class SearchQueryOutput(BaseModel):
 
     hits: list[SearchHit]
     mode: Literal["keyword", "hybrid"]
+
+
+# --- import ------------------------------------------------------------------------------------
+ImportProblemReason = Literal[
+    "invalid_path",
+    "not_markdown",
+    "too_large",
+    "too_many_files",
+    "total_too_large",
+    "not_utf8",
+    "invalid_frontmatter",
+    "unreadable",
+    "outside_folder",
+]
+
+
+class ImportFile(BaseModel):
+    """One Markdown file from a folder, with its path relative to that folder."""
+
+    path: str = Field(min_length=1, max_length=1000)
+    content: str = Field(default="", max_length=MAX_BODY)
+
+
+class ImportInput(BaseModel):
+    """A folder of Markdown notes to import."""
+
+    files: list[ImportFile] = Field(default_factory=lambda: list[ImportFile](), max_length=5000)
+
+
+class ImportedNote(BaseModel):
+    """A source file that became a note."""
+
+    path: str
+    id: UUID
+    title: str
+
+
+class ImportProblem(BaseModel):
+    """A source file that was not imported, and why."""
+
+    path: str
+    reason: ImportProblemReason
+
+
+class ImportOutput(BaseModel):
+    """What an import did: new notes, duplicates skipped and refused files."""
+
+    imported: list[ImportedNote]
+    skipped: int = Field(default=0, ge=0)
+    problems: list[ImportProblem] = Field(default_factory=lambda: list[ImportProblem]())

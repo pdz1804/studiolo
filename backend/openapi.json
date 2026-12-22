@@ -4810,6 +4810,91 @@
         }
       }
     },
+    "/api/actions/library.import": {
+      "post": {
+        "tags": [
+          "library"
+        ],
+        "summary": "library.import",
+        "description": "Import Markdown files as new notes; the source is only read and duplicates skip.",
+        "operationId": "libraryImport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportOutput"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRequired"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/actions/library.notes.create": {
       "post": {
         "tags": [
@@ -12595,6 +12680,128 @@
         ],
         "title": "IdReassignment",
         "description": "A copied note that reused an existing id and was given a fresh one."
+      },
+      "ImportFile": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Path"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 500000,
+            "title": "Content",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "title": "ImportFile",
+        "description": "One Markdown file from a folder, with its path relative to that folder."
+      },
+      "ImportInput": {
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ImportFile"
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "title": "Files"
+          }
+        },
+        "type": "object",
+        "title": "ImportInput",
+        "description": "A folder of Markdown notes to import."
+      },
+      "ImportOutput": {
+        "properties": {
+          "imported": {
+            "items": {
+              "$ref": "#/components/schemas/ImportedNote"
+            },
+            "type": "array",
+            "title": "Imported"
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Skipped",
+            "default": 0
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/ImportProblem"
+            },
+            "type": "array",
+            "title": "Problems"
+          }
+        },
+        "type": "object",
+        "required": [
+          "imported"
+        ],
+        "title": "ImportOutput",
+        "description": "What an import did: new notes, duplicates skipped and refused files."
+      },
+      "ImportProblem": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "invalid_path",
+              "not_markdown",
+              "too_large",
+              "too_many_files",
+              "total_too_large",
+              "not_utf8",
+              "invalid_frontmatter",
+              "unreadable",
+              "outside_folder"
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "reason"
+        ],
+        "title": "ImportProblem",
+        "description": "A source file that was not imported, and why."
+      },
+      "ImportedNote": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "id",
+          "title"
+        ],
+        "title": "ImportedNote",
+        "description": "A source file that became a note."
       },
       "LinkedNote": {
         "properties": {

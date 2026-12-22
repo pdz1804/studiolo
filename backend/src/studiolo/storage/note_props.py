@@ -40,10 +40,11 @@ def sync_from_meta(session: Session, note_id: UUID, meta: dict[str, Any]) -> Non
         )
     session.execute(
         text(
-            "INSERT INTO note_props (note_id, collection_id, source_url, snapshot_id, author) "
-            "VALUES (:i, :c, :u, :s, :a) ON CONFLICT(note_id) DO UPDATE SET "
+            "INSERT INTO note_props (note_id, collection_id, source_url, snapshot_id, author, "
+            "import_hash) VALUES (:i, :c, :u, :s, :a, :h) ON CONFLICT(note_id) DO UPDATE SET "
             "collection_id = excluded.collection_id, source_url = excluded.source_url, "
-            "snapshot_id = excluded.snapshot_id, author = excluded.author"
+            "snapshot_id = excluded.snapshot_id, author = excluded.author, "
+            "import_hash = excluded.import_hash"
         ),
         {
             "i": key,
@@ -51,6 +52,7 @@ def sync_from_meta(session: Session, note_id: UUID, meta: dict[str, Any]) -> Non
             "u": _text_or_none(meta.get("source_url")),
             "s": _text_or_none(meta.get("snapshot_id")),
             "a": _text_or_none(meta.get("author")),
+            "h": _text_or_none(meta.get("import_hash")),
         },
     )
 

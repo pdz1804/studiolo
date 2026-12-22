@@ -1760,6 +1760,90 @@ export type IdReassignment = {
 };
 
 /**
+ * ImportFile
+ *
+ * One Markdown file from a folder, with its path relative to that folder.
+ */
+export type ImportFile = {
+    /**
+     * Path
+     */
+    path: string;
+    /**
+     * Content
+     */
+    content?: string;
+};
+
+/**
+ * ImportInput
+ *
+ * A folder of Markdown notes to import.
+ */
+export type ImportInput = {
+    /**
+     * Files
+     */
+    files?: Array<ImportFile>;
+};
+
+/**
+ * ImportOutput
+ *
+ * What an import did: new notes, duplicates skipped and refused files.
+ */
+export type ImportOutput = {
+    /**
+     * Imported
+     */
+    imported: Array<ImportedNote>;
+    /**
+     * Skipped
+     */
+    skipped?: number;
+    /**
+     * Problems
+     */
+    problems?: Array<ImportProblem>;
+};
+
+/**
+ * ImportProblem
+ *
+ * A source file that was not imported, and why.
+ */
+export type ImportProblem = {
+    /**
+     * Path
+     */
+    path: string;
+    /**
+     * Reason
+     */
+    reason: 'invalid_path' | 'not_markdown' | 'too_large' | 'too_many_files' | 'total_too_large' | 'not_utf8' | 'invalid_frontmatter' | 'unreadable' | 'outside_folder';
+};
+
+/**
+ * ImportedNote
+ *
+ * A source file that became a note.
+ */
+export type ImportedNote = {
+    /**
+     * Path
+     */
+    path: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
  * LinkedNote
  *
  * A note a task is based on. A trashed note stays linked and is flagged.
@@ -6956,6 +7040,47 @@ export type LibraryCollectionsUpdateResponses = {
 };
 
 export type LibraryCollectionsUpdateResponse = LibraryCollectionsUpdateResponses[keyof LibraryCollectionsUpdateResponses];
+
+export type LibraryImportData = {
+    body: ImportInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/library.import';
+};
+
+export type LibraryImportErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LibraryImportError = LibraryImportErrors[keyof LibraryImportErrors];
+
+export type LibraryImportResponses = {
+    /**
+     * Successful Response
+     */
+    200: ImportOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type LibraryImportResponse = LibraryImportResponses[keyof LibraryImportResponses];
 
 export type LibraryNotesCreateData = {
     body: NoteCreateInput;
