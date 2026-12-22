@@ -32,6 +32,13 @@ _CATALOG: dict[str, tuple[CaptureStep, str]] = {
     "fetch_failed": ("fetch", "Studiolo could not download that page."),
     "fetch_internal": ("fetch", "Something went wrong inside Studiolo while fetching the page."),
     "no_readable_text": ("extract", "The page had no readable text."),
+    "document_encrypted": (
+        "extract",
+        "That PDF is protected by a password. Remove the password, then retry.",
+    ),
+    "document_unreadable": ("extract", "That file is damaged or could not be read."),
+    "document_too_slow": ("extract", "Reading that file took too long."),
+    "document_too_large": ("extract", "That file is too large or complex to read."),
     "extract_internal": (
         "extract",
         "Something went wrong inside Studiolo while reading the page.",

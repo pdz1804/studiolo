@@ -150,11 +150,11 @@ def test_oversized_bodies_are_rejected_declared_or_streamed(
 
 
 def test_unsupported_types_and_errors() -> None:
-    def pdf(_r: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, content=b"%PDF", headers={"content-type": "application/pdf"})
+    def image(_r: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=b"\x89PNG", headers={"content-type": "image/png"})
 
     with pytest.raises(AppError) as err:
-        _fetcher(pdf).fetch("http://site.test/")
+        _fetcher(image).fetch("http://site.test/")
     assert err.value.code is ErrorCode.CAPTURE_REJECTED
     missing = lambda _r: httpx.Response(404, content=b"no")  # noqa: E731
     with pytest.raises(AppError) as notfound:
