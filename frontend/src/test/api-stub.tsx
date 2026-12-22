@@ -69,6 +69,7 @@ const baseNote = {
   path: "notes/plain-note.md",
   status: "accepted" as const,
   tainted: false,
+  writer: "owner" as "owner" | "app_agent" | "outside_agent" | "import" | "unknown",
   tags: ["ml"],
   collection_id: null,
   source_url: null,

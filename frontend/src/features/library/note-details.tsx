@@ -89,7 +89,7 @@ export function NoteDetails({ note, collectionName }: Props) {
       <dd>{formatDateTime(note.updated)}</dd>
       <dt>Written by</dt>
       <dd>{note.author ?? "Unknown"}</dd>
-      <dt>From the web</dt>
+      <dt>Untrusted</dt>
       <dd>
         {note.tainted ? "Yes. Anything an agent suggests from this note will ask you first." : "No"}
       </dd>

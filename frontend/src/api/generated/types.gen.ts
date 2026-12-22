@@ -2075,6 +2075,10 @@ export type NoteDetail = {
      */
     tainted: boolean;
     /**
+     * Writer
+     */
+    writer: 'owner' | 'app_agent' | 'outside_agent' | 'import' | 'unknown';
+    /**
      * Tags
      */
     tags: Array<string>;
@@ -2191,6 +2195,10 @@ export type NoteSummary = {
      * Tainted
      */
     tainted: boolean;
+    /**
+     * Writer
+     */
+    writer: 'owner' | 'app_agent' | 'outside_agent' | 'import' | 'unknown';
     /**
      * Tags
      */
@@ -2803,6 +2811,10 @@ export type RecallItem = {
      * Tainted
      */
     tainted?: boolean;
+    /**
+     * Writer
+     */
+    writer?: 'owner' | 'app_agent' | 'outside_agent' | 'import' | 'unknown';
 };
 
 /**
@@ -2990,6 +3002,10 @@ export type ReviewItem = {
      * Tainted
      */
     tainted: boolean;
+    /**
+     * Writer
+     */
+    writer: 'owner' | 'app_agent' | 'outside_agent' | 'import' | 'unknown';
     /**
      * Created
      */
@@ -3335,6 +3351,10 @@ export type SearchHit = {
      * Tainted
      */
     tainted?: boolean;
+    /**
+     * Writer
+     */
+    writer?: 'owner' | 'app_agent' | 'outside_agent' | 'import' | 'unknown';
 };
 
 /**

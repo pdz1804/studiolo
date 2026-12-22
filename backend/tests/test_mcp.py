@@ -149,12 +149,19 @@ def test_an_approved_mcp_note_keeps_its_author_and_is_untrusted(kernel: Kernel) 
     note = call(kernel, "library.notes.get", {"id": result["id"]})
     assert note.author == "mcp"
     assert note.tainted is True
+    assert note.writer == "outside_agent"
+    listed = call(kernel, "library.notes.list").notes
+    assert (listed[0].tainted, listed[0].writer) == (True, "outside_agent")
+    due = call(kernel, "library.recall.due").items
+    assert (due[0].tainted, due[0].writer) == (True, "outside_agent")
+    hits = call(kernel, "search.query", {"q": "Nuoc"}).hits
+    assert (hits[0].tainted, hits[0].writer) == (True, "outside_agent")
     text = next(kernel.home.vault_dir.rglob("*.md")).read_text(encoding="utf-8")
     assert "author: mcp" in text
     assert "tainted: true" in text
     # A human-written note stays trusted and is still credited to the user.
     mine = call(kernel, "library.notes.create", {"title": "Của tôi"})
-    assert (mine.author, mine.tainted) == ("user", False)
+    assert (mine.author, mine.tainted, mine.writer) == ("user", False, "owner")
 
 
 def test_outside_principals_cannot_open_trashed_notes(kernel: Kernel) -> None:
@@ -207,7 +214,9 @@ def test_mcp_draft_ignores_a_foreign_snapshot_and_is_marked_untrusted(kernel: Ke
     assert forged.is_error and "snapshot_id does not match" in forged.content[0].text
     assert ok.is_error is False
     items = dump(call(kernel, "library.review.list"))["items"]
-    assert [(i["title"], i["tainted"], i["author"]) for i in items] == [("Bản nháp", True, "mcp")]
+    assert [(i["title"], i["tainted"], i["author"], i["writer"]) for i in items] == [
+        ("Bản nháp", True, "mcp", "outside_agent")
+    ]
 
 
 def test_a_private_ip_capture_over_mcp_is_held_then_refused_by_the_fetcher(

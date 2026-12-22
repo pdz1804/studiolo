@@ -115,6 +115,7 @@ it("shows what is due and waiting, with every waiting request on its card", asyn
           reps: 2,
           snippet: "**Squares** and rectangles",
           tainted: true,
+          writer: "app_agent",
         },
       ],
     }),
@@ -135,8 +136,9 @@ it("shows what is due and waiting, with every waiting request on its card", asyn
           source_url: "https://example.com/read",
           snapshot_id: null,
           run_id: null,
-          author: "agent:distiller",
+          author: "mcp",
           tainted: true,
+          writer: "outside_agent",
           created: "2026-12-22T08:00:00Z",
         },
       ],
@@ -164,6 +166,9 @@ it("shows what is due and waiting, with every waiting request on its card", asyn
   const due = await screen.findByRole("link", { name: "Renew passport" });
   expect(searchOf(due).pathname).toBe("/board");
   expect(searchOf(due).searchParams.get("task")).toBeTruthy();
+
+  expect(screen.getByText("From the web")).toBeInTheDocument();
+  expect(screen.getByText("From an outside agent")).toBeInTheDocument();
 
   const draft = await screen.findByRole("link", { name: "A draft" });
   expect(searchOf(draft).pathname).toBe("/library");
