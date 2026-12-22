@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Studiolo",
-    "version": "0.6.1"
+    "version": "0.7.0"
   },
   "paths": {
     "/api/health": {
@@ -13177,6 +13177,33 @@
         "title": "MissedQuestion",
         "description": "A test question the finder loaded the wrong tool for."
       },
+      "NewNotesByWriter": {
+        "properties": {
+          "writer": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "app_agent",
+              "outside_agent",
+              "import",
+              "unknown"
+            ],
+            "title": "Writer"
+          },
+          "notes": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "writer",
+          "notes"
+        ],
+        "title": "NewNotesByWriter",
+        "description": "New notes created in the period by one kind of writer."
+      },
       "NoteCreateInput": {
         "properties": {
           "title": {
@@ -17632,6 +17659,14 @@
             },
             "type": "array",
             "title": "Dearest Chats"
+          },
+          "notes_by_writer": {
+            "items": {
+              "$ref": "#/components/schemas/NewNotesByWriter"
+            },
+            "type": "array",
+            "title": "Notes By Writer",
+            "description": "New live notes created in the period, split by who wrote them. Notes without a recorded writer are counted as unknown instead of being guessed."
           }
         },
         "type": "object",
@@ -17642,7 +17677,8 @@
           "totals",
           "by_kind",
           "by_model",
-          "dearest_chats"
+          "dearest_chats",
+          "notes_by_writer"
         ],
         "title": "UsageReport",
         "description": "Usage totals for the selected local period, split by kind, model and chat."

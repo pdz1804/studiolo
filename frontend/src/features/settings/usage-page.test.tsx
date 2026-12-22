@@ -138,6 +138,13 @@ const REPORT = {
       title: "Rust",
     },
   ],
+  notes_by_writer: [
+    { writer: "owner", notes: 3 },
+    { writer: "app_agent", notes: 1 },
+    { writer: "outside_agent", notes: 2 },
+    { writer: "import", notes: 4 },
+    { writer: "unknown", notes: 1 },
+  ],
 };
 
 const BUDGET: BudgetStatus = {
@@ -255,6 +262,22 @@ describe("UsagePage", () => {
     ).toBeInTheDocument();
     expect(within(month).getByText("1 run local, no charge.")).toBeInTheDocument();
 
+    const writers = screen.getByRole("list", { name: "New notes by writer" });
+    for (const label of [
+      "You",
+      "An agent in the app",
+      "An outside agent",
+      "Folder import",
+      "Unknown writer",
+    ]) {
+      expect(within(writers).getByText(label)).toBeInTheDocument();
+    }
+    const outsideRow = within(writers).getByText("An outside agent").closest("li");
+    expect(outsideRow).toHaveTextContent("2 notes");
+    expect(
+      screen.getByText(/Notes with no recorded writer are counted as unknown, not guessed\./),
+    ).toBeVisible();
+
     const kinds = screen.getByRole("list", { name: "Usage by kind of work" });
     expect(within(kinds).getByText("Chat")).toBeInTheDocument();
     expect(within(kinds).getByText("Automations")).toBeInTheDocument();
@@ -300,6 +323,12 @@ describe("UsagePage", () => {
     for (const amount of amounts) {
       expect(amount.closest(".usage-amount, .usage-cost")).toHaveTextContent("estimate");
     }
+  });
+
+  it("says no new notes were written in the period", async () => {
+    start({}, { report: { ...REPORT, notes_by_writer: [] } });
+    const writers = await screen.findByRole("list", { name: "New notes by writer" });
+    expect(within(writers).getByText("No new notes in this period.")).toBeInTheDocument();
   });
 
   it("switches the period and asks for that period's totals", async () => {

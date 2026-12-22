@@ -35,6 +35,14 @@ const KIND_LABELS: Record<string, string> = {
   other: "Other",
 };
 
+const WRITER_LABELS: Record<string, string> = {
+  owner: "You",
+  app_agent: "An agent in the app",
+  outside_agent: "An outside agent",
+  import: "Folder import",
+  unknown: "Unknown writer",
+};
+
 const budgetKey = ["settings", "budget"] as const;
 const searchKey = ["settings", "search"] as const;
 const storageKey = ["settings", "storage"] as const;
@@ -117,8 +125,31 @@ function Coverage({ totals }: { totals: UsageTotals }) {
 
 function UsageSplits({ report }: { report: UsageReport }) {
   const total = report.totals.tokens;
+  const writers = report.notes_by_writer;
   return (
     <>
+      <section className="usage-section" aria-labelledby="usage-writers-h">
+        <h3 id="usage-writers-h">New notes by writer</h3>
+        <ul className="usage-list" aria-label="New notes by writer">
+          {writers.length === 0 && (
+            <li className="usage-empty muted">No new notes in this period.</li>
+          )}
+          {writers.map((split) => (
+            <li key={split.writer} className="usage-row usage-row-writer">
+              <span className="usage-name">{WRITER_LABELS[split.writer] ?? split.writer}</span>
+              <span className="usage-num">
+                <span>{formatCount(split.notes)}</span>
+                <span className="sr"> {split.notes === 1 ? "note" : "notes"}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="muted sm">
+          Outside agents connect over MCP or the command line; folder imports are counted from their
+          import record. Notes with no recorded writer are counted as unknown, not guessed.
+        </p>
+      </section>
+
       <section className="usage-section" aria-labelledby="usage-kind-h">
         <h3 id="usage-kind-h">By kind of work</h3>
         <ul className="usage-list" aria-label="Usage by kind of work">
