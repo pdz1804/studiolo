@@ -77,12 +77,16 @@ def test_week_counts_follow_the_clock(kernel: Kernel) -> None:
     kernel.clock = clock
     first = call(kernel, "library.notes.create", {"title": "Alpha", "body": "Alpha body"})
     call(kernel, "library.notes.create", {"title": "Beta", "body": "Beta body"})
+    rejected = None
     for title in ("First draft", "Second draft", "Rejected draft"):
         draft = call(
             kernel, "library.draft", {"title": title, "body": "Draft body"}, surface=Surface.AGENT
         )
-        action = "library.review.reject" if title == "Rejected draft" else "library.review.accept"
-        call(kernel, action, {"id": str(draft.review_id)})
+        if title == "Rejected draft":
+            rejected = call(kernel, "library.review.reject", {"id": str(draft.review_id)})
+        else:
+            call(kernel, "library.review.accept", {"id": str(draft.review_id)})
+    assert rejected is not None and rejected.created == "2026-12-01T02:00:00.000Z"
     call(kernel, "library.recall.grade", {"note_id": str(first.id), "grade": "good"})
     counts = call(kernel, "library.week.get")
     assert (counts.notes_accepted, counts.reviews_finished) == (2, 1)

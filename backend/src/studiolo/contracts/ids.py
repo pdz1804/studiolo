@@ -1,6 +1,6 @@
 """Identifier and clock helpers: every entity id is a UUID stored as its canonical string."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from studiolo.contracts.errors import AppError, ErrorCode
@@ -9,12 +9,6 @@ from studiolo.contracts.errors import AppError, ErrorCode
 def new_id() -> UUID:
     """Mint a fresh random entity id."""
     return uuid4()
-
-
-def utc_cutoff_iso(days: int) -> str:
-    """Return the ISO timestamp `days` ago, in the same format as `utc_now_iso`."""
-    stamp = datetime.now(UTC) - timedelta(days=days)
-    return stamp.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 def parse_id(value: str) -> UUID:
