@@ -118,10 +118,11 @@ def _neutralise(value: str) -> str:
 def build_prompt(source: DistillSource) -> str:
     """Wrap everything that came from the web, URL and title included, as untrusted data."""
     text = _neutralise(source.text[:MAX_SOURCE_CHARS])
+    title = _neutralise((source.title or "(none)")[:MAX_SOURCE_CHARS])
     return (
         "<untrusted_source>\n"
         f"Source URL: {_neutralise(source.url)}\n"
-        f"Page title: {_neutralise(source.title or '(none)')}\n\n"
+        f"Page title: {title}\n\n"
         f"{text}\n"
         "</untrusted_source>"
     )

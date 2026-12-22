@@ -14,7 +14,7 @@ Every capability is a typed action in one Action Registry. The web UI, the built
 
 ## Install
 
-Requirements: [uv](https://docs.astral.sh/uv/), Node 22+, [pnpm](https://pnpm.io/). No Docker.
+Requirements: [uv](https://docs.astral.sh/uv/), Node 22+, [pnpm](https://pnpm.io/), [gitleaks](https://github.com/gitleaks/gitleaks#installing) (the git hooks scan for secrets). No Docker.
 
 ```bash
 pnpm install                 # JS deps + installs git hooks (lefthook)

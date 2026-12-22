@@ -29,6 +29,7 @@ MAX_MEMORY = 1024 * 1024 * 1024  # of the reading process
 MAX_CHARS = 5_000_000
 MAX_PDF_PAGES = 5_000
 MAX_PAGE_STREAM_BYTES = 10 * 1024 * 1024  # drawing instructions of one PDF page, decompressed
+MAX_TITLE_CHARS = 500  # a PDF's metadata title is shown and sent to the Distiller
 MAX_DOCX_ENTRIES = 2_000
 MAX_DOCX_BYTES = 64 * 1024 * 1024  # all parts of a .docx, decompressed
 MAX_DOCX_MARKUP = 2_000_000  # "<" characters in all parts: bounds how many XML nodes are built
@@ -43,6 +44,7 @@ LIMITS = (
     "MAX_CHARS",
     "MAX_PDF_PAGES",
     "MAX_PAGE_STREAM_BYTES",
+    "MAX_TITLE_CHARS",
     "MAX_DOCX_ENTRIES",
     "MAX_DOCX_BYTES",
     "MAX_DOCX_MARKUP",
@@ -79,6 +81,14 @@ def read_pages(data: bytes, filename: str) -> list[str]:
     long as the reading takes, and before that while `MAX_READS` others are reading, so call it
     from a worker thread.
     """
+    return read_document(data, filename)[0]
+
+
+def read_document(data: bytes, filename: str) -> tuple[list[str], str | None]:
+    """Return the pages and the document's own title (a PDF's metadata title), if any.
+
+    Raises `DocumentReadError`. Blocks like `read_pages`.
+    """
     suffix = PurePath(filename).suffix.lower()
     if suffix not in _SUFFIXES:
         raise DocumentReadError("unsupported")
@@ -106,7 +116,9 @@ def read_pages(data: bytes, filename: str) -> list[str]:
     try:
         answer = json.loads(child.stdout)
         if "pages" in answer:
-            return [str(page) for page in answer["pages"]]
+            title = answer.get("title")
+            pages = [str(page) for page in answer["pages"]]
+            return pages, str(title) if isinstance(title, str) and title else None
         reason: Reason = answer["reason"]
         cause = str(answer.get("cause", ""))
     except (ValueError, KeyError, TypeError) as exc:  # it crashed before it could answer

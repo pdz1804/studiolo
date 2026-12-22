@@ -20,13 +20,15 @@ import httpx
 from studiolo.contracts.capture import MAX_URL
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.modules.capture.failures import CaptureFailureError
+from studiolo.storage.document_text import MAX_BYTES as MAX_PDF_BYTES
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_REDIRECTS = 5
 # One socket operation may wait this long; the whole fetch (all hops, the body) gets the deadline.
 OPERATION_TIMEOUT_SECONDS = 10.0
 TOTAL_DEADLINE_SECONDS = 30.0
-ALLOWED_TYPES = ("text/html", "application/xhtml+xml", "text/plain")
+PDF_TYPE = "application/pdf"
+ALLOWED_TYPES = ("text/html", "application/xhtml+xml", "text/plain", PDF_TYPE)
 REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 USER_AGENT = "Studiolo/0.1 (local reader; +https://github.com/pdz1804/studiolo)"
 
@@ -164,7 +166,8 @@ class HttpFetcher:
                 _check_deadline(deadline)
                 pinned, host_header, hostname = self._pin(current)
                 headers = {"Host": host_header, "User-Agent": USER_AGENT,
-                           "Accept": "text/html,application/xhtml+xml,text/plain;q=0.9",
+                           "Accept": "text/html,application/xhtml+xml,text/plain;q=0.9,"
+                                     "application/pdf;q=0.8",
                            "Accept-Encoding": "identity"}  # fmt: skip
                 try:
                     with client.stream(
@@ -226,8 +229,9 @@ class HttpFetcher:
                 f"unsupported content encoding: {encoding!r}",
                 "unsupported_encoding",
             )
+        limit = MAX_PDF_BYTES if content_type == PDF_TYPE else MAX_BYTES
         declared = response.headers.get("content-length")
-        if declared and declared.isdigit() and int(declared) > MAX_BYTES:
+        if declared and declared.isdigit() and int(declared) > limit:
             raise CaptureFailureError(
                 ErrorCode.CAPTURE_REJECTED, "the page is too large", "too_large"
             )
@@ -236,7 +240,7 @@ class HttpFetcher:
         for chunk in response.iter_bytes():
             _check_deadline(deadline)
             body.extend(chunk)
-            if len(body) > MAX_BYTES:
+            if len(body) > limit:
                 raise CaptureFailureError(
                     ErrorCode.CAPTURE_REJECTED, "the page is too large", "too_large"
                 )
