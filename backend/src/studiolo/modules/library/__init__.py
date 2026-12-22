@@ -3,6 +3,7 @@
 from studiolo.kernel import ActionRegistry
 from studiolo.modules.library import (
     collection_actions,
+    import_actions,
     note_actions,
     recall_actions,
     review_actions,
@@ -17,6 +18,7 @@ def register_library_actions(registry: ActionRegistry) -> None:
     for part in (
         collection_actions,
         note_actions,
+        import_actions,
         trash_actions,
         review_actions,
         search_actions,
