@@ -4,7 +4,13 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
-from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelResponse,
+    TextPart,
+    ToolCallPart,
+    ToolReturnPart,
+)
 from pydantic_ai.models.function import FunctionModel
 from sqlalchemy import text
 from tests.lib_helpers import (
@@ -197,6 +203,80 @@ def test_capture_get_and_submit_validation(kernel: Kernel) -> None:
     with pytest.raises(AppError) as missing:
         call(kernel, "capture.get", {"snapshot_id": str(UUID(int=1))})
     assert missing.value.code is ErrorCode.NOT_FOUND
+
+
+def test_prompt_restates_body_language_after_untrusted_source() -> None:
+    assert "Links" in distiller.INSTRUCTIONS
+    assert "copied exactly" in distiller.INSTRUCTIONS
+    assert "language of the page body text" in distiller.INSTRUCTIONS
+    prompt = distiller.build_prompt(
+        DistillSource(
+            UUID(int=1),
+            "https://es.example.com/en/article",
+            "Un título en español",
+            "This page body is written in plain English.",
+        )
+    )
+    closing = prompt.index("</untrusted_source>")
+    tail = prompt[closing:]
+    assert "language of the page body text" in tail
+    assert "URL" in tail and "site name" in tail and "missing title" in tail
+    assert "English" in tail and "Spanish" not in tail
+    vietnamese = distiller.build_prompt(
+        DistillSource(
+            UUID(int=3),
+            "https://en.example.com/es/article",
+            "English title",
+            "Việt Nam là một quốc gia ở Đông Nam Á với thủ đô là Hà Nội.",
+        )
+    )
+    assert "Vietnamese" in vietnamese[vietnamese.index("</untrusted_source>") :]
+
+
+def test_draft_keeps_only_links_found_in_the_captured_source(kernel: Kernel) -> None:
+    real = "https://example.org/real"
+    invented = "https://invented.example/made-up"
+
+    def respond(messages: list[ModelMessage], _n: int) -> ModelResponse:
+        returned = any(
+            isinstance(part, ToolReturnPart) for m in messages for part in getattr(m, "parts", [])
+        )
+        if returned:
+            return ModelResponse(parts=[TextPart("Done.")])
+        body = (
+            "## Summary\n\nA page.\n\n## Links\n\n"
+            f"- [real link]({real})\n"
+            f"- [invented link]({invented})\n"
+            "- <https://invented.example/angle>\n"
+            "- https://invented.example/bare.\n"
+            f"- bare {real} stays\n"
+        )
+        args = {"title": "A page", "body": body, "tags": ["web"]}
+        return ModelResponse(parts=[ToolCallPart("library_draft", args)])
+
+    from studiolo.modules.capture import snapshots
+
+    text = f"Some readable text with [real link]({real}) inside it."
+    with kernel.uow() as uow:
+        snapshot_id = snapshots.create_queued(uow.session, "https://example.org/page")
+        snapshots.claim(uow.session, snapshot_id)
+        snapshots.mark_fetched(
+            uow.session,
+            snapshot_id,
+            final_url="https://example.org/page",
+            title=None,
+            attribution=None,
+            content=text,
+        )
+    source = DistillSource(snapshot_id, "https://example.org/page", None, text)
+    outcome = run_distill(kernel, source, scripted_model(respond), "fast")
+    assert outcome.status is RunStatus.SUCCEEDED
+    draft = call(kernel, "library.review.list").items[0]
+    assert f"[real link]({real})" in draft.body
+    assert "invented link" in draft.body and "[invented link]" not in draft.body
+    assert "invented.example" not in draft.body
+    assert f"bare {real} stays" in draft.body
+    assert draft.tainted is True
 
 
 def _snapshot(kernel: Kernel) -> DistillSource:
