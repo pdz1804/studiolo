@@ -3298,6 +3298,50 @@ export type SearchHit = {
 };
 
 /**
+ * SearchMeaningInput
+ *
+ * Turn search by meaning on or off.
+ */
+export type SearchMeaningInput = {
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+};
+
+/**
+ * SearchMeaningSettings
+ *
+ * Whether notes are searched by meaning, and whether the local model is ready.
+ */
+export type SearchMeaningSettings = {
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * Model Ready
+     */
+    model_ready: boolean;
+    /**
+     * Downloading
+     */
+    downloading: boolean;
+    /**
+     * Error
+     */
+    error?: string | null;
+    /**
+     * Downloaded Bytes
+     */
+    downloaded_bytes: number;
+    /**
+     * Total Bytes
+     */
+    total_bytes: number;
+};
+
+/**
  * SearchQueryInput
  *
  * A search over live notes.
@@ -8973,6 +9017,88 @@ export type SettingsChatSetResponses = {
 };
 
 export type SettingsChatSetResponse = SettingsChatSetResponses[keyof SettingsChatSetResponses];
+
+export type SettingsSearchGetData = {
+    body: Empty;
+    path?: never;
+    query?: never;
+    url: '/api/actions/settings.search.get';
+};
+
+export type SettingsSearchGetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SettingsSearchGetError = SettingsSearchGetErrors[keyof SettingsSearchGetErrors];
+
+export type SettingsSearchGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: SearchMeaningSettings;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type SettingsSearchGetResponse = SettingsSearchGetResponses[keyof SettingsSearchGetResponses];
+
+export type SettingsSearchSetData = {
+    body: SearchMeaningInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/settings.search.set';
+};
+
+export type SettingsSearchSetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SettingsSearchSetError = SettingsSearchSetErrors[keyof SettingsSearchSetErrors];
+
+export type SettingsSearchSetResponses = {
+    /**
+     * Successful Response
+     */
+    200: SearchMeaningSettings;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type SettingsSearchSetResponse = SettingsSearchSetResponses[keyof SettingsSearchSetResponses];
 
 export type SettingsStorageBackupData = {
     body: Empty;

@@ -391,6 +391,26 @@ def test_an_endless_download_is_cut_off(tmp_path: Path, monkeypatch: pytest.Monk
     assert len(blocks) < 5 and list(tmp_path.iterdir()) == []
 
 
+def test_a_stopped_download_leaves_no_partial_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pinned(monkeypatch, b"x" * (3 << 20))
+    cancel = threading.Event()
+    blocks: list[int] = []
+
+    def stream() -> Iterator[bytes]:
+        for n in range(10):
+            blocks.append(n)
+            if n == 1:
+                cancel.set()
+            yield b"x" * (1 << 20)
+
+    transport = httpx.MockTransport(lambda _: httpx.Response(200, content=stream()))
+    with pytest.raises(local_model.DownloadStoppedError):
+        download(tmp_path, transport=transport, cancel=cancel)
+    assert len(blocks) < 5 and list(tmp_path.iterdir()) == []
+
+
 def test_a_damaged_model_is_refused_and_fetched_again_later(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

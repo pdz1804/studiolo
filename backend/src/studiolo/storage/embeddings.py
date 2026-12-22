@@ -6,6 +6,7 @@ chunks simply stop matching until they are embedded again.
 """
 
 import importlib
+import json
 import logging
 import math
 import os
@@ -16,10 +17,12 @@ from typing import Any, Literal, Protocol
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from studiolo.contracts.ids import utc_now_iso
 from studiolo.storage.sqlutil import execute_dml
 
 log = logging.getLogger(__name__)
 EMBEDDING_MODEL_ENV = "STUDIOLO_EMBEDDING_MODEL"
+SEARCH_BY_MEANING_KEY = "settings.search_by_meaning"
 NORMALIZATION = "l2"
 Origin = Literal["keyword", "vector", "both"]
 RRF_K = 60  # reciprocal-rank-fusion constant: higher flattens the gap between ranks
@@ -145,6 +148,33 @@ def vector_rank(
         if score > best.get(str(note_id), -2.0):
             best[str(note_id)] = score
     return sorted(best.items(), key=lambda item: item[1], reverse=True)[:limit]
+
+
+def search_by_meaning_enabled(session: Session) -> bool:
+    """Whether the owner turned on search by meaning; off by default."""
+    raw = session.execute(
+        text("SELECT value_json FROM app_settings WHERE key = :key"),
+        {"key": SEARCH_BY_MEANING_KEY},
+    ).scalar_one_or_none()
+    if raw is None:
+        return False
+    try:
+        return json.loads(str(raw)) is True
+    except ValueError:
+        log.warning("the saved search setting could not be read; using keyword search")
+        return False
+
+
+def set_search_by_meaning(session: Session, enabled: bool) -> None:
+    """Save whether notes are searched by meaning."""
+    session.execute(
+        text(
+            "INSERT INTO app_settings (key, value_json, updated) VALUES (:key, :value, :now) "
+            "ON CONFLICT (key) DO UPDATE SET value_json = excluded.value_json, "
+            "updated = excluded.updated"
+        ),
+        {"key": SEARCH_BY_MEANING_KEY, "value": json.dumps(enabled), "now": utc_now_iso()},
+    )
 
 
 def fuse(

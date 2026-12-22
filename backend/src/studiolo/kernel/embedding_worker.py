@@ -7,6 +7,7 @@ repairs chunks left without a vector or embedded by an older model) and fills th
 batches: read pending chunks, embed with no transaction open, then store in a short write.
 """
 
+import contextlib
 import logging
 import threading
 from collections.abc import Callable
@@ -33,10 +34,13 @@ class EmbeddingWorker:
 
     def start(self) -> None:
         """Listen for committed notes and queue a sweep of anything already missing."""
-        if self._kernel.embedder is None:
-            return
         self._unsubscribe = self._kernel.bus.subscribe(self._on_event)
-        self._pool.submit(self._safe_drain)
+        self.wake()
+
+    def wake(self) -> None:
+        """Queue a sweep now, for example after search by meaning was turned on."""
+        with contextlib.suppress(RuntimeError):  # the worker was already stopped
+            self._pool.submit(self._safe_drain)
 
     def stop(self) -> None:
         """Stop listening and drop queued work."""

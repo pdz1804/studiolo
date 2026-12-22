@@ -36,6 +36,7 @@ const KIND_LABELS: Record<string, string> = {
 };
 
 const budgetKey = ["settings", "budget"] as const;
+const searchKey = ["settings", "search"] as const;
 const storageKey = ["settings", "storage"] as const;
 
 function formatBytes(bytes: number): string {
@@ -342,6 +343,87 @@ function BudgetSection() {
   );
 }
 
+function SearchSection() {
+  const client = useQueryClient();
+  const query = useQuery({
+    queryKey: searchKey,
+    queryFn: api.searchMeaning,
+    refetchInterval: (query) => (query.state.data?.downloading ? 1000 : false),
+  });
+  const change = useMutation({
+    mutationFn: (enabled: boolean) => api.setSearchMeaning(enabled),
+    onSuccess: (data) => client.setQueryData(searchKey, data),
+  });
+  const error = query.error ?? change.error;
+  const data = query.data;
+  const total = data ? formatBytes(data.total_bytes) : "";
+  return (
+    <section className="usage-section" aria-labelledby="search-h">
+      <h3 id="search-h">Search by meaning</h3>
+      {error && (
+        <p className="err" role="alert">
+          {toApiError(error).message}
+        </p>
+      )}
+      <div className="usage-panel usage-search">
+        <div className="usage-preference">
+          <label>
+            <input
+              type="checkbox"
+              role="switch"
+              aria-checked={data?.enabled ?? false}
+              checked={data?.enabled ?? false}
+              disabled={!data || change.isPending}
+              aria-describedby="search-meaning-help"
+              onChange={(event) => change.mutate(event.target.checked)}
+            />
+            Search notes by meaning
+          </label>
+          <p className="muted sm" id="search-meaning-help">
+            Finds notes across languages, even when the words are different. Downloads a local model
+            once{total ? ` (${total})` : ""} and keeps it on this computer. Off searches by keyword
+            only.
+          </p>
+        </div>
+        {data?.enabled && !data.model_ready && data.downloading && (
+          <div className="usage-download" role="status">
+            <progress
+              max={data.total_bytes || 1}
+              value={Math.min(data.downloaded_bytes, data.total_bytes)}
+              aria-label="Downloading the search model"
+            />
+            <p className="muted sm">
+              Downloading the search model: {formatBytes(data.downloaded_bytes)} of{" "}
+              {formatBytes(data.total_bytes)}.
+            </p>
+          </div>
+        )}
+        {data?.enabled && !data.model_ready && !data.downloading && (
+          <div className="usage-download">
+            <p className="err" role="alert">
+              The search model could not be downloaded{data.error ? `: ${data.error}` : ""}.
+            </p>
+            <button
+              type="button"
+              className="btn sm"
+              disabled={change.isPending}
+              onClick={() => change.mutate(true)}
+            >
+              {change.isPending ? "Retrying" : "Retry"}
+            </button>
+          </div>
+        )}
+        {data?.enabled && data.model_ready && (
+          <p className="muted sm" role="status">
+            Search by meaning is on. Notes are embedded in the background; keyword search works
+            meanwhile.
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function StorageSection() {
   const client = useQueryClient();
   const query = useQuery({ queryKey: storageKey, queryFn: api.storageUsage });
@@ -496,6 +578,7 @@ export function UsagePage() {
         </section>
 
         <BudgetSection />
+        <SearchSection />
         <StorageSection />
       </div>
     </SettingsLayout>
