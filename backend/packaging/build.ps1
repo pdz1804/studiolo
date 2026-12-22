@@ -4,7 +4,7 @@ Refuses to build when the backend version and the desktop app version differ, so
 never ship next to a sidecar of another version.
 #>
 [CmdletBinding()]
-param([switch]$SkipFrontend)
+param([switch]$SkipFrontend, [string]$CertificateThumbprint, [string]$TimestampUrl = "http://timestamp.digicert.com")
 
 $ErrorActionPreference = "Stop"
 $PyInstallerVersion = "6.16.0"
@@ -13,6 +13,19 @@ $Root = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 function Invoke-Checked([scriptblock]$Command, [string]$What) {
     & $Command
     if ($LASTEXITCODE -ne 0) { throw "$What failed (exit $LASTEXITCODE)" }
+}
+
+function Get-SignTool {
+    $command = Get-Command signtool.exe -ErrorAction SilentlyContinue
+    if ($command) { return $command.Source }
+    $kits = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
+    if (Test-Path $kits) {
+        $found = Get-ChildItem $kits -Directory | Sort-Object Name -Descending |
+            ForEach-Object { Join-Path $_.FullName "x64\signtool.exe" } |
+            Where-Object { Test-Path $_ } | Select-Object -First 1
+        if ($found) { return $found }
+    }
+    throw "signtool.exe not found; install the Windows SDK"
 }
 
 $backendVersion = (Select-String -Path "$Root\backend\src\studiolo\__init__.py" `
@@ -34,12 +47,26 @@ Invoke-Checked {
         --noconfirm --clean --distpath $out --workpath $work "$Root\backend\packaging\studiolo.spec"
 } "pyinstaller"
 
+$tree = (Resolve-Path "$out\studiolo").Path
+
+# Sign the sidecar before hashing it so Tauri's bundler leaves the files alone and the manifest
+# still matches the installed tree.
+if ($CertificateThumbprint) {
+    $signtool = Get-SignTool
+    $binaries = Get-ChildItem $tree -Recurse -File |
+        Where-Object { $_.Extension -in ".exe", ".dll" } | Sort-Object FullName
+    foreach ($binary in $binaries) {
+        Invoke-Checked {
+            & $signtool sign /sha1 $CertificateThumbprint /fd sha256 /tr $TimestampUrl /td sha256 /q $binary.FullName
+        } "signtool $($binary.Name)"
+    }
+}
+
 # Pin the build: the shell refuses a sidecar whose version, revision, protocol or any file differs.
 $protocol = [int](Select-String -Path "$Root\desktop\src-tauri\src\release.rs" `
     -Pattern 'PROTOCOL:\s*u32\s*=\s*(\d+)').Matches[0].Groups[1].Value
 $revision = (git -C $Root rev-parse --short=12 HEAD).Trim()
 if ($LASTEXITCODE -ne 0 -or -not $revision) { throw "cannot read the git revision; the sidecar must be pinned to one" }
-$tree = (Resolve-Path "$out\studiolo").Path
 $files = [ordered]@{}
 Get-ChildItem $tree -Recurse -File | Sort-Object FullName | ForEach-Object {
     $rel = $_.FullName.Substring($tree.Length + 1).Replace("\", "/")

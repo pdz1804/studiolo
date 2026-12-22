@@ -1,9 +1,11 @@
 name: Release
 
-# Builds the signed Windows installer and the updater manifest (latest.json).
+# Builds the Windows installer, its SHA-256 and the updater manifest (latest.json).
 # - Manual run: builds, smoke-tests and keeps the files as a workflow artifact. Nothing is published.
-# - Tag push (v1.2.3): the same, then a DRAFT GitHub release with the installer, its signature and
-#   latest.json. The owner publishes the draft; only then do installed apps see the update.
+# - Tag push (v1.2.3): the same, then a DRAFT GitHub release with the installer, its SHA-256, its
+#   signature and latest.json. The owner publishes the draft; only then do installed apps see the update.
+# - Authenticode signs the installer only when WINDOWS_CERTIFICATE and WINDOWS_CERTIFICATE_PASSWORD
+#   are set; without them the build stays unsigned and the updater signature is unchanged.
 # - Both refuse to build without docs/releases/v<version>.md; it becomes the release text and the
 #   notes in latest.json.
 on:
@@ -55,6 +57,38 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
       - name: Release notes exist for this version
         run: node scripts/check-release-notes.mjs
+      - name: Check for a code-signing certificate
+        id: certificate
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          $present = if ($env:WINDOWS_CERTIFICATE -and $env:WINDOWS_CERTIFICATE_PASSWORD) { "true" } else { "false" }
+          "present=$present" >> $env:GITHUB_OUTPUT
+      - name: Import the code-signing certificate
+        if: steps.certificate.outputs.present == 'true'
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP "studiolo-signing.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+          $password = ConvertTo-SecureString -String $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force
+          $cert = Import-PfxCertificate -FilePath $pfx -Password $password -CertStoreLocation Cert:\CurrentUser\My
+          Remove-Item $pfx
+          $overlay = @{
+            bundle = @{
+              windows = @{
+                certificateThumbprint = $cert.Thumbprint
+                digestAlgorithm = "sha256"
+                timestampUrl = "http://timestamp.digicert.com"
+              }
+            }
+          } | ConvertTo-Json -Depth 5
+          Set-Content -Path "desktop/src-tauri/tauri.windows.conf.json" -Value $overlay -Encoding utf8
+          "STUDIOLO_CERT_THUMBPRINT=$($cert.Thumbprint)" >> $env:GITHUB_ENV
       - name: Build the signed installer
         shell: pwsh
         env:
@@ -63,6 +97,15 @@ jobs:
         run: pwsh -NoProfile -File desktop/scripts/build.ps1 -Release
       - name: Smoke test on this clean machine
         run: pwsh -NoProfile -File desktop/scripts/smoke.ps1
+      - name: Write the installer checksum
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $nsis = "desktop/src-tauri/target/release/bundle/nsis"
+          $exe = Get-Item "$nsis/Studiolo_${env:VERSION}_x64-setup.exe"
+          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText("$($exe.FullName).sha256", "$hash  $($exe.Name)`n", [Text.Encoding]::ASCII)
       - name: Write the update manifest fragment
         shell: pwsh
         env:
@@ -72,7 +115,7 @@ jobs:
           $nsis = "desktop/src-tauri/target/release/bundle/nsis"
           $exe = Get-Item "$nsis/Studiolo_${env:VERSION}_x64-setup.exe"
           New-Item -ItemType Directory -Force release-out/fragments | Out-Null
-          Copy-Item $exe.FullName, "$($exe.FullName).sig" release-out/
+          Copy-Item $exe.FullName, "$($exe.FullName).sig", "$($exe.FullName).sha256" release-out/
           $url = "https://github.com/$env:REPO/releases/download/v$env:VERSION/$($exe.Name)"
           node desktop/scripts/update-manifest.mjs fragment --platform windows-x86_64 `
             --version $env:VERSION --url $url --signature-file "$($exe.FullName).sig" `
@@ -120,4 +163,4 @@ jobs:
         run: |
           gh release create "$TAG" --draft --verify-tag --title "Studiolo $TAG" \
             --notes-file "docs/releases/$TAG.md" \
-            release-out/*-setup.exe release-out/*-setup.exe.sig release-out/latest.json
+            release-out/*-setup.exe release-out/*-setup.exe.sha256 release-out/*-setup.exe.sig release-out/latest.json
