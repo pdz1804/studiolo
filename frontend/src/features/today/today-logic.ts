@@ -1,21 +1,5 @@
-import type { ApprovalRecord, RecallItem, TaskSummary, WeekCountsOutput } from "../../api/actions";
+import type { RecallItem, TaskSummary, WeekCountsOutput } from "../../api/actions";
 import { formatDue, localDay } from "../board/board-logic";
-
-/** Where a waiting approval is decided. */
-export type ApprovalTarget =
-  { where: "board"; taskId?: string } | { where: "memory" } | { where: "inline" };
-
-/** Board proposals open on their task (when one exists), memory requests on Memory, the rest inline. */
-export function approvalTarget(approval: Pick<ApprovalRecord, "action" | "input">): ApprovalTarget {
-  if (approval.action.startsWith("board.")) {
-    const id = approval.input?.id;
-    return typeof id === "string" && id !== ""
-      ? { where: "board", taskId: id }
-      : { where: "board" };
-  }
-  if (approval.action.startsWith("memory.")) return { where: "memory" };
-  return { where: "inline" };
-}
 
 /** Open tasks due on or before today, earliest due first, keeping board order for the same day. */
 export function dueTasks(tasks: readonly TaskSummary[], now: Date): TaskSummary[] {
