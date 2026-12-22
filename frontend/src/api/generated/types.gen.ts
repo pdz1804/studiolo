@@ -1988,6 +1988,22 @@ export type MissedQuestion = {
 };
 
 /**
+ * NewNotesByWriter
+ *
+ * New notes created in the period by one kind of writer.
+ */
+export type NewNotesByWriter = {
+    /**
+     * Writer
+     */
+    writer: 'owner' | 'app_agent' | 'outside_agent' | 'import' | 'unknown';
+    /**
+     * Notes
+     */
+    notes: number;
+};
+
+/**
  * NoteCreateInput
  *
  * Write a new accepted note.
@@ -4660,6 +4676,12 @@ export type UsageReport = {
      * Dearest Chats
      */
     dearest_chats: Array<DearestChat>;
+    /**
+     * Notes By Writer
+     *
+     * New live notes created in the period, split by who wrote them. Notes without a recorded writer are counted as unknown instead of being guessed.
+     */
+    notes_by_writer: Array<NewNotesByWriter>;
 };
 
 /**

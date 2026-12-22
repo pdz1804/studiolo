@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 UsagePeriod = Literal["day", "week", "month", "year"]
 WorkKind = Literal["chat", "automation", "capture", "summary", "other"]
+NoteWriter = Literal["owner", "app_agent", "outside_agent", "import", "unknown"]
 
 
 class UsageTotals(BaseModel):
@@ -59,6 +60,13 @@ class DearestChat(UsageTotals):
     title: str | None
 
 
+class NewNotesByWriter(BaseModel):
+    """New notes created in the period by one kind of writer."""
+
+    writer: NoteWriter
+    notes: int = Field(ge=0)
+
+
 class UsageGetInput(BaseModel):
     """Which local calendar period to total."""
 
@@ -78,6 +86,12 @@ class UsageReport(BaseModel):
     by_kind: list[UsageKindSplit]
     by_model: list[UsageModelSplit]
     dearest_chats: list[DearestChat]
+    notes_by_writer: list[NewNotesByWriter] = Field(
+        description=(
+            "New live notes created in the period, split by who wrote them. Notes without a "
+            "recorded writer are counted as unknown instead of being guessed."
+        ),
+    )
 
 
 class UsageExportInput(BaseModel):
