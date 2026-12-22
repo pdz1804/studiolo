@@ -34,6 +34,8 @@ def _status(ctx: ActionContext) -> SearchMeaningSettings:
     return SearchMeaningSettings(
         enabled=search_by_meaning_enabled(ctx.session),
         model_ready=ctx.kernel.local_model.ready(),
+        downloading=ctx.kernel.model_downloading,
+        error=ctx.kernel.model_download_error,
         downloaded_bytes=min(downloaded, total),
         total_bytes=total,
     )

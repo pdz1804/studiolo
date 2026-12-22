@@ -104,12 +104,25 @@ class Kernel:
         self.embedder = self._active_embedder()
         return self.embedder
 
+    @property
+    def model_downloading(self) -> bool:
+        """Whether the local model is being fetched right now."""
+        return self._model_downloader is not None and self._model_downloader.running
+
+    @property
+    def model_download_error(self) -> str | None:
+        """Why the last local model download failed, if it did."""
+        return None if self._model_downloader is None else self._model_downloader.error
+
     def apply_search_by_meaning(self, enabled: bool) -> None:
         """Switch search by meaning at runtime, fetching the local model when needed."""
         self._search_by_meaning = enabled
         self.refresh_embedder()
         if enabled:
             self.ensure_local_model()
+        elif self._model_downloader is not None:
+            self._model_downloader.stop()
+            self._model_downloader = None
         if self.embedding_wake is not None:
             self.embedding_wake()
 

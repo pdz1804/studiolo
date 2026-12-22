@@ -3324,6 +3324,14 @@ export type SearchMeaningSettings = {
      */
     model_ready: boolean;
     /**
+     * Downloading
+     */
+    downloading: boolean;
+    /**
+     * Error
+     */
+    error?: string | null;
+    /**
      * Downloaded Bytes
      */
     downloaded_bytes: number;

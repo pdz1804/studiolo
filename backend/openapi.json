@@ -15565,6 +15565,21 @@
             "type": "boolean",
             "title": "Model Ready"
           },
+          "downloading": {
+            "type": "boolean",
+            "title": "Downloading"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
           "downloaded_bytes": {
             "type": "integer",
             "minimum": 0.0,
@@ -15580,6 +15595,7 @@
         "required": [
           "enabled",
           "model_ready",
+          "downloading",
           "downloaded_bytes",
           "total_bytes"
         ],

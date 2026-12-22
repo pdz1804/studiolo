@@ -174,6 +174,39 @@
 .usage-preference input {
   accent-color: var(--accent);
 }
+.usage-search .usage-preference {
+  padding-top: 0;
+  border-top: 0;
+}
+.usage-download {
+  display: grid;
+  gap: 6px;
+}
+.usage-download progress {
+  appearance: none;
+  width: 100%;
+  height: 10px;
+  border: 0;
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  background: var(--surface-2);
+  accent-color: var(--accent);
+}
+.usage-download progress::-webkit-progress-bar {
+  background: var(--surface-2);
+  border-radius: var(--r-sm);
+}
+.usage-download progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: var(--r-sm);
+}
+.usage-download progress::-moz-progress-bar {
+  background: var(--accent);
+  border-radius: var(--r-sm);
+}
+.usage-download .btn {
+  justify-self: start;
+}
 .usage-storage-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 90px 92px;

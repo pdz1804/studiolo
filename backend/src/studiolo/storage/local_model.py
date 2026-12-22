@@ -106,29 +106,49 @@ def _download_lock(folder: Path) -> Generator[bool]:
             # flock is released when the file closes
 
 
-def _fetch(client: httpx.Client, file: ModelFile, folder: Path) -> None:
+class DownloadStoppedError(Exception):
+    """The owner stopped the download before the files were complete."""
+
+
+def _fetch(
+    client: httpx.Client,
+    file: ModelFile,
+    folder: Path,
+    cancel: threading.Event | None = None,
+) -> None:
     temp = folder / f"{file.name}.part"
     digest = hashlib.sha256()
     size = 0
+    cancelled = False
     with client.stream("GET", f"{_BASE_URL}/{file.remote}") as response:
         response.raise_for_status()
         with temp.open("wb") as out:
             for block in response.iter_bytes(1 << 20):
+                if cancel is not None and cancel.is_set():
+                    cancelled = True
+                    break
                 size += len(block)
                 if size > file.size:
                     break  # not our file; the hash check below refuses it
                 digest.update(block)
                 out.write(block)
+    if cancelled:
+        temp.unlink(missing_ok=True)
+        raise DownloadStoppedError(f"stopped fetching {file.name}")
     if size > file.size or digest.hexdigest() != file.sha256:
         temp.unlink(missing_ok=True)
         raise ValueError(f"{file.name} does not match its published hash")
     os.replace(temp, folder / file.name)
 
 
-def download(folder: Path, transport: httpx.BaseTransport | None = None) -> bool:
+def download(
+    folder: Path,
+    transport: httpx.BaseTransport | None = None,
+    cancel: threading.Event | None = None,
+) -> bool:
     """Fetch the missing files; False when another process is fetching them right now.
 
-    A file only gets its real name after its hash matched.
+    A file only gets its real name after its hash matched. `cancel` stops between blocks.
     """
     folder.mkdir(parents=True, exist_ok=True)
     with _download_lock(folder) as mine:
@@ -140,9 +160,11 @@ def download(folder: Path, transport: httpx.BaseTransport | None = None) -> bool
                 left_over.unlink()
         with httpx.Client(follow_redirects=True, timeout=60.0, transport=transport) as client:
             for file in FILES:
+                if cancel is not None and cancel.is_set():
+                    raise DownloadStoppedError("the download was stopped")
                 path = folder / file.name
                 if not path.is_file() or path.stat().st_size != file.size:
-                    _fetch(client, file, folder)
+                    _fetch(client, file, folder, cancel)
     return True
 
 
@@ -263,6 +285,8 @@ class ModelDownloader:
         self._folder = folder
         self._transport = transport
         self._on_ready = on_ready
+        self._stop = threading.Event()
+        self._error: str | None = None
         self._thread = threading.Thread(target=self._run, name="model-download", daemon=True)
 
     @property
@@ -270,25 +294,42 @@ class ModelDownloader:
         """Whether the download thread is still working."""
         return self._thread.is_alive()
 
+    @property
+    def error(self) -> str | None:
+        """Why the download failed, or None while it runs or after it succeeded."""
+        return self._error
+
     def start(self) -> None:
         """Start the download unless the files are already there."""
         if not is_ready(self._folder):
             self._thread.start()
 
+    def stop(self) -> None:
+        """Ask a running download to stop between blocks."""
+        self._stop.set()
+
     def _run(self) -> None:
         try:
-            if not download(self._folder, self._transport):
+            if not download(self._folder, self._transport, cancel=self._stop):
                 log.info("another Studiolo is downloading the local model; waiting for it")
                 started = time.monotonic()
                 warned = False
-                while not download(self._folder, self._transport):
+                while not download(self._folder, self._transport, cancel=self._stop):
+                    if self._stop.is_set():
+                        return
                     if not warned and time.monotonic() - started > LONG_WAIT_SECONDS:
                         # A hung process can hold the lock; the system frees it when it ends.
                         warned = True
                         log.warning("still waiting for another Studiolo to download the model")
-                    time.sleep(WAIT_SECONDS)
-            log.info("the local model is installed in %s", self._folder)
-            if self._on_ready is not None:
-                self._on_ready()
+                    if self._stop.wait(WAIT_SECONDS):
+                        return
+        except DownloadStoppedError:
+            log.info("the local model download was stopped")
+            return
         except Exception as exc:  # offline, blocked or full disk: chat works without the model
+            self._error = str(exc) or type(exc).__name__
             log.warning("the local model could not be downloaded, will try again later: %s", exc)
+            return
+        log.info("the local model is installed in %s", self._folder)
+        if self._on_ready is not None:
+            self._on_ready()

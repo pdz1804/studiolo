@@ -8,6 +8,8 @@ class SearchMeaningSettings(BaseModel):
 
     enabled: bool
     model_ready: bool
+    downloading: bool
+    error: str | None = None
     downloaded_bytes: int = Field(ge=0)
     total_bytes: int = Field(ge=0)
 

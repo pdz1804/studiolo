@@ -348,10 +348,7 @@ function SearchSection() {
   const query = useQuery({
     queryKey: searchKey,
     queryFn: api.searchMeaning,
-    refetchInterval: (query) => {
-      const data = query.state.data;
-      return data?.enabled && !data.model_ready ? 1000 : false;
-    },
+    refetchInterval: (query) => (query.state.data?.downloading ? 1000 : false),
   });
   const change = useMutation({
     mutationFn: (enabled: boolean) => api.setSearchMeaning(enabled),
@@ -388,7 +385,7 @@ function SearchSection() {
             only.
           </p>
         </div>
-        {data?.enabled && !data.model_ready && (
+        {data?.enabled && !data.model_ready && data.downloading && (
           <div className="usage-download" role="status">
             <progress
               max={data.total_bytes || 1}
@@ -399,6 +396,21 @@ function SearchSection() {
               Downloading the search model: {formatBytes(data.downloaded_bytes)} of{" "}
               {formatBytes(data.total_bytes)}.
             </p>
+          </div>
+        )}
+        {data?.enabled && !data.model_ready && !data.downloading && (
+          <div className="usage-download">
+            <p className="err" role="alert">
+              The search model could not be downloaded{data.error ? `: ${data.error}` : ""}.
+            </p>
+            <button
+              type="button"
+              className="btn sm"
+              disabled={change.isPending}
+              onClick={() => change.mutate(true)}
+            >
+              {change.isPending ? "Retrying" : "Retry"}
+            </button>
           </div>
         )}
         {data?.enabled && data.model_ready && (

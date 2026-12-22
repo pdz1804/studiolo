@@ -162,6 +162,8 @@ const BUDGET: BudgetStatus = {
 const SEARCH = {
   enabled: false,
   model_ready: false,
+  downloading: false,
+  error: null,
   downloaded_bytes: 0,
   total_bytes: 2_000,
 };
@@ -226,6 +228,7 @@ function start(
     "settings.search.set": (body) => ({
       ...SEARCH,
       ...(body as object),
+      downloading: (body as { enabled: boolean }).enabled,
       downloaded_bytes: 500,
     }),
     "settings.storage.get": () => STORAGE,
@@ -481,6 +484,43 @@ describe("UsagePage", () => {
     expect(
       screen.getByRole("progressbar", { name: "Downloading the search model" }),
     ).toHaveAttribute("value", "500");
+  });
+
+  it("shows a failed download, stops polling and retries", async () => {
+    let fail = true;
+    const calls = start({
+      "settings.search.set": (body) => {
+        const enabled = (body as { enabled: boolean }).enabled;
+        if (fail) return { ...SEARCH, enabled, downloading: false, error: "offline" };
+        return { ...SEARCH, enabled, downloading: true, downloaded_bytes: 10 };
+      },
+    });
+    const toggle = await screen.findByRole("switch", { name: "Search notes by meaning" });
+    await waitFor(() => expect(toggle).toBeEnabled());
+    fireEvent.click(toggle);
+    expect(
+      await screen.findByText("The search model could not be downloaded: offline."),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+
+    const gets = () => calls.filter((call) => call.action === "settings.search.get").length;
+    const before = gets();
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    expect(gets()).toBe(before);
+
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() =>
+      expect(calls.filter((call) => call.action === "settings.search.set")).toHaveLength(2),
+    );
+    expect(calls.filter((call) => call.action === "settings.search.set")).toContainEqual({
+      action: "settings.search.set",
+      body: { enabled: true },
+    });
+    expect(
+      await screen.findByRole("progressbar", { name: "Downloading the search model" }),
+    ).toBeVisible();
   });
 
   it("shows storage sizes and backs up the database", async () => {
