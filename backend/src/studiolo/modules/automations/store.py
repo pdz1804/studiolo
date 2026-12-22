@@ -83,6 +83,18 @@ def get_live(session: Session, automation_id: UUID) -> AutomationRecord:
     return record
 
 
+def find_live_by_skill(session: Session, skill: str) -> AutomationRecord | None:
+    """Find the live automation using `skill`, when there is one."""
+    row = session.execute(
+        text(
+            f"SELECT {_AUTO} FROM automations WHERE skill = :s AND deleted_at IS NULL "
+            "ORDER BY created DESC, id LIMIT 1"
+        ),
+        {"s": skill},
+    ).first()
+    return None if row is None else _automation(tuple(row))
+
+
 def new_automation_id() -> UUID:
     """Mint an automation id."""
     return new_id()

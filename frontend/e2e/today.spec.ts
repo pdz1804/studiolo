@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 // Real stack: the actual backend, the production build, no mocks. The data dir is shared by every
 // test in the run, so each test uses titles no other test can collide with and never asserts on
@@ -25,6 +25,90 @@ test("Today is first in the sidebar and lists what is due and waiting", async ({
   await expect(week).toContainText("Notes accepted");
   await expect(week).toContainText("Reviews finished");
   await expect(week.locator("dd")).toHaveCount(2);
+});
+
+test.describe("weekly digest", () => {
+  test.describe.configure({ mode: "serial" });
+
+  const digestCount = async (page: Page) =>
+    page.evaluate(async () => {
+      const res = await fetch("/api/actions/automations.list", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      const data = (await res.json()) as { automations?: Array<{ skill?: string | null }> };
+      return (data.automations ?? []).filter((a) => a.skill === "weekly-digest").length;
+    });
+
+  const deleteDigests = async (page: Page) => {
+    await page.evaluate(async () => {
+      const post = async (action: string, body: unknown) => {
+        const res = await fetch(`/api/actions/${action}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        return res.json();
+      };
+      const list = (await post("automations.list", {})) as {
+        automations?: Array<{ id: string; skill?: string | null }>;
+      };
+      for (const auto of list.automations ?? []) {
+        if (auto.skill === "weekly-digest") await post("automations.delete", { id: auto.id });
+      }
+    });
+  };
+
+  test("turns on in one click and a second click adds nothing", async ({ page }) => {
+    await page.goto("/today");
+    await deleteDigests(page);
+    await page.reload();
+    const todayButton = page.getByRole("button", { name: "Turn on weekly digest" });
+    await expect(todayButton).toBeVisible();
+    await todayButton.dblclick();
+    const digest = page.getByRole("group", { name: "Weekly digest" });
+    await expect(digest).toContainText("On");
+    await expect(todayButton).toHaveCount(0);
+    expect(await digestCount(page)).toBe(1);
+
+    await page.reload();
+    await expect(page.getByRole("group", { name: "Weekly digest" })).toContainText("On");
+    await expect(page.getByRole("button", { name: "Turn on weekly digest" })).toHaveCount(0);
+    expect(await digestCount(page)).toBe(1);
+
+    await deleteDigests(page);
+    await page.goto("/automations");
+    const autoButton = page.getByRole("button", { name: "Turn on weekly digest" });
+    await expect(autoButton).toBeVisible();
+    await autoButton.click();
+    await expect(page.getByRole("group", { name: "Weekly digest" })).toContainText("On");
+    await expect(autoButton).toHaveCount(0);
+    expect(await digestCount(page)).toBe(1);
+
+    await page.reload();
+    await expect(page.getByRole("group", { name: "Weekly digest" })).toContainText("On");
+    await expect(page.getByRole("button", { name: "Turn on weekly digest" })).toHaveCount(0);
+    expect(await digestCount(page)).toBe(1);
+  });
+
+  test("two tabs clicking at once still leave one digest", async ({ page, context }) => {
+    await page.goto("/today");
+    await deleteDigests(page);
+    await page.reload();
+    const other = await context.newPage();
+    await other.goto("/automations");
+    const todayButton = page.getByRole("button", { name: "Turn on weekly digest" });
+    const autoButton = other.getByRole("button", { name: "Turn on weekly digest" });
+    await expect(todayButton).toBeVisible();
+    await expect(autoButton).toBeVisible();
+    await Promise.all([todayButton.click(), autoButton.click()]);
+    await expect(page.getByRole("group", { name: "Weekly digest" })).toContainText("On");
+    await expect(other.getByRole("group", { name: "Weekly digest" })).toContainText("On");
+    expect(await digestCount(page)).toBe(1);
+    await other.close();
+    await deleteDigests(page);
+  });
 });
 
 test("a task due today shows on Today and opens its board panel", async ({ page }) => {
