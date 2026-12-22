@@ -5,12 +5,15 @@ import sqlite3
 from pathlib import Path
 
 import pytest
+from tests.helpers import scripts_up_to
+from tests.lib_helpers import call, dump
 from typer.testing import CliRunner
 
 from studiolo.cli.main import app
 from studiolo.kernel import Kernel
 from studiolo.storage.database import Database
 from studiolo.storage.migrate import MIGRATIONS_DIR, current_revision, head_revision, migrate
+from studiolo.storage.paths import StudioloHome
 
 SECOND_MIGRATION = '''"""Adds a table, standing in for a future migration."""
 
@@ -71,16 +74,6 @@ def test_pending_migration_takes_a_backup_before_applying(tmp_path: Path) -> Non
     db.dispose()
 
 
-def _scripts_up_to(tmp_path: Path, last: str) -> Path:
-    """The migrations an older release shipped: every revision up to and including `last`."""
-    scripts = tmp_path / f"migrations-{last}"
-    shutil.copytree(MIGRATIONS_DIR, scripts, ignore=shutil.ignore_patterns("__pycache__"))
-    for script in (scripts / "versions").glob("*.py"):
-        if script.name[:4] > last:
-            script.unlink()
-    return scripts
-
-
 def _rows(db: Database, columns: dict[str, list[str]]) -> dict[str, list[tuple[object, ...]]]:
     with db.engine.connect() as conn:
         return {
@@ -94,7 +87,7 @@ def _rows(db: Database, columns: dict[str, list[str]]) -> dict[str, list[tuple[o
 
 def test_upgrading_a_v0_3_1_database_keeps_every_row(tmp_path: Path) -> None:
     db = Database(tmp_path / "s.db")
-    migrate(db.engine, db.path, tmp_path / "backups", _scripts_up_to(tmp_path, "0011"))
+    migrate(db.engine, db.path, tmp_path / "backups", scripts_up_to(tmp_path, "0011"))
     assert current_revision(db.engine) == "0011"
     with db.engine.begin() as conn:
         for statement in (
@@ -200,7 +193,7 @@ def test_purging_a_thread_removes_its_rows_and_keeps_remembered_facts(kernel: Ke
 
 def test_memory_file_history_upgrade_and_sticky_marker(tmp_path: Path) -> None:
     db = Database(tmp_path / "s.db")
-    migrate(db.engine, db.path, tmp_path / "backups", _scripts_up_to(tmp_path, "0012"))
+    migrate(db.engine, db.path, tmp_path / "backups", scripts_up_to(tmp_path, "0012"))
     with db.engine.begin() as conn:
         for thread in ("removed", "attached", "unknown"):
             conn.exec_driver_sql(
@@ -250,7 +243,7 @@ def test_memory_file_history_upgrade_and_sticky_marker(tmp_path: Path) -> None:
 
 def test_last_request_input_tokens_upgrade_preserves_run_totals(tmp_path: Path) -> None:
     db = Database(tmp_path / "s.db")
-    migrate(db.engine, db.path, tmp_path / "backups", _scripts_up_to(tmp_path, "0013"))
+    migrate(db.engine, db.path, tmp_path / "backups", scripts_up_to(tmp_path, "0013"))
     with db.engine.begin() as conn:
         conn.exec_driver_sql(
             "INSERT INTO runs (id, trigger, status, input_tokens, output_tokens, started_at) "
@@ -267,7 +260,7 @@ def test_last_request_input_tokens_upgrade_preserves_run_totals(tmp_path: Path) 
 
 def test_profile_thinking_upgrade_keeps_profiles_and_settings(tmp_path: Path) -> None:
     db = Database(tmp_path / "s.db")
-    migrate(db.engine, db.path, tmp_path / "backups", _scripts_up_to(tmp_path, "0014"))
+    migrate(db.engine, db.path, tmp_path / "backups", scripts_up_to(tmp_path, "0014"))
     with db.engine.begin() as conn:
         conn.exec_driver_sql(
             "INSERT INTO model_profiles (name, provider, model, temperature, max_tokens, "
@@ -295,7 +288,7 @@ def test_profile_thinking_upgrade_keeps_profiles_and_settings(tmp_path: Path) ->
 
 def test_run_cost_upgrade_preserves_old_runs_as_empty(tmp_path: Path) -> None:
     db = Database(tmp_path / "s.db")
-    migrate(db.engine, db.path, tmp_path / "backups", _scripts_up_to(tmp_path, "0014"))
+    migrate(db.engine, db.path, tmp_path / "backups", scripts_up_to(tmp_path, "0014"))
     with db.engine.begin() as conn:
         conn.exec_driver_sql(
             "INSERT INTO runs (id, trigger, status, model_profile, input_tokens, output_tokens, "
@@ -319,7 +312,7 @@ def test_run_cost_upgrade_preserves_old_runs_as_empty(tmp_path: Path) -> None:
 
 def test_budget_waiting_upgrade_marks_old_rows_as_not_waiting(tmp_path: Path) -> None:
     db = Database(tmp_path / "s.db")
-    migrate(db.engine, db.path, tmp_path / "backups", _scripts_up_to(tmp_path, "0017"))
+    migrate(db.engine, db.path, tmp_path / "backups", scripts_up_to(tmp_path, "0017"))
     with db.engine.begin() as conn:
         for statement in (
             "INSERT INTO source_snapshots (id, url, content, status, created) "
@@ -358,7 +351,7 @@ def test_budget_waiting_upgrade_marks_old_rows_as_not_waiting(tmp_path: Path) ->
 
 def test_import_hash_upgrade_adds_column_and_keeps_note_props(tmp_path: Path) -> None:
     db = Database(tmp_path / "s.db")
-    migrate(db.engine, db.path, tmp_path / "backups", _scripts_up_to(tmp_path, "0018"))
+    migrate(db.engine, db.path, tmp_path / "backups", scripts_up_to(tmp_path, "0018"))
     with db.engine.begin() as conn:
         conn.exec_driver_sql(
             "INSERT INTO notes (id, path, title, status, tainted, content_hash, created, "
@@ -375,6 +368,78 @@ def test_import_hash_upgrade_adds_column_and_keeps_note_props(tmp_path: Path) ->
             "SELECT note_id, source_url, author, import_hash FROM note_props"
         ).one() == ("n1", "http://site.test/a", "user", None)
     db.dispose()
+
+
+def _upgrade_0019_with(registry, isolated_home: Path, statement: str) -> Kernel:
+    isolated_home.mkdir(parents=True, exist_ok=True)
+    db = Database(isolated_home / "studiolo.db")
+    try:
+        migrate(db.engine, db.path, isolated_home / "backups", scripts_up_to(isolated_home, "0019"))
+        with db.engine.begin() as conn:
+            conn.exec_driver_sql(statement)
+    finally:
+        db.dispose()
+    return Kernel(StudioloHome.resolve(), registry)
+
+
+def test_first_run_state_upgrade_marks_existing_data_as_dismissed(
+    registry, isolated_home: Path
+) -> None:
+    kernel = _upgrade_0019_with(
+        registry,
+        isolated_home,
+        "INSERT INTO notes (id, path, title, status, tainted, content_hash, created, "
+        "updated) VALUES ('n1','notes/n1.md','Old note','accepted',0,'h','now','now')",
+    )
+    try:
+        assert dump(call(kernel, "settings.first_run.get")) == {"status": "dismissed"}
+    finally:
+        kernel.close()
+
+
+def test_an_existing_database_with_only_settings_is_not_treated_as_new(
+    registry, isolated_home: Path
+) -> None:
+    kernel = _upgrade_0019_with(
+        registry,
+        isolated_home,
+        "INSERT INTO app_settings (key, value_json, updated) "
+        "VALUES ('settings.chat', '{\"show_thinking\": false}', 'now')",
+    )
+    try:
+        assert dump(call(kernel, "settings.first_run.get")) == {"status": "dismissed"}
+        assert dump(call(kernel, "settings.chat.get")) == {"show_thinking": False}
+    finally:
+        kernel.close()
+
+
+def test_an_existing_database_with_only_review_items_is_not_treated_as_new(
+    registry, isolated_home: Path
+) -> None:
+    kernel = _upgrade_0019_with(
+        registry,
+        isolated_home,
+        "INSERT INTO review_items (id, status, title, body, author, tainted, created) "
+        "VALUES ('r1','pending','Draft','Body','studiolo',0,'now')",
+    )
+    try:
+        assert dump(call(kernel, "settings.first_run.get")) == {"status": "dismissed"}
+    finally:
+        kernel.close()
+
+
+def test_an_existing_database_with_only_agent_state_is_not_treated_as_new(
+    registry, isolated_home: Path
+) -> None:
+    kernel = _upgrade_0019_with(
+        registry,
+        isolated_home,
+        "INSERT INTO agent_state (agent_id, enabled) VALUES ('studiolo', 0)",
+    )
+    try:
+        assert dump(call(kernel, "settings.first_run.get")) == {"status": "dismissed"}
+    finally:
+        kernel.close()
 
 
 def test_failed_migration_raises_typed_error(tmp_path: Path) -> None:

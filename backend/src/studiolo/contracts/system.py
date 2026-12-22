@@ -42,6 +42,21 @@ class ConnectInfoOutput(BaseModel):
     data_dir: str | None
 
 
+FirstRunStatus = Literal["open", "finished", "dismissed"]
+
+
+class FirstRunState(BaseModel):
+    """Whether the first-run guide is still open, finished or dismissed."""
+
+    status: FirstRunStatus = "open"
+
+
+class FirstRunSetInput(BaseModel):
+    """The new state of the first-run guide."""
+
+    status: Literal["finished", "dismissed"]
+
+
 class ReindexInput(BaseModel):
     """Options of `vault.reindex`."""
 
