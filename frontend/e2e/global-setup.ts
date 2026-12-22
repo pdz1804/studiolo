@@ -47,7 +47,28 @@ function failOnServerErrors(): void {
   throw new Error(`The server logged an error that no test causes on purpose:\n${errors}`);
 }
 
+/** Marks the guide dismissed on a shared test server, as an install the owner already skipped it on. */
+async function dismissFirstRunGuide(port: number, home: string): Promise<void> {
+  const token = readFileSync(join(home, "session.token"), "utf8").trim();
+  const res = await fetch(`http://127.0.0.1:${port}/api/actions/settings.first_run.set`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+    body: JSON.stringify({ status: "dismissed" }),
+  });
+  if (!res.ok) {
+    throw new Error(`Could not dismiss the first-run guide on port ${port}: ${res.status}`);
+  }
+}
+
 export default async function globalSetup(): Promise<() => Promise<void>> {
+  await dismissFirstRunGuide(
+    Number(process.env.STUDIOLO_API_PORT),
+    process.env.STUDIOLO_E2E_HOME ?? "",
+  );
+  await dismissFirstRunGuide(
+    Number(process.env.STUDIOLO_CAPTURE_PORT),
+    process.env.STUDIOLO_E2E_CAPTURE_HOME ?? "",
+  );
   const port = Number(process.env.STUDIOLO_FIXTURE_PORT);
   const server: Server = createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://fixture.local");
