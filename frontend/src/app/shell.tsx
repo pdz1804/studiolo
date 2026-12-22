@@ -4,6 +4,7 @@ import { CaptureProvider, useCaptures } from "../features/capture/capture-contex
 import { CaptureForm, CaptureStrip } from "../features/capture/capture-form";
 import { UploadsProvider } from "../features/chat/attachments";
 import { QueueProvider } from "../features/chat/queue-store";
+import { FirstRunGuide } from "../features/first-run/first-run-guide";
 import { Palette } from "../features/palette/palette";
 import { useToReviewCount } from "../features/review/failed-captures-data";
 import { AppearanceSync } from "../features/settings/appearance-page";
@@ -93,6 +94,7 @@ function ShellBody() {
       </aside>
       <div className="main">
         <Topbar onSearch={() => setPaletteOpen(true)} />
+        <FirstRunGuide />
         <CaptureStrip />
         {live === "stopped" && (
           <p className="live-note" role="alert">

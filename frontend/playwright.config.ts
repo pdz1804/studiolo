@@ -8,26 +8,33 @@ import { defineConfig, devices } from "@playwright/test";
 // e2e owns its own ports so a running `studiolo serve` on 8000 never collides.
 process.env.STUDIOLO_API_PORT ??= "8765";
 process.env.STUDIOLO_CAPTURE_PORT ??= "8767";
+process.env.STUDIOLO_FIRST_RUN_PORT ??= "8769";
 process.env.STUDIOLO_FIXTURE_PORT ??= "8768";
 process.env.STUDIOLO_PREVIEW_PORT ??= "4173";
 process.env.STUDIOLO_E2E_HOME ??= mkdtempSync(join(tmpdir(), "studiolo-e2e-"));
 process.env.STUDIOLO_E2E_CAPTURE_HOME ??= mkdtempSync(join(tmpdir(), "studiolo-e2e-capture-"));
+process.env.STUDIOLO_E2E_FIRST_RUN_HOME ??= mkdtempSync(join(tmpdir(), "studiolo-e2e-first-run-"));
 
 const BACKEND_PORT = Number(process.env.STUDIOLO_API_PORT);
 const CAPTURE_PORT = Number(process.env.STUDIOLO_CAPTURE_PORT);
+const FIRST_RUN_PORT = Number(process.env.STUDIOLO_FIRST_RUN_PORT);
 const STUDIOLO_HOME = process.env.STUDIOLO_E2E_HOME;
 const CAPTURE_HOME = process.env.STUDIOLO_E2E_CAPTURE_HOME;
+const FIRST_RUN_HOME = process.env.STUDIOLO_E2E_FIRST_RUN_HOME;
 const PREVIEW_PORT = Number(process.env.STUDIOLO_PREVIEW_PORT);
 const BROWSER_SPECS =
   /(capture-draft|chat-agents|chat-approval|chat-ask|chat-cost|chat-thinking|chat-workspace|memory|message-queue|skills-automations)\.spec\.ts/;
+const FIRST_RUN_SPECS = /first-run\.spec\.ts/;
 // The capture server serves its own build so it never races the preview server's `vite build`.
 const CAPTURE_DIST = resolve("node_modules", ".cache", "studiolo-e2e-capture-dist");
+// The first-run server starts on an empty data folder, so it builds the UI for itself too.
+const FIRST_RUN_DIST = resolve("node_modules", ".cache", "studiolo-e2e-first-run-dist");
 
 // Throwaway data dirs are removed when the run ends. Only the main process does this: workers load
 // this file too and must not delete the dirs while tests still use them.
 if (process.env.TEST_WORKER_INDEX === undefined) {
   process.on("exit", () => {
-    for (const dir of [STUDIOLO_HOME, CAPTURE_HOME]) {
+    for (const dir of [STUDIOLO_HOME, CAPTURE_HOME, FIRST_RUN_HOME]) {
       try {
         rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
       } catch {
@@ -58,13 +65,18 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      testIgnore: BROWSER_SPECS,
+      testIgnore: [BROWSER_SPECS, FIRST_RUN_SPECS],
       use: { ...devices["Desktop Chrome"], baseURL: `http://127.0.0.1:${PREVIEW_PORT}` },
     },
     {
       name: "capture-e2e",
       testMatch: BROWSER_SPECS,
       use: { ...devices["Desktop Chrome"], baseURL: `http://127.0.0.1:${CAPTURE_PORT}` },
+    },
+    {
+      name: "first-run-e2e",
+      testMatch: FIRST_RUN_SPECS,
+      use: { ...devices["Desktop Chrome"], baseURL: `http://127.0.0.1:${FIRST_RUN_PORT}` },
     },
   ],
   webServer: [
@@ -96,6 +108,16 @@ export default defineConfig({
       reuseExistingServer: false,
       timeout: 120_000,
       env: { STUDIOLO_HOME: CAPTURE_HOME },
+    },
+    {
+      command:
+        `pnpm --dir ../frontend exec vite build --outDir "${FIRST_RUN_DIST}" --emptyOutDir && ` +
+        `uv run python -m tests.e2e_server --port ${FIRST_RUN_PORT} --static-dir "${FIRST_RUN_DIST}"`,
+      cwd: "../backend",
+      url: `http://127.0.0.1:${FIRST_RUN_PORT}/api/health`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: { STUDIOLO_HOME: FIRST_RUN_HOME },
     },
   ],
 });

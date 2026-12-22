@@ -1,0 +1,69 @@
+/* First-run guide: three starting steps, in the notebook's tokens. */
+.first-run {
+  display: grid;
+  gap: 10px;
+  padding: 12px 24px;
+  background: var(--accent-soft);
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  min-width: 0;
+}
+.first-run-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  min-width: 0;
+}
+.first-run-title {
+  font: 700 15px / 1.5 var(--f-ui);
+  color: var(--accent-ink);
+}
+.first-run-head p {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.first-run-skip {
+  margin-left: auto;
+  flex: none;
+}
+.first-run-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.first-run-step {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--lift);
+}
+.first-run-step-text {
+  flex: 1 1 240px;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.first-run-step-text b {
+  color: var(--ink);
+}
+.first-run-step .tag {
+  margin-right: 0;
+}
+.first-run-step .btn {
+  flex: none;
+}
+@media (max-width: 900px) {
+  .first-run {
+    padding: 10px 16px;
+  }
+}

@@ -36,7 +36,11 @@ const flakyHits = new Map<string, number>();
 
 /** Fails the run when a server logged an error no test caused, even if every screen looked right. */
 function failOnServerErrors(): void {
-  const homes = [process.env.STUDIOLO_E2E_HOME, process.env.STUDIOLO_E2E_CAPTURE_HOME];
+  const homes = [
+    process.env.STUDIOLO_E2E_HOME,
+    process.env.STUDIOLO_E2E_CAPTURE_HOME,
+    process.env.STUDIOLO_E2E_FIRST_RUN_HOME,
+  ];
   const files = homes.map((home) => join(home ?? "", "server-errors.log")).filter(existsSync);
   if (files.length === 0) return;
   const errors = files.map((file) => readFileSync(file, "utf8")).join("\n");
