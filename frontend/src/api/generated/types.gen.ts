@@ -1670,6 +1670,30 @@ export type FieldChange = {
 };
 
 /**
+ * FirstRunSetInput
+ *
+ * The new state of the first-run guide.
+ */
+export type FirstRunSetInput = {
+    /**
+     * Status
+     */
+    status: 'open' | 'finished' | 'dismissed';
+};
+
+/**
+ * FirstRunState
+ *
+ * Whether the first-run guide is still open, finished or dismissed.
+ */
+export type FirstRunState = {
+    /**
+     * Status
+     */
+    status?: 'open' | 'finished' | 'dismissed';
+};
+
+/**
  * ForgottenMemory
  *
  * The number of forgotten facts.
@@ -9039,6 +9063,88 @@ export type SettingsChatSetResponses = {
 };
 
 export type SettingsChatSetResponse = SettingsChatSetResponses[keyof SettingsChatSetResponses];
+
+export type SettingsFirstRunGetData = {
+    body: Empty;
+    path?: never;
+    query?: never;
+    url: '/api/actions/settings.first_run.get';
+};
+
+export type SettingsFirstRunGetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SettingsFirstRunGetError = SettingsFirstRunGetErrors[keyof SettingsFirstRunGetErrors];
+
+export type SettingsFirstRunGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: FirstRunState;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type SettingsFirstRunGetResponse = SettingsFirstRunGetResponses[keyof SettingsFirstRunGetResponses];
+
+export type SettingsFirstRunSetData = {
+    body: FirstRunSetInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/settings.first_run.set';
+};
+
+export type SettingsFirstRunSetErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SettingsFirstRunSetError = SettingsFirstRunSetErrors[keyof SettingsFirstRunSetErrors];
+
+export type SettingsFirstRunSetResponses = {
+    /**
+     * Successful Response
+     */
+    200: FirstRunState;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type SettingsFirstRunSetResponse = SettingsFirstRunSetResponses[keyof SettingsFirstRunSetResponses];
 
 export type SettingsSearchGetData = {
     body: Empty;

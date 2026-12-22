@@ -377,6 +377,26 @@ def test_import_hash_upgrade_adds_column_and_keeps_note_props(tmp_path: Path) ->
     db.dispose()
 
 
+def test_first_run_state_upgrade_marks_existing_data_as_dismissed(tmp_path: Path) -> None:
+    db = Database(tmp_path / "s.db")
+    migrate(db.engine, db.path, tmp_path / "backups", _scripts_up_to(tmp_path, "0019"))
+    with db.engine.begin() as conn:
+        conn.exec_driver_sql(
+            "INSERT INTO notes (id, path, title, status, tainted, content_hash, created, "
+            "updated) VALUES ('n1','notes/n1.md','Old note','accepted',0,'h','now','now')"
+        )
+    assert migrate(db.engine, db.path, tmp_path / "backups") is not None
+    assert current_revision(db.engine) == head_revision()
+    with db.engine.connect() as conn:
+        assert (
+            conn.exec_driver_sql(
+                "SELECT value_json FROM app_settings WHERE key = 'settings.first_run'"
+            ).scalar_one()
+            == '{"status": "dismissed"}'
+        )
+    db.dispose()
+
+
 def test_failed_migration_raises_typed_error(tmp_path: Path) -> None:
     import pytest
 
