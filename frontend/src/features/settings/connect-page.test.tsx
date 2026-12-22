@@ -75,7 +75,7 @@ describe("ConnectPage", () => {
 
     const link = await screen.findByRole("link", { name: "Save to Studiolo" });
     const href = link.getAttribute("href") ?? "";
-    expect(href.startsWith("javascript:")).toBe(true);
+    expect(new URL(href).protocol).toBe("javascript:");
     expect(href).not.toMatch(/token|authorization|api\//i);
 
     const script = href.slice("javascript:".length);
