@@ -11,8 +11,7 @@ import type { ChatSource } from "../api/actions";
 
 /** A piece of an answer: plain text, or a [n] that points at a note the answer was built from. */
 export type AnswerPart =
-  | { kind: "text"; text: string }
-  | { kind: "cite"; n: number; source: ChatSource };
+  { kind: "text"; text: string } | { kind: "cite"; n: number; source: ChatSource };
 
 const CITE = /\[(\d{1,3})\]/g;
 
