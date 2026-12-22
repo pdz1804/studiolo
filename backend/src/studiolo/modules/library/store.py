@@ -42,7 +42,7 @@ def summaries(session: Session, ids: list[str]) -> dict[str, NoteSummary]:
     rows = session.execute(
         text(
             "SELECT n.id, n.path, n.title, n.status, n.tainted, n.created, n.updated, "
-            "p.collection_id, p.source_url, "
+            "p.collection_id, p.source_url, p.author, p.import_hash, "
             "(SELECT c.text FROM chunks c WHERE c.note_id = n.id AND c.ord = 0) "
             "FROM notes n LEFT JOIN note_props p ON p.note_id = n.id WHERE n.id IN :ids"
         ).bindparams(bindparam("ids", expanding=True)),
@@ -59,11 +59,14 @@ def summaries(session: Session, ids: list[str]) -> dict[str, NoteSummary]:
     return {
         str(r[0]): NoteSummary(
             id=UUID(str(r[0])), path=str(r[1]), title=str(r[2]), status=NoteStatus(str(r[3])),
-            tainted=bool(r[4]), tags=tags.get(str(r[0]), []), created=str(r[5]),
-            updated=str(r[6]),
+            tainted=bool(r[4]),
+            writer=note_props.writer_of(
+                None if r[9] is None else str(r[9]), r[10] is not None
+            ),
+            tags=tags.get(str(r[0]), []), created=str(r[5]), updated=str(r[6]),
             collection_id=None if r[7] is None else UUID(str(r[7])),
             source_url=None if r[8] is None else str(r[8]),
-            snippet=snippet_of(None if r[9] is None else str(r[9])),
+            snippet=snippet_of(None if r[11] is None else str(r[11])),
         )
         for r in rows
     }  # fmt: skip

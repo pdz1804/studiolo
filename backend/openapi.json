@@ -13473,6 +13473,17 @@
             "type": "boolean",
             "title": "Tainted"
           },
+          "writer": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "app_agent",
+              "outside_agent",
+              "import",
+              "unknown"
+            ],
+            "title": "Writer"
+          },
           "tags": {
             "items": {
               "type": "string"
@@ -13577,6 +13588,7 @@
           "path",
           "status",
           "tainted",
+          "writer",
           "tags",
           "collection_id",
           "source_url",
@@ -13673,6 +13685,17 @@
             "type": "boolean",
             "title": "Tainted"
           },
+          "writer": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "app_agent",
+              "outside_agent",
+              "import",
+              "unknown"
+            ],
+            "title": "Writer"
+          },
           "tags": {
             "items": {
               "type": "string"
@@ -13723,6 +13746,7 @@
           "path",
           "status",
           "tainted",
+          "writer",
           "tags",
           "collection_id",
           "source_url",
@@ -14770,6 +14794,18 @@
             "type": "boolean",
             "title": "Tainted",
             "default": false
+          },
+          "writer": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "app_agent",
+              "outside_agent",
+              "import",
+              "unknown"
+            ],
+            "title": "Writer",
+            "default": "unknown"
           }
         },
         "type": "object",
@@ -15092,6 +15128,17 @@
             "type": "boolean",
             "title": "Tainted"
           },
+          "writer": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "app_agent",
+              "outside_agent",
+              "import",
+              "unknown"
+            ],
+            "title": "Writer"
+          },
           "created": {
             "type": "string",
             "title": "Created"
@@ -15132,6 +15179,7 @@
           "run_id",
           "author",
           "tainted",
+          "writer",
           "created"
         ],
         "title": "ReviewItem",
@@ -15759,6 +15807,18 @@
             "type": "boolean",
             "title": "Tainted",
             "default": false
+          },
+          "writer": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "app_agent",
+              "outside_agent",
+              "import",
+              "unknown"
+            ],
+            "title": "Writer",
+            "default": "unknown"
           }
         },
         "type": "object",
