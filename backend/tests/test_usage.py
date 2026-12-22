@@ -96,6 +96,43 @@ def _insert_run(
     return rid
 
 
+def _insert_note(
+    kernel: Kernel,
+    *,
+    title: str,
+    created: str,
+    author: str | None = "user",
+    import_hash: str | None = None,
+    deleted_at: str | None = None,
+) -> str:
+    """Insert one indexed note with its stored writer properties and no vault file."""
+    note_id = str(new_id())
+    with kernel.uow() as uow:
+        uow.session.execute(
+            text(
+                "INSERT INTO notes (id, path, title, status, tainted, content_hash, created, "
+                "updated, deleted_at) VALUES (:id, :path, :title, 'accepted', 0, 'h', :created, "
+                ":created, :deleted)"
+            ),
+            {
+                "id": note_id,
+                "path": f"notes/{note_id}.md",
+                "title": title,
+                "created": created,
+                "deleted": deleted_at,
+            },
+        )
+        if author is not None or import_hash is not None:
+            uow.session.execute(
+                text(
+                    "INSERT INTO note_props (note_id, author, import_hash) "
+                    "VALUES (:id, :author, :hash)"
+                ),
+                {"id": note_id, "author": author, "hash": import_hash},
+            )
+    return note_id
+
+
 def _assert_totals(
     got: dict[str, Any],
     *,
@@ -790,6 +827,53 @@ def test_period_totals_follow_local_day_across_dst(kernel: Kernel) -> None:
         )
 
 
+def test_new_notes_are_counted_by_writer_in_the_period(kernel: Kernel) -> None:
+    kernel.clock = FakeClock(_local(2026, 12, 20, 9, 0))
+    _insert_note(kernel, title="Owner", created=_utc_iso(_local(2026, 12, 5, 10)))
+    _insert_note(kernel, title="Owner today", created=_utc_iso(_local(2026, 12, 20, 8)))
+    _insert_note(kernel, title="Prev month", created=_utc_iso(_local(2026, 11, 30, 23)))
+    _insert_note(
+        kernel, title="App agent", created=_utc_iso(_local(2026, 12, 6)), author="agent:run-1"
+    )
+    _insert_note(kernel, title="MCP", created=_utc_iso(_local(2026, 12, 7)), author="mcp")
+    _insert_note(
+        kernel, title="CLI agent", created=_utc_iso(_local(2026, 12, 8)), author="cli-agent"
+    )
+    _insert_note(
+        kernel,
+        title="Imported",
+        created=_utc_iso(_local(2026, 12, 9)),
+        author="user",
+        import_hash="abc123",
+    )
+    _insert_note(kernel, title="No props", created=_utc_iso(_local(2026, 12, 10)), author=None)
+    _insert_note(
+        kernel, title="Other author", created=_utc_iso(_local(2026, 12, 11)), author="someone"
+    )
+    _insert_note(
+        kernel,
+        title="Trashed",
+        created=_utc_iso(_local(2026, 12, 12)),
+        deleted_at=_utc_iso(_local(2026, 12, 13)),
+    )
+
+    month = dump(call(kernel, "settings.usage.get", {"period": "month"}))
+    assert month["notes_by_writer"] == [
+        {"writer": "owner", "notes": 2},
+        {"writer": "app_agent", "notes": 1},
+        {"writer": "outside_agent", "notes": 2},
+        {"writer": "import", "notes": 1},
+        {"writer": "unknown", "notes": 2},
+    ]
+
+    day = dump(call(kernel, "settings.usage.get", {"period": "day"}))
+    assert day["notes_by_writer"] == [{"writer": "owner", "notes": 1}]
+
+    kernel.clock = FakeClock(_local(2027, 1, 2, 9, 0))
+    empty = dump(call(kernel, "settings.usage.get", {"period": "month"}))
+    assert empty["notes_by_writer"] == []
+
+
 def test_storage_sizes_and_backup(kernel: Kernel) -> None:
     home = kernel.home
     first_note = home.vault_dir / "alpha.md"
@@ -900,6 +984,7 @@ def test_usage_and_storage_actions_over_http(client: TestClient) -> None:
     assert body["period"] == "month"
     assert body["totals"]["runs"] == 0
     assert body["totals"]["cost_usd"] is None
+    assert body["notes_by_writer"] == []
 
     exported = client.post("/api/actions/settings.usage.export", json={})
     assert exported.status_code == 200
