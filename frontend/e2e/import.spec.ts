@@ -35,8 +35,13 @@ test("imports a folder, shows counts and refused files, and skips a second impor
     await expect(issues).toContainText("binary.md");
     await expect(issues).toContainText("not valid UTF-8 text");
 
+    const box = await dialog.boundingBox();
+    if (box) await page.mouse.click(box.x + box.width / 2, box.y + 4);
+    await expect(dialog).toBeVisible();
+
     await dialog.getByRole("button", { name: "Close" }).click();
     await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Import" })).toBeFocused();
     const list = page.getByRole("region", { name: "Notes" });
     await expect(list.getByRole("button", { name: new RegExp(title) })).toBeVisible();
 
