@@ -100,6 +100,16 @@ def test_week_counts_follow_the_clock(kernel: Kernel) -> None:
     assert (counts.notes_accepted, counts.reviews_finished) == (0, 0)
 
 
+def test_review_list_total_counts_pending_items_before_the_limit(kernel: Kernel) -> None:
+    for title in ("First draft", "Second draft", "Third draft"):
+        call(kernel, "library.draft", {"title": title, "body": "Draft body"}, surface=Surface.AGENT)
+    first = call(kernel, "library.review.list", {"status": "pending", "limit": 1})
+    assert len(first.items) == 1 and first.total == 3
+    call(kernel, "library.review.reject", {"id": str(first.items[0].id)})
+    after = call(kernel, "library.review.list", {"status": "pending", "limit": 1})
+    assert len(after.items) == 1 and after.total == 2
+
+
 def test_grading_an_unknown_note_is_not_found(kernel: Kernel) -> None:
     with pytest.raises(AppError) as exc:
         call(kernel, "library.recall.grade", {"note_id": "00000000-0000-4000-8000-000000000000",

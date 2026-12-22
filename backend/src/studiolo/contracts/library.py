@@ -264,6 +264,7 @@ class ReviewListOutput(BaseModel):
     """Review items, newest first."""
 
     items: list[ReviewItem]
+    total: int
 
 
 class ReviewAcceptInput(BaseModel):
