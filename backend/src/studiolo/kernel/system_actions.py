@@ -1,5 +1,10 @@
 """The kernel's own actions: system info, approvals and vault reindex (ui + cli only)."""
 
+import sys
+from pathlib import Path
+from typing import Literal
+
+from platformdirs import user_data_dir
 from pydantic import ValidationError
 
 from studiolo import __version__
@@ -14,7 +19,14 @@ from studiolo.contracts.approvals import (
 )
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.permissions import Permission, Surface
-from studiolo.contracts.system import ReindexInput, ReindexOutput, SystemInfoInput, SystemInfoOutput
+from studiolo.contracts.system import (
+    ConnectInfoInput,
+    ConnectInfoOutput,
+    ReindexInput,
+    ReindexOutput,
+    SystemInfoInput,
+    SystemInfoOutput,
+)
 from studiolo.kernel import approvals
 from studiolo.kernel.context import ActionContext, CallerContext
 from studiolo.kernel.invoke import run_in_uow
@@ -22,6 +34,15 @@ from studiolo.kernel.registry import ActionRegistry
 from studiolo.storage.reindex import reindex
 
 HUMAN_SURFACES = frozenset({Surface.UI, Surface.CLI})
+
+
+def _connect_command() -> tuple[str, list[str], Literal["frozen", "source"]]:
+    if getattr(sys, "frozen", False):
+        program = str(Path(sys.executable).resolve())
+        return program, [program], "frozen"
+    project = Path(__file__).resolve().parents[3]
+    args = ["run", "--project", str(project), "studiolo"]
+    return " ".join(["uv", *args]), ["uv", *args], "source"
 
 
 def register_system_actions(registry: ActionRegistry) -> None:
@@ -47,13 +68,30 @@ def register_system_actions(registry: ActionRegistry) -> None:
         )
 
     @registry.action(
+        name="system.connect.info", input=ConnectInfoInput, output=ConnectInfoOutput,
+        permission=Permission.READ, surfaces=HUMAN_SURFACES,
+    )  # fmt: skip
+    def system_connect_info(ctx: ActionContext, _: ConnectInfoInput) -> ConnectInfoOutput:
+        """Report the command and non-default data folder an outside coding agent should use."""
+        command, argv, install = _connect_command()
+        default_root = Path(user_data_dir("studiolo", appauthor=False))
+        is_default = ctx.kernel.home.root.resolve() == default_root.resolve()
+        return ConnectInfoOutput(
+            command=command,
+            argv=argv,
+            install=install,
+            data_dir=None if is_default else str(ctx.kernel.home.root),
+        )
+
+    @registry.action(
         name="approvals.list", input=ApprovalsListInput, output=ApprovalsListOutput,
         permission=Permission.READ, surfaces=HUMAN_SURFACES,
     )  # fmt: skip
     def approvals_list(ctx: ActionContext, data: ApprovalsListInput) -> ApprovalsListOutput:
         """List approval requests, newest first."""
         records = approvals.list_records(ctx.session, data.status, data.limit, data.action_prefix)
-        return ApprovalsListOutput(approvals=approvals.with_summaries(ctx, records))
+        total = approvals.count_records(ctx.session, data.status, data.action_prefix)
+        return ApprovalsListOutput(approvals=approvals.with_summaries(ctx, records), total=total)
 
     @registry.action(
         name="approvals.get", input=ApprovalGetInput, output=ApprovalRecord,

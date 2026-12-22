@@ -84,6 +84,7 @@ import {
   libraryNotesRestore,
   libraryNotesRestoreVersion,
   libraryNotesUpdate,
+  libraryRecallDue,
   libraryRecallGet,
   libraryRecallGrade,
   libraryReviewAccept,
@@ -128,6 +129,7 @@ import {
   skillsList,
   skillsRestore,
   skillsSave,
+  systemConnectInfo,
   systemInfo,
 } from "./generated";
 
@@ -152,6 +154,7 @@ export type {
   CollectionRecord,
   CollectionsListOutput,
   Column,
+  ConnectInfoOutput,
   DiffPiece,
   FieldChange,
   GrantableAction,
@@ -165,6 +168,8 @@ export type {
   ProfileTestOutput,
   ProfileView,
   QuestionAnswer,
+  RecallDueOutput,
+  RecallItem,
   RecallState,
   ReviewItem,
   RunDetail,
@@ -224,6 +229,7 @@ export const api = {
   setBudget: (body: BudgetSettings) => actOk(() => settingsBudgetSet({ ...opts, body })),
   allowBudget: (allowed: boolean) =>
     actOk(() => settingsBudgetAllow({ ...opts, body: { allowed } })),
+  connectInfo: () => actOk(() => systemConnectInfo({ ...opts, body: {} })),
   systemInfo: () => actOk(() => systemInfo({ ...opts, body: {} })),
 
   collections: () => actOk(() => libraryCollectionsList({ ...opts, body: {} })),
@@ -349,6 +355,7 @@ export const api = {
     actOk(() => automationsRuns({ ...opts, body: { id, limit: 20 } })),
 
   recall: (noteId: string) => actOk(() => libraryRecallGet({ ...opts, body: { note_id: noteId } })),
+  dueReviews: () => actOk(() => libraryRecallDue({ ...opts, body: { limit: 50 } })),
   gradeRecall: (body: RecallGradeInput) => actOk(() => libraryRecallGrade({ ...opts, body })),
   weekCounts: () => actOk(() => libraryWeekGet({ ...opts, body: {} })),
 

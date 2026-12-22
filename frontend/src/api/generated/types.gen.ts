@@ -470,13 +470,17 @@ export type ApprovalsListInput = {
 /**
  * ApprovalsListOutput
  *
- * Approvals, newest first.
+ * Approvals, newest first, plus how many matched.
  */
 export type ApprovalsListOutput = {
     /**
      * Approvals
      */
     approvals: Array<ApprovalRecord>;
+    /**
+     * Total
+     */
+    total: number;
 };
 
 /**
@@ -1457,6 +1461,39 @@ export type CommentAddInput = {
      * Body
      */
     body: string;
+};
+
+/**
+ * ConnectInfoInput
+ *
+ * `system.connect.info` takes no arguments.
+ */
+export type ConnectInfoInput = {
+    [key: string]: unknown;
+};
+
+/**
+ * ConnectInfoOutput
+ *
+ * How an outside agent reaches this installation on this computer.
+ */
+export type ConnectInfoOutput = {
+    /**
+     * Command
+     */
+    command: string;
+    /**
+     * Argv
+     */
+    argv: Array<string>;
+    /**
+     * Install
+     */
+    install: 'frozen' | 'source';
+    /**
+     * Data Dir
+     */
+    data_dir: string | null;
 };
 
 /**
@@ -2866,6 +2903,10 @@ export type ReviewListOutput = {
      * Items
      */
     items: Array<ReviewItem>;
+    /**
+     * Total
+     */
+    total: number;
 };
 
 /**
@@ -3915,6 +3956,12 @@ export type TasksListInput = {
      * Only tasks due on this day or earlier; tasks without a due date are left out.
      */
     due_on_or_before?: string | null;
+    /**
+     * Include Done
+     *
+     * Include tasks in the done column. Set false to leave them out before the limit is applied; total then counts only the remaining tasks.
+     */
+    include_done?: boolean;
     /**
      * Owner
      */
@@ -9170,6 +9217,47 @@ export type SkillsSaveResponses = {
 };
 
 export type SkillsSaveResponse = SkillsSaveResponses[keyof SkillsSaveResponses];
+
+export type SystemConnectInfoData = {
+    body: ConnectInfoInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/system.connect.info';
+};
+
+export type SystemConnectInfoErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SystemConnectInfoError = SystemConnectInfoErrors[keyof SystemConnectInfoErrors];
+
+export type SystemConnectInfoResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConnectInfoOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type SystemConnectInfoResponse = SystemConnectInfoResponses[keyof SystemConnectInfoResponses];
 
 export type SystemInfoData = {
     body: SystemInfoInput;

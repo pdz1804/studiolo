@@ -155,12 +155,23 @@ def _list_notes(kernel: Kernel) -> types.ListResourcesResult:
     )
 
 
-def build_server(kernel: Kernel) -> Server[Any]:
-    """Build the MCP server for `kernel`; tools mirror the registry's `mcp` surface."""
+def mcp_specs(kernel: Kernel) -> dict[str, ActionSpec]:
+    """Actions exposed on the `mcp` surface, keyed by tool name."""
     specs: dict[str, ActionSpec] = {s.name: s for s in kernel.registry.for_surface(Surface.MCP)}
     for name in specs:
         if not TOOL_NAME.fullmatch(name):
             raise ValueError(f"action name {name!r} is not a valid MCP tool name")
+    return specs
+
+
+def mcp_tools(kernel: Kernel) -> list[types.Tool]:
+    """Build the MCP tool list from the registry's `mcp` surface."""
+    return [_tool(spec) for spec in mcp_specs(kernel).values()]
+
+
+def build_server(kernel: Kernel) -> Server[Any]:
+    """Build the MCP server for `kernel`; tools mirror the registry's `mcp` surface."""
+    specs = mcp_specs(kernel)
     tools = [_tool(spec) for spec in specs.values()]
     schemas = {t.name: t.input_schema for t in tools}
     with_resources = LIST_NOTES in specs and GET_NOTE in specs

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Studiolo",
-    "version": "0.5.1"
+    "version": "0.6.1"
   },
   "paths": {
     "/api/health": {
@@ -9505,6 +9505,91 @@
         }
       }
     },
+    "/api/actions/system.connect.info": {
+      "post": {
+        "tags": [
+          "system"
+        ],
+        "summary": "system.connect.info",
+        "description": "Report the command and non-default data folder an outside coding agent should use.",
+        "operationId": "systemConnectInfo",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectInfoInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectInfoOutput"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRequired"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/actions/system.info": {
       "post": {
         "tags": [
@@ -10424,14 +10509,19 @@
             },
             "type": "array",
             "title": "Approvals"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
           }
         },
         "type": "object",
         "required": [
-          "approvals"
+          "approvals",
+          "total"
         ],
         "title": "ApprovalsListOutput",
-        "description": "Approvals, newest first."
+        "description": "Approvals, newest first, plus how many matched."
       },
       "AutomationIdInput": {
         "properties": {
@@ -12074,6 +12164,55 @@
         ],
         "title": "CommentAddInput",
         "description": "Comment on a task; the author comes from who is calling, never from the payload."
+      },
+      "ConnectInfoInput": {
+        "properties": {},
+        "type": "object",
+        "title": "ConnectInfoInput",
+        "description": "`system.connect.info` takes no arguments."
+      },
+      "ConnectInfoOutput": {
+        "properties": {
+          "command": {
+            "type": "string",
+            "title": "Command"
+          },
+          "argv": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Argv"
+          },
+          "install": {
+            "type": "string",
+            "enum": [
+              "frozen",
+              "source"
+            ],
+            "title": "Install"
+          },
+          "data_dir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Dir"
+          }
+        },
+        "type": "object",
+        "required": [
+          "command",
+          "argv",
+          "install",
+          "data_dir"
+        ],
+        "title": "ConnectInfoOutput",
+        "description": "How an outside agent reaches this installation on this computer."
       },
       "DearestChat": {
         "properties": {
@@ -14415,11 +14554,16 @@
             },
             "type": "array",
             "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
           }
         },
         "type": "object",
         "required": [
-          "items"
+          "items",
+          "total"
         ],
         "title": "ReviewListOutput",
         "description": "Review items, newest first."
@@ -16209,6 +16353,12 @@
             ],
             "title": "Due On Or Before",
             "description": "Only tasks due on this day or earlier; tasks without a due date are left out."
+          },
+          "include_done": {
+            "type": "boolean",
+            "title": "Include Done",
+            "description": "Include tasks in the done column. Set false to leave them out before the limit is applied; total then counts only the remaining tasks.",
+            "default": true
           },
           "owner": {
             "anyOf": [

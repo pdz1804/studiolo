@@ -8,7 +8,7 @@ import contextlib
 import json
 from collections.abc import Generator
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 from uuid import UUID
 
 import anyio
@@ -27,14 +27,19 @@ from studiolo.contracts.library import (
 from studiolo.contracts.permissions import Surface
 from studiolo.kernel import CallerContext, Kernel, invoke
 from studiolo.kernel.transport_security import new_token, write_token_file
-from studiolo.mcp import build_server, run_http, run_stdio
+from studiolo.mcp import build_server, mcp_tools, run_http, run_stdio
 from studiolo.storage.paths import StudioloHome
 
 JsonOption = Annotated[bool, typer.Option("--json", help="Print machine-readable JSON.")]
 DEFAULT_MCP_PORT = 8765
+AGENT_ACTOR = "cli-agent"
 
 note_app = typer.Typer(help="Add, list and search notes.", no_args_is_help=True)
 approvals_app = typer.Typer(help="Review what outside agents asked to do.", no_args_is_help=True)
+agent_app = typer.Typer(
+    help="MCP tools for outside coding agents; writes wait for the owner's approval.",
+    no_args_is_help=True,
+)
 
 
 @contextlib.contextmanager
@@ -180,6 +185,44 @@ def approvals_reject(
 ) -> None:
     """Reject a pending request; nothing runs."""
     _decide(approval_id, "deny", reason, as_json)
+
+
+@agent_app.command("tools")
+def agent_tools() -> None:
+    """List the MCP tools as JSON. Writes wait for the owner's approval in Studiolo."""
+    with _kernel() as kernel:
+        tools = [tool.model_dump(mode="json") for tool in mcp_tools(kernel)]
+    _emit_json(tools)
+
+
+@agent_app.command("call")
+def agent_call(
+    tool: Annotated[str, typer.Argument(help="MCP tool name, e.g. search.query.")],
+    input_json: Annotated[str, typer.Option("--input", help="JSON object input.")] = "{}",
+) -> None:
+    """Call one MCP tool as an outside agent. Writes wait for the owner's approval in Studiolo."""
+    try:
+        data: object = json.loads(input_json)
+    except json.JSONDecodeError as exc:
+        typer.echo(f"input is not valid JSON: {exc}", err=True)
+        raise typer.Exit(2) from exc
+    if not isinstance(data, dict):
+        typer.echo("input must be a JSON object", err=True)
+        raise typer.Exit(2)
+    payload = cast("dict[str, Any]", data)
+    with _kernel() as kernel:
+        try:
+            result = invoke(
+                kernel,
+                tool,
+                payload,
+                CallerContext(surface=Surface.MCP, actor=AGENT_ACTOR),
+            )
+        except AppError as exc:
+            typer.echo(f"{exc.code.value}: {exc.message}", err=True)
+            raise typer.Exit(1) from exc
+    shown = result.output or result.approval
+    _emit_json(shown.model_dump(mode="json") if shown is not None else {})
 
 
 def mcp_command(

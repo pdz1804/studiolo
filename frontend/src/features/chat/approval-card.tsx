@@ -78,11 +78,12 @@ export function ApprovalCard({
       await refreshAgents(client); // the card may now show that its target changed
     },
   });
+  const seed = listedApproval ?? listed;
   const { approval, ready, preview, failed, retry } = useApprovalPreview(
     approvalId,
-    action === "memory.propose" || (listed?.status === "pending" && listed.summary != null),
+    action === "memory.propose" || (seed?.status === "pending" && seed.summary != null),
   );
-  const record = action === "memory.propose" ? (approval ?? listedApproval ?? listed) : listed;
+  const record = action === "memory.propose" ? (approval ?? listedApproval ?? listed) : seed;
   const pending = record?.status === "pending";
   // A request with a summary can describe itself; what it changes is read for this card alone.
   const described = record?.summary != null;

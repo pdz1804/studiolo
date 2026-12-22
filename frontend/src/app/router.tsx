@@ -15,6 +15,7 @@ import { AppearancePage } from "../features/settings/appearance-page";
 import { MemoryPage } from "../features/settings/memory-page";
 import { SettingsPage } from "../features/settings/settings-page";
 import { UsagePage } from "../features/settings/usage-page";
+import { TodayPage } from "../features/today/today-page";
 import { TrashPage } from "../features/trash/trash-page";
 import { Shell } from "./shell";
 
@@ -28,6 +29,11 @@ const indexRoute = createRoute({
   },
 });
 
+const todayRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/today",
+  component: TodayPage,
+});
 const libraryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/library",
@@ -98,6 +104,7 @@ const automationsRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
+  todayRoute,
   libraryRoute,
   boardRoute,
   trashRoute,
