@@ -602,25 +602,6 @@
   border-top: 1px solid var(--line);
   width: 100%;
 }
-.answer-table {
-  overflow-x: auto;
-  max-width: 100%;
-}
-.answer-table table {
-  border-collapse: collapse;
-  font-size: 14.5px;
-  min-width: max-content;
-}
-.answer-table :is(th, td) {
-  border: 1px solid var(--line);
-  padding: 6px 12px;
-  text-align: left;
-  overflow-wrap: normal;
-}
-.answer-table th {
-  background: var(--surface-2);
-  font-weight: 700;
-}
 .who {
   font-size: 13px;
   color: var(--muted);

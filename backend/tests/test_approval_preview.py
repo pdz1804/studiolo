@@ -1,11 +1,11 @@
 """Approval cards: what a held write would change, against the data as it is now."""
 
-import time
 from random import Random
 from typing import Any
 
 import pytest
 from sqlalchemy import text
+from tests.diff_work import assert_bounded, counted_work
 from tests.lib_helpers import call
 
 from studiolo.contracts.approvals import ApprovalPreview, ApprovalStatus, DiffPiece
@@ -145,9 +145,9 @@ def test_two_far_apart_changes_keep_both_and_hide_what_lies_between() -> None:
 def test_repetitive_texts_are_compared_quickly_and_nothing_changed_is_hidden(
     before: str, after: str
 ) -> None:
-    started = time.perf_counter()
-    pieces = word_diff(before, after).pieces
-    assert time.perf_counter() - started < 1.5
+    with counted_work() as work:
+        pieces = word_diff(before, after).pieces
+    assert_bounded(work, len(before) + len(after))
     old_shown, new_shown = rejoin(pieces)
     assert is_excerpt(old_shown, before) and is_excerpt(new_shown, after)
 

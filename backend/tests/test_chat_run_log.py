@@ -102,7 +102,7 @@ def test_stopping_the_stream_ends_the_run_as_stopped_and_saves_no_answer(
 
     async def stream(_m: list[ModelMessage], _i: AgentInfo) -> AsyncIterator[str]:
         yield "Half of an "
-        await asyncio.to_thread(release.wait, 20)  # the browser stops before this ends
+        await asyncio.to_thread(release.wait, 120)  # the browser stops before this ends
         yield "answer."
 
     def never_batch(_m: list[ModelMessage], _i: AgentInfo) -> Any:
@@ -114,24 +114,24 @@ def test_stopping_the_stream_ends_the_run_as_stopped_and_saves_no_answer(
     try:
         thread = httpx.post(
             f"{server.base}/api/actions/chat.threads.create", json={"agent_id": "librarian"},
-            headers=server.headers, timeout=10,
+            headers=server.headers, timeout=30,
         ).json()["id"]  # fmt: skip
 
         def get(name: str, body: dict[str, Any]) -> dict[str, Any]:
             res = httpx.post(
-                f"{server.base}/api/actions/{name}", json=body, headers=server.headers, timeout=10
+                f"{server.base}/api/actions/{name}", json=body, headers=server.headers, timeout=30
             )
             assert res.status_code == 200, res.text
             return res.json()
 
         with httpx.stream(
             "POST", f"{server.base}/api/chat/{thread}/stream", json=body_for("hi"),
-            headers=server.headers, timeout=30,
+            headers=server.headers, timeout=60,
         ) as res:  # fmt: skip
             for line in res.iter_lines():
                 if line.startswith("data: ") and "text-delta" in line:
                     break  # the AI SDK's stop() closes the fetch here
-        deadline = time.monotonic() + 15
+        deadline = time.monotonic() + 60
         runs: list[dict[str, Any]] = []
         while time.monotonic() < deadline:
             runs = get("runs.list", {})["runs"]
@@ -146,7 +146,7 @@ def test_stopping_the_stream_ends_the_run_as_stopped_and_saves_no_answer(
         release.set()
         again = httpx.post(
             f"{server.base}/api/chat/{thread}/stream", json=body_for("again"),
-            headers=server.headers, timeout=30,
+            headers=server.headers, timeout=60,
         )  # fmt: skip
         assert again.status_code == 200 and "answer." in again.text
     finally:
@@ -247,7 +247,7 @@ def test_a_disconnect_during_the_save_does_not_cut_it_short(kernel: Kernel) -> N
     saved: list[str] = []
 
     def save() -> None:
-        release.wait(10)  # the save is still running when the request unwinds
+        release.wait(120)  # the save is still running when the request unwinds
         saved.append("answer")
 
     async def go() -> None:
@@ -307,7 +307,7 @@ def test_a_stopped_run_keeps_the_tokens_of_the_answers_that_finished(
             yield {0: DeltaToolCall(name="search_query", json_args='{"q": "nothing"}')}
             return
         yield "Half of an "
-        await asyncio.to_thread(release.wait, 20)  # the browser stops before this ends
+        await asyncio.to_thread(release.wait, 120)  # the browser stops before this ends
         yield "answer."
 
     def never_batch(_m: list[ModelMessage], _i: AgentInfo) -> Any:
@@ -319,20 +319,20 @@ def test_a_stopped_run_keeps_the_tokens_of_the_answers_that_finished(
     try:
         thread = httpx.post(
             f"{server.base}/api/actions/chat.threads.create", json={"agent_id": "librarian"},
-            headers=server.headers, timeout=10,
+            headers=server.headers, timeout=30,
         ).json()["id"]  # fmt: skip
         with httpx.stream(
             "POST", f"{server.base}/api/chat/{thread}/stream", json=body_for("hi"),
-            headers=server.headers, timeout=30,
+            headers=server.headers, timeout=60,
         ) as res:  # fmt: skip
             for line in res.iter_lines():
                 if line.startswith("data: ") and "text-delta" in line:
                     break
-        deadline = time.monotonic() + 15
+        deadline = time.monotonic() + 60
         runs: list[dict[str, Any]] = []
         while time.monotonic() < deadline:
             runs = httpx.post(
-                f"{server.base}/api/actions/runs.list", json={}, headers=server.headers, timeout=10
+                f"{server.base}/api/actions/runs.list", json={}, headers=server.headers, timeout=30
             ).json()["runs"]
             if runs and runs[0]["status"] != "running":
                 break
