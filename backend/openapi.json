@@ -9505,6 +9505,91 @@
         }
       }
     },
+    "/api/actions/system.connect.info": {
+      "post": {
+        "tags": [
+          "system"
+        ],
+        "summary": "system.connect.info",
+        "description": "Report the command and non-default data folder an outside coding agent should use.",
+        "operationId": "systemConnectInfo",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectInfoInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectInfoOutput"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRequired"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/actions/system.info": {
       "post": {
         "tags": [
@@ -12074,6 +12159,55 @@
         ],
         "title": "CommentAddInput",
         "description": "Comment on a task; the author comes from who is calling, never from the payload."
+      },
+      "ConnectInfoInput": {
+        "properties": {},
+        "type": "object",
+        "title": "ConnectInfoInput",
+        "description": "`system.connect.info` takes no arguments."
+      },
+      "ConnectInfoOutput": {
+        "properties": {
+          "command": {
+            "type": "string",
+            "title": "Command"
+          },
+          "argv": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Argv"
+          },
+          "install": {
+            "type": "string",
+            "enum": [
+              "frozen",
+              "source"
+            ],
+            "title": "Install"
+          },
+          "data_dir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Dir"
+          }
+        },
+        "type": "object",
+        "required": [
+          "command",
+          "argv",
+          "install",
+          "data_dir"
+        ],
+        "title": "ConnectInfoOutput",
+        "description": "How an outside agent reaches this installation on this computer."
       },
       "DearestChat": {
         "properties": {

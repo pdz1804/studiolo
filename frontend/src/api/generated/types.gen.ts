@@ -1460,6 +1460,39 @@ export type CommentAddInput = {
 };
 
 /**
+ * ConnectInfoInput
+ *
+ * `system.connect.info` takes no arguments.
+ */
+export type ConnectInfoInput = {
+    [key: string]: unknown;
+};
+
+/**
+ * ConnectInfoOutput
+ *
+ * How an outside agent reaches this installation on this computer.
+ */
+export type ConnectInfoOutput = {
+    /**
+     * Command
+     */
+    command: string;
+    /**
+     * Argv
+     */
+    argv: Array<string>;
+    /**
+     * Install
+     */
+    install: 'frozen' | 'source';
+    /**
+     * Data Dir
+     */
+    data_dir: string | null;
+};
+
+/**
  * DearestChat
  *
  * One chat's usage, its summaries included.
@@ -9170,6 +9203,47 @@ export type SkillsSaveResponses = {
 };
 
 export type SkillsSaveResponse = SkillsSaveResponses[keyof SkillsSaveResponses];
+
+export type SystemConnectInfoData = {
+    body: ConnectInfoInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/system.connect.info';
+};
+
+export type SystemConnectInfoErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SystemConnectInfoError = SystemConnectInfoErrors[keyof SystemConnectInfoErrors];
+
+export type SystemConnectInfoResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConnectInfoOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type SystemConnectInfoResponse = SystemConnectInfoResponses[keyof SystemConnectInfoResponses];
 
 export type SystemInfoData = {
     body: SystemInfoInput;
