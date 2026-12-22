@@ -8,6 +8,7 @@ import { dueState, localDay } from "../board/board-logic";
 import { proposerName } from "../board/proposal-strip";
 import { ApprovalCard } from "../chat/approval-card";
 import { useReviewItems } from "../library/queries";
+import { DigestTurnOn } from "./digest-turn-on";
 import { useDueReviews, useDueTasks, usePendingApprovals, useWeekCounts } from "./queries";
 import {
   approvalTarget,
@@ -131,6 +132,21 @@ export function TodayPage() {
             ))}
           </dl>
         )}
+      </section>
+
+      <section className="today-sec" aria-labelledby="today-digest-h">
+        <h2 className="today-sec-h" id="today-digest-h">
+          Weekly digest
+        </h2>
+        <div className="today-row today-digest">
+          <div className="today-digest-text">
+            <b>Every Sunday at 20:00</b>
+            <span className="muted sm">
+              One draft note from the week's new notes and finished tasks.
+            </span>
+          </div>
+          <DigestTurnOn />
+        </div>
       </section>
 
       <section

@@ -9,6 +9,7 @@ import { AutomationBuilder } from "./automation-builder";
 import { AutomationDetail } from "./automation-detail";
 import { describeTrigger, STATUS_LABEL } from "./automation-logic";
 import "./automations.css";
+import { DigestTurnOn } from "../today/digest-turn-on";
 import { refreshAutomations, useAutomations } from "./queries";
 
 export type AutomationsSearch = {
@@ -105,6 +106,7 @@ export function AutomationsPage() {
           A trigger starts an agent. They run only while Studiolo is open.
         </span>
         <div className="view-acts">
+          {automations.data && <DigestTurnOn />}
           <button
             className="btn primary"
             type="button"

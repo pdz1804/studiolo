@@ -27,6 +27,69 @@ test("Today is first in the sidebar and lists what is due and waiting", async ({
   await expect(week.locator("dd")).toHaveCount(2);
 });
 
+test("the weekly digest turns on in one click and a second click adds nothing", async ({
+  page,
+}) => {
+  const digestCount = async () =>
+    page.evaluate(async () => {
+      const res = await fetch("/api/actions/automations.list", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      const data = (await res.json()) as { automations?: Array<{ skill?: string | null }> };
+      return (data.automations ?? []).filter((a) => a.skill === "weekly-digest").length;
+    });
+  const deleteDigests = async () => {
+    await page.evaluate(async () => {
+      const post = async (action: string, body: unknown) => {
+        const res = await fetch(`/api/actions/${action}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        return res.json();
+      };
+      const list = (await post("automations.list", {})) as {
+        automations?: Array<{ id: string; skill?: string | null }>;
+      };
+      for (const auto of list.automations ?? []) {
+        if (auto.skill === "weekly-digest") await post("automations.delete", { id: auto.id });
+      }
+    });
+  };
+
+  await page.goto("/today");
+  await deleteDigests();
+  await page.reload();
+  const todayButton = page.getByRole("button", { name: "Turn on weekly digest" });
+  await expect(todayButton).toBeVisible();
+  await todayButton.dblclick();
+  const digest = page.getByRole("group", { name: "Weekly digest" });
+  await expect(digest).toContainText("On");
+  await expect(todayButton).toHaveCount(0);
+  expect(await digestCount()).toBe(1);
+
+  await page.reload();
+  await expect(page.getByRole("group", { name: "Weekly digest" })).toContainText("On");
+  await expect(page.getByRole("button", { name: "Turn on weekly digest" })).toHaveCount(0);
+  expect(await digestCount()).toBe(1);
+
+  await deleteDigests();
+  await page.goto("/automations");
+  const autoButton = page.getByRole("button", { name: "Turn on weekly digest" });
+  await expect(autoButton).toBeVisible();
+  await autoButton.click();
+  await expect(page.getByRole("group", { name: "Weekly digest" })).toContainText("On");
+  await expect(autoButton).toHaveCount(0);
+  expect(await digestCount()).toBe(1);
+
+  await page.reload();
+  await expect(page.getByRole("group", { name: "Weekly digest" })).toContainText("On");
+  await expect(page.getByRole("button", { name: "Turn on weekly digest" })).toHaveCount(0);
+  expect(await digestCount()).toBe(1);
+});
+
 test("a task due today shows on Today and opens its board panel", async ({ page }) => {
   const title = `Due today ${unique()}`;
   await page.goto("/board");

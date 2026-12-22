@@ -34,12 +34,20 @@ const approval = (over: Partial<ApprovalRecord>): ApprovalRecord => ({
   ...over,
 });
 
+const emptyAutomations = () => ({
+  automations: [],
+  trashed: [],
+  topics: [],
+  scheduler_running: true,
+});
+
 const emptyRoutes = () => ({
   "library.recall.due": () => ({ today: "2026-12-22", total: 0, items: [] }),
   "library.week.get": () => ({ notes_accepted: 0, reviews_finished: 0 }),
   "board.tasks.list": () => ({ tasks: [], total: 0 }),
   "library.review.list": () => ({ items: [], total: 0 }),
   "approvals.list": () => ({ approvals: [], total: 0 }),
+  "automations.list": emptyAutomations,
 });
 
 function renderToday() {
@@ -139,6 +147,7 @@ it("shows what is due and waiting, each opening where it is decided", async () =
       ],
     }),
     "approvals.get": () => chatApproval,
+    "automations.list": emptyAutomations,
   });
 
   renderToday();
@@ -282,6 +291,7 @@ it("counts all waiting rows and says when it shows only the first page", async (
         }),
       ],
     }),
+    "automations.list": emptyAutomations,
   });
 
   renderToday();

@@ -125,3 +125,31 @@
 .today-approval-text > b {
   color: var(--danger);
 }
+.today-digest {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+.today-digest-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.digest-act {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.digest-act .tag {
+  margin-right: 0;
+}
+.digest-err {
+  margin-top: 0;
+}
