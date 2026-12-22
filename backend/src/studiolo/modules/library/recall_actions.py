@@ -24,6 +24,7 @@ from studiolo.contracts.recall import (
     RecallState,
 )
 from studiolo.kernel import ActionContext, ActionRegistry
+from studiolo.storage.note_props import writer_of
 
 HUMAN = frozenset({Surface.UI, Surface.CLI})
 READERS = frozenset({Surface.UI, Surface.CLI, Surface.AGENT, Surface.MCP})
@@ -83,6 +84,7 @@ def register(registry: ActionRegistry) -> None:
         today = ctx.kernel.clock().date().isoformat()
         base = (
             "FROM notes n LEFT JOIN note_recall r ON r.note_id = n.id "
+            "LEFT JOIN note_props p ON p.note_id = n.id "
             "LEFT JOIN chunks c ON c.note_id = n.id AND c.ord = 0 "
             "WHERE n.deleted_at IS NULL AND n.status = 'accepted' "
             "AND (r.note_id IS NULL OR r.due_on <= :today)"
@@ -93,7 +95,7 @@ def register(registry: ActionRegistry) -> None:
         rows = ctx.session.execute(
             text(
                 "SELECT n.id, n.title, COALESCE(r.due_on, :today), COALESCE(r.reps, 0), "
-                f"COALESCE(substr(c.text, 1, 160), ''), n.tainted {base} "
+                f"COALESCE(substr(c.text, 1, 160), ''), n.tainted, p.author, p.import_hash {base} "
                 "ORDER BY (r.note_id IS NULL), COALESCE(r.due_on, n.created), n.id LIMIT :n"
             ),
             {"today": today, "n": data.limit},
@@ -102,6 +104,9 @@ def register(registry: ActionRegistry) -> None:
             RecallItem(
                 note_id=UUID(str(r[0])), title=str(r[1]), due_on=str(r[2]), reps=int(r[3]),
                 snippet=str(r[4]), tainted=bool(r[5]),
+                writer=writer_of(
+                    None if r[6] is None else str(r[6]), r[7] is not None
+                ),
             )
             for r in rows
         ]  # fmt: skip

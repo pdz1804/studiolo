@@ -5,7 +5,7 @@ import { toApiError } from "../../api/client";
 import { formatDateTime, shortId } from "../../ui/format";
 import { Markdown } from "../../ui/markdown";
 import { Tabs } from "../../ui/tabs";
-import { Tag } from "../../ui/tag";
+import { Tag, untrustedLabel } from "../../ui/tag";
 import { useToast } from "../../ui/toast";
 import type { LibrarySearch, LibraryTab } from "./library-search";
 import { focusNoteRow, neighbourNoteId } from "./list-focus";
@@ -104,7 +104,7 @@ function NoteView({ note, search, onChange }: { note: NoteDetail } & Props) {
           >
             Delete
           </button>
-          {note.tainted && <Tag kind="web">From the web, untrusted</Tag>}
+          {note.tainted && <Tag kind="web">{untrustedLabel(note.writer, true)}</Tag>}
         </div>
         {confirming && (
           <div className="confirm" role="alert">

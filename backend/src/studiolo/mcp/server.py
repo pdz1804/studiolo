@@ -5,16 +5,24 @@ inputs may carry untrusted content, so every call is tainted: reads return data,
 pending approvals the owner decides in Studiolo (ADR 0007).
 """
 
+from __future__ import annotations
+
 import json
 import logging
 import re
-from typing import Any, cast
+from collections import deque
+from types import TracebackType
+from typing import Any, Self, cast
 
 import anyio
 import mcp_types as types
 from mcp.server.context import ServerRequestContext
 from mcp.server.lowlevel import Server
+from mcp.server.models import InitializationOptions
+from mcp.server.runner import serve_dual_era_loop
 from mcp.server.stdio import stdio_server
+from mcp.shared._stream_protocols import ReadStream, WriteStream
+from mcp.shared.message import SessionMessage
 
 from studiolo import __version__
 from studiolo.contracts.errors import AppError, ErrorCode
@@ -30,6 +38,8 @@ NOTE_URI_TEMPLATE = f"{NOTE_URI_PREFIX}{{id}}"
 LIST_NOTES = "library.notes.list"
 GET_NOTE = "library.notes.get"
 MAX_LISTED_NOTES = 200
+PRE_REQUEST_REPLAY_LIMIT = 8
+PROBE_REPLY_TIMEOUT = 2.0
 
 INSTRUCTIONS = (
     "Studiolo is the owner's private notes library. Read tools return data. Write tools never "
@@ -225,7 +235,181 @@ def build_server(kernel: Kernel) -> Server[Any]:
     )
 
 
+class _ReplayStream:
+    """A read stream that yields buffered frames first, then relays the wrapped stream."""
+
+    def __init__(
+        self,
+        buffered: list[SessionMessage | Exception],
+        rest: ReadStream[SessionMessage | Exception],
+    ) -> None:
+        self._buffered = deque(buffered)
+        self._rest = rest
+
+    async def receive(self) -> SessionMessage | Exception:
+        if self._buffered:
+            return self._buffered.popleft()
+        return await self._rest.receive()
+
+    def __aiter__(self) -> _ReplayStream:
+        return self
+
+    async def __anext__(self) -> SessionMessage | Exception:
+        try:
+            return await self.receive()
+        except anyio.EndOfStream as exc:
+            raise StopAsyncIteration from exc
+
+    async def aclose(self) -> None:
+        await self._rest.aclose()
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
+        await self.aclose()
+
+
+def _has_modern_envelope(request: types.JSONRPCRequest) -> bool:
+    params = request.params
+    meta = params.get("_meta") if isinstance(params, dict) else None
+    return isinstance(meta, dict) and types.PROTOCOL_VERSION_META_KEY in meta
+
+
+def _is_initialize(item: SessionMessage | Exception) -> bool:
+    if isinstance(item, Exception):
+        return False
+    message = item.message
+    return isinstance(message, types.JSONRPCRequest) and message.method == "initialize"
+
+
+def _replies_to(message: SessionMessage, request_id: types.RequestId) -> bool:
+    reply = message.message
+    return isinstance(reply, (types.JSONRPCResponse, types.JSONRPCError)) and reply.id == request_id
+
+
+async def _read_opening_request(
+    read_stream: ReadStream[SessionMessage | Exception],
+) -> tuple[types.JSONRPCRequest | None, list[SessionMessage | Exception]]:
+    buffered: list[SessionMessage | Exception] = []
+    async for item in read_stream:
+        if isinstance(item, SessionMessage) and isinstance(item.message, types.JSONRPCRequest):
+            buffered.append(item)
+            return item.message, buffered
+        if len(buffered) >= PRE_REQUEST_REPLAY_LIMIT:
+            log.debug("dropped a frame received before the first request: %r", item)
+            continue
+        buffered.append(item)
+    return None, buffered
+
+
+async def _serve_stdio(
+    server: Server[Any],
+    read_stream: ReadStream[SessionMessage | Exception],
+    write_stream: WriteStream[SessionMessage],
+    lifespan_state: Any,
+    init_options: InitializationOptions,
+) -> None:
+    """Serve stdio, letting a legacy initialize follow a timed-out modern probe.
+
+    A client that stops waiting for its `server/discover` probe may fall back to the handshake on
+    the same connection. The SDK fixes the era on the opening request, so a connection that opens
+    with discover is served by a modern loop and, if `initialize` then arrives, by a legacy one.
+    Clients that keep sending modern requests stay on the modern loop.
+    """
+    try:
+        opening, buffered = await _read_opening_request(read_stream)
+        probing = (
+            opening is not None
+            and opening.method == "server/discover"
+            and _has_modern_envelope(opening)
+        )
+        if not probing:
+            await serve_dual_era_loop(
+                server,
+                _ReplayStream(buffered, read_stream),
+                write_stream,
+                lifespan_state=lifespan_state,
+                init_options=init_options,
+            )
+            return
+
+        assert opening is not None
+        legacy: list[SessionMessage | Exception] | None = None
+        in_send, in_recv = anyio.create_memory_object_stream[SessionMessage | Exception](0)
+        out_send, out_recv = anyio.create_memory_object_stream[SessionMessage](0)
+        settled = anyio.Event()
+        modern_done = anyio.Event()
+        forwarded = anyio.Event()
+
+        async def run_modern() -> None:
+            try:
+                await serve_dual_era_loop(
+                    server,
+                    in_recv,
+                    out_send,
+                    lifespan_state=lifespan_state,
+                    init_options=init_options,
+                )
+            finally:
+                modern_done.set()
+                settled.set()
+
+        async def forward() -> None:
+            try:
+                async with out_recv:
+                    async for message in out_recv:
+                        await write_stream.send(message)
+                        if _replies_to(message, opening.id):
+                            settled.set()
+            finally:
+                forwarded.set()
+
+        async with anyio.create_task_group() as tg:
+            tg.start_soon(run_modern)
+            tg.start_soon(forward)
+            for item in buffered:
+                await in_send.send(item)
+            async for item in read_stream:
+                if _is_initialize(item):
+                    legacy = [item]
+                    break
+                await in_send.send(item)
+            if legacy is not None:
+                # A cancelled probe is answered with silence, so the wait is bounded.
+                with anyio.move_on_after(PROBE_REPLY_TIMEOUT):
+                    await settled.wait()
+            await in_send.aclose()
+            await modern_done.wait()
+            await forwarded.wait()
+            tg.cancel_scope.cancel()
+        if legacy is not None:
+            await serve_dual_era_loop(
+                server,
+                _ReplayStream(legacy, read_stream),
+                write_stream,
+                lifespan_state=lifespan_state,
+                init_options=init_options,
+            )
+    finally:
+        await write_stream.aclose()
+
+
 async def run_stdio(server: Server[Any]) -> None:
     """Serve one MCP client over stdin/stdout until it disconnects."""
-    async with stdio_server() as (read_stream, write_stream):
-        await server.run(read_stream, write_stream, server.create_initialization_options())
+    async with (
+        stdio_server() as (read_stream, write_stream),
+        server.lifespan(server) as lifespan_state,
+    ):
+        await _serve_stdio(
+            server,
+            read_stream,
+            write_stream,
+            lifespan_state,
+            server.create_initialization_options(),
+        )

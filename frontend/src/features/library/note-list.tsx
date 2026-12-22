@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { NoteSummary } from "../../api/actions";
 import { toApiError } from "../../api/client";
 import { formatDate, plainSnippet, shortId } from "../../ui/format";
-import { Tag } from "../../ui/tag";
+import { Tag, untrustedLabel } from "../../ui/tag";
 import { type LibrarySearch, type LibrarySort, toNotesInput } from "./library-search";
 import { useCollections, useNotes } from "./queries";
 
@@ -60,7 +60,7 @@ function NoteRow({
         <span className="nr-top">
           <span className="idf">{shortId(note.id)}</span>
           {note.status === "draft" && <Tag kind="draft">Draft</Tag>}
-          {note.tainted && <Tag kind="web">From the web</Tag>}
+          {note.tainted && <Tag kind="web">{untrustedLabel(note.writer)}</Tag>}
           <span className="muted sm nr-date">{formatDate(note.updated)}</span>
         </span>
         <span className="nr-title">{note.title}</span>

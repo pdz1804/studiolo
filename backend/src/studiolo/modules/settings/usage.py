@@ -19,6 +19,7 @@ from studiolo.contracts.usage import (
 )
 from studiolo.kernel import ActionContext, ActionRegistry
 from studiolo.storage.migrate import backup_database
+from studiolo.storage.note_props import writer_of
 from studiolo.storage.reindex import iter_note_files
 
 HUMAN = frozenset({Surface.UI, Surface.CLI})
@@ -26,20 +27,6 @@ MANUAL_BACKUP_LABEL = "manual"
 WRITER_ORDER: tuple[NoteWriter, ...] = (
     "owner", "app_agent", "outside_agent", "import", "unknown",
 )  # fmt: skip
-OUTSIDE_AGENT_AUTHORS = frozenset({"mcp", "cli-agent"})
-
-
-def _writer_of(author: str | None, imported: bool) -> NoteWriter:
-    """Classify a note's stored author; anything unrecognised is unknown, never the owner."""
-    if imported:
-        return "import"
-    if author == "user":
-        return "owner"
-    if author is not None and author.startswith("agent:"):
-        return "app_agent"
-    if author in OUTSIDE_AGENT_AUTHORS:
-        return "outside_agent"
-    return "unknown"
 
 
 def _notes_by_writer(ctx: ActionContext, report: UsageReport) -> list[NewNotesByWriter]:
@@ -63,7 +50,7 @@ def _notes_by_writer(ctx: ActionContext, report: UsageReport) -> list[NewNotesBy
         if not start <= created < end:
             continue
         author = None if author_raw is None else str(author_raw)
-        writer = _writer_of(author, import_hash is not None)
+        writer = writer_of(author, import_hash is not None)
         counts[writer] = counts.get(writer, 0) + 1
     return [
         NewNotesByWriter(writer=writer, notes=counts[writer])
