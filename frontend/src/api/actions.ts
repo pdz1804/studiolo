@@ -10,6 +10,7 @@ import type {
   ChatFile,
   CollectionCreateInput,
   CollectionUpdateInput,
+  FirstRunSetInput,
   ImportInput,
   ImportOutput,
   NoteCreateInput,
@@ -123,6 +124,8 @@ import {
   settingsBudgetSet,
   settingsChatGet,
   settingsChatSet,
+  settingsFirstRunGet,
+  settingsFirstRunSet,
   settingsSearchGet,
   settingsSearchSet,
   settingsStorageBackup,
@@ -162,6 +165,8 @@ export type {
   ConnectInfoOutput,
   DiffPiece,
   FieldChange,
+  FirstRunSetInput,
+  FirstRunState,
   GrantableAction,
   LinkedNote,
   LinkedTask,
@@ -228,6 +233,9 @@ export const api = {
   searchMeaning: () => actOk(() => settingsSearchGet({ ...opts, body: {} })),
   setSearchMeaning: (enabled: boolean) =>
     actOk(() => settingsSearchSet({ ...opts, body: { enabled } })),
+  firstRun: () => actOk(() => settingsFirstRunGet({ ...opts, body: {} })),
+  setFirstRun: (status: FirstRunSetInput["status"]) =>
+    actOk(() => settingsFirstRunSet({ ...opts, body: { status } })),
   usageReport: (period: UsagePeriod) =>
     actOk(() => settingsUsageGet({ ...opts, body: { period } })),
   exportUsage: (period?: UsagePeriod) =>

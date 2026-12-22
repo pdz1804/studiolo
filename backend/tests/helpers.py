@@ -1,17 +1,30 @@
 """Test-only actions registered next to the kernel's own, to exercise the invoke path."""
 
+import shutil
 import time
+from pathlib import Path
 
 from pydantic import BaseModel
 
 from studiolo.contracts.notes import NoteRecord
 from studiolo.contracts.permissions import Permission, Surface
 from studiolo.kernel import ActionContext, ActionRegistry
+from studiolo.storage.migrate import MIGRATIONS_DIR
 
 UI_AGENT = frozenset({Surface.UI, Surface.AGENT, Surface.CLI})
 # Counts how often the idempotent handler really ran.
 RUNS: list[str] = []
 HOLD_SECONDS = 0.1
+
+
+def scripts_up_to(tmp_path: Path, last: str) -> Path:
+    """The migrations an older release shipped: every revision up to and including `last`."""
+    scripts = tmp_path / f"migrations-{last}"
+    shutil.copytree(MIGRATIONS_DIR, scripts, ignore=shutil.ignore_patterns("__pycache__"))
+    for script in (scripts / "versions").glob("*.py"):
+        if script.name[:4] > last:
+            script.unlink()
+    return scripts
 
 
 class NoteIn(BaseModel):

@@ -27,6 +27,9 @@ export type TrackedCapture = {
 
 type CaptureApi = {
   captures: TrackedCapture[];
+  /** The capture field's text, shared so a capture link can prefill it. */
+  draft: string;
+  setDraft: (value: string) => void;
   submit: (url: string) => Promise<boolean>;
   /** Re-read unfinished captures. `fromEvent` also re-checks stalled ones. */
   refresh: (fromEvent?: boolean) => void;
@@ -53,6 +56,7 @@ const finished = (c: TrackedCapture) => c.status === "failed" || drafted(c);
 export function CaptureProvider({ children }: { children: ReactNode }) {
   const toast = useToast();
   const [captures, setCaptures] = useState<TrackedCapture[]>([]);
+  const [draft, setDraft] = useState("");
   const announced = useRef(new Set<string>());
   const inflight = useRef(new Set<string>());
   const issued = useRef(new Map<string, number>());
@@ -167,8 +171,8 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ captures, submit, refresh, dismiss, track }),
-    [captures, submit, refresh, dismiss, track],
+    () => ({ captures, draft, setDraft, submit, refresh, dismiss, track }),
+    [captures, draft, submit, refresh, dismiss, track],
   );
   return <CaptureContext.Provider value={value}>{children}</CaptureContext.Provider>;
 }
