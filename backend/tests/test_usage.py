@@ -1366,6 +1366,10 @@ def test_range_refuses_reversed_and_overlong_span(kernel: Kernel) -> None:
         ("settings.usage.export", {"from": "2026-12-20", "to": "2026-12-19"}),
         ("settings.usage.get", {"from": "2025-12-30", "to": "2026-12-31"}),
         ("settings.usage.export", {"from": "2025-12-30", "to": "2026-12-31"}),
+        ("settings.usage.get", {"from": "9999-12-31"}),
+        ("settings.usage.export", {"from": "9999-12-31"}),
+        ("settings.usage.get", {"from": "0001-01-01"}),
+        ("settings.usage.export", {"from": "0001-01-01"}),
     ):
         with pytest.raises(AppError) as err:
             call(kernel, action, payload)

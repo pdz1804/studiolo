@@ -4582,13 +4582,13 @@ export type UsageExportInput = {
     /**
      * From
      *
-     * First local date included, ISO 8601. When only one of from and to is given, the range is that single day.
+     * First local date included, ISO 8601. When only one of from and to is given, the range is that single day. Ranges over 366 days or with to before from are rejected as invalid input.
      */
     from?: string | null;
     /**
      * To
      *
-     * Last local date included, ISO 8601. When only one of from and to is given, the range is that single day.
+     * Last local date included, ISO 8601. When only one of from and to is given, the range is that single day. Ranges over 366 days or with to before from are rejected as invalid input.
      */
     to?: string | null;
     /**
@@ -4632,13 +4632,13 @@ export type UsageGetInput = {
     /**
      * From
      *
-     * First local date included, ISO 8601. When only one of from and to is given, the range is that single day.
+     * First local date included, ISO 8601. When only one of from and to is given, the range is that single day. Ranges over 366 days or with to before from are rejected as invalid input.
      */
     from?: string | null;
     /**
      * To
      *
-     * Last local date included, ISO 8601. When only one of from and to is given, the range is that single day.
+     * Last local date included, ISO 8601. When only one of from and to is given, the range is that single day. Ranges over 366 days or with to before from are rejected as invalid input.
      */
     to?: string | null;
     /**
@@ -4824,13 +4824,13 @@ export type UsageReport = {
     /**
      * Previous Start
      *
-     * Start of the previous period of equal length, ISO 8601 with offset.
+     * Start of the comparison window, ISO 8601 with offset: the previous local day, week, month or year for a preset, or the preceding span of the same number of days for a chosen range.
      */
     previous_start: string;
     /**
      * Previous End
      *
-     * End of the previous period of equal length, ISO 8601 with offset.
+     * End of the comparison window, ISO 8601 with offset: the previous local day, week, month or year for a preset, or the preceding span of the same number of days for a chosen range.
      */
     previous_end: string;
     totals: UsageTotals;
@@ -4862,7 +4862,7 @@ export type UsageReport = {
     /**
      * Previous New Notes
      *
-     * New live notes created in the previous period of equal length.
+     * New live notes created in the comparison window: the previous local day, week, month or year for a preset, or the preceding span of the same number of days for a chosen range.
      */
     previous_new_notes?: number;
 };

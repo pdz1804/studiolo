@@ -17717,7 +17717,7 @@
               }
             ],
             "title": "From",
-            "description": "First local date included, ISO 8601. When only one of from and to is given, the range is that single day."
+            "description": "First local date included, ISO 8601. When only one of from and to is given, the range is that single day. Ranges over 366 days or with to before from are rejected as invalid input."
           },
           "to": {
             "anyOf": [
@@ -17730,7 +17730,7 @@
               }
             ],
             "title": "To",
-            "description": "Last local date included, ISO 8601. When only one of from and to is given, the range is that single day."
+            "description": "Last local date included, ISO 8601. When only one of from and to is given, the range is that single day. Ranges over 366 days or with to before from are rejected as invalid input."
           },
           "period": {
             "anyOf": [
@@ -17798,7 +17798,7 @@
               }
             ],
             "title": "From",
-            "description": "First local date included, ISO 8601. When only one of from and to is given, the range is that single day."
+            "description": "First local date included, ISO 8601. When only one of from and to is given, the range is that single day. Ranges over 366 days or with to before from are rejected as invalid input."
           },
           "to": {
             "anyOf": [
@@ -17811,7 +17811,7 @@
               }
             ],
             "title": "To",
-            "description": "Last local date included, ISO 8601. When only one of from and to is given, the range is that single day."
+            "description": "Last local date included, ISO 8601. When only one of from and to is given, the range is that single day. Ranges over 366 days or with to before from are rejected as invalid input."
           },
           "period": {
             "type": "string",
@@ -18091,12 +18091,12 @@
           "previous_start": {
             "type": "string",
             "title": "Previous Start",
-            "description": "Start of the previous period of equal length, ISO 8601 with offset."
+            "description": "Start of the comparison window, ISO 8601 with offset: the previous local day, week, month or year for a preset, or the preceding span of the same number of days for a chosen range."
           },
           "previous_end": {
             "type": "string",
             "title": "Previous End",
-            "description": "End of the previous period of equal length, ISO 8601 with offset."
+            "description": "End of the comparison window, ISO 8601 with offset: the previous local day, week, month or year for a preset, or the preceding span of the same number of days for a chosen range."
           },
           "totals": {
             "$ref": "#/components/schemas/UsageTotals"
@@ -18145,7 +18145,7 @@
             "type": "integer",
             "minimum": 0.0,
             "title": "Previous New Notes",
-            "description": "New live notes created in the previous period of equal length.",
+            "description": "New live notes created in the comparison window: the previous local day, week, month or year for a preset, or the preceding span of the same number of days for a chosen range.",
             "default": 0
           }
         },

@@ -459,11 +459,15 @@ def _resolve_window(
     days = (last - first).days + 1
     if days > MAX_USAGE_RANGE_DAYS:
         raise AppError(ErrorCode.INVALID_INPUT, f"choose at most {MAX_USAGE_RANGE_DAYS} days")
+    end_ordinal = last.toordinal() + 1
+    previous_start_ordinal = first.toordinal() - days
+    if end_ordinal > date.max.toordinal() or previous_start_ordinal < date.min.toordinal():
+        raise AppError(ErrorCode.INVALID_INPUT, "the date range is outside the calendar bounds")
     return _Window(
         period=None,
         start_day=first,
-        end_day=last + timedelta(days=1),
-        previous_start_day=first - timedelta(days=days),
+        end_day=date.fromordinal(end_ordinal),
+        previous_start_day=date.fromordinal(previous_start_ordinal),
         previous_end_day=first,
     )
 

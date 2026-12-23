@@ -94,7 +94,8 @@ class UsageRangeInput(BaseModel):
         alias="from",
         description=(
             "First local date included, ISO 8601. When only one of from and to is given, "
-            "the range is that single day."
+            "the range is that single day. Ranges over 366 days or with to before from are "
+            "rejected as invalid input."
         ),
     )
     to_date: date | None = Field(
@@ -102,7 +103,8 @@ class UsageRangeInput(BaseModel):
         alias="to",
         description=(
             "Last local date included, ISO 8601. When only one of from and to is given, "
-            "the range is that single day."
+            "the range is that single day. Ranges over 366 days or with to before from are "
+            "rejected as invalid input."
         ),
     )
 
@@ -126,10 +128,18 @@ class UsageReport(BaseModel):
     start: str = Field(description="Start of the local period, ISO 8601 with offset.")
     end: str = Field(description="End of the local period, ISO 8601 with offset.")
     previous_start: str = Field(
-        description="Start of the previous period of equal length, ISO 8601 with offset."
+        description=(
+            "Start of the comparison window, ISO 8601 with offset: the previous local day, "
+            "week, month or year for a preset, or the preceding span of the same number of "
+            "days for a chosen range."
+        )
     )
     previous_end: str = Field(
-        description="End of the previous period of equal length, ISO 8601 with offset."
+        description=(
+            "End of the comparison window, ISO 8601 with offset: the previous local day, "
+            "week, month or year for a preset, or the preceding span of the same number of "
+            "days for a chosen range."
+        )
     )
     totals: UsageTotals
     previous_totals: UsageTotals
@@ -148,7 +158,11 @@ class UsageReport(BaseModel):
     previous_new_notes: int = Field(
         default=0,
         ge=0,
-        description="New live notes created in the previous period of equal length.",
+        description=(
+            "New live notes created in the comparison window: the previous local day, week, "
+            "month or year for a preset, or the preceding span of the same number of days "
+            "for a chosen range."
+        ),
     )
 
 
