@@ -89,7 +89,10 @@ export function AboutPage() {
                 <h3 id="about-app-h">
                   Studiolo <span className="about-version">{info.data.version}</span>
                 </h3>
-                <p className="muted sm">Updates install quietly when the app starts.</p>
+                <p className="muted sm">
+                  Updates install quietly when the app starts. Release notes are published on the
+                  release page.
+                </p>
               </div>
               <ApiStatus />
             </section>
