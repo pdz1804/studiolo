@@ -8,7 +8,7 @@ status: completed
 
 Scope, design and "Done when" for the release: [phase-05-settings.md](../261211-1330-next-versions-roadmap/phase-05-settings.md). This file holds the tasks only; GitHub issues hold their state.
 Specs: [0001 cost, context window and auto-compact](../../docs/specs/0001-cost-context-and-compaction.md), [0002 message queue](../../docs/specs/0002-message-queue.md).
-Flags and how tasks run: [plan.md](../261211-1330-next-versions-roadmap/plan.md#how-the-tasks-in-phases-4-to-8-run).
+Flags and how tasks run: [plan.md](../261211-1330-next-versions-roadmap/plan.md#how-the-tasks-in-phases-4-to-9-run).
 
 ## Tasks
 

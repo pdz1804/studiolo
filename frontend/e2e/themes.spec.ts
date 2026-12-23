@@ -277,9 +277,25 @@ const SCREENS = [
     id: "settings-usage",
     path: "/settings/usage",
     ready: async (page: Page) => {
-      await expect(page.getByRole("heading", { name: "Usage & storage", level: 2 })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Usage & budget", level: 2 })).toBeVisible();
       await expect(page.getByRole("button", { name: "Download CSV" })).toBeVisible();
+    },
+  },
+  {
+    id: "settings-storage",
+    path: "/settings/storage",
+    ready: async (page: Page) => {
+      await expect(page.getByRole("heading", { name: "Storage & search", level: 2 })).toBeVisible();
       await expect(page.getByRole("button", { name: "Back up" })).toBeVisible();
+      await expect(page.getByRole("switch", { name: "Search notes by meaning" })).toBeVisible();
+    },
+  },
+  {
+    id: "settings-browser",
+    path: "/settings/browser",
+    ready: async (page: Page) => {
+      await expect(page.getByRole("heading", { name: "Browser", level: 2 })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Save to Studiolo" })).toBeVisible();
     },
   },
   {
