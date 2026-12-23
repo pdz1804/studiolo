@@ -65,6 +65,7 @@ export function FirstRunGuide() {
   const linkDone = draftDone || (review.data?.items.length ?? 0) > 0;
   const allDone = keyDone && linkDone && draftDone;
   const finished = useRef(false);
+  const skipped = useRef(false);
 
   useEffect(() => {
     if (status !== "open" || !allDone || finished.current) return;
@@ -72,10 +73,23 @@ export function FirstRunGuide() {
     mutate("finished");
   }, [status, allDone, mutate]);
 
+  useEffect(() => {
+    if (!skipped.current || status !== "dismissed") return;
+    skipped.current = false;
+    const target =
+      document.getElementById("cap") ??
+      document.querySelector<HTMLElement>(
+        "main.view h1, main.view h2, [data-list-heading], [data-board-heading]",
+      );
+    target?.focus();
+  }, [status]);
+
   if (!loaded || status !== "open" || allDone) return null;
 
   const skip = () => {
-    if (!save.isPending) mutate("dismissed");
+    if (save.isPending) return;
+    skipped.current = true;
+    mutate("dismissed");
   };
 
   return (

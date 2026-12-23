@@ -1,7 +1,7 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ProfileView, ReviewItem } from "../../api/actions";
-import { renderWithProviders, stubApi } from "../../test/api-stub";
+import { type Calls, renderWithProviders, stubApi } from "../../test/api-stub";
 import { FirstRunGuide } from "./first-run-guide";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -28,6 +28,7 @@ const draft = (over: Partial<ReviewItem> = {}): ReviewItem => ({
   run_id: null,
   author: "agent:distiller",
   tainted: true,
+  writer: "app_agent",
   created: "2026-12-22T08:00:00Z",
   ...over,
 });
@@ -52,6 +53,21 @@ function stubInstall(options: {
       total: (options.drafts ?? []).length,
     }),
   });
+}
+
+const readActions = [
+  "settings.first_run.get",
+  "profiles.list",
+  "library.notes.list",
+  "library.review.list",
+];
+
+async function settleReads(calls: Calls) {
+  await waitFor(() => {
+    const actions = calls.map((call) => call.action);
+    for (const action of readActions) expect(actions).toContain(action);
+  });
+  await act(async () => {});
 }
 
 function step(title: string) {
@@ -105,18 +121,19 @@ it("ticks the link step when a draft waits to be accepted", async () => {
 });
 
 it("hides the guide when it was dismissed or finished", async () => {
-  stubInstall({ status: "dismissed" });
+  const dismissedCalls = stubInstall({ status: "dismissed" });
   const { unmount } = renderWithProviders(<FirstRunGuide />);
-  await waitFor(() =>
-    expect(screen.queryByRole("region", { name: "Get started" })).not.toBeInTheDocument(),
-  );
+  await settleReads(dismissedCalls);
+  expect(screen.queryByRole("region", { name: "Get started" })).not.toBeInTheDocument();
+  await act(async () => {});
+  expect(dismissedCalls.some((call) => call.action === "settings.first_run.set")).toBe(false);
   unmount();
 
   const calls = stubInstall({ status: "finished" });
   renderWithProviders(<FirstRunGuide />);
-  await waitFor(() =>
-    expect(screen.queryByRole("region", { name: "Get started" })).not.toBeInTheDocument(),
-  );
+  await settleReads(calls);
+  expect(screen.queryByRole("region", { name: "Get started" })).not.toBeInTheDocument();
+  await act(async () => {});
   expect(calls.some((call) => call.action === "settings.first_run.set")).toBe(false);
 });
 
@@ -134,14 +151,30 @@ it("dismisses the guide when skipped", async () => {
 it("marks the guide finished and hides it once all three steps are done", async () => {
   const calls = stubInstall({ profiles: [profile()], notes: 1 });
   renderWithProviders(<FirstRunGuide />);
-  await waitFor(() =>
-    expect(screen.queryByRole("region", { name: "Get started" })).not.toBeInTheDocument(),
-  );
+  await settleReads(calls);
+  expect(screen.queryByRole("region", { name: "Get started" })).not.toBeInTheDocument();
   await waitFor(() =>
     expect(calls.filter((call) => call.action === "settings.first_run.set")).toEqual([
       { action: "settings.first_run.set", body: { status: "finished" } },
     ]),
   );
+  await act(async () => {});
+  expect(screen.queryByRole("region", { name: "Get started" })).not.toBeInTheDocument();
+});
+
+it("moves focus to the capture field after skipping the guide", async () => {
+  stubInstall({});
+  renderWithProviders(
+    <>
+      <input id="cap" aria-label="Link to capture" />
+      <FirstRunGuide />
+    </>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Skip guide" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("region", { name: "Get started" })).not.toBeInTheDocument(),
+  );
+  await waitFor(() => expect(screen.getByLabelText("Link to capture")).toHaveFocus());
 });
 
 it("moves focus to the capture field from the link step", async () => {
