@@ -22,7 +22,7 @@ The owner approved layout A and a design for every tab on 2026-12-23. Pictures: 
 - Cost keeps "price unknown", "before cost tracking" and "left out" notes. An unknown cost is never drawn as $0. Local runs have no charge.
 - Show all work kinds (chat, automation, capture, summary, other) and all note writers (you, app agent, outside agent, import, unknown).
 - Charts need direct labels or a table view, and must be readable in all four themes.
-- API keys are stored per Windows user, not per data folder: no test adds, changes or removes a key outside the scripted end-to-end backend.
+- API keys are stored per Windows user, not per data folder: no test touches the real OS keychain (pytest uses the in-memory keyring; only the scripted end-to-end server accepts keys in the browser).
 
 ## Done when
 

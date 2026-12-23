@@ -7,7 +7,7 @@ status: completed
 # v0.8: ready for other people
 
 Scope, design and "Done when" for the release: [phase-08-ready-for-others.md](../261211-1330-next-versions-roadmap/phase-08-ready-for-others.md). This file holds the tasks only; GitHub issues hold their state.
-Flags and how tasks run: [plan.md](../261211-1330-next-versions-roadmap/plan.md#how-the-tasks-in-phases-4-to-8-run).
+Flags and how tasks run: [plan.md](../261211-1330-next-versions-roadmap/plan.md#how-the-tasks-in-phases-4-to-9-run).
 
 ## Tasks
 

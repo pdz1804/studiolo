@@ -1,6 +1,6 @@
 ---
 title: "Studiolo next versions: from working app to daily habit"
-description: "Eight small releases. The first five cover the owner's requests of 2026-12-11."
+description: "Nine small releases. The first five cover the owner's requests of 2026-12-11."
 status: in-progress
 priority: P1
 tags: [product, roadmap]
@@ -39,8 +39,9 @@ created: 2026-12-11
 | 6 | No, built from `DESIGN.md` | A test week on a fake clock ends with 10 accepted notes and 5 reviews, all shown on Today. Owner only: the same in one real week |
 | 7 | No, built from `DESIGN.md` | Claude Code, `codex exec` and OpenCode each connect in under a minute from the copied setup; other clients get setup from their docs. Owner only: 20% of new notes come from agents |
 | 8 | No, built from `DESIGN.md` | A fresh install with no key reaches a first accepted note through the guide alone. Owner only: 3 people still use it after 2 weeks; a paid signing certificate; trademark clearance |
+| 9 | Yes, approved | Menu beside content on the production build at desktop width and at 800 px; usage charts and CSV for any date range; every tab follows its design and keeps its controls; README and docs name the new pages |
 
-Phases 6 to 8 have no drawn screens. They use only the tokens and components in `DESIGN.md`, with no new visual direction. "Owner only" checks need the owner's real use, money or a lawyer; each phase file says what ships instead.
+Phases 6 to 8 have no drawn screens. They use only the tokens and components in `DESIGN.md`, with no new visual direction. Phase 9 has approved designs in [plans/v0.9.0/design/](../v0.9.0/design/). "Owner only" checks need the owner's real use, money or a lawyer; each phase file says what ships instead.
 
 Order: phases 1 and 2 need no design, so they come first. Phase 2 comes before 3 and 4 because those add new tools, and every new tool must pass its check.
 
@@ -48,7 +49,7 @@ Stop rule: if phase 6 ships and fewer than 5 notes a week are accepted for two w
 
 Every version ships with release notes and a retest of the installed app. The owner asked on 2026-12-11 to build all versions without pausing: each one is released, tested in the installed app and correct before the next starts.
 
-## How the tasks in phases 4 to 8 run
+## How the tasks in phases 4 to 9 run
 
 Each release has a task table in `plans/vX.Y.Z/plan.md`, mirrored as GitHub issues with `pdz track`. One task = one Sonnet worker, one worktree from `main`, one PR, a Sonnet review, green CI, squash merge.
 
