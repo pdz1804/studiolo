@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { toApiError } from "../../api/client";
 import { formatDate, formatDateTime, shortId } from "../../ui/format";
 import { Markdown } from "../../ui/markdown";
-import { Tag } from "../../ui/tag";
+import { Tag, untrustedLabel } from "../../ui/tag";
 import { dueState, localDay } from "../board/board-logic";
 import { useReviewItems } from "../library/queries";
 import { ApprovalsList } from "./approvals-list";
@@ -145,7 +145,7 @@ export function TodayPage() {
                 <li key={item.note_id} className="today-row" data-recall-id={item.note_id}>
                   <div className="today-row-top">
                     <Tag>{recallRepsLabel(item.reps)}</Tag>
-                    {item.tainted && <Tag kind="web">From the web</Tag>}
+                    {item.tainted && <Tag kind="web">{untrustedLabel(item.writer)}</Tag>}
                     <span className={item.due_on < due.data.today ? "late sm" : "muted sm"}>
                       {recallDueLabel(item, due.data.today)}
                     </span>
@@ -230,7 +230,7 @@ export function TodayPage() {
                   <div className="today-row-top">
                     <span className="idf">{shortId(item.id)}</span>
                     <Tag kind="draft">Draft</Tag>
-                    {item.tainted && <Tag kind="web">From the web</Tag>}
+                    {item.tainted && <Tag kind="web">{untrustedLabel(item.writer)}</Tag>}
                     <span className="muted sm">{formatDateTime(item.created)}</span>
                   </div>
                   <Link

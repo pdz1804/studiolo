@@ -67,7 +67,7 @@ describe("NoteReader", () => {
       "Created",
       "Updated",
       "Written by",
-      "From the web",
+      "Untrusted",
       "Linked tasks",
       "File",
     ]) {
@@ -79,6 +79,17 @@ describe("NoteReader", () => {
     expect(within(fields).getByText(/Yes\. Anything an agent suggests/)).toBeInTheDocument();
     // The source URL is shown as text, never as a live link.
     expect(within(fields).queryByRole("link")).toBeNull();
+  });
+
+  it("names an outside agent as the source of an untrusted note", async () => {
+    stubApi(
+      routes({
+        "library.notes.get": () =>
+          noteDetail({ tainted: true, writer: "outside_agent", author: "mcp" }),
+      }),
+    );
+    renderWithProviders(<NoteReader search={{ note: ID }} onChange={vi.fn()} />);
+    expect(await screen.findByText("From an outside agent, untrusted")).toBeInTheDocument();
   });
 
   it("delete moves the note to Trash, Undo restores it without navigating, then Open goes back", async () => {

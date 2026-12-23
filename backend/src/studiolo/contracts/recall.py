@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from studiolo.contracts.usage import NoteWriter
+
 # What the owner presses after trying to remember a note, mapped to an SM-2 quality 0-5.
 Grade = Literal["forgot", "hard", "good", "easy"]
 
@@ -26,6 +28,7 @@ class RecallItem(BaseModel):
     snippet: str
     # True for a note that came from the web: an agent that reads it is marked tainted.
     tainted: bool = False
+    writer: NoteWriter = "unknown"
 
 
 class RecallDueOutput(BaseModel):
