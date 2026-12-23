@@ -210,6 +210,13 @@ export type {
 
 export type UsagePeriod = "day" | "week" | "month" | "year";
 
+export type UsageQuery =
+  UsagePeriod | { period?: UsagePeriod; from?: string | null; to?: string | null };
+
+function usageBody(query: UsageQuery | undefined) {
+  return typeof query === "string" ? { period: query } : (query ?? {});
+}
+
 const opts = { throwOnError: true } as const;
 
 export const api = {
@@ -236,10 +243,10 @@ export const api = {
   firstRun: () => actOk(() => settingsFirstRunGet({ ...opts, body: {} })),
   setFirstRun: (status: FirstRunSetInput["status"]) =>
     actOk(() => settingsFirstRunSet({ ...opts, body: { status } })),
-  usageReport: (period: UsagePeriod) =>
-    actOk(() => settingsUsageGet({ ...opts, body: { period } })),
-  exportUsage: (period?: UsagePeriod) =>
-    actOk(() => settingsUsageExport({ ...opts, body: period ? { period } : {} })),
+  usageReport: (query: UsageQuery) =>
+    actOk(() => settingsUsageGet({ ...opts, body: usageBody(query) })),
+  exportUsage: (query?: UsageQuery) =>
+    actOk(() => settingsUsageExport({ ...opts, body: usageBody(query) })),
   storageUsage: () => actOk(() => settingsStorageGet({ ...opts, body: {} })),
   backupStorage: () => actOk(() => settingsStorageBackup({ ...opts, body: {} })),
   budget: () => actOk(() => settingsBudgetGet({ ...opts, body: {} })),

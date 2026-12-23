@@ -1,12 +1,14 @@
 """Shapes for Usage & storage: totals, CSV export, disk sizes and the database backup."""
 
+from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 UsagePeriod = Literal["day", "week", "month", "year"]
 WorkKind = Literal["chat", "automation", "capture", "summary", "other"]
 NoteWriter = Literal["owner", "app_agent", "outside_agent", "import", "unknown"]
+MAX_USAGE_RANGE_DAYS = 366
 
 
 class UsageTotals(BaseModel):
@@ -67,22 +69,83 @@ class NewNotesByWriter(BaseModel):
     notes: int = Field(ge=0)
 
 
-class UsageGetInput(BaseModel):
-    """Which local calendar period to total."""
+class UsageKindTokens(BaseModel):
+    """Tokens for one kind of work on one local day."""
+
+    kind: WorkKind
+    tokens: int = Field(ge=0)
+
+
+class UsageDay(UsageTotals):
+    """Totals for one local calendar day; days with no activity are included with zero runs."""
+
+    date: date
+    by_kind: list[UsageKindTokens]
+    new_notes: int = Field(default=0, ge=0, description="New live notes created that local day.")
+
+
+class UsageRangeInput(BaseModel):
+    """Optional inclusive local date range shared by the usage report and CSV export."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    from_date: date | None = Field(
+        default=None,
+        alias="from",
+        description=(
+            "First local date included, ISO 8601. When only one of from and to is given, "
+            "the range is that single day. Ranges over 366 days or with to before from are "
+            "rejected as invalid input."
+        ),
+    )
+    to_date: date | None = Field(
+        default=None,
+        alias="to",
+        description=(
+            "Last local date included, ISO 8601. When only one of from and to is given, "
+            "the range is that single day. Ranges over 366 days or with to before from are "
+            "rejected as invalid input."
+        ),
+    )
+
+
+class UsageGetInput(UsageRangeInput):
+    """Which local calendar period or date range to total."""
 
     period: UsagePeriod = Field(
         default="month",
-        description="Current local day, week (Monday first), month or year.",
+        description="Current local day, week (Monday first), month or year; ignored with a range.",
     )
 
 
 class UsageReport(BaseModel):
-    """Usage totals for the selected local period, split by kind, model and chat."""
+    """Usage totals for the selected local period or range, split by kind, model and chat."""
 
-    period: UsagePeriod
+    period: UsagePeriod | None = Field(
+        default=None,
+        description="Preset period, or empty when the report covers a chosen date range.",
+    )
     start: str = Field(description="Start of the local period, ISO 8601 with offset.")
     end: str = Field(description="End of the local period, ISO 8601 with offset.")
+    previous_start: str = Field(
+        description=(
+            "Start of the comparison window, ISO 8601 with offset: the previous local day, "
+            "week, month or year for a preset, or the preceding span of the same number of "
+            "days for a chosen range."
+        )
+    )
+    previous_end: str = Field(
+        description=(
+            "End of the comparison window, ISO 8601 with offset: the previous local day, "
+            "week, month or year for a preset, or the preceding span of the same number of "
+            "days for a chosen range."
+        )
+    )
     totals: UsageTotals
+    previous_totals: UsageTotals
+    daily: list[UsageDay] = Field(
+        description="One entry per local day in the period, including days with no activity."
+    )
     by_kind: list[UsageKindSplit]
     by_model: list[UsageModelSplit]
     dearest_chats: list[DearestChat]
@@ -92,14 +155,26 @@ class UsageReport(BaseModel):
             "recorded writer are counted as unknown instead of being guessed."
         ),
     )
+    previous_new_notes: int = Field(
+        default=0,
+        ge=0,
+        description=(
+            "New live notes created in the comparison window: the previous local day, week, "
+            "month or year for a preset, or the preceding span of the same number of days "
+            "for a chosen range."
+        ),
+    )
 
 
-class UsageExportInput(BaseModel):
+class UsageExportInput(UsageRangeInput):
     """What range of runs the CSV holds; empty exports every finished run."""
 
     period: UsagePeriod | None = Field(
         default=None,
-        description="Restrict the export to the current local period; empty exports all runs.",
+        description=(
+            "Restrict the export to the current local period; empty exports all runs unless "
+            "from or to is given."
+        ),
     )
 
 

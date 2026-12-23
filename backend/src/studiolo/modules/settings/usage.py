@@ -1,6 +1,6 @@
 """Usage & storage: totals, CSV export, disk sizes and the database backup."""
 
-from datetime import datetime
+from datetime import UTC, date, datetime, tzinfo
 
 from sqlalchemy import text
 
@@ -29,10 +29,15 @@ WRITER_ORDER: tuple[NoteWriter, ...] = (
 )  # fmt: skip
 
 
-def _notes_by_writer(ctx: ActionContext, report: UsageReport) -> list[NewNotesByWriter]:
-    """Count live notes created in the report period by the author stored with each note."""
-    start = datetime.fromisoformat(report.start)
-    end = datetime.fromisoformat(report.end)
+def _note_stats(
+    ctx: ActionContext,
+    zone: tzinfo,
+    start: datetime,
+    end: datetime,
+    previous_start: datetime,
+    previous_end: datetime,
+) -> tuple[list[NewNotesByWriter], dict[date, int], int]:
+    """Count live notes by writer and local day, and how many came in the previous period."""
     rows = ctx.session.execute(
         text(
             "SELECT n.created, p.author, p.import_hash FROM notes n "
@@ -40,23 +45,34 @@ def _notes_by_writer(ctx: ActionContext, report: UsageReport) -> list[NewNotesBy
         )
     ).all()
     counts: dict[NoteWriter, int] = {}
+    by_day: dict[date, int] = {}
+    previous_notes = 0
     for created_raw, author_raw, import_hash in rows:
         try:
             created = datetime.fromisoformat(str(created_raw))
         except ValueError:
             continue
         if created.tzinfo is None:
-            created = created.replace(tzinfo=start.tzinfo)
-        if not start <= created < end:
+            created = created.replace(tzinfo=zone)
+        local = created.astimezone(zone)
+        if previous_start <= local < previous_end:
+            previous_notes += 1
+        if not start <= local < end:
             continue
         author = None if author_raw is None else str(author_raw)
         writer = writer_of(author, import_hash is not None)
         counts[writer] = counts.get(writer, 0) + 1
-    return [
-        NewNotesByWriter(writer=writer, notes=counts[writer])
-        for writer in WRITER_ORDER
-        if counts.get(writer)
-    ]
+        day = local.date()
+        by_day[day] = by_day.get(day, 0) + 1
+    return (
+        [
+            NewNotesByWriter(writer=writer, notes=counts[writer])
+            for writer in WRITER_ORDER
+            if counts.get(writer)
+        ],
+        by_day,
+        previous_notes,
+    )
 
 
 def _storage_usage(ctx: ActionContext) -> StorageUsageOutput:
@@ -99,9 +115,29 @@ def register_usage_actions(registry: ActionRegistry) -> None:
         permission=Permission.READ, surfaces=HUMAN,
     )  # fmt: skip
     def get_usage(ctx: ActionContext, data: UsageGetInput) -> UsageReport:
-        """Total tokens and estimated cost for a local day, week, month or year."""
-        report = run_store.usage_report(ctx.kernel, data.period)
-        return report.model_copy(update={"notes_by_writer": _notes_by_writer(ctx, report)})
+        """Total tokens and estimated cost for a local period or date range."""
+        report = run_store.usage_report(ctx.kernel, data.period, data.from_date, data.to_date)
+        now = run_store.local_now(ctx.kernel)
+        zone = now.tzinfo or UTC
+        writers, notes_by_day, previous_notes = _note_stats(
+            ctx,
+            zone,
+            datetime.fromisoformat(report.start),
+            datetime.fromisoformat(report.end),
+            datetime.fromisoformat(report.previous_start),
+            datetime.fromisoformat(report.previous_end),
+        )
+        daily = [
+            day.model_copy(update={"new_notes": notes_by_day.get(day.date, 0)})
+            for day in report.daily
+        ]
+        return report.model_copy(
+            update={
+                "notes_by_writer": writers,
+                "daily": daily,
+                "previous_new_notes": previous_notes,
+            }
+        )
 
     @registry.action(
         name="settings.usage.export", input=UsageExportInput, output=UsageExportOutput,
@@ -109,7 +145,7 @@ def register_usage_actions(registry: ActionRegistry) -> None:
     )  # fmt: skip
     def export_usage(ctx: ActionContext, data: UsageExportInput) -> UsageExportOutput:
         """Export finished runs as CSV: time, kind, model, tokens, cost."""
-        return run_store.usage_csv(ctx.kernel, data.period)
+        return run_store.usage_csv(ctx.kernel, data.period, data.from_date, data.to_date)
 
     @registry.action(
         name="settings.storage.get", input=Empty, output=StorageUsageOutput,
