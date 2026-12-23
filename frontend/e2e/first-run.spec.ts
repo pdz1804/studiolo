@@ -1,0 +1,74 @@
+import { expect, test } from "@playwright/test";
+
+const KEY = "sk-e2e-first-run-123";
+const DRAFT_TITLE = "Học tiếng Việt ở Sài Gòn";
+
+// Runs only in the `first-run-e2e` project: its own empty data folder with no key, and the test-only
+// backend with the scripted drafting model. The guide alone has to lead to an accepted first note.
+test("the guide alone leads a fresh install from no key to an accepted note", async ({ page }) => {
+  await page.goto("/library");
+
+  const guide = page.getByRole("region", { name: "Get started" });
+  await expect(guide).toBeVisible();
+  const keyStep = guide.getByRole("listitem").filter({ hasText: "Set up a model key" });
+  const linkStep = guide.getByRole("listitem").filter({ hasText: "Capture your first link" });
+  const draftStep = guide.getByRole("listitem").filter({ hasText: "Accept your first draft" });
+  await expect(keyStep).toContainText("To do");
+  await expect(linkStep).toContainText("To do");
+  await expect(draftStep).toContainText("To do");
+
+  await guide.getByRole("link", { name: "Set up a model" }).click();
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  const profiles = page.getByRole("list", { name: "Model profiles" });
+  await expect(profiles.getByText("fast")).toBeVisible();
+  const fastRow = profiles
+    .getByRole("listitem")
+    .filter({ has: page.getByText("fast", { exact: true }) });
+  await fastRow.getByRole("button", { name: /^(Set up|Edit)$/ }).click();
+  const form = page.getByRole("form", { name: "Edit the fast profile" });
+  await form.getByLabel("Provider").selectOption("openai");
+  await form.getByLabel(/^API key/).fill(KEY);
+  await form.getByRole("button", { name: "Load models" }).click();
+  await form.getByLabel("Model", { exact: true }).selectOption("gpt-e2e");
+  await form.getByRole("button", { name: "Save profile" }).click();
+  await expect(profiles).toContainText("OpenAI · gpt-e2e");
+  await expect(keyStep).toContainText("Done");
+
+  await guide.getByRole("button", { name: "Focus capture field" }).click();
+  const field = page.getByLabel("Link to capture");
+  await expect(field).toBeFocused();
+  await field.fill(`http://127.0.0.1:${process.env.STUDIOLO_FIXTURE_PORT}/article`);
+  await page.getByRole("button", { name: "Capture", exact: true }).click();
+  await expect(linkStep).toContainText("Done", { timeout: 30_000 });
+
+  await guide.getByRole("link", { name: "Open review inbox" }).click();
+  const review = page.getByRole("region", { name: "To review" });
+  const draftButton = review.getByRole("button", { name: new RegExp(DRAFT_TITLE) });
+  await expect(draftButton).toBeVisible({ timeout: 30_000 });
+  await draftButton.click();
+  const draft = page.getByRole("region", { name: "Draft" });
+  await expect(draft.getByRole("heading", { name: DRAFT_TITLE, level: 2 })).toBeVisible();
+  await draft.getByRole("button", { name: "Accept note" }).click();
+  await expect(page.getByRole("status")).toContainText("Accepted as");
+
+  await page
+    .getByRole("navigation", { name: "Collections" })
+    .getByRole("button", { name: /All notes/ })
+    .click();
+  await expect(
+    page
+      .getByRole("region", { name: "Notes" })
+      .getByRole("button", { name: new RegExp(DRAFT_TITLE) })
+      .first(),
+  ).toBeVisible();
+  await expect(guide).toHaveCount(0);
+  const state = await page.evaluate(async () => {
+    const res = await fetch("/api/actions/settings.first_run.get", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+    });
+    return res.json();
+  });
+  expect(state).toEqual({ status: "finished" });
+});
