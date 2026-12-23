@@ -76,6 +76,44 @@ function Stop-Leftovers {
     Get-Process studiolo-desktop -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 }
 function Read-ShellLog { $p = Join-Path $dataDir "logs\desktop-shell.log"; if (Test-Path $p) { Get-Content $p -Raw } else { "" } }
+function Show-Logs([string]$Message) {
+    Write-Host "INFO  $Message"
+    Write-Host "INFO  shell log:"
+    $shellLog = Read-ShellLog
+    if ($shellLog) { Write-Host $shellLog.TrimEnd() } else { Write-Host "(missing or empty)" }
+    $sidecarLog = Join-Path $dataDir "logs\desktop-sidecar.log"
+    Write-Host "INFO  sidecar log (last 80 lines):"
+    if (Test-Path $sidecarLog) { Get-Content $sidecarLog -Tail 80 | ForEach-Object { Write-Host $_ } } else { Write-Host "(missing)" }
+}
+function Start-RelauchedShell([string]$Label, [int]$SidecarSeconds = 90, [int]$HealthSeconds = 60) {
+    $shell = Start-Shell $shellExe.FullName
+    $script:sidecar = $null
+    $settled = Wait-Until {
+        $script:sidecar = (Get-Sidecars $shell.Id | Select-Object -First 1)
+        $null -ne $script:sidecar -or -not (Test-Alive $shell.Id)
+    } $SidecarSeconds
+    $found = $settled -and $null -ne $script:sidecar
+    Assert $found "${Label}: sidecar started as a child of the shell (${SidecarSeconds}s)"
+    if (-not $found) {
+        $why = if (Test-Alive $shell.Id) { "no sidecar appeared" } else { "the shell exited first" }
+        Show-Logs "${Label}: $why within ${SidecarSeconds}s"
+        Stop-Process -Id $shell.Id -Force -ErrorAction SilentlyContinue
+        [void]$shell.WaitForExit(10000)
+        return $null
+    }
+    $port = Get-Port $script:sidecar
+    $ready = Wait-Until { try { (Invoke-Api $port "/api/health").StatusCode -eq 200 } catch { $false } } $HealthSeconds
+    Assert $ready "${Label}: /api/health answers through the sidecar on port $port (${HealthSeconds}s)"
+    if (-not $ready) {
+        Show-Logs "${Label}: backend did not answer /api/health within ${HealthSeconds}s"
+        $sidecarPid = $script:sidecar.ProcessId
+        Stop-Process -Id $shell.Id -Force -ErrorAction SilentlyContinue
+        [void]$shell.WaitForExit(10000)
+        [void](Wait-Until { -not (Test-Alive $sidecarPid) } 10)
+        return $null
+    }
+    @{ Shell = $shell; Sidecar = $script:sidecar; Port = $port }
+}
 
 try {
     # --- install -----------------------------------------------------------------------------
@@ -155,33 +193,35 @@ try {
     Assert (-not (Test-Path $tokenFile)) "sidecar shut down gracefully (session token removed)"
 
     # --- 4. forced kill of the shell ---------------------------------------------------------
-    $shell = Start-Shell $shellExe.FullName
-    [void](Wait-Until { $script:sidecar = (Get-Sidecars $shell.Id | Select-Object -First 1); $null -ne $script:sidecar } 30)
-    $sidecarPid = $sidecar.ProcessId
-    $port = Get-Port $sidecar
-    [void](Wait-Until { try { (Invoke-Api $port "/api/health").StatusCode -eq 200 } catch { $false } } 60)
-    Stop-Process -Id $shell.Id -Force
-    [void]$shell.WaitForExit(10000)  # the next launch must not race the dying process's mutex
-    $sidecarGone = Wait-Until { -not (Test-Alive $sidecarPid) } 10
-    Assert $sidecarGone "after a forced kill of the shell, sidecar PID $sidecarPid dies too (Job Object)"
+    $run = Start-RelauchedShell "relaunch after shell close"
+    if ($run) {
+        $sidecarPid = $run.Sidecar.ProcessId
+        Stop-Process -Id $run.Shell.Id -Force
+        [void]$run.Shell.WaitForExit(10000)  # the next launch must not race the dying process's mutex
+        $sidecarGone = Wait-Until { -not (Test-Alive $sidecarPid) } 10
+        Assert $sidecarGone "after a forced kill of the shell, sidecar PID $sidecarPid dies too (Job Object)"
+    }
 
     # --- 5. backend crash --------------------------------------------------------------------
-    $shell = Start-Shell $shellExe.FullName
-    [void](Wait-Until { $script:sidecar = (Get-Sidecars $shell.Id | Select-Object -First 1); $null -ne $script:sidecar } 30)
-    $port = Get-Port $sidecar
-    [void](Wait-Until { try { (Invoke-Api $port "/api/health").StatusCode -eq 200 } catch { $false } } 60)
-    # Kill only once the window has loaded the SPA: that is after the shell finished starting and
-    # began watching the server. A server that dies during startup is a startup error instead
-    # (the shell stays up and shows it), which the stale-sidecar cases below cover.
-    [void](Wait-Until {
-            $log = Join-Path $dataDir "logs\desktop-sidecar.log"
-            (Test-Path $log) -and ((Get-Content $log -Raw) -match 'GET /assets/\S+\.js HTTP/1\.1" 200')
-        } 30)
-    Stop-Process -Id $sidecar.ProcessId -Force
-    $shellGone = Wait-Until { -not (Test-Alive $shell.Id) } 15
-    Assert $shellGone "when the backend crashes the shell exits"
-    if (-not $shellGone) { Stop-Process -Id $shell.Id -Force -ErrorAction SilentlyContinue; [void]$shell.WaitForExit(10000) }
-    Assert ((Read-ShellLog) -match "exited unexpectedly") "the crash was logged"
+    $run = Start-RelauchedShell "relaunch after forced kill"
+    if ($run) {
+        $shell = $run.Shell
+        $sidecar = $run.Sidecar
+        # Kill only once the window has loaded the SPA: that is after the shell finished starting and
+        # began watching the server. A server that dies during startup is a startup error instead
+        # (the shell stays up and shows it), which the stale-sidecar cases below cover.
+        $spaLoaded = Wait-Until {
+                $log = Join-Path $dataDir "logs\desktop-sidecar.log"
+                (Test-Path $log) -and ((Get-Content $log -Raw) -match 'GET /assets/\S+\.js HTTP/1\.1" 200')
+            } 30
+        Assert $spaLoaded "the relaunched shell loaded the SPA before the crash check"
+        if (-not $spaLoaded) { Show-Logs "relaunch after forced kill: the SPA did not load within 30s" }
+        Stop-Process -Id $sidecar.ProcessId -Force
+        $shellGone = Wait-Until { -not (Test-Alive $shell.Id) } 15
+        Assert $shellGone "when the backend crashes the shell exits"
+        if (-not $shellGone) { Stop-Process -Id $shell.Id -Force -ErrorAction SilentlyContinue; [void]$shell.WaitForExit(10000) }
+        Assert ((Read-ShellLog) -match "exited unexpectedly") "the crash was logged"
+    }
 
     # --- 6. stale sidecar --------------------------------------------------------------------
     foreach ($case in @(
