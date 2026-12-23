@@ -7,7 +7,7 @@ status: completed
 # v0.6: a reason to open it every day
 
 Scope, design and "Done when" for the release: [phase-06-daily-loop.md](../261211-1330-next-versions-roadmap/phase-06-daily-loop.md). This file holds the tasks only; GitHub issues hold their state.
-Flags and how tasks run: [plan.md](../261211-1330-next-versions-roadmap/plan.md#how-the-tasks-in-phases-4-to-8-run).
+Flags and how tasks run: [plan.md](../261211-1330-next-versions-roadmap/plan.md#how-the-tasks-in-phases-4-to-9-run).
 
 ## Tasks
 
