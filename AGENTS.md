@@ -13,7 +13,7 @@ Every capability is a typed **action** in one **Action Registry**. The web UI, t
 
 ## Status
 
-The repo is no longer docs-only: the phase 3 skeleton, the phase 4 kernel and the phase 5 Library backend (notes, collections, trash, review inbox, capture, Distiller, hybrid search) exist. Product features arrive phase by phase; see `plans/` and run `/plans-kanban` to see the board.
+The app is implemented end to end: the Python backend (Library, Board, Capture, Chat, Skills, Automations, Settings), the React UI, the CLI, the MCP server, and the Windows desktop app (Tauri 2 around a PyInstaller sidecar). The current release is v0.8.0; release notes live in `docs/releases/` and phases in `plans/` (run `/plans-kanban` to see the board).
 
 ## Decisions (read before changing anything structural)
 
@@ -31,21 +31,23 @@ The repo is no longer docs-only: the phase 3 skeleton, the phase 4 kernel and th
 | [0010](docs/adr/0010-desktop-shell.md) | Desktop shell: Tauri 2 around a pinned PyInstaller sidecar | Accepted |
 | [0011](docs/adr/0011-tick-driven-automation-scheduler.md) | A tick-driven in-process scheduler for automations, on an injected clock | Accepted |
 | [0012](docs/adr/0012-tools-found-by-meaning.md) | Tools are found by meaning on every message, with a small local model, and a 95% test guards it | Accepted |
-| [0013](docs/adr/0013-automatic-memory-approval.md) | Automatic memory may save immediately in an untainted chat that has never had files | Proposed |
+| [0013](docs/adr/0013-automatic-memory-approval.md) | Automatic memory may save immediately in an untainted chat that has never had files (supersedes ADR 0007 for `memory.propose` only) | Proposed by Codex |
 
 To add a decision, copy `docs/adr/0000-template.md` to the next number. Never edit an Accepted ADR to reverse it; write a new one that supersedes it.
 
 An ADR is a design decision the owner signs. The smaller calls an agent made on the owner's behalf go in `docs/decisions/log.md`, one row each, for the owner to read later.
 
-## Planned layout
+## Layout
 
 ```
-backend/    Python (uv): src/studiolo/{contracts,storage,kernel,agents,modules/*,api,mcp,cli}
-frontend/   React + TS (pnpm): src/{app,features/<module>,ui,api}
-scripts/    cross-platform repo scripts (Node): dev, check, OpenAPI export and drift check
-.github/    workflows (ci, codeql, dependency-review, secret-scan) and dependabot
-system/     agents/*.yaml, skills/<name>/SKILL.md   (planned; ships with the app)
-docs/       adr/, system-architecture.md, code-standards.md
+backend/    Python 3.12 (uv): src/studiolo/{contracts,storage,kernel,agents,modules/*,api,mcp,cli}
+            and src/studiolo/system/ (agents/*.yaml, skills/<name>/SKILL.md, tools.yaml, tool index)
+frontend/   React 19 + TS (pnpm): src/{app,features/<module>,ui,api}
+desktop/    Tauri 2 Windows shell (Rust), installer hooks and build/smoke scripts
+scripts/    cross-platform repo scripts (Node): dev, check, OpenAPI export and drift check, release notes
+.github/    workflows (ci, release, desktop, codeql, dependency-review, secret-scan) and dependabot
+docs/       adr/, architecture/, releases/, specs/, decisions/, mcp.md, desktop.md, system-architecture.md,
+            code-standards.md, name-search.md
 plans/      versioned plans; every phase file carries status frontmatter
 concept/    design concepts (not shipped)
 ```
@@ -62,7 +64,7 @@ concept/    design concepts (not shipped)
    - A test proves the first frame arrives before the model finishes.
 4. **The model decides intent.** No regex or keyword routing of user intent. `@agent` and `/skill` only pick who or what starts.
    - The tool finder only narrows what the model reads, by meaning, never by keywords. The model can always look for more.
-   - **A new agent tool or System skill** needs a guide in `system/tools.yaml`, at least five test questions in `backend/evals/tool_questions.json` written by someone who has not seen the guide, then `pnpm tools:index` and `pnpm tools:check` (95% or more, also in pre-push and CI).
+   - **A new agent tool or System skill** needs a guide in `backend/src/studiolo/system/tools.yaml`, at least five test questions in `backend/evals/tool_questions.json` written by someone who has not seen the guide, then `pnpm tools:index` and `pnpm tools:check` (95% or more, also in pre-push and CI).
    - A runtime-only chat tool that is not a registry action, grants no authority, is never hidden or ranked by the finder and is never given to automations (today only `ask_user`, offered only to chat agents that have tools) needs no guide or finder questions; `pnpm answers:check` still applies.
    - Before a release that touches agents, tools or instructions, run `pnpm answers:check`. It uses the real model and costs tokens.
 5. **Writes go through the approval gate.** Writes influenced by untrusted web content always ask the user.
@@ -91,12 +93,14 @@ concept/    design concepts (not shipped)
 - **Hooks:** (require `gitleaks`; the secret scan fails with an install hint when it is missing)
   - pre-commit runs format and lint on staged files and scans staged changes for secrets;
   - commit-msg checks the commit message format;
-  - pre-push scans new commits for secrets and runs types and unit tests.
+  - pre-push scans new commits for secrets and runs pyright, pytest, the tool finder check, tsc, vitest and the release notes check.
 - **CI:**
   - lint and types;
   - tests with coverage;
+  - tool finder check (95% or more);
   - build and e2e;
   - OpenAPI drift check;
+  - release notes check;
   - CodeQL and secret scan;
   - dependency review;
   - `npx impeccable detect` on the UI.

@@ -3,7 +3,7 @@
 Studiolo ships an MCP server (`studiolo mcp`), a scripting CLI, and `studiolo agent` for outside
 agents that can only run commands. Any coding agent that speaks MCP or can run a command can use
 them. All call the same Action Registry as the web UI (ADR 0005), so an outside agent can search and
-add to your notes without a second code path.
+add to your notes and board without a second code path.
 
 The installed app is not on your PATH. **Settings > Connect an agent** shows the block for each
 client already filled in for this install: the full path of the installed executable (or `uv run
@@ -21,15 +21,16 @@ on **2026-12-22**, and was **not tested here**.
 
 | Kind | Tools | Behaviour |
 |---|---|---|
-| Read | `search.query`, `library.notes.list`, `library.notes.get`, `library.tags.list`, `library.collections.list`, `capture.get` | Returns data immediately. |
-| Write | `library.notes.create`, `capture.submit` | Never runs directly. Returns an **approval id**; the write happens only after you approve it in Studiolo. |
+| Read | `search.query`, `library.notes.list`, `library.notes.get`, `library.recall.due`, `library.tags.list`, `library.collections.list`, `capture.get`, `board.tasks.list`, `board.tasks.get`, `board.tasks.for_note` | Returns data immediately. |
+| Write | `library.notes.create`, `capture.submit`, `board.tasks.create`, `board.tasks.update`, `board.tasks.move`, `board.comments.add` | Never runs directly. Returns an **approval id**; the write happens only after you approve it in Studiolo. |
 | Draft | `library.draft` | Adds a proposal to the review inbox. Nothing reaches the vault until you accept it. |
 
 Notes are also readable as resources: `studiolo://note/<id>` (Markdown).
 
 Tools are generated from the registry actions exposed on the `mcp` surface. Their names,
 descriptions and JSON schemas come from the Pydantic models, so `studiolo mcp` always matches the
-app. Board tools appear automatically once the Board actions are exposed on `mcp`.
+app. The `mcp` surface exposes these 17 tools; Board tasks are readable and writable over MCP, and
+writes wait for approval like every other outside-agent write.
 
 ## Approval behaviour
 
@@ -355,6 +356,7 @@ service. Outside agents should use `studiolo agent` above.
 studiolo note add --title "Phở bò" --body "..." [--collection "Ẩm thực"] [--tag a --tag b]
 studiolo note list [--collection NAME] [--tag TAG] [--json]
 studiolo note search "pho" [--json]
+studiolo import <folder>
 studiolo capture https://example.com/article
 studiolo approvals list|approve|reject
 ```

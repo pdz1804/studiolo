@@ -85,9 +85,9 @@ No AI attribution trailers. Never commit secrets, `.env` files, keys or `*.db` f
 
 | Hook | Runs |
 |---|---|
-| pre-commit | `ruff format` and `ruff check` on staged Python; `biome check` on staged frontend files; `gitleaks` on staged changes |
+| pre-commit | `ruff format` and `ruff check` on staged Python; `biome check` on staged frontend and scripts files; `gitleaks` on staged changes |
 | commit-msg | `commitlint` (conventional commits) |
-| pre-push | `gitleaks` on commits not yet on any remote; `pyright`, `pytest`, `tsc --noEmit`, `vitest run` |
+| pre-push | `gitleaks` on commits not yet on any remote; `pyright`, `pytest`, tool finder (`evals/tool_check.py check`), `tsc --noEmit`, `vitest run`, `check-release-notes.mjs` |
 
 Hooks install on `pnpm install`. They need `gitleaks` installed; the secret scan fails with an install hint when it is missing. Never bypass them with `--no-verify`.
 
@@ -95,7 +95,7 @@ Hooks install on `pnpm install`. They need `gitleaks` installed; the secret scan
 
 | Workflow | Jobs |
 |---|---|
-| `ci.yml` | backend (ruff, pyright, import-linter, pytest + coverage), frontend (biome, tsc, vitest, build), contract (OpenAPI drift), e2e (Playwright), design (`impeccable detect`), and `ci-ok`, an aggregate that fails if any other job failed or was cancelled |
+| `ci.yml` | backend (ruff, pyright, import-linter, pytest + coverage), tool finder (95% or more), frontend (biome, release notes, tsc, vitest, build), openapi drift, e2e (Playwright), design (`impeccable detect`), and `ci-ok`, an aggregate that fails if any other job failed or was cancelled |
 | `codeql.yml` | CodeQL for Python and JavaScript/TypeScript |
 | `dependency-review.yml` | Dependency review on pull requests |
 | `secret-scan.yml` | gitleaks binary over the full git history |

@@ -6,12 +6,13 @@
 - `backend/src/studiolo/storage` owns SQLite, migrations, the Markdown vault, embeddings, and file paths.
 - `backend/src/studiolo/kernel` provides the action registry, invocation, approvals, and events.
 - `backend/src/studiolo/agents` provides model profiles, agent runtime, skills, and tool selection.
-- `backend/src/studiolo/modules` contains Library, Board, Capture, Chat, Skills, and Automations actions. The automation scheduler lives in `backend/src/studiolo/modules/automations/`.
-- `backend/src/studiolo/api` exposes health, events, chat, and registry actions over FastAPI.
+- `backend/src/studiolo/modules` contains Library, Board, Capture, Chat, Skills, Automations, and Settings actions. The automation scheduler lives in `backend/src/studiolo/modules/automations/`; search actions live in Library and Settings.
+- `backend/src/studiolo/api` exposes health, events, chat, library import, and registry actions over FastAPI.
 - `backend/src/studiolo/mcp` exposes selected registry actions to MCP clients.
 - `backend/src/studiolo/cli` composes the local server and command line interface.
 - `frontend/src` contains the React application, feature areas, UI components, and generated API client.
-- `desktop/src-tauri` contains the Tauri desktop shell around the local application.
+- `backend/src/studiolo/system` contains the System agents, System skills, tool guides (`tools.yaml`) and the tool finder index.
+- `desktop/src-tauri` contains the Tauri 2 Windows desktop shell around the local application.
 
 ## Main flow
 

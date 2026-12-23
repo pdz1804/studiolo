@@ -8,31 +8,76 @@ A local-first private study. It joins three things that are usually scattered:
 - a **Board** of what you must do;
 - **agents** (Chat, Agents, Skills, Automations) that help with both.
 
-Every capability is a typed action in one Action Registry. The web UI, the built-in agents, the MCP server and the CLI all call that same registry. Everything runs on your machine and binds to `127.0.0.1` only.
+Every capability is a typed action in one Action Registry. The web UI, the built-in agents, the MCP server and the CLI all call that same registry. Everything runs on your machine and binds to `127.0.0.1` only. Notes are plain Markdown files in a vault folder, so they outlive the app.
 
-> Status: repo foundation. The skeleton builds, tests and runs; product features arrive phase by phase (see `plans/`).
+Current release: **v0.8.0**, as a Windows desktop app and as source.
 
 ## Install
+
+### Windows app
+
+Download `Studiolo_<version>_x64-setup.exe` from the [latest release](https://github.com/pdz1804/studiolo/releases/latest) and run it. It installs for the current user (no admin) into `%LOCALAPPDATA%\Studiolo`, which is also the default data folder on Windows (paths ignore case). Logs are in `%LOCALAPPDATA%\studiolo\logs\`. The app checks for updates at launch and installs a newer signed release without asking.
+
+The installer is not Authenticode-signed yet, so Windows SmartScreen may show "Windows protected your PC": choose **More info → Run anyway**. Each release also publishes `Studiolo_<version>_x64-setup.exe.sha256` next to the installer; compare it with your download using the steps in [docs/desktop.md](docs/desktop.md#installer-trust-without-a-certificate).
+
+### From source
 
 Requirements: [uv](https://docs.astral.sh/uv/), Node 22+, [pnpm](https://pnpm.io/), [gitleaks](https://github.com/gitleaks/gitleaks#installing) (the git hooks scan for secrets). No Docker.
 
 ```bash
-pnpm install                 # JS deps + installs git hooks (lefthook)
+pnpm install                 # JS deps (includes the frontend workspace) + installs git hooks (lefthook)
 uv sync --directory backend  # Python 3.12 env + deps
 pnpm dev                     # API on 127.0.0.1:8000, UI on 127.0.0.1:5173
 ```
 
-## Run
+`pnpm dev` keeps its data in the git-ignored `.studiolo-dev/` folder unless `STUDIOLO_HOME` is set. Building the Windows desktop app also needs the Rust 1.92 toolchain and MSVC build tools; see [docs/desktop.md](docs/desktop.md).
+
+## What you can do
+
+- **Today** — what needs you: this week's counts, the weekly digest switch, pending approvals, notes due for spaced review, tasks due or overdue, and drafts waiting in the review inbox.
+- **Library** — notes in your Markdown vault, with collections, tags, search, the review inbox, and Trash with restore. Paste a link in the topbar capture field to have the Distiller read the page and draft a note for you to accept or reject; failed captures wait in the review inbox with a Retry. In **Settings > Connect an agent**, drag the **Save to Studiolo** bookmarklet to your bookmarks bar to open Studiolo with the current page's address in the capture field (nothing is captured until you press Capture). Installing the desktop app also registers the `studiolo://` link for the same flow; only `http` and `https` addresses up to 2,000 characters are accepted. `studiolo import <folder>` imports a folder of Markdown notes without changing the source folder. Search is keyword (FTS5) by default; turning on search by meaning downloads a local embedding model and searches by meaning too.
+- **Board** — a six-column kanban (Inbox, To do, Doing, Review, Done, Blocked) with priorities (must, should, could), due dates, checklists, comments, linked notes and append-only history. Every drag has an `Alt` + arrow key equivalent.
+- **Chat** — streamed answers with `@agent` and `/skill` mentions, file attachments, a message queue, citations from your notes, and approval cards for writes. System agents: Studiolo, Librarian, Planner, Distiller, Review Coach and Digest Clerk. System skills: `weekly-digest` and `spaced-review`.
+- **Automations** — cron schedules, app events (such as a capture finishing, a review accepted, or a task moving) and vault file changes. They run while Studiolo is open; a missed schedule runs once on start.
+- **Approvals** — writes requested by outside agents (MCP or `studiolo agent`), or influenced by untrusted web content, wait until you approve or reject them in Studiolo or with `studiolo approvals`. Approving runs the held call exactly once.
+- **Settings** — Appearance (four themes: Vở Ô Li, Giấy ngà, Xanh lá, Bảng đen), Models (providers, API keys in the OS keychain, and Model Profiles `fast`, `deep`, `offline` plus your own), Memory (remembered facts), Agents & tools, Connect an agent, Usage & storage, and About.
+
+## Use Studiolo from a coding agent
+
+Any coding agent that speaks MCP or can run a command can use Studiolo. The installed app is not on
+your PATH, so **Settings > Connect an agent** shows each client's ready-to-copy block with the full
+path of your executable and, when needed, `STUDIOLO_HOME`. Claude Code, Codex and OpenCode were
+tested; the other client blocks (Cursor, VS Code, Gemini CLI, Zed, Cline, a generic MCP client and a
+generic command-line agent) come from each client's documentation and were not tested here. Agents
+that only run commands use `studiolo agent tools` and `studiolo agent call`, which expose the same
+tools as the MCP server. Agents can search and read notes, and read or propose board tasks; writes
+wait for your approval in Studiolo (or `studiolo approvals approve <id>`), and a draft goes to the
+review inbox until you accept it. Per-client setup, the tool list and the CLI limit are in
+[docs/mcp.md](docs/mcp.md).
+
+## Commands
 
 | Command | What it does |
 |---|---|
 | `pnpm dev` | Run backend and frontend together |
-| `pnpm check` | Every gate CI runs: ruff, pyright, import-linter, pytest + coverage, biome, tsc, vitest, build, OpenAPI drift |
-| `pnpm lint` | Biome over `frontend/` and `scripts/` |
-| `pnpm e2e` | Playwright smoke test against the real backend and a production build |
+| `pnpm check` | Every gate CI runs: ruff format/check, pyright, import-linter, pytest + coverage, tool finder (95%), biome, tsc, vitest, build, OpenAPI drift, release notes |
+| `pnpm lint` | Biome over the repository |
+| `pnpm e2e` | Playwright journeys against the real backend and a production build |
+| `pnpm design-check` | `impeccable detect` on the UI |
 | `pnpm export-openapi` | Regenerate `backend/openapi.json` and the TypeScript client |
 | `pnpm check:openapi-drift` | Fail if the committed contract differs from the API |
-| `uv run --directory backend studiolo serve` | Run only the API |
+| `pnpm tools:index` | Rebuild the tool-finder index after changing agent tools or system skills |
+| `pnpm tools:check` | Check the tool finder's 95% question set |
+| `pnpm answers:check` | Check answers from the real model (uses tokens; run before a release that touches agents, tools or instructions) |
+| `pnpm check:release-notes` | Fail if the current version has no `docs/releases/v<version>.md` |
+| `pnpm desktop:build` | Build the Windows sidecar and NSIS installer |
+| `pnpm desktop:dev` | Run the desktop shell against the built sidecar |
+
+The `studiolo` CLI (`uv run --directory backend studiolo ...`, or the bundled server in the installed
+app) has: `serve`, `doctor`, `backup`, `reindex [--force]`, `action <name> [json]`,
+`capture <url>`, `set-key <provider>`, `mcp [--http --port 8765]`, `agent tools|call`,
+`approvals list|approve|reject`, `note add|list|search`, `import <folder>` and `export-openapi`.
+Run `studiolo --help` for options; `serve` takes `--port`, `--desktop` and `--model-download`.
 
 ## Test
 
@@ -40,31 +85,23 @@ Run `pnpm check` for the complete local check suite and `pnpm e2e` for Playwrigh
 
 First e2e run needs the browser: `pnpm --dir frontend exec playwright install chromium`.
 
-## Use Studiolo from a coding agent
-
-Any coding agent that speaks MCP or can run a command can use Studiolo. The installed app is not on
-your PATH, so **Settings > Connect an agent** shows each client's ready-to-copy block with the full
-path of your executable and, when needed, `STUDIOLO_HOME`. Claude Code, Codex and OpenCode were
-tested; the other client blocks come from each client's documentation and were not tested here.
-Agents that only run commands use `studiolo agent tools` and `studiolo agent call`, which expose the
-same tools as the MCP server. Agents can search and read notes; any write waits for your approval
-in Studiolo (or `studiolo approvals approve <id>`). Per-client setup and the CLI limit are in
-[docs/mcp.md](docs/mcp.md).
-
 ## Layout
 
 ```
-backend/    Python 3.12 (uv): src/studiolo/{contracts,kernel,storage,agents,api,mcp,cli,modules/*}
+backend/    Python 3.12 (uv): src/studiolo/{contracts,storage,kernel,agents,modules/*,api,mcp,cli}
+            and system/ (system agents, skills, tools.yaml, tool index)
 frontend/   React 19 + TypeScript (pnpm): src/{app,features,ui,api}
-scripts/    cross-platform repo scripts (Node)
-docs/       ADRs, system architecture, code standards
+desktop/    Tauri 2 Windows shell (Rust), installer hooks and build/smoke scripts
+scripts/    cross-platform repo scripts (Node): dev, check, OpenAPI export/drift, release notes
+.github/    workflows (ci, release, desktop, codeql, dependency-review, secret-scan, status) and dependabot
+docs/       ADRs, architecture, MCP, desktop, releases, specs, code standards, name search
 plans/      versioned plans
 concept/    design concepts (not shipped)
 ```
 
 ## Contributing
 
-Read [AGENTS.md](AGENTS.md) first: it holds the decisions, the dependency rules and the code standards. Details: [docs/code-standards.md](docs/code-standards.md), [docs/system-architecture.md](docs/system-architecture.md). Commits follow conventional commits.
+Read [AGENTS.md](AGENTS.md) first: it holds the decisions, the dependency rules and the code standards. Details: [docs/code-standards.md](docs/code-standards.md), [docs/system-architecture.md](docs/system-architecture.md), [docs/architecture/overview.md](docs/architecture/overview.md). Commits follow conventional commits.
 
 ## License
 
