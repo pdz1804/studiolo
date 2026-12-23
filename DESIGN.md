@@ -274,7 +274,7 @@ Gently rounded like a notebook sticker: 6px for tags, nav items, kbd, the switch
 ## Components
 
 ### Sidebar nav
-Sky-blue cover with a white framed name label (blue brand mark, handwritten "Studiolo"). Items are 9px 12px, 6px radius, soft-white text; hover adds a 12% white wash; current is a white fill with Cover Blue Deep text at 600. Counts sit right in mono. Trash and Settings sit below a 25% white rule; a handwritten footer reads "Local · 127.0.0.1".
+Sky-blue cover with a white framed name label (blue brand mark, handwritten "Studiolo"). Items are 9px 12px, 6px radius, soft-white text; hover adds a 12% white wash; current is a white fill with Cover Blue Deep text at 600. Counts sit right in mono. Trash and Settings sit below a 25% white rule; a handwritten footer reads "Local only · 127.0.0.1".
 
 ### Topbar
 White strip with a bottom hairline: a search button (opens the palette, shows `Ctrl K`), a capture field joined to a Capture button, and "To review" with a red-pen count.
