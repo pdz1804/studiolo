@@ -75,7 +75,7 @@ function start(routes: Record<string, Handler> = {}) {
 }
 
 describe("ModelsSettings", () => {
-  it("renders providers, which model does what, and the show-thinking toggle", async () => {
+  it("renders providers, who does what, and the show-thinking toggle", async () => {
     start();
     expect(await screen.findByRole("heading", { name: "Models" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Providers" })).toBeInTheDocument();
@@ -86,7 +86,7 @@ describe("ModelsSettings", () => {
     expect(screen.getByText("Ollama")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Connect" })).toBeInTheDocument();
 
-    expect(screen.getByRole("heading", { name: "Which model does what" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Who does what" })).toBeInTheDocument();
     expect(await screen.findByRole("option", { name: "gpt-5" })).toBeInTheDocument();
     const fastThinking = screen.getByRole("group", { name: "Thinking for Fast" });
     expect(within(fastThinking).getByRole("button", { name: "Low" })).toHaveAttribute(
