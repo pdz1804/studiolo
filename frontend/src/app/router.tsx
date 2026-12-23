@@ -14,9 +14,11 @@ import { validateLibrarySearch } from "../features/library/library-search";
 import { AboutPage } from "../features/settings/about-page";
 import { AgentsPage as SettingsAgentsPage } from "../features/settings/agents-page";
 import { AppearancePage } from "../features/settings/appearance-page";
+import { BrowserPage } from "../features/settings/browser-page";
 import { ConnectPage } from "../features/settings/connect-page";
 import { MemoryPage } from "../features/settings/memory-page";
 import { SettingsPage } from "../features/settings/settings-page";
+import { StoragePage } from "../features/settings/storage-page";
 import { UsagePage } from "../features/settings/usage-page";
 import { TodayPage } from "../features/today/today-page";
 import { TrashPage } from "../features/trash/trash-page";
@@ -76,20 +78,44 @@ const memoryRoute = createRoute({
   path: "/settings/memory",
   component: MemoryPage,
 });
+const settingsToolsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/tools",
+  component: SettingsAgentsPage,
+});
 const settingsAgentsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/agents",
-  component: SettingsAgentsPage,
+  beforeLoad: () => {
+    throw redirect({ to: "/settings/tools" });
+  },
+});
+const settingsCodingAgentsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/coding-agents",
+  component: ConnectPage,
 });
 const settingsConnectRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/connect",
-  component: ConnectPage,
+  beforeLoad: () => {
+    throw redirect({ to: "/settings/coding-agents" });
+  },
+});
+const settingsBrowserRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/browser",
+  component: BrowserPage,
 });
 const settingsUsageRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/usage",
   component: UsagePage,
+});
+const settingsStorageRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/storage",
+  component: StoragePage,
 });
 const settingsAboutRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -126,9 +152,13 @@ export const routeTree = rootRoute.addChildren([
   settingsRoute,
   appearanceRoute,
   memoryRoute,
+  settingsToolsRoute,
   settingsAgentsRoute,
+  settingsCodingAgentsRoute,
   settingsConnectRoute,
+  settingsBrowserRoute,
   settingsUsageRoute,
+  settingsStorageRoute,
   settingsAboutRoute,
   chatRoute,
   agentsRoute,

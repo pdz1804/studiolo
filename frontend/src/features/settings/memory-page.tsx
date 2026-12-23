@@ -4,6 +4,7 @@ import { api } from "../../api/actions";
 import { toApiError } from "../../api/client";
 import { ApprovalCard } from "../chat/approval-card";
 import { SettingsLayout } from "./settings-layout";
+import "./memory.css";
 
 type Edit = { id?: string; text: string };
 const DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
