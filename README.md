@@ -39,7 +39,7 @@ pnpm dev                     # API on 127.0.0.1:8000, UI on 127.0.0.1:5173
 - **Board** — a six-column kanban (Inbox, To do, Doing, Review, Done, Blocked) with priorities (must, should, could), due dates, checklists, comments, linked notes and append-only history. Every drag has an `Alt` + arrow key equivalent.
 - **Chat** — streamed answers with `@agent` and `/skill` mentions, file attachments, a message queue, citations from your notes, and approval cards for writes. System agents: Studiolo, Librarian, Planner, Distiller, Review Coach and Digest Clerk. System skills: `weekly-digest` and `spaced-review`.
 - **Automations** — cron schedules, app events (such as a capture finishing, a review accepted, or a task moving) and vault file changes. They run while Studiolo is open; a missed schedule runs once on start.
-- **Approvals** — writes requested by outside agents (MCP or `studiolo agent`), or influenced by untrusted web content, wait until you approve or reject them in Studiolo or with `studiolo approvals`. Approving runs the held call exactly once.
+- **Approvals** — writes requested by agents (chat, automations, MCP, `studiolo agent`), or influenced by untrusted web content, wait until you approve or reject them in Studiolo or with `studiolo approvals`. Approving runs the held call exactly once.
 - **Settings** — Appearance (four themes: Vở Ô Li, Giấy ngà, Xanh lá, Bảng đen), Models (providers, API keys in the OS keychain, and Model Profiles `fast`, `deep`, `offline` plus your own), Memory (remembered facts), Agents & tools, Connect an agent, Usage & storage, and About.
 
 ## Use Studiolo from a coding agent
@@ -89,12 +89,13 @@ First e2e run needs the browser: `pnpm --dir frontend exec playwright install ch
 
 ```
 backend/    Python 3.12 (uv): src/studiolo/{contracts,storage,kernel,agents,modules/*,api,mcp,cli}
-            and system/ (system agents, skills, tools.yaml, tool index)
+            and src/studiolo/system/ (system agents, skills, tools.yaml, tool index)
 frontend/   React 19 + TypeScript (pnpm): src/{app,features,ui,api}
 desktop/    Tauri 2 Windows shell (Rust), installer hooks and build/smoke scripts
 scripts/    cross-platform repo scripts (Node): dev, check, OpenAPI export/drift, release notes
-.github/    workflows (ci, release, desktop, codeql, dependency-review, secret-scan, status) and dependabot
-docs/       ADRs, architecture, MCP, desktop, releases, specs, code standards, name search
+.github/    workflows (ci, clear-status, codeql, dependency-review, desktop, release, secret-scan, status,
+            status-signal) and dependabot
+docs/       ADRs, architecture, decisions, MCP, desktop, releases, specs, code standards, name search
 plans/      versioned plans
 concept/    design concepts (not shipped)
 ```

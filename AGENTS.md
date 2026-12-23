@@ -45,7 +45,8 @@ backend/    Python 3.12 (uv): src/studiolo/{contracts,storage,kernel,agents,modu
 frontend/   React 19 + TS (pnpm): src/{app,features/<module>,ui,api}
 desktop/    Tauri 2 Windows shell (Rust), installer hooks and build/smoke scripts
 scripts/    cross-platform repo scripts (Node): dev, check, OpenAPI export and drift check, release notes
-.github/    workflows (ci, release, desktop, codeql, dependency-review, secret-scan) and dependabot
+.github/    workflows (ci, clear-status, codeql, dependency-review, desktop, release, secret-scan, status,
+            status-signal) and dependabot
 docs/       adr/, architecture/, releases/, specs/, decisions/, mcp.md, desktop.md, system-architecture.md,
             code-standards.md, name-search.md
 plans/      versioned plans; every phase file carries status frontmatter
