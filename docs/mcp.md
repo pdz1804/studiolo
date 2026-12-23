@@ -5,7 +5,7 @@ agents that can only run commands. Any coding agent that speaks MCP or can run a
 them. All call the same Action Registry as the web UI (ADR 0005), so an outside agent can search and
 add to your notes and board without a second code path.
 
-The installed app is not on your PATH. **Settings > Connect an agent** shows the block for each
+The installed app is not on your PATH. **Settings > Coding agents** shows the block for each
 client already filled in for this install: the full path of the installed executable (or `uv run
 --project ...` for a source checkout) and `STUDIOLO_HOME` when your data folder is not the default.
 The blocks below show `studiolo` as the command; replace it with the command from that page (or run
@@ -277,7 +277,7 @@ Documentation: <https://modelcontextprotocol.io/docs/getting-started/intro> (rea
 
 ## Non-default data folder
 
-When the data folder is not the OS default, the block from Settings > Connect an agent also passes
+When the data folder is not the OS default, the block from Settings > Coding agents also passes
 its path as `STUDIOLO_HOME`: JSON blocks add `"env": { "STUDIOLO_HOME": "<data folder>" }` under
 `studiolo` (Zed fills its `env` object), OpenCode adds
 `"environment": { "STUDIOLO_HOME": "<data folder>" }`, Codex adds:
