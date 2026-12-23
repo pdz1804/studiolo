@@ -4502,15 +4502,99 @@ export type TrashedOutput = {
 };
 
 /**
+ * UsageDay
+ *
+ * Totals for one local calendar day; days with no activity are included with zero runs.
+ */
+export type UsageDay = {
+    /**
+     * Runs
+     */
+    runs: number;
+    /**
+     * Input Tokens
+     */
+    input_tokens: number;
+    /**
+     * Output Tokens
+     */
+    output_tokens: number;
+    /**
+     * Tokens
+     *
+     * Input plus output tokens.
+     */
+    tokens: number;
+    /**
+     * Cost Usd
+     *
+     * Estimated cost of priced runs in US dollars; empty when no run has a price, never 0 for unknown costs.
+     */
+    cost_usd?: number | null;
+    /**
+     * Priced Runs
+     *
+     * Runs with a stored cost included in cost_usd.
+     */
+    priced_runs: number;
+    /**
+     * Left Out Runs
+     *
+     * Finished runs left out of cost_usd because the price is unknown or the run is before cost tracking. Local runs are not counted as left out.
+     */
+    left_out_runs: number;
+    /**
+     * Price Unknown Runs
+     */
+    price_unknown_runs: number;
+    /**
+     * Before Cost Tracking Runs
+     */
+    before_cost_tracking_runs: number;
+    /**
+     * Local Runs
+     *
+     * Local, no charge runs: counted in tokens, never counted as left out.
+     */
+    local_runs: number;
+    /**
+     * Date
+     */
+    date: string;
+    /**
+     * By Kind
+     */
+    by_kind: Array<UsageKindTokens>;
+    /**
+     * New Notes
+     *
+     * New live notes created that local day.
+     */
+    new_notes?: number;
+};
+
+/**
  * UsageExportInput
  *
  * What range of runs the CSV holds; empty exports every finished run.
  */
 export type UsageExportInput = {
     /**
+     * From
+     *
+     * First local date included, ISO 8601. When only one of from and to is given, the range is that single day. Ranges over 366 days or with to before from are rejected as invalid input.
+     */
+    from?: string | null;
+    /**
+     * To
+     *
+     * Last local date included, ISO 8601. When only one of from and to is given, the range is that single day. Ranges over 366 days or with to before from are rejected as invalid input.
+     */
+    to?: string | null;
+    /**
      * Period
      *
-     * Restrict the export to the current local period; empty exports all runs.
+     * Restrict the export to the current local period; empty exports all runs unless from or to is given.
      */
     period?: 'day' | 'week' | 'month' | 'year' | null;
 };
@@ -4542,13 +4626,25 @@ export type UsageExportOutput = {
 /**
  * UsageGetInput
  *
- * Which local calendar period to total.
+ * Which local calendar period or date range to total.
  */
 export type UsageGetInput = {
     /**
+     * From
+     *
+     * First local date included, ISO 8601. When only one of from and to is given, the range is that single day. Ranges over 366 days or with to before from are rejected as invalid input.
+     */
+    from?: string | null;
+    /**
+     * To
+     *
+     * Last local date included, ISO 8601. When only one of from and to is given, the range is that single day. Ranges over 366 days or with to before from are rejected as invalid input.
+     */
+    to?: string | null;
+    /**
      * Period
      *
-     * Current local day, week (Monday first), month or year.
+     * Current local day, week (Monday first), month or year; ignored with a range.
      */
     period?: 'day' | 'week' | 'month' | 'year';
 };
@@ -4613,6 +4709,22 @@ export type UsageKindSplit = {
      * Kind
      */
     kind: 'chat' | 'automation' | 'capture' | 'summary' | 'other';
+};
+
+/**
+ * UsageKindTokens
+ *
+ * Tokens for one kind of work on one local day.
+ */
+export type UsageKindTokens = {
+    /**
+     * Kind
+     */
+    kind: 'chat' | 'automation' | 'capture' | 'summary' | 'other';
+    /**
+     * Tokens
+     */
+    tokens: number;
 };
 
 /**
@@ -4688,13 +4800,15 @@ export type UsageModelSplit = {
 /**
  * UsageReport
  *
- * Usage totals for the selected local period, split by kind, model and chat.
+ * Usage totals for the selected local period or range, split by kind, model and chat.
  */
 export type UsageReport = {
     /**
      * Period
+     *
+     * Preset period, or empty when the report covers a chosen date range.
      */
-    period: 'day' | 'week' | 'month' | 'year';
+    period?: 'day' | 'week' | 'month' | 'year' | null;
     /**
      * Start
      *
@@ -4707,7 +4821,26 @@ export type UsageReport = {
      * End of the local period, ISO 8601 with offset.
      */
     end: string;
+    /**
+     * Previous Start
+     *
+     * Start of the comparison window, ISO 8601 with offset: the previous local day, week, month or year for a preset, or the preceding span of the same number of days for a chosen range.
+     */
+    previous_start: string;
+    /**
+     * Previous End
+     *
+     * End of the comparison window, ISO 8601 with offset: the previous local day, week, month or year for a preset, or the preceding span of the same number of days for a chosen range.
+     */
+    previous_end: string;
     totals: UsageTotals;
+    previous_totals: UsageTotals;
+    /**
+     * Daily
+     *
+     * One entry per local day in the period, including days with no activity.
+     */
+    daily: Array<UsageDay>;
     /**
      * By Kind
      */
@@ -4726,6 +4859,12 @@ export type UsageReport = {
      * New live notes created in the period, split by who wrote them. Notes without a recorded writer are counted as unknown instead of being guessed.
      */
     notes_by_writer: Array<NewNotesByWriter>;
+    /**
+     * Previous New Notes
+     *
+     * New live notes created in the comparison window: the previous local day, week, month or year for a preset, or the preceding span of the same number of days for a chosen range.
+     */
+    previous_new_notes?: number;
 };
 
 /**

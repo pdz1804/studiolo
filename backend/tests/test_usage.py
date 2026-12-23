@@ -15,6 +15,7 @@ from sqlalchemy import text
 from tests.fake_clock import SAIGON, FakeClock
 from tests.lib_helpers import call, dump
 
+from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.ids import new_id
 from studiolo.contracts.library import DraftOutput
 from studiolo.contracts.permissions import Permission, Surface
@@ -1007,6 +1008,471 @@ def test_storage_sizes_and_backup(kernel: Kernel) -> None:
     with closing(sqlite3.connect(home.db_path)) as conn:
         assert conn.execute("SELECT COUNT(*) FROM chat_threads").fetchone() == (2,)
     assert list(home.backups_dir.glob("studiolo-*.db")) == [backup_path]
+
+
+def test_date_range_daily_series_and_local_day_boundaries(kernel: Kernel) -> None:
+    kernel.clock = FakeClock(_local(2026, 12, 20, 9, 0))
+    runs = [
+        ("before", 9, 23, 59, 50, 5, 0.005),
+        ("first", 10, 0, 0, 100, 10, 0.010),
+        ("last", 12, 23, 59, 30, 3, 0.003),
+        ("after", 13, 0, 0, 80, 8, 0.008),
+    ]
+    for run_id, day, hh, mm, inp, out, cost in runs:
+        _insert_run(
+            kernel,
+            run_id=run_id,
+            subject=run_id,
+            input_tokens=inp,
+            output_tokens=out,
+            started_at=_utc_iso(_local(2026, 12, day, hh, mm)),
+            cost_usd=cost,
+        )
+    _insert_note(
+        kernel,
+        title="First day",
+        created=_utc_iso(_local(2026, 12, 10, 0, 1)),
+        author="user",
+    )
+    _insert_note(
+        kernel,
+        title="Middle day",
+        created=_utc_iso(_local(2026, 12, 11, 23, 59)),
+        author=None,
+    )
+    _insert_note(
+        kernel,
+        title="Last day",
+        created=_utc_iso(_local(2026, 12, 12, 12, 0)),
+        author=None,
+        import_hash="hash",
+    )
+    _insert_note(
+        kernel,
+        title="Before",
+        created=_utc_iso(_local(2026, 12, 9, 23, 59)),
+        author="user",
+    )
+    _insert_note(
+        kernel,
+        title="After",
+        created=_utc_iso(_local(2026, 12, 13, 0, 0)),
+        author="user",
+    )
+    _insert_note(
+        kernel,
+        title="Previous",
+        created=_utc_iso(_local(2026, 12, 8, 12, 0)),
+        author="user",
+    )
+    _insert_note(
+        kernel,
+        title="Trashed",
+        created=_utc_iso(_local(2026, 12, 11, 12, 0)),
+        author="user",
+        deleted_at=_utc_iso(_local(2026, 12, 12)),
+    )
+
+    report = dump(call(kernel, "settings.usage.get", {"from": "2026-12-10", "to": "2026-12-12"}))
+    assert report["period"] is None
+    assert report["start"] == _local(2026, 12, 10).isoformat()
+    assert report["end"] == _local(2026, 12, 13).isoformat()
+    assert report["previous_start"] == _local(2026, 12, 7).isoformat()
+    assert report["previous_end"] == _local(2026, 12, 10).isoformat()
+    _assert_totals(
+        report["totals"],
+        runs=2,
+        input_tokens=130,
+        output_tokens=13,
+        cost_usd=0.013,
+        priced_runs=2,
+    )
+    _assert_totals(
+        report["previous_totals"],
+        runs=1,
+        input_tokens=50,
+        output_tokens=5,
+        cost_usd=0.005,
+        priced_runs=1,
+    )
+    assert [day["date"] for day in report["daily"]] == [
+        "2026-12-10",
+        "2026-12-11",
+        "2026-12-12",
+    ]
+    _assert_totals(
+        report["daily"][0],
+        runs=1,
+        input_tokens=100,
+        output_tokens=10,
+        cost_usd=0.010,
+        priced_runs=1,
+    )
+    assert report["daily"][0]["new_notes"] == 1
+    assert report["daily"][0]["by_kind"] == [
+        {"kind": "chat", "tokens": 110},
+        {"kind": "automation", "tokens": 0},
+        {"kind": "capture", "tokens": 0},
+        {"kind": "summary", "tokens": 0},
+        {"kind": "other", "tokens": 0},
+    ]
+    _assert_totals(
+        report["daily"][1],
+        runs=0,
+        input_tokens=0,
+        output_tokens=0,
+        cost_usd=None,
+        priced_runs=0,
+    )
+    assert report["daily"][1]["new_notes"] == 1
+    assert report["daily"][1]["by_kind"] == [
+        {"kind": "chat", "tokens": 0},
+        {"kind": "automation", "tokens": 0},
+        {"kind": "capture", "tokens": 0},
+        {"kind": "summary", "tokens": 0},
+        {"kind": "other", "tokens": 0},
+    ]
+    _assert_totals(
+        report["daily"][2],
+        runs=1,
+        input_tokens=30,
+        output_tokens=3,
+        cost_usd=0.003,
+        priced_runs=1,
+    )
+    assert report["daily"][2]["new_notes"] == 1
+    assert report["notes_by_writer"] == [
+        {"writer": "owner", "notes": 1},
+        {"writer": "import", "notes": 1},
+        {"writer": "unknown", "notes": 1},
+    ]
+    assert report["previous_new_notes"] == 2
+
+
+def test_range_daily_unknown_prices_and_previous_totals(kernel: Kernel) -> None:
+    kernel.clock = FakeClock(_local(2026, 12, 20, 9, 0))
+    day10 = _utc_iso(_local(2026, 12, 10, 12, 0))
+    day11 = _utc_iso(_local(2026, 12, 11, 12, 0))
+    _insert_run(
+        kernel,
+        trigger="chat",
+        subject="thread-1",
+        provider="google",
+        model_id="gemini-2.5-flash",
+        model_profile="fast",
+        input_tokens=10,
+        output_tokens=5,
+        started_at=day10,
+        cost_usd=0.0125,
+        price_version=PRICE_VERSION,
+        is_local=0,
+    )
+    _insert_run(
+        kernel,
+        trigger="capture",
+        subject="snap-1",
+        provider="custom",
+        model_id="my-model",
+        model_profile="custom",
+        input_tokens=100,
+        output_tokens=40,
+        started_at=day10,
+        cost_usd=None,
+        price_version=PRICE_VERSION,
+        is_local=0,
+    )
+    _insert_run(
+        kernel,
+        trigger="automation",
+        subject="auto-1",
+        provider="ollama",
+        model_id="llama3.2",
+        model_profile="local",
+        input_tokens=30,
+        output_tokens=5,
+        started_at=day10,
+        cost_usd=None,
+        price_version=PRICE_VERSION,
+        is_local=1,
+    )
+    _insert_run(
+        kernel,
+        trigger="chat.summary",
+        subject="thread-1",
+        provider=None,
+        model_id=None,
+        model_profile="old",
+        input_tokens=50,
+        output_tokens=10,
+        started_at=day10,
+        cost_usd=None,
+        price_version=None,
+        is_local=None,
+    )
+    _insert_run(
+        kernel,
+        trigger="chat",
+        subject="thread-2",
+        provider="custom",
+        model_id="unpriced",
+        model_profile="custom",
+        input_tokens=7,
+        output_tokens=3,
+        started_at=day11,
+        cost_usd=None,
+        price_version=PRICE_VERSION,
+        is_local=0,
+    )
+    _insert_run(
+        kernel,
+        run_id="previous-in",
+        subject="previous-in",
+        input_tokens=20,
+        output_tokens=5,
+        started_at=_utc_iso(_local(2026, 12, 8, 0, 0)),
+        cost_usd=0.01,
+    )
+    _insert_run(
+        kernel,
+        run_id="previous-out",
+        subject="previous-out",
+        input_tokens=999,
+        output_tokens=1,
+        started_at=_utc_iso(_local(2026, 12, 7, 23, 59)),
+        cost_usd=9.0,
+    )
+
+    report = dump(call(kernel, "settings.usage.get", {"from": "2026-12-10", "to": "2026-12-11"}))
+    assert report["previous_start"] == _local(2026, 12, 8).isoformat()
+    assert report["previous_end"] == _local(2026, 12, 10).isoformat()
+    _assert_totals(
+        report["totals"],
+        runs=5,
+        input_tokens=197,
+        output_tokens=63,
+        cost_usd=0.0125,
+        priced_runs=1,
+        left_out_runs=3,
+        price_unknown_runs=2,
+        before_cost_tracking_runs=1,
+        local_runs=1,
+    )
+    first = report["daily"][0]
+    _assert_totals(
+        first,
+        runs=4,
+        input_tokens=190,
+        output_tokens=60,
+        cost_usd=0.0125,
+        priced_runs=1,
+        left_out_runs=2,
+        price_unknown_runs=1,
+        before_cost_tracking_runs=1,
+        local_runs=1,
+    )
+    assert {item["kind"]: item["tokens"] for item in first["by_kind"]} == {
+        "chat": 15,
+        "automation": 35,
+        "capture": 140,
+        "summary": 60,
+        "other": 0,
+    }
+    second = report["daily"][1]
+    _assert_totals(
+        second,
+        runs=1,
+        input_tokens=7,
+        output_tokens=3,
+        cost_usd=None,
+        priced_runs=0,
+        left_out_runs=1,
+        price_unknown_runs=1,
+    )
+    assert {item["kind"]: item["tokens"] for item in second["by_kind"]}["chat"] == 10
+    _assert_totals(
+        report["previous_totals"],
+        runs=1,
+        input_tokens=20,
+        output_tokens=5,
+        cost_usd=0.01,
+        priced_runs=1,
+    )
+
+
+def test_single_day_range_and_csv_export(kernel: Kernel) -> None:
+    kernel.clock = FakeClock(_local(2026, 12, 20, 9, 0))
+    for run_id, day, hh, mm, inp, out, cost in (
+        ("prev", 18, 12, 0, 10, 2, 0.001),
+        ("early", 19, 0, 0, 100, 10, 0.010),
+        ("late", 19, 23, 59, 20, 2, 0.002),
+        ("next", 20, 0, 0, 300, 30, 0.030),
+    ):
+        _insert_run(
+            kernel,
+            run_id=run_id,
+            subject=run_id,
+            input_tokens=inp,
+            output_tokens=out,
+            started_at=_utc_iso(_local(2026, 12, day, hh, mm)),
+            cost_usd=cost,
+        )
+
+    report = dump(call(kernel, "settings.usage.get", {"from": "2026-12-19", "to": "2026-12-19"}))
+    assert report["period"] is None
+    assert report["start"] == _local(2026, 12, 19).isoformat()
+    assert report["end"] == _local(2026, 12, 20).isoformat()
+    assert report["previous_start"] == _local(2026, 12, 18).isoformat()
+    assert report["previous_end"] == _local(2026, 12, 19).isoformat()
+    assert [day["date"] for day in report["daily"]] == ["2026-12-19"]
+    _assert_totals(
+        report["totals"],
+        runs=2,
+        input_tokens=120,
+        output_tokens=12,
+        cost_usd=0.012,
+        priced_runs=2,
+    )
+    _assert_totals(
+        report["previous_totals"],
+        runs=1,
+        input_tokens=10,
+        output_tokens=2,
+        cost_usd=0.001,
+        priced_runs=1,
+    )
+
+    one_sided = dump(call(kernel, "settings.usage.get", {"from": "2026-12-19"}))
+    assert [day["date"] for day in one_sided["daily"]] == ["2026-12-19"]
+
+    exported = call(kernel, "settings.usage.export", {"from": "2026-12-19", "to": "2026-12-19"})
+    assert exported.filename == "studiolo-usage-2026-12-19-to-2026-12-19.csv"
+    assert exported.runs == 2
+    rows = list(csv.reader(io.StringIO(exported.content)))
+    assert len(rows) == 3
+    assert [row[4] for row in rows[1:]] == ["0.01", "0.002"]
+    assert [datetime.fromisoformat(row[0]).date().isoformat() for row in rows[1:]] == [
+        "2026-12-19",
+        "2026-12-19",
+    ]
+    one_sided_export = call(kernel, "settings.usage.export", {"to": "2026-12-19"})
+    assert one_sided_export.runs == 2
+    assert one_sided_export.filename == "studiolo-usage-2026-12-19-to-2026-12-19.csv"
+
+
+def test_range_refuses_reversed_and_overlong_span(kernel: Kernel) -> None:
+    kernel.clock = FakeClock(_local(2026, 12, 20, 9, 0))
+    for action, payload in (
+        ("settings.usage.get", {"from": "2026-12-20", "to": "2026-12-19"}),
+        ("settings.usage.export", {"from": "2026-12-20", "to": "2026-12-19"}),
+        ("settings.usage.get", {"from": "2025-12-30", "to": "2026-12-31"}),
+        ("settings.usage.export", {"from": "2025-12-30", "to": "2026-12-31"}),
+        ("settings.usage.get", {"from": "9999-12-31"}),
+        ("settings.usage.export", {"from": "9999-12-31"}),
+        ("settings.usage.get", {"from": "0001-01-01"}),
+        ("settings.usage.export", {"from": "0001-01-01"}),
+    ):
+        with pytest.raises(AppError) as err:
+            call(kernel, action, payload)
+        assert err.value.code is ErrorCode.INVALID_INPUT
+
+    longest = dump(call(kernel, "settings.usage.get", {"from": "2025-12-31", "to": "2026-12-31"}))
+    assert len(longest["daily"]) == 366
+    assert longest["daily"][0]["date"] == "2025-12-31"
+    assert longest["daily"][-1]["date"] == "2026-12-31"
+
+
+def test_preset_period_includes_daily_series_and_previous_totals(kernel: Kernel) -> None:
+    kernel.clock = FakeClock(_local(2026, 12, 20, 9, 0))
+    _insert_run(
+        kernel,
+        run_id="month-in",
+        subject="month-in",
+        input_tokens=50,
+        output_tokens=5,
+        started_at=_utc_iso(_local(2026, 12, 1, 0, 15)),
+        cost_usd=0.005,
+    )
+    _insert_run(
+        kernel,
+        run_id="prev-month",
+        subject="prev-month",
+        input_tokens=60,
+        output_tokens=6,
+        started_at=_utc_iso(_local(2026, 11, 30, 23, 45)),
+        cost_usd=0.006,
+    )
+
+    report = dump(call(kernel, "settings.usage.get", {"period": "month"}))
+    assert report["period"] == "month"
+    assert report["start"] == _local(2026, 12, 1).isoformat()
+    assert report["end"] == _local(2027, 1, 1).isoformat()
+    assert report["previous_start"] == _local(2026, 11, 1).isoformat()
+    assert report["previous_end"] == _local(2026, 12, 1).isoformat()
+    assert len(report["daily"]) == 31
+    assert report["daily"][0]["date"] == "2026-12-01"
+    assert report["daily"][0]["runs"] == 1
+    assert report["daily"][1]["runs"] == 0
+    assert report["daily"][1]["cost_usd"] is None
+    _assert_totals(
+        report["previous_totals"],
+        runs=1,
+        input_tokens=60,
+        output_tokens=6,
+        cost_usd=0.006,
+        priced_runs=1,
+    )
+
+
+def test_range_day_follows_local_boundaries_across_dst(kernel: Kernel) -> None:
+    zone = ZoneInfo("America/New_York")
+    kernel.clock = FakeClock(datetime(2026, 3, 8, 12, 0, tzinfo=zone))
+    for run_id, moment, inp, out, cost in (
+        ("before", datetime(2026, 3, 7, 23, 30, tzinfo=zone), 10, 1, 0.001),
+        ("early", datetime(2026, 3, 8, 0, 30, tzinfo=zone), 20, 2, 0.002),
+        ("late", datetime(2026, 3, 8, 23, 30, tzinfo=zone), 30, 3, 0.003),
+        ("after", datetime(2026, 3, 9, 0, 30, tzinfo=zone), 40, 4, 0.004),
+    ):
+        _insert_run(
+            kernel,
+            run_id=run_id,
+            subject=run_id,
+            input_tokens=inp,
+            output_tokens=out,
+            started_at=_utc_iso(moment),
+            cost_usd=cost,
+        )
+
+    report = dump(call(kernel, "settings.usage.get", {"from": "2026-03-08", "to": "2026-03-08"}))
+    start = datetime(2026, 3, 8, 0, 0, tzinfo=zone)
+    end = datetime(2026, 3, 9, 0, 0, tzinfo=zone)
+    assert report["start"] == start.isoformat()
+    assert report["end"] == end.isoformat()
+    assert start.utcoffset() != end.utcoffset()
+    _assert_totals(
+        report["totals"],
+        runs=2,
+        input_tokens=50,
+        output_tokens=5,
+        cost_usd=0.005,
+        priced_runs=2,
+    )
+    assert [day["date"] for day in report["daily"]] == ["2026-03-08"]
+    _assert_totals(
+        report["daily"][0],
+        runs=2,
+        input_tokens=50,
+        output_tokens=5,
+        cost_usd=0.005,
+        priced_runs=2,
+    )
+    _assert_totals(
+        report["previous_totals"],
+        runs=1,
+        input_tokens=10,
+        output_tokens=1,
+        cost_usd=0.001,
+        priced_runs=1,
+    )
 
 
 def test_usage_and_storage_actions_are_ui_and_cli_only(kernel: Kernel) -> None:
