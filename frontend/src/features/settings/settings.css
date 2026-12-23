@@ -2,7 +2,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 24px;
+  gap: var(--page-gap);
   padding: var(--page-pad);
   min-width: 0;
 }

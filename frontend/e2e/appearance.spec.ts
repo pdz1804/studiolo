@@ -78,9 +78,9 @@ async function gap(page: Page, selector: string) {
   }, selector);
 }
 
-async function gotoMain(page: Page, label: string, path: string) {
+async function gotoMain(page: Page, label: string, path: string, nav = "Main") {
   await page
-    .getByRole("navigation", { name: "Main" })
+    .getByRole("navigation", { name: nav })
     .getByRole("link", { name: label, exact: true })
     .click();
   await expect(page).toHaveURL(new RegExp(`${path}(\\?|$)`));
@@ -173,7 +173,9 @@ test("changing the theme restyles every screen at once and survives a restart", 
   }
 });
 
-test("Compact spacing tightens Library, Chat, Board and plain pages", async ({ page }) => {
+test("Compact spacing tightens Library, Chat, Board, settings and plain pages", async ({
+  page,
+}) => {
   await page.goto("/settings/appearance");
   const original = await readLook(page);
   try {
@@ -183,6 +185,10 @@ test("Compact spacing tightens Library, Chat, Board and plain pages", async ({ p
     await expect.poll(async () => (await rootLook(page)).spacing).toBe("c");
 
     // Comfortable spacing on each layout.
+    expect(await padding(page, ".settings-layout")).toEqual({ top: "28px", left: "32px" });
+    expect(await gap(page, ".settings-layout")).toBe("14px");
+
+    await gotoMain(page, "Trash", "/trash", "More");
     expect(await padding(page, ".plain-v")).toEqual({ top: "28px", left: "32px" });
     expect(await gap(page, ".plain-v")).toBe("14px");
 
@@ -210,6 +216,10 @@ test("Compact spacing tightens Library, Chat, Board and plain pages", async ({ p
     await page.getByRole("button", { name: "Compact", exact: true }).click();
     await saved;
     await expect.poll(async () => (await rootLook(page)).spacing).toBe("t");
+    expect(await padding(page, ".settings-layout")).toEqual({ top: "18px", left: "22px" });
+    expect(await gap(page, ".settings-layout")).toBe("8px");
+
+    await gotoMain(page, "Trash", "/trash", "More");
     expect(await padding(page, ".plain-v")).toEqual({ top: "18px", left: "22px" });
     expect(await gap(page, ".plain-v")).toBe("8px");
 

@@ -1,7 +1,7 @@
 import { SettingsLayout } from "./settings-layout";
 
 /** The browser bookmarklet: opens a capture for the current http or https page. */
-export function captureBookmarklet(): string {
+function captureBookmarklet(): string {
   return (
     "javascript:(function(){" +
     "if(location.protocol==='http:'||location.protocol==='https:')" +
