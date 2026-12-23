@@ -44,7 +44,7 @@ Tasks 1, 2, 3 and 5 run side by side. Task 7 runs beside 8.
 
 - [x] Claude Code connects to the installed app from the copied block, searches, and its note creation waits for approval (connected, searched, note creation waited for approval in the v0.8.0 installed-app retest, #100).
 - [ ] `codex exec` connects to the installed app in under a minute from the copied block, and a write from it waits for approval (not tested: the model account it uses was out of quota, #100).
-- [x] The bundled OpenCode CLI connects to the installed app in under a minute from the copied block, and a write from it waits for approval (write waited for approval, #92; #100: connected on the first try in 2 of 2 runs, 17 tools listed, no tool call made in those runs).
+- [ ] The bundled OpenCode CLI connects to the installed app in under a minute from the copied block, and a write from it waits for approval (write waited for approval, #92; #100: connected on the first try in 2 of 2 runs, 17 tools listed, no tool call made in those runs; connection time was not measured, so the under-a-minute part is unproven).
 - [x] Every other client block names its documentation page and the date read.
 - [x] A write made through `studiolo agent call` waits for the owner's approval, like one made over MCP.
 - [x] Several requests are approved in one place; out-of-date ones are left alone.
