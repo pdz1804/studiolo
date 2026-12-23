@@ -1570,7 +1570,7 @@ export const settingsUsageExport = <ThrowOnError extends boolean = false>(option
 /**
  * settings.usage.get
  *
- * Total tokens and estimated cost for a local day, week, month or year.
+ * Total tokens and estimated cost for a local period or date range.
  */
 export const settingsUsageGet = <ThrowOnError extends boolean = false>(options: Options<SettingsUsageGetData, ThrowOnError>): RequestResult<SettingsUsageGetResponses, SettingsUsageGetErrors, ThrowOnError> => (options.client ?? client).post<SettingsUsageGetResponses, SettingsUsageGetErrors, ThrowOnError>({
     url: '/api/actions/settings.usage.get',

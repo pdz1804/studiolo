@@ -9426,7 +9426,7 @@
           "settings"
         ],
         "summary": "settings.usage.get",
-        "description": "Total tokens and estimated cost for a local day, week, month or year.",
+        "description": "Total tokens and estimated cost for a local period or date range.",
         "operationId": "settingsUsageGet",
         "requestBody": {
           "content": {
@@ -17604,8 +17604,134 @@
         "title": "TrashedOutput",
         "description": "Result of a delete: what went to the trash, so the UI can offer Undo."
       },
+      "UsageDay": {
+        "properties": {
+          "runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Runs"
+          },
+          "input_tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Output Tokens"
+          },
+          "tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Tokens",
+            "description": "Input plus output tokens."
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd",
+            "description": "Estimated cost of priced runs in US dollars; empty when no run has a price, never 0 for unknown costs."
+          },
+          "priced_runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Priced Runs",
+            "description": "Runs with a stored cost included in cost_usd."
+          },
+          "left_out_runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Left Out Runs",
+            "description": "Finished runs left out of cost_usd because the price is unknown or the run is before cost tracking. Local runs are not counted as left out."
+          },
+          "price_unknown_runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Price Unknown Runs"
+          },
+          "before_cost_tracking_runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Before Cost Tracking Runs"
+          },
+          "local_runs": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Local Runs",
+            "description": "Local, no charge runs: counted in tokens, never counted as left out."
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "by_kind": {
+            "items": {
+              "$ref": "#/components/schemas/UsageKindTokens"
+            },
+            "type": "array",
+            "title": "By Kind"
+          },
+          "new_notes": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "New Notes",
+            "description": "New live notes created that local day.",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "runs",
+          "input_tokens",
+          "output_tokens",
+          "tokens",
+          "priced_runs",
+          "left_out_runs",
+          "price_unknown_runs",
+          "before_cost_tracking_runs",
+          "local_runs",
+          "date",
+          "by_kind"
+        ],
+        "title": "UsageDay",
+        "description": "Totals for one local calendar day; days with no activity are included with zero runs."
+      },
       "UsageExportInput": {
         "properties": {
+          "from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From",
+            "description": "First local date included, ISO 8601. When only one of from and to is given, the range is that single day."
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To",
+            "description": "Last local date included, ISO 8601. When only one of from and to is given, the range is that single day."
+          },
           "period": {
             "anyOf": [
               {
@@ -17622,7 +17748,7 @@
               }
             ],
             "title": "Period",
-            "description": "Restrict the export to the current local period; empty exports all runs."
+            "description": "Restrict the export to the current local period; empty exports all runs unless from or to is given."
           }
         },
         "type": "object",
@@ -17661,6 +17787,32 @@
       },
       "UsageGetInput": {
         "properties": {
+          "from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From",
+            "description": "First local date included, ISO 8601. When only one of from and to is given, the range is that single day."
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To",
+            "description": "Last local date included, ISO 8601. When only one of from and to is given, the range is that single day."
+          },
           "period": {
             "type": "string",
             "enum": [
@@ -17670,13 +17822,13 @@
               "year"
             ],
             "title": "Period",
-            "description": "Current local day, week (Monday first), month or year.",
+            "description": "Current local day, week (Monday first), month or year; ignored with a range.",
             "default": "month"
           }
         },
         "type": "object",
         "title": "UsageGetInput",
-        "description": "Which local calendar period to total."
+        "description": "Which local calendar period or date range to total."
       },
       "UsageKindSplit": {
         "properties": {
@@ -17768,6 +17920,33 @@
         ],
         "title": "UsageKindSplit",
         "description": "Usage for one kind of work (chat, automation, capture or summary)."
+      },
+      "UsageKindTokens": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "chat",
+              "automation",
+              "capture",
+              "summary",
+              "other"
+            ],
+            "title": "Kind"
+          },
+          "tokens": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Tokens"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "tokens"
+        ],
+        "title": "UsageKindTokens",
+        "description": "Tokens for one kind of work on one local day."
       },
       "UsageModelSplit": {
         "properties": {
@@ -17882,14 +18061,22 @@
       "UsageReport": {
         "properties": {
           "period": {
-            "type": "string",
-            "enum": [
-              "day",
-              "week",
-              "month",
-              "year"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "day",
+                  "week",
+                  "month",
+                  "year"
+                ]
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Period"
+            "title": "Period",
+            "description": "Preset period, or empty when the report covers a chosen date range."
           },
           "start": {
             "type": "string",
@@ -17901,8 +18088,29 @@
             "title": "End",
             "description": "End of the local period, ISO 8601 with offset."
           },
+          "previous_start": {
+            "type": "string",
+            "title": "Previous Start",
+            "description": "Start of the previous period of equal length, ISO 8601 with offset."
+          },
+          "previous_end": {
+            "type": "string",
+            "title": "Previous End",
+            "description": "End of the previous period of equal length, ISO 8601 with offset."
+          },
           "totals": {
             "$ref": "#/components/schemas/UsageTotals"
+          },
+          "previous_totals": {
+            "$ref": "#/components/schemas/UsageTotals"
+          },
+          "daily": {
+            "items": {
+              "$ref": "#/components/schemas/UsageDay"
+            },
+            "type": "array",
+            "title": "Daily",
+            "description": "One entry per local day in the period, including days with no activity."
           },
           "by_kind": {
             "items": {
@@ -17932,21 +18140,31 @@
             "type": "array",
             "title": "Notes By Writer",
             "description": "New live notes created in the period, split by who wrote them. Notes without a recorded writer are counted as unknown instead of being guessed."
+          },
+          "previous_new_notes": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Previous New Notes",
+            "description": "New live notes created in the previous period of equal length.",
+            "default": 0
           }
         },
         "type": "object",
         "required": [
-          "period",
           "start",
           "end",
+          "previous_start",
+          "previous_end",
           "totals",
+          "previous_totals",
+          "daily",
           "by_kind",
           "by_model",
           "dearest_chats",
           "notes_by_writer"
         ],
         "title": "UsageReport",
-        "description": "Usage totals for the selected local period, split by kind, model and chat."
+        "description": "Usage totals for the selected local period or range, split by kind, model and chat."
       },
       "UsageTotals": {
         "properties": {

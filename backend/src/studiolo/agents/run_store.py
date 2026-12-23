@@ -8,7 +8,7 @@ import csv
 import io
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from datetime import UTC, datetime, time, timedelta, tzinfo
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from importlib import metadata
 from uuid import UUID
 
@@ -24,9 +24,12 @@ from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.ids import new_id, utc_now_iso
 from studiolo.contracts.runs import RunDetail, RunRecord, RunStatus, RunStep
 from studiolo.contracts.usage import (
+    MAX_USAGE_RANGE_DAYS,
     DearestChat,
+    UsageDay,
     UsageExportOutput,
     UsageKindSplit,
+    UsageKindTokens,
     UsageModelSplit,
     UsagePeriod,
     UsageReport,
@@ -400,6 +403,71 @@ def _period_bounds(now: datetime, period: UsagePeriod) -> tuple[datetime, dateti
     )
 
 
+@dataclass(frozen=True)
+class _Window:
+    """A resolved local date window and the previous window it compares against."""
+
+    period: UsagePeriod | None
+    start_day: date
+    end_day: date
+    previous_start_day: date
+    previous_end_day: date
+
+    def bounds(self, zone: tzinfo) -> tuple[datetime, datetime]:
+        """Return the half-open local bounds `[start, end)` of this window."""
+        return (
+            datetime.combine(self.start_day, time.min, tzinfo=zone),
+            datetime.combine(self.end_day, time.min, tzinfo=zone),
+        )
+
+    def previous_bounds(self, zone: tzinfo) -> tuple[datetime, datetime]:
+        """Return the half-open local bounds of the previous window."""
+        return (
+            datetime.combine(self.previous_start_day, time.min, tzinfo=zone),
+            datetime.combine(self.previous_end_day, time.min, tzinfo=zone),
+        )
+
+
+def _resolve_window(
+    now: datetime,
+    period: UsagePeriod,
+    from_date: date | None,
+    to_date: date | None,
+) -> _Window:
+    """Resolve a preset period or an inclusive local date range and its previous window."""
+    if from_date is None and to_date is None:
+        start, end = _period_bounds(now, period)
+        start_day = start.date()
+        end_day = end.date()
+        if period == "month":
+            previous_start_day = (start_day - timedelta(days=1)).replace(day=1)
+            previous_end_day = start_day
+        elif period == "year":
+            previous_start_day = start_day.replace(year=start_day.year - 1)
+            previous_end_day = start_day
+        else:
+            previous_start_day = start_day - timedelta(days=(end_day - start_day).days)
+            previous_end_day = start_day
+        return _Window(period, start_day, end_day, previous_start_day, previous_end_day)
+
+    first = from_date if from_date is not None else to_date
+    last = to_date if to_date is not None else from_date
+    assert first is not None
+    assert last is not None
+    if last < first:
+        raise AppError(ErrorCode.INVALID_INPUT, "the end date is before the start date")
+    days = (last - first).days + 1
+    if days > MAX_USAGE_RANGE_DAYS:
+        raise AppError(ErrorCode.INVALID_INPUT, f"choose at most {MAX_USAGE_RANGE_DAYS} days")
+    return _Window(
+        period=None,
+        start_day=first,
+        end_day=last + timedelta(days=1),
+        previous_start_day=first - timedelta(days=days),
+        previous_end_day=first,
+    )
+
+
 def load_usage_runs(session: Session, zone: tzinfo) -> list[_UsageRun]:
     """Load every finished run with its start converted to the local zone."""
     rows = session.execute(text(_USAGE_QUERY)).all()
@@ -472,12 +540,46 @@ def _cost_order(totals: UsageTotals) -> tuple[bool, float, int]:
     return (totals.cost_usd is None, -(totals.cost_usd or 0.0), -totals.tokens)
 
 
-def usage_report(kernel: Kernel, period: UsagePeriod) -> UsageReport:
-    """Total finished runs in the current local period, split by kind, model and chat."""
+def _daily_series(window: _Window, runs: list[_UsageRun]) -> list[UsageDay]:
+    """Build one entry per local day in the window, including days with no runs."""
+    by_day: dict[date, list[_UsageRun]] = {}
+    for run in runs:
+        by_day.setdefault(run.started_local.date(), []).append(run)
+    daily: list[UsageDay] = []
+    day = window.start_day
+    while day < window.end_day:
+        group = by_day.get(day, [])
+        tokens_by_kind: dict[WorkKind, int] = dict.fromkeys(_KIND_ORDER, 0)
+        for run in group:
+            tokens_by_kind[run.kind] += run.input_tokens + run.output_tokens
+        daily.append(
+            UsageDay(
+                **_tally(group).totals().model_dump(),
+                date=day,
+                by_kind=[
+                    UsageKindTokens(kind=kind, tokens=tokens_by_kind[kind]) for kind in _KIND_ORDER
+                ],
+            )
+        )
+        day += timedelta(days=1)
+    return daily
+
+
+def usage_report(
+    kernel: Kernel,
+    period: UsagePeriod,
+    from_date: date | None = None,
+    to_date: date | None = None,
+) -> UsageReport:
+    """Total finished runs in a local period or date range, split by kind, model and chat."""
     now = _local_now(kernel)
     zone: tzinfo = now.tzinfo or UTC
-    start, end = _period_bounds(now, period)
-    runs = [run for run in _load_usage_runs(kernel, zone) if start <= run.started_local < end]
+    window = _resolve_window(now, period, from_date, to_date)
+    start, end = window.bounds(zone)
+    previous_start, previous_end = window.previous_bounds(zone)
+    all_runs = _load_usage_runs(kernel, zone)
+    runs = [run for run in all_runs if start <= run.started_local < end]
+    previous_runs = [run for run in all_runs if previous_start <= run.started_local < previous_end]
 
     by_kind_groups: dict[WorkKind, list[_UsageRun]] = {}
     by_model_groups: dict[tuple[str | None, str | None], list[_UsageRun]] = {}
@@ -518,10 +620,14 @@ def usage_report(kernel: Kernel, period: UsagePeriod) -> UsageReport:
     dearest_chats.sort(key=lambda chat: (*_cost_order(chat), chat.thread_id))
 
     return UsageReport(
-        period=period,
+        period=window.period,
         start=start.isoformat(),
         end=end.isoformat(),
+        previous_start=previous_start.isoformat(),
+        previous_end=previous_end.isoformat(),
         totals=_tally(runs).totals(),
+        previous_totals=_tally(previous_runs).totals(),
+        daily=_daily_series(window, runs),
         by_kind=by_kind,
         by_model=by_model,
         dearest_chats=dearest_chats[:DEAREST_CHAT_LIMIT],
@@ -534,14 +640,29 @@ def _csv_text(value: str) -> str:
     return "'" + value if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
 
 
-def usage_csv(kernel: Kernel, period: UsagePeriod | None) -> UsageExportOutput:
+def usage_csv(
+    kernel: Kernel,
+    period: UsagePeriod | None,
+    from_date: date | None = None,
+    to_date: date | None = None,
+) -> UsageExportOutput:
     """Export finished runs as CSV rows: time, kind, model, tokens, cost."""
     now = _local_now(kernel)
     zone: tzinfo = now.tzinfo or UTC
     runs = _load_usage_runs(kernel, zone)
-    if period is not None:
+    label = "all"
+    filename_suffix = f"-{now.date().isoformat()}"
+    if from_date is not None or to_date is not None:
+        window = _resolve_window(now, period or "month", from_date, to_date)
+        start, end = window.bounds(zone)
+        runs = [run for run in runs if start <= run.started_local < end]
+        last_day = window.end_day - timedelta(days=1)
+        label = f"{window.start_day.isoformat()}-to-{last_day.isoformat()}"
+        filename_suffix = ""
+    elif period is not None:
         start, end = _period_bounds(now, period)
         runs = [run for run in runs if start <= run.started_local < end]
+        label = period
     runs.sort(key=lambda run: (run.started_local, run.run_id))
 
     buffer = io.StringIO()
@@ -557,9 +678,8 @@ def usage_csv(kernel: Kernel, period: UsagePeriod | None) -> UsageExportOutput:
                 "" if run.cost_usd is None else str(run.cost_usd),
             ]
         )
-    label = "all" if period is None else period
     return UsageExportOutput(
-        filename=f"studiolo-usage-{label}-{now.date().isoformat()}.csv",
+        filename=f"studiolo-usage-{label}{filename_suffix}.csv",
         content=buffer.getvalue(),
         runs=len(runs),
     )
