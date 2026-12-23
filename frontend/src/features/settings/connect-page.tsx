@@ -58,9 +58,9 @@ export function ConnectPage() {
 
   return (
     <SettingsLayout>
-      <div className="connect-page">
-        <header className="connect-intro">
-          <h2 className="connect-title">Connect an agent</h2>
+      <div className="settings-page connect-page">
+        <header className="settings-intro">
+          <h2 className="settings-title">Connect an agent</h2>
           <p className="muted">
             Give a coding agent on this computer access to Studiolo. Every write it makes waits for
             your approval here.

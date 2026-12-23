@@ -1,23 +1,8 @@
 .connect-page {
-  display: grid;
-  gap: 20px;
+  gap: 18px;
 }
-.connect-page p,
-.connect-page h2,
-.connect-page h3,
 .connect-page h4 {
   margin: 0;
-}
-.connect-title {
-  font: var(--panel-title-font);
-  color: var(--accent-ink);
-}
-.connect-intro {
-  display: grid;
-  gap: 4px;
-}
-.connect-intro .muted {
-  max-width: 68ch;
 }
 .connect-picker {
   display: grid;
@@ -33,10 +18,12 @@
   border: 1px solid var(--line-strong);
   border-radius: var(--r);
   padding: 7px 10px;
+  min-width: 0;
 }
 .connect-card {
   display: grid;
   gap: 14px;
+  min-width: 0;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r);
@@ -71,6 +58,7 @@
 .connect-field {
   display: grid;
   gap: 6px;
+  min-width: 0;
 }
 .connect-field h4 {
   font-size: 13px;
@@ -87,6 +75,7 @@
   justify-content: space-between;
 }
 .connect-block {
+  max-width: 100%;
   margin: 0;
   padding: 12px 14px;
   background: var(--surface-2);

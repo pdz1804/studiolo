@@ -1,0 +1,94 @@
+.browser-page {
+  gap: 16px;
+}
+.browser-page .browser-bookmarklet-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 18px;
+  padding: 18px 20px;
+}
+.browser-page .browser-bookmarklet {
+  flex: 0 0 auto;
+  min-width: 150px;
+  padding: 13px 18px;
+  font-size: 15px;
+  text-align: center;
+}
+.browser-drag {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.browser-drag strong {
+  font-size: 15px;
+  font-weight: 650;
+}
+.browser-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.browser-step {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--lift);
+}
+.browser-step-num {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--muted);
+  font: 600 13px var(--f-ui);
+}
+.browser-step h3 {
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.browser-page .browser-capture-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 14px 20px;
+}
+.browser-capture-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.browser-capture-copy h3 {
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.browser-capture-copy p {
+  overflow-wrap: anywhere;
+}
+.browser-code {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  font: 500 12.5px var(--f-mono);
+  padding: 1px 5px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .browser-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

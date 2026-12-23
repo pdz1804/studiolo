@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { problem, renderWithProviders, stubApi } from "../../test/api-stub";
+import { buildAgentClients } from "./agent-clients";
 import { ConnectPage } from "./connect-page";
 
 const EXE = "C:\\Program Files\\Studiolo\\studiolo.exe";
@@ -67,6 +68,34 @@ describe("ConnectPage", () => {
     expect(within(detail).getByText("Not tested here")).toBeInTheDocument();
     expect(within(detail).getByText(/not tested here$/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Copy block" })).toBeInTheDocument();
+  });
+
+  it("gives every client a block and a copy button", async () => {
+    const writeText = vi.fn(async (_text: string) => undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    stubApi({ "system.connect.info": () => FROZEN });
+    renderWithProviders(<ConnectPage />);
+
+    const select = await screen.findByLabelText("Client");
+    const clients = buildAgentClients({ command: EXE, dataFolder: null });
+    expect(clients.length).toBeGreaterThan(1);
+    let copies = 0;
+    for (const client of clients) {
+      fireEvent.change(select, { target: { value: client.id } });
+      expect(
+        await screen.findByRole("heading", { name: client.name, level: 3 }),
+      ).toBeInTheDocument();
+      const block = screen.getByRole("region", { name: `${client.name} block` });
+      expect(block.textContent).toBe(client.block);
+      fireEvent.click(screen.getByRole("button", { name: "Copy block" }));
+      copies += 1;
+      await waitFor(() => expect(writeText).toHaveBeenCalledTimes(copies));
+      expect(writeText.mock.calls[copies - 1]?.[0]).toBe(client.block);
+      expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
+    }
   });
 
   it("reports a connect info error", async () => {
