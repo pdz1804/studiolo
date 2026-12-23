@@ -1,7 +1,7 @@
 ---
 title: "v0.8: ready for other people"
 release: v0.8.0
-status: ready
+status: in-progress
 ---
 
 # v0.8: ready for other people

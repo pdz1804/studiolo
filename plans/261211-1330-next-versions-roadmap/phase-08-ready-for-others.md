@@ -1,6 +1,6 @@
 ---
 title: "v0.8: ready for other people"
-status: pending
+status: in-progress
 priority: P3
 ---
 
@@ -29,13 +29,15 @@ Tasks 1, 3, 5 and 6 run side by side.
 
 ## Done when
 
-- On an empty data folder with no key, the guide alone leads to a first accepted note.
-- The bookmarklet in Edge opens the installed app with the page address in the capture field, and nothing is captured until Capture is pressed.
-- Each installer on the release page has its SHA-256, and `docs/desktop.md` explains the warning.
-- The name search is recorded.
-- Retested in the installed app.
+- [x] On an empty data folder with no key, the guide alone leads to a first accepted note (from source with a temporary `STUDIOLO_HOME`: the guide state is `open`, no profile is usable and the Library is empty; the `first-run-e2e` Playwright test with the scripted model reaches an accepted note and saves the guide as `finished`).
+- [ ] The bookmarklet in Edge opens the installed app with the page address in the capture field, and nothing is captured until Capture is pressed.
+- [ ] Each installer on the release page has its SHA-256, and `docs/desktop.md` explains the warning.
+- [x] The name search is recorded (`docs/name-search.md`, public searches dated 2026-12-23, not legal advice).
+- [ ] Retested in the installed app.
 
-**Owner only, and what ships instead:**
+**Progress (2026-12-23):** tasks 1 to 6 are merged and v0.8.0 is prepared. Walked from source with a temporary `STUDIOLO_HOME` on 2026-12-23: the backend reports 0.8.0, `settings.first_run.get` starts at `open`, `profiles.list` has no usable profile, `library.notes.list` has 0 notes, and `settings.first_run.set` saves `dismissed` and reads it back; the `first-run-e2e` Playwright test passed; the bookmarklet, capture-link and capture-flow vitest files passed (16 tests); the release workflow dry run on 2026-12-22 passed without a certificate and uploaded `Studiolo_0.6.1_x64-setup.exe.sha256` next to the installer; `pnpm tools:check` scored 98.4% of 431 questions (424 passed, needs 95%); `pnpm answers:check` scored 25 of 26 right (96%); `docs/name-search.md` is recorded. The Edge bookmarklet check, the release-page checksum check and the installed-app retest are still open. The Rust deep-link unit tests were not run here because this machine has no Rust toolchain; they passed in CI on #180.
+
+**Owner only, and what ships instead (none of these is done):**
 
 | Check | Why only the owner | Shipped instead |
 |---|---|---|
