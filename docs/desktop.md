@@ -7,9 +7,9 @@ and how the process tree and version pinning work: [ADR 0010](adr/0010-desktop-s
 
 | Path | What |
 |---|---|
-| `desktop/src-tauri/` | Rust shell: sidecar launch, Job Object, manifest check, single instance |
+| `desktop/src-tauri/` | Rust shell: sidecar launch, Job Object, manifest check, single instance, deep links, updater |
 | `desktop/ui/` | Splash page shown until the server is ready (and for startup errors) |
-| `desktop/scripts/` | `build.ps1`, `dev.ps1`, `smoke.ps1`, `update-manifest.mjs` (+ tests) |
+| `desktop/scripts/` | `build.ps1`, `dev.ps1`, `smoke.ps1`, `smoke-helpers.ps1` (+ tests), `update-manifest.mjs` (+ tests) |
 | `backend/packaging/` | PyInstaller spec, frozen entry point, `build.ps1` |
 
 ## Commands
@@ -25,9 +25,9 @@ MSVC build tools, Node 22+, pnpm, uv. The `desktop` package is installed with `-
 so it adds nothing to the root lockfile.
 
 The installer lands in `desktop/src-tauri/target/release/bundle/nsis/`. It installs per user (no
-admin) and the data stays in `%LOCALAPPDATA%\studiolo`, exactly as with `serve`. Logs:
-`%LOCALAPPDATA%\studiolo\logs\desktop-sidecar.log` (server output) and `desktop-shell.log`
-(startup failures, unexpected server exit).
+admin) into `%LOCALAPPDATA%\Studiolo`, which is also the data folder (Windows paths ignore case),
+exactly as with `serve`. Logs: `%LOCALAPPDATA%\studiolo\logs\desktop-sidecar.log` (server output)
+and `desktop-shell.log` (startup failures, unexpected server exit).
 
 ## Version pin and what it is not
 
@@ -44,7 +44,9 @@ mixed, shows a plain "Reinstall Studiolo" message in the window and in
 manifest.
 
 Links in the app: an http(s) link to another site opens in the system browser; the window
-itself never leaves the app.
+itself never leaves the app. Installing the app registers the `studiolo://` link; it opens the
+Capture page with the page address filled in, accepting only `http` and `https` addresses up to
+2,000 characters and dropping anything else.
 
 ## Releasing and updating
 
