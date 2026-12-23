@@ -27,6 +27,7 @@ created: 2026-12-11
 | 6 | [v0.6: A reason to open it every day](./phase-06-daily-loop.md) | Done: released and retested 2026-12-22 (v0.6.1) |
 | 7 | [v0.7: Any coding agent writes into it](./phase-07-agent-bridge.md) | In progress: v0.7.0 released and retested 2026-12-23 (#92); Claude Code connected in the v0.8.0 retest (#100); `codex exec` not tested |
 | 8 | [v0.8: Ready for other people](./phase-08-ready-for-others.md) | In progress: v0.8.0 released and retested in the installed app 2026-12-23 (#100); Edge bookmarklet click and owner-only checks not done |
+| 9 | [v0.9: Settings that are easy to use](./phase-09-settings-redesign.md) | In progress: approved 2026-12-23 |
 
 | Phase | New design? | Done when |
 |---|---|---|
