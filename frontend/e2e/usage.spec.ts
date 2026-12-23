@@ -22,7 +22,6 @@ const CONTROL_SELECTOR =
 // so a floating card or another feature's stylesheet cannot cover or push a control out of reach.
 async function sweepControls(page: Page) {
   await expect(page.getByRole("button", { name: "Download CSV" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Back up" })).toBeVisible();
   await expect(page.getByLabel("Budget in")).toBeEnabled();
   const controls = page.locator(CONTROL_SELECTOR);
   const total = await controls.count();
@@ -84,9 +83,6 @@ async function sweepControls(page: Page) {
     "button Year",
     "button Download CSV",
     "button Save budget",
-    "button Back up",
-    "a Open",
-    "a Manage",
     "select#budget-kind Budget in",
     "input#budget-limit Monthly limit",
     "input Allow until the end of the month",
@@ -118,7 +114,9 @@ test("usage cards stay in the page flow and the budget saves", async ({ page }) 
   await page.setViewportSize({ width: 1280, height: 840 });
   await page.goto("/settings/usage");
   await page.waitForLoadState("networkidle");
-  await expect(page.getByRole("heading", { name: "Usage & storage", level: 2 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Usage & budget", level: 2 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Back up" })).toHaveCount(0);
+  await expect(page.getByRole("switch", { name: "Search notes by meaning" })).toHaveCount(0);
   const totals = page.locator(".usage-panel.usage-totals");
   const budget = page.locator(".usage-panel.usage-budget");
   await expect(totals).toBeVisible();

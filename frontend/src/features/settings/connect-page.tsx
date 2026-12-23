@@ -33,16 +33,6 @@ function inlineCode(text: string): ReactNode[] {
   return nodes;
 }
 
-/** The browser bookmarklet: opens a capture for the current http or https page. */
-export function captureBookmarklet(): string {
-  return (
-    "javascript:(function(){" +
-    "if(location.protocol==='http:'||location.protocol==='https:')" +
-    "location.href='studiolo://capture?url='+encodeURIComponent(location.href)" +
-    "})()"
-  );
-}
-
 /** Ready-to-copy setup for outside coding agents, built from this installation. */
 export function ConnectPage() {
   const query = useQuery({ queryKey: ["system-connect-info"], queryFn: api.connectInfo });
@@ -148,29 +138,6 @@ export function ConnectPage() {
             </section>
           </>
         )}
-
-        <section className="connect-card" aria-labelledby="connect-bookmarklet-h">
-          <div className="connect-head">
-            <h3 id="connect-bookmarklet-h">Save from your browser</h3>
-          </div>
-          <p className="muted sm">
-            Drag this link to your bookmarks bar. On a web page, click it to open Studiolo with the
-            page address in the capture field. Nothing is captured until you press Capture.
-          </p>
-          <p>
-            <a
-              id="save-from-browser"
-              href="#save-from-browser"
-              ref={(node) => {
-                if (node) node.setAttribute("href", captureBookmarklet());
-              }}
-              className="connect-bookmarklet"
-              draggable
-            >
-              Save to Studiolo
-            </a>
-          </p>
-        </section>
       </div>
     </SettingsLayout>
   );
