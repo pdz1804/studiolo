@@ -7,18 +7,29 @@ import { SettingsLayout } from "./settings-layout";
 import "./memory.css";
 
 type Edit = { id?: string; text: string };
+type OriginFilter = "all" | "owner" | "chat";
 const DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
 export function MemoryPage() {
   const client = useQueryClient();
   const [search, setSearch] = useState("");
+  const [origin, setOrigin] = useState<OriginFilter>("all");
   const [edit, setEdit] = useState<Edit | null>(null);
   const [confirmAll, setConfirmAll] = useState(false);
   const query = search.trim();
-  const facts = useQuery({
-    queryKey: ["memory", "facts", query],
-    queryFn: () => (query ? api.searchMemory(query) : api.memoryFacts()),
+  const allFacts = useQuery({
+    queryKey: ["memory", "facts"],
+    queryFn: () => api.memoryFacts(),
   });
+  const searchFacts = useQuery({
+    queryKey: ["memory", "search", query],
+    queryFn: () => api.searchMemory(query),
+    enabled: query.length > 0,
+  });
+  const facts = query ? searchFacts : allFacts;
+  const everything = allFacts.data?.facts ?? [];
+  const matched = facts.data?.facts ?? [];
+  const shown = origin === "all" ? matched : matched.filter((fact) => fact.origin === origin);
   const settings = useQuery({ queryKey: ["memory", "setting"], queryFn: api.memorySetting });
   const approvals = useQuery({
     queryKey: ["approvals", "pending-memory"],
@@ -37,6 +48,7 @@ export function MemoryPage() {
     onSuccess: async () => {
       setEdit(null);
       setSearch("");
+      setOrigin("all");
       await refresh();
     },
   });
@@ -53,6 +65,7 @@ export function MemoryPage() {
   const busy = save.isPending || forget.isPending;
   const error =
     facts.error ??
+    allFacts.error ??
     settings.error ??
     saveSetting.error ??
     approvals.error ??
@@ -62,8 +75,8 @@ export function MemoryPage() {
   return (
     <SettingsLayout>
       <div className="memory-page">
-        <header>
-          <h2 className="view-title">Memory</h2>
+        <header className="memory-intro">
+          <h2 className="memory-title">Memory</h2>
           <p className="muted">Manage what Studiolo remembers about you across chats.</p>
         </header>
 
@@ -129,8 +142,34 @@ export function MemoryPage() {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
+            <fieldset className="memory-filters" aria-label="Filter remembered facts">
+              <button
+                type="button"
+                className="btn sm memory-chip"
+                aria-pressed={origin === "all"}
+                onClick={() => setOrigin("all")}
+              >
+                All <span className="memory-count">{everything.length}</span>
+              </button>
+              <button
+                type="button"
+                className="btn sm memory-chip"
+                aria-pressed={origin === "owner"}
+                onClick={() => setOrigin("owner")}
+              >
+                Added by you
+              </button>
+              <button
+                type="button"
+                className="btn sm memory-chip"
+                aria-pressed={origin === "chat"}
+                onClick={() => setOrigin("chat")}
+              >
+                From chats
+              </button>
+            </fieldset>
             <button
-              className="btn"
+              className="btn primary"
               type="button"
               disabled={busy || edit !== null || confirmAll}
               onClick={() => {
@@ -186,91 +225,115 @@ export function MemoryPage() {
               Loading remembered facts…
             </p>
           )}
-          {facts.data?.facts.length === 0 && (
+          {facts.data && shown.length === 0 && (
             <p className="muted">
-              {query ? "No facts match your search." : "No facts remembered yet."}
+              {matched.length === 0
+                ? query
+                  ? "No facts match your search."
+                  : "No facts remembered yet."
+                : "No facts in this filter."}
             </p>
           )}
-          {!!facts.data?.facts.length && (
-            <ul className="memory-list">
-              {facts.data.facts.map((fact) => (
-                <li key={fact.id}>
-                  <div className="memory-copy">
-                    <div dir="auto">{fact.text}</div>
-                    <small className="muted">
-                      {fact.origin === "owner" ? "Added by you" : "From a chat"} ·{" "}
-                      {DATE.format(new Date(fact.created))}
-                    </small>
-                  </div>
-                  <div className="memory-actions">
-                    <button
-                      type="button"
-                      className="btn sm"
-                      disabled={busy || edit !== null || confirmAll}
-                      aria-label={`Edit: ${fact.text}`}
-                      onClick={() => {
-                        save.reset();
-                        setEdit({ id: fact.id, text: fact.text });
-                      }}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      className="btn sm memory-danger"
-                      disabled={busy || edit !== null || confirmAll}
-                      aria-label={`Forget: ${fact.text}`}
-                      onClick={() => forget.mutate(fact.id)}
-                    >
-                      Forget
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
+          {shown.length > 0 && (
+            <div className="memory-table">
+              <div className="memory-head" aria-hidden="true">
+                <span>Fact</span>
+                <span>Source</span>
+                <span>Added</span>
+                <span />
+              </div>
+              <ul className="memory-list" aria-label="Remembered facts">
+                {shown.map((fact) => (
+                  <li key={fact.id}>
+                    <div className="memory-copy">
+                      <div dir="auto">{fact.text}</div>
+                    </div>
+                    <span className="memory-source">
+                      {fact.origin === "owner" ? "Added by you" : "From a chat"}
+                    </span>
+                    <span className="memory-date">
+                      <small className="muted">{DATE.format(new Date(fact.created))}</small>
+                    </span>
+                    <div className="memory-actions">
+                      <button
+                        type="button"
+                        className="btn sm"
+                        disabled={busy || edit !== null || confirmAll}
+                        aria-label={`Edit: ${fact.text}`}
+                        onClick={() => {
+                          save.reset();
+                          setEdit({ id: fact.id, text: fact.text });
+                        }}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="btn sm memory-danger"
+                        disabled={busy || edit !== null || confirmAll}
+                        aria-label={`Forget: ${fact.text}`}
+                        onClick={() => forget.mutate(fact.id)}
+                      >
+                        Forget
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </section>
 
-        {confirmAll ? (
-          <fieldset className="memory-preference" aria-label="Confirm forgetting all facts">
-            <p>Remove every remembered fact and discard pending memory requests?</p>
-            <div className="memory-actions">
+        <div className="memory-danger-zone">
+          {confirmAll ? (
+            <fieldset className="memory-confirm" aria-label="Confirm forgetting all facts">
+              <div>
+                <p className="memory-danger-title">Forget everything</p>
+                <p className="muted sm">Deletes every remembered fact. This cannot be undone.</p>
+              </div>
+              <p>Remove every remembered fact and discard pending memory requests?</p>
+              <div className="memory-actions">
+                <button
+                  type="button"
+                  className="btn memory-danger"
+                  disabled={busy}
+                  onClick={() => forget.mutate(null)}
+                >
+                  Forget all facts
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy}
+                  onClick={() => {
+                    forget.reset();
+                    setConfirmAll(false);
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </fieldset>
+          ) : (
+            <>
+              <div>
+                <p className="memory-danger-title">Forget everything</p>
+                <p className="muted sm">Deletes every remembered fact. This cannot be undone.</p>
+              </div>
               <button
                 type="button"
-                className="btn memory-danger"
-                disabled={busy}
-                onClick={() => forget.mutate(null)}
-              >
-                Forget all facts
-              </button>
-              <button
-                type="button"
-                className="btn"
-                disabled={busy}
+                className="btn sm memory-danger"
+                disabled={busy || edit !== null}
                 onClick={() => {
                   forget.reset();
-                  setConfirmAll(false);
+                  setConfirmAll(true);
                 }}
               >
-                Cancel
+                Forget everything
               </button>
-            </div>
-          </fieldset>
-        ) : (
-          <div>
-            <button
-              type="button"
-              className="btn sm memory-danger"
-              disabled={busy || edit !== null}
-              onClick={() => {
-                forget.reset();
-                setConfirmAll(true);
-              }}
-            >
-              Forget everything
-            </button>
-          </div>
-        )}
+            </>
+          )}
+        </div>
       </div>
     </SettingsLayout>
   );
