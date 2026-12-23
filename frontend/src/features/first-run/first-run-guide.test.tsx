@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ProfileView, ReviewItem } from "../../api/actions";
-import { type Calls, renderWithProviders, stubApi } from "../../test/api-stub";
+import { type Calls, type Handler, renderWithProviders, stubApi } from "../../test/api-stub";
 import { FirstRunGuide } from "./first-run-guide";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -33,6 +33,13 @@ const draft = (over: Partial<ReviewItem> = {}): ReviewItem => ({
   ...over,
 });
 
+const readActions = [
+  "settings.first_run.get",
+  "profiles.list",
+  "library.notes.list",
+  "library.review.list",
+];
+
 function stubInstall(options: {
   status?: "open" | "finished" | "dismissed";
   profiles?: ProfileView[];
@@ -40,7 +47,8 @@ function stubInstall(options: {
   drafts?: ReviewItem[];
 }) {
   let status = options.status ?? "open";
-  return stubApi({
+  const resolved: string[] = [];
+  const routes: Record<string, Handler> = {
     "settings.first_run.get": () => ({ status }),
     "settings.first_run.set": (body) => {
       status = (body as { status: "open" | "finished" | "dismissed" }).status;
@@ -52,20 +60,30 @@ function stubInstall(options: {
       items: options.drafts ?? [],
       total: (options.drafts ?? []).length,
     }),
-  });
+  };
+  for (const action of readActions) {
+    const handler = routes[action];
+    if (!handler) throw new Error(`No stub for ${action}`);
+    routes[action] = (body) => {
+      const result = handler(body);
+      resolved.push(action);
+      return result;
+    };
+  }
+  const calls = stubApi(routes);
+  return { calls, resolved };
 }
 
-const readActions = [
-  "settings.first_run.get",
-  "profiles.list",
-  "library.notes.list",
-  "library.review.list",
-];
+function requested(calls: Calls, action: string) {
+  return calls.some((call) => call.action === action);
+}
 
-async function settleReads(calls: Calls) {
+async function settleReads({ calls, resolved }: ReturnType<typeof stubInstall>) {
   await waitFor(() => {
-    const actions = calls.map((call) => call.action);
-    for (const action of readActions) expect(actions).toContain(action);
+    for (const action of readActions) {
+      expect(requested(calls, action)).toBe(true);
+      expect(resolved).toContain(action);
+    }
   });
   await act(async () => {});
 }
@@ -121,24 +139,24 @@ it("ticks the link step when a draft waits to be accepted", async () => {
 });
 
 it("hides the guide when it was dismissed or finished", async () => {
-  const dismissedCalls = stubInstall({ status: "dismissed" });
+  const dismissed = stubInstall({ status: "dismissed" });
   const { unmount } = renderWithProviders(<FirstRunGuide />);
-  await settleReads(dismissedCalls);
+  await settleReads(dismissed);
   expect(screen.queryByRole("region", { name: "Get started" })).not.toBeInTheDocument();
   await act(async () => {});
-  expect(dismissedCalls.some((call) => call.action === "settings.first_run.set")).toBe(false);
+  expect(requested(dismissed.calls, "settings.first_run.set")).toBe(false);
   unmount();
 
-  const calls = stubInstall({ status: "finished" });
+  const finished = stubInstall({ status: "finished" });
   renderWithProviders(<FirstRunGuide />);
-  await settleReads(calls);
+  await settleReads(finished);
   expect(screen.queryByRole("region", { name: "Get started" })).not.toBeInTheDocument();
   await act(async () => {});
-  expect(calls.some((call) => call.action === "settings.first_run.set")).toBe(false);
+  expect(requested(finished.calls, "settings.first_run.set")).toBe(false);
 });
 
 it("dismisses the guide when skipped", async () => {
-  const calls = stubInstall({});
+  const { calls } = stubInstall({});
   renderWithProviders(<FirstRunGuide />);
   fireEvent.click(await screen.findByRole("button", { name: "Skip guide" }));
   await waitFor(() =>
@@ -149,12 +167,12 @@ it("dismisses the guide when skipped", async () => {
 });
 
 it("marks the guide finished and hides it once all three steps are done", async () => {
-  const calls = stubInstall({ profiles: [profile()], notes: 1 });
+  const install = stubInstall({ profiles: [profile()], notes: 1 });
   renderWithProviders(<FirstRunGuide />);
-  await settleReads(calls);
+  await settleReads(install);
   expect(screen.queryByRole("region", { name: "Get started" })).not.toBeInTheDocument();
   await waitFor(() =>
-    expect(calls.filter((call) => call.action === "settings.first_run.set")).toEqual([
+    expect(install.calls.filter((call) => call.action === "settings.first_run.set")).toEqual([
       { action: "settings.first_run.set", body: { status: "finished" } },
     ]),
   );
@@ -162,7 +180,7 @@ it("marks the guide finished and hides it once all three steps are done", async 
   expect(screen.queryByRole("region", { name: "Get started" })).not.toBeInTheDocument();
 });
 
-it("moves focus to the capture field after skipping the guide", async () => {
+it("moves focus to the capture field when a keyboard user skips the guide", async () => {
   stubInstall({});
   renderWithProviders(
     <>
@@ -170,11 +188,32 @@ it("moves focus to the capture field after skipping the guide", async () => {
       <FirstRunGuide />
     </>,
   );
-  fireEvent.click(await screen.findByRole("button", { name: "Skip guide" }));
+  const skip = await screen.findByRole("button", { name: "Skip guide" });
+  skip.focus();
+  fireEvent.click(skip);
   await waitFor(() =>
     expect(screen.queryByRole("region", { name: "Get started" })).not.toBeInTheDocument(),
   );
   await waitFor(() => expect(screen.getByLabelText("Link to capture")).toHaveFocus());
+});
+
+it("falls back to the view heading after skipping when no capture field exists", async () => {
+  stubInstall({});
+  renderWithProviders(
+    <>
+      <h1 tabIndex={-1} data-list-heading>
+        Library
+      </h1>
+      <FirstRunGuide />
+    </>,
+  );
+  const skip = await screen.findByRole("button", { name: "Skip guide" });
+  skip.focus();
+  fireEvent.click(skip);
+  await waitFor(() =>
+    expect(screen.queryByRole("region", { name: "Get started" })).not.toBeInTheDocument(),
+  );
+  await waitFor(() => expect(screen.getByRole("heading", { name: "Library" })).toHaveFocus());
 });
 
 it("moves focus to the capture field from the link step", async () => {
