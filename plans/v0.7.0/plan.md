@@ -1,7 +1,7 @@
 ---
 title: "v0.7: any coding agent writes into it"
 release: v0.7.0
-status: in-progress
+status: completed
 ---
 
 # v0.7: any coding agent writes into it

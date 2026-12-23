@@ -48,9 +48,9 @@ Tasks 1, 2, 3 and 5 run side by side. Task 7 runs beside 8.
 - [x] Several requests are approved in one place; out-of-date ones are left alone.
 - [x] An imported folder is unchanged, and importing it again adds nothing.
 - [x] With search by meaning on, a Vietnamese question finds an English note.
-- [ ] Retested in the installed app.
+- [x] Retested in the installed app (v0.7.0; results in #92).
 
-**Progress (2026-12-23):** tasks 1 to 10 are merged and v0.7.0 is prepared. Walked from source with a temporary data folder on 2026-12-23: `studiolo agent call` create returned an approval id and changed nothing (note count and vault files unchanged), a read returned data, and an action not on `mcp` was refused; `studiolo mcp` completed the stdio handshake and listed the same 17 tools as `studiolo agent tools`; importing a folder with a Vietnamese file name left its files, sizes and times unchanged, and a second import skipped both files; with search by meaning on, the Vietnamese question "cây xanh tạo thức ăn từ ánh sáng như thế nào" found the English note "How leaves make food" with origin `vector`. The installed-app retest, including the client connects there, is still open.
+**Progress (2026-12-23):** tasks 1 to 10 are merged, v0.7.0 is released, and the installed-app retest was done on 2026-12-23 (results in #92). Walked from source with a temporary data folder on 2026-12-23: `studiolo agent call` create returned an approval id and changed nothing (note count and vault files unchanged), a read returned data, and an action not on `mcp` was refused; `studiolo mcp` completed the stdio handshake and listed the same 17 tools as `studiolo agent tools`; importing a folder with a Vietnamese file name left its files, sizes and times unchanged, and a second import skipped both files; with search by meaning on, the Vietnamese question "cây xanh tạo thức ăn từ ánh sáng như thế nào" found the English note "How leaves make food" with origin `vector`. Claude Code and `codex exec` were not connected in the installed-app retest, so the client-connect "Done when" line stays open.
 
 **Owner only:** "20% of new notes come from agents" needs weeks of the owner's own use; not done yet. Shipped instead: task 9's count by author, so the owner can read the share.
 
