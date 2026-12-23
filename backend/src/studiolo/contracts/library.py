@@ -8,6 +8,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, field_validator
 
 from studiolo.contracts.notes import NoteStatus
+from studiolo.contracts.usage import NoteWriter
 
 Name = Field(min_length=1, max_length=120)
 Title = Field(min_length=1, max_length=300)
@@ -77,6 +78,7 @@ class NoteSummary(BaseModel):
     path: str
     status: NoteStatus
     tainted: bool
+    writer: NoteWriter
     tags: list[str]
     collection_id: UUID | None
     source_url: str | None
@@ -248,6 +250,7 @@ class ReviewItem(BaseModel):
     run_id: UUID | None
     author: str
     tainted: bool
+    writer: NoteWriter
     created: str
     decided_at: str | None = None
     note_id: UUID | None = None
@@ -352,6 +355,7 @@ class SearchHit(BaseModel):
     origin: Literal["keyword", "vector", "both"]
     # True when the note came from the web and was never reviewed: agents treat it as untrusted.
     tainted: bool = False
+    writer: NoteWriter = "unknown"
 
 
 class SearchQueryOutput(BaseModel):

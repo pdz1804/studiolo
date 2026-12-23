@@ -8,6 +8,22 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from studiolo.contracts.ids import new_id, utc_now_iso
+from studiolo.contracts.usage import NoteWriter
+
+OUTSIDE_AGENT_AUTHORS = frozenset({"mcp", "cli-agent"})
+
+
+def writer_of(author: str | None, imported: bool = False) -> NoteWriter:
+    """Classify a note's stored author; anything unrecognised is unknown, never the owner."""
+    if imported:
+        return "import"
+    if author == "user":
+        return "owner"
+    if author is not None and author.startswith("agent:"):
+        return "app_agent"
+    if author in OUTSIDE_AGENT_AUTHORS:
+        return "outside_agent"
+    return "unknown"
 
 
 def normalize_tags(raw: Iterable[object]) -> list[str]:

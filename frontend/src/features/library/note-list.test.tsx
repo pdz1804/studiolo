@@ -6,17 +6,25 @@ import { NoteList } from "./note-list";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("NoteList", () => {
-  it("shows titles, snippets, tags and the from-the-web marker", async () => {
+  it("shows titles, snippets, tags and the untrusted source marker", async () => {
     stubApi({
       "library.collections.list": () => emptyCollections,
       "library.notes.list": () => ({
-        total: 2,
+        total: 3,
         notes: [
           noteSummary({ title: "Phở bò tái", snippet: "Nước dùng trong" }),
           noteSummary({
             id: "22222222-aaaa-bbbb-cccc-000000000002",
             title: "From a page",
             tainted: true,
+            writer: "app_agent",
+            snippet: "",
+          }),
+          noteSummary({
+            id: "22222222-aaaa-bbbb-cccc-000000000003",
+            title: "From an agent",
+            tainted: true,
+            writer: "outside_agent",
             snippet: "",
           }),
         ],
@@ -25,8 +33,9 @@ describe("NoteList", () => {
     renderWithProviders(<NoteList search={{}} onChange={vi.fn()} />);
     expect(await screen.findByText("Phở bò tái")).toBeInTheDocument();
     expect(screen.getByText("Nước dùng trong")).toBeInTheDocument();
-    expect(screen.getAllByText(/#ml/)).toHaveLength(2);
+    expect(screen.getAllByText(/#ml/)).toHaveLength(3);
     expect(screen.getByText("From the web")).toBeInTheDocument();
+    expect(screen.getByText("From an outside agent")).toBeInTheDocument();
   });
 
   it("asks the API with the URL state and opens a note on click", async () => {

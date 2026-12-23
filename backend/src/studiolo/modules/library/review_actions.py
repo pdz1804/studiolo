@@ -27,7 +27,7 @@ from studiolo.contracts.library import (
 from studiolo.contracts.permissions import Permission, Surface
 from studiolo.kernel import ActionContext, ActionRegistry
 from studiolo.modules.library import store
-from studiolo.storage.note_props import normalize_tags
+from studiolo.storage.note_props import normalize_tags, writer_of
 
 HUMAN = frozenset({Surface.UI, Surface.CLI})
 _COLUMNS = (
@@ -44,7 +44,8 @@ def _item(row: tuple[object, ...]) -> ReviewItem:
         id=UUID(str(row[0])), status=ReviewStatus(str(row[1])), title=str(row[2]),
         body=str(row[3]), tags=json.loads(str(row[4])),
         source_url=None if row[5] is None else str(row[5]), snapshot_id=uid(row[6]),
-        run_id=uid(row[7]), author=str(row[8]), tainted=bool(row[9]), created=str(row[10]),
+        run_id=uid(row[7]), author=str(row[8]), tainted=bool(row[9]),
+        writer=writer_of(str(row[8])), created=str(row[10]),
         decided_at=None if row[11] is None else str(row[11]), note_id=uid(row[12]),
     )  # fmt: skip
 

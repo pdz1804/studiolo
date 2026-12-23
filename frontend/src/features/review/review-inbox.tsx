@@ -4,7 +4,7 @@ import { api, type ReviewItem } from "../../api/actions";
 import { toApiError } from "../../api/client";
 import { formatDateTime, shortenIds, shortId } from "../../ui/format";
 import { Markdown } from "../../ui/markdown";
-import { Tag } from "../../ui/tag";
+import { Tag, untrustedLabel } from "../../ui/tag";
 import { useToast } from "../../ui/toast";
 import { refreshLibrary, useCollections, useReviewItems } from "../library/queries";
 import { ReaderBack } from "../library/reader-back";
@@ -81,7 +81,7 @@ function ReviewDetail({
         <h2 className="note-title">{item.title}</h2>
         {item.tainted && (
           <div className="draft-bar">
-            <Tag kind="web">From the web, untrusted</Tag>
+            <Tag kind="web">{untrustedLabel(item.writer, true)}</Tag>
             <span>Read it before accepting. Nothing here is a note until you accept it.</span>
           </div>
         )}
@@ -225,7 +225,7 @@ export function ReviewInbox({ selected, onSelect, onOpenNote }: Props) {
                       <span className="nr-top">
                         <span className="idf">{shortId(item.id)}</span>
                         <Tag kind="draft">Draft</Tag>
-                        {item.tainted && <Tag kind="web">From the web</Tag>}
+                        {item.tainted && <Tag kind="web">{untrustedLabel(item.writer)}</Tag>}
                         <span className="muted sm nr-date">{formatDateTime(item.created)}</span>
                       </span>
                       <span className="nr-title">{item.title}</span>

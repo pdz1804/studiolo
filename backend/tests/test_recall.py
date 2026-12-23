@@ -69,6 +69,7 @@ def test_a_web_captured_note_stays_tainted_in_the_due_list(kernel: Kernel) -> No
         uow.session.execute(text("UPDATE notes SET tainted = 1 WHERE id = :i"), {"i": str(web.id)})
     items = {i.title: i for i in call(kernel, "library.recall.due", {}).items}
     assert items["From the web"].tainted is True
+    assert items["From the web"].writer == "owner"
     assert items["Clean"].tainted is False and clean.id
 
 
