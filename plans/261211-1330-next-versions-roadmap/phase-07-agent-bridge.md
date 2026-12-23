@@ -42,7 +42,9 @@ Tasks 1, 2, 3 and 5 run side by side. Task 7 runs beside 8.
 
 ## Done when
 
-- [ ] Claude Code, `codex exec` and the bundled OpenCode CLI each connect to the installed app in under a minute from the copied block, and a write from each waits for approval.
+- [x] Claude Code connects to the installed app from the copied block, searches, and its note creation waits for approval (connected, searched, note creation waited for approval in the v0.8.0 installed-app retest, #100).
+- [ ] `codex exec` connects to the installed app in under a minute from the copied block, and a write from it waits for approval (not tested: the model account it uses was out of quota, #100).
+- [ ] The bundled OpenCode CLI connects to the installed app in under a minute from the copied block, and a write from it waits for approval (write waited for approval, #92; #100: connected on the first try in 2 of 2 runs, 17 tools listed, no tool call made in those runs; connection time was not measured, so the under-a-minute part is unproven).
 - [x] Every other client block names its documentation page and the date read.
 - [x] A write made through `studiolo agent call` waits for the owner's approval, like one made over MCP.
 - [x] Several requests are approved in one place; out-of-date ones are left alone.
@@ -50,7 +52,7 @@ Tasks 1, 2, 3 and 5 run side by side. Task 7 runs beside 8.
 - [x] With search by meaning on, a Vietnamese question finds an English note.
 - [x] Retested in the installed app (v0.7.0; results in #92).
 
-**Progress (2026-12-23):** tasks 1 to 10 are merged, v0.7.0 is released, and the installed-app retest was done on 2026-12-23 (results in #92). Walked from source with a temporary data folder on 2026-12-23: `studiolo agent call` create returned an approval id and changed nothing (note count and vault files unchanged), a read returned data, and an action not on `mcp` was refused; `studiolo mcp` completed the stdio handshake and listed the same 17 tools as `studiolo agent tools`; importing a folder with a Vietnamese file name left its files, sizes and times unchanged, and a second import skipped both files; with search by meaning on, the Vietnamese question "cây xanh tạo thức ăn từ ánh sáng như thế nào" found the English note "How leaves make food" with origin `vector`. Claude Code and `codex exec` were not connected in the installed-app retest, so the client-connect "Done when" line stays open.
+**Progress (2026-12-23):** tasks 1 to 10 are merged, v0.7.0 is released, and the installed-app retest was done on 2026-12-23 (results in #92). Walked from source with a temporary data folder on 2026-12-23: `studiolo agent call` create returned an approval id and changed nothing (note count and vault files unchanged), a read returned data, and an action not on `mcp` was refused; `studiolo mcp` completed the stdio handshake and listed the same 17 tools as `studiolo agent tools`; importing a folder with a Vietnamese file name left its files, sizes and times unchanged, and a second import skipped both files; with search by meaning on, the Vietnamese question "cây xanh tạo thức ăn từ ánh sáng như thế nào" found the English note "How leaves make food" with origin `vector`. Claude Code and `codex exec` were not connected in the v0.7.0 installed-app retest. In the v0.8.0 installed-app retest (#100), Claude Code connected, searched, and its note creation waited for approval; OpenCode connected on the first try in 2 of 2 runs (17 tools listed; no tool call made in those runs); `codex exec` was not tested because the model account it uses was out of quota, so its client-connect "Done when" line stays open.
 
 **Owner only:** "20% of new notes come from agents" needs weeks of the owner's own use; not done yet. Shipped instead: task 9's count by author, so the owner can read the share.
 
