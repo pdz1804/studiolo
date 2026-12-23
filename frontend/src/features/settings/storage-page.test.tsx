@@ -72,6 +72,14 @@ describe("StoragePage", () => {
     ).toHaveAttribute("value", "500");
   });
 
+  it("shows search by meaning is in use once the model is ready", async () => {
+    start({
+      "settings.search.get": () => ({ ...SEARCH, enabled: true, model_ready: true }),
+    });
+    expect(await screen.findByText("Keyword and meaning")).toBeInTheDocument();
+    expect(screen.getByText("Search now uses")).toBeInTheDocument();
+  });
+
   it("shows a failed download, stops polling and retries", async () => {
     let fail = true;
     const calls = start({
@@ -116,6 +124,9 @@ describe("StoragePage", () => {
     expect(screen.getByText("1.0 MB")).toBeInTheDocument();
     expect(screen.getByText("14.2 MB")).toBeInTheDocument();
     expect(screen.getByText("3.7 MB")).toBeInTheDocument();
+    expect(screen.getByText("19.0 MB used")).toBeInTheDocument();
+    expect(screen.getByText("Search now uses")).toBeInTheDocument();
+    expect(screen.getByText("Keyword")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Back up" }));
     await waitFor(() =>
