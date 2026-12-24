@@ -78,6 +78,31 @@ def test_fixture_url_to_searchable_vault_note(kernel: Kernel) -> None:
     assert [v.author for v in detail.history] == [f"agent:{draft.run_id}"]
 
 
+def test_capture_source_returns_the_stored_page_text_to_humans_only(kernel: Kernel) -> None:
+    with local_site(PAGES) as base:
+        status = _capture(kernel, base, draft_then_done())
+    source = call(kernel, "capture.source", {"snapshot_id": str(status.snapshot_id)})
+    assert source.snapshot_id == status.snapshot_id
+    assert source.url.endswith("/article") and source.final_url == source.url
+    assert source.title == ARTICLE_TITLE and source.untrusted is True
+    assert "Sài Gòn" in source.content and "<p>" not in source.content
+    assert (
+        call(
+            kernel, "capture.source", {"snapshot_id": str(status.snapshot_id)}, surface=Surface.CLI
+        ).content
+        == source.content
+    )
+    for surface in (Surface.AGENT, Surface.MCP):
+        with pytest.raises(AppError) as err:
+            call(kernel, "capture.source", {"snapshot_id": str(status.snapshot_id)},
+                 surface=surface)  # fmt: skip
+        assert err.value.code is ErrorCode.SURFACE_NOT_EXPOSED
+    queued = call(kernel, "capture.submit", {"url": f"{base}/article"})
+    with pytest.raises(AppError) as missing:
+        call(kernel, "capture.source", {"snapshot_id": str(queued.snapshot_id)})
+    assert missing.value.code is ErrorCode.NOT_FOUND
+
+
 def test_run_is_persisted_with_live_steps_and_tokens(kernel: Kernel) -> None:
     counts: list[int] = []
 

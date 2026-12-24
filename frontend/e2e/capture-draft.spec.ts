@@ -81,8 +81,9 @@ test("capture a page, watch it become a draft, accept it into the Library", asyn
   await expect(draft.getByText(/succeeded/)).toBeVisible();
 
   // Nothing is a note until it is accepted.
-  await draft.getByRole("button", { name: "Accept note" }).click();
+  await draft.getByRole("button", { name: "Accept and next (A)" }).click();
   await expect(page.getByRole("status")).toContainText("Accepted as");
+  await page.locator(".toast").getByRole("button", { name: "Open", exact: true }).click();
   await page
     .getByRole("navigation", { name: "Collections" })
     .getByRole("button", { name: /All notes/ })

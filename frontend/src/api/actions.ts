@@ -63,6 +63,7 @@ import {
   boardTasksRestore,
   boardTasksUpdate,
   captureGet,
+  captureSource,
   captureSubmit,
   chatFilesList,
   chatFilesRemove,
@@ -151,6 +152,7 @@ export type {
   AutomationRun,
   AutomationsListOutput,
   BudgetStatus,
+  CaptureSourceOutput,
   CaptureStatus,
   ChatFile,
   ChatMessage,
@@ -182,6 +184,7 @@ export type {
   RecallItem,
   RecallPreview,
   RecallState,
+  ReviewAcceptInput,
   ReviewItem,
   RunDetail,
   SearchHit,
@@ -334,6 +337,8 @@ export const api = {
   captureSubmit: (body: CaptureSubmitInput) => actOk(() => captureSubmit({ ...opts, body })),
   captureGet: (snapshotId: string) =>
     actOk(() => captureGet({ ...opts, body: { snapshot_id: snapshotId } })),
+  captureSource: (snapshotId: string) =>
+    actOk(() => captureSource({ ...opts, body: { snapshot_id: snapshotId } })),
 
   profiles: () => actOk(() => profilesList({ ...opts, body: {} })),
   saveProfile: (body: ProfileSaveInput) => actOk(() => profilesSave({ ...opts, body })),

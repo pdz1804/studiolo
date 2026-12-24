@@ -1,14 +1,162 @@
-/* Inbox is the review inbox without the Library rail: the list pane beside the draft reader. */
+/* Inbox is three panes: the list, the stored page it read, and the draft to decide. */
 .lib.inbox-view {
-  grid-template-columns: minmax(300px, 0.95fr) minmax(0, 1.35fr);
+  grid-template-columns: minmax(220px, 0.74fr) minmax(0, 1.08fr) minmax(0, 1.18fr);
+}
+.inbox-view .note-list > li,
+.inbox-view .note-row {
+  min-width: 0;
+}
+.inbox-view .note-row .nr-top {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.inbox-source {
+  min-width: 0;
+  overflow: auto;
+  padding: var(--reader-pad);
+  background: var(--surface-2);
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: var(--reader-gap);
+}
+.inbox-source > * {
+  min-width: 0;
+}
+.inbox-pane-head {
+  display: grid;
+  gap: 4px;
+}
+.inbox-pane-title {
+  font: var(--panel-title-font);
+  letter-spacing: -0.01em;
+  color: var(--accent-ink);
+}
+.inbox-source-url {
+  color: var(--link);
+  font: 500 13px var(--f-mono);
+  overflow-wrap: anywhere;
+  text-underline-offset: 3px;
+}
+.inbox-source-head {
+  display: grid;
+  gap: 6px;
+}
+.inbox-source-head p:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.inbox-source-title {
+  font-weight: 650;
+  font-size: 15.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.inbox-source-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 15.5px;
+  line-height: 1.65;
+  color: var(--ink);
+}
+.inbox-draft-pane {
+  min-width: 0;
+}
+.inbox-draft {
+  max-width: none;
+  width: 100%;
+  align-content: start;
+}
+.inbox-draft .md {
+  max-width: 72ch;
+  overflow-wrap: anywhere;
+}
+.inbox-edit {
+  max-width: 72ch;
+}
+.inbox-question-fields {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+  display: grid;
+  gap: 8px;
+}
+.inbox-question-fields legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.inbox-question-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+.inbox-question-row .input {
+  flex: 1;
+  min-width: 0;
+}
+.inbox-add-question {
+  justify-self: start;
+}
+.inbox-questions-view {
+  display: grid;
+  gap: 4px;
+}
+.inbox-subh {
+  font: 700 13.5px var(--f-ui);
+  color: var(--muted);
+}
+.inbox-questions-view ol {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+  font-size: 15px;
+}
+.inbox-acts {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 0 2px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.inbox-buttons {
+  margin-left: auto;
 }
 @media (max-width: 1180px) {
   .lib.inbox-view {
-    grid-template-columns: minmax(240px, 1fr) minmax(0, 1.2fr);
+    grid-template-columns: minmax(190px, 0.7fr) minmax(0, 1fr) minmax(0, 1.1fr);
+  }
+  .inbox-source {
+    padding: 18px 16px 24px;
   }
 }
 @media (max-width: 900px) {
   .lib.inbox-view {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .inbox-source {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 18px 16px;
+  }
+  .inbox-acts {
+    position: static;
+  }
+}
+@media (max-width: 640px) {
+  .lib.inbox-view[data-screen="list"] .inbox-source {
+    display: none;
   }
 }

@@ -4,6 +4,7 @@ from studiolo.contracts.capture import (
     CaptureGetInput,
     CaptureListInput,
     CaptureListOutput,
+    CaptureSourceOutput,
     CaptureStatus,
     CaptureSubmitInput,
     CaptureSubmitOutput,
@@ -45,6 +46,14 @@ def register_capture_actions(registry: ActionRegistry) -> None:
     def get(ctx: ActionContext, data: CaptureGetInput) -> CaptureStatus:
         """Where a capture stands: fetch state, the Distill run and its drafts."""
         return snapshots.get_status(ctx.session, data.snapshot_id)
+
+    @registry.action(
+        name="capture.source", input=CaptureGetInput, output=CaptureSourceOutput,
+        permission=Permission.READ, surfaces=HUMAN,
+    )  # fmt: skip
+    def source(ctx: ActionContext, data: CaptureGetInput) -> CaptureSourceOutput:
+        """Return the stored page text of a capture, for the owner to read beside its draft."""
+        return snapshots.read_source(ctx.session, data.snapshot_id)
 
     @registry.action(
         name="capture.list", input=CaptureListInput, output=CaptureListOutput,

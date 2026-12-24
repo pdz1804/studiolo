@@ -910,6 +910,38 @@ export type CaptureListOutput = {
 };
 
 /**
+ * CaptureSourceOutput
+ *
+ * The stored page text a capture kept for its draft; still untrusted.
+ */
+export type CaptureSourceOutput = {
+    /**
+     * Snapshot Id
+     */
+    snapshot_id: string;
+    /**
+     * Url
+     */
+    url: string;
+    /**
+     * Final Url
+     */
+    final_url: string | null;
+    /**
+     * Title
+     */
+    title: string | null;
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Untrusted
+     */
+    untrusted: boolean;
+};
+
+/**
  * CaptureStatus
  *
  * Where a capture is: fetch, the Distill run, and the drafts it produced.
@@ -6720,6 +6752,47 @@ export type CaptureRetryResponses = {
 };
 
 export type CaptureRetryResponse = CaptureRetryResponses[keyof CaptureRetryResponses];
+
+export type CaptureSourceData = {
+    body: CaptureGetInput;
+    path?: never;
+    query?: never;
+    url: '/api/actions/capture.source';
+};
+
+export type CaptureSourceErrors = {
+    /**
+     * Unauthorized
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CaptureSourceError = CaptureSourceErrors[keyof CaptureSourceErrors];
+
+export type CaptureSourceResponses = {
+    /**
+     * Successful Response
+     */
+    200: CaptureSourceOutput;
+    /**
+     * Accepted
+     */
+    202: ApprovalRequired;
+};
+
+export type CaptureSourceResponse = CaptureSourceResponses[keyof CaptureSourceResponses];
 
 export type CaptureSubmitData = {
     body: CaptureSubmitInput;
