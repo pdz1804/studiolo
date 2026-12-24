@@ -1,10 +1,12 @@
 .usage-page {
   display: grid;
   gap: 20px;
+  min-width: 0;
 }
 .usage-page p,
 .usage-page h2,
-.usage-page h3 {
+.usage-page h3,
+.usage-page h4 {
   margin: 0;
 }
 .usage-intro {
@@ -21,18 +23,24 @@
 .usage-section {
   display: grid;
   gap: 10px;
+  min-width: 0;
 }
-.usage-section h3 {
+.usage-section h3,
+.usage-period-heading {
   font-size: 15px;
   font-weight: 700;
   line-height: 1.4;
 }
-.usage-head {
+.usage-toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 8px 10px;
+  gap: 10px 16px;
+  min-width: 0;
+}
+.usage-toolbar-sub {
+  align-items: center;
 }
 .usage-period {
   display: flex;
@@ -44,22 +52,93 @@
   padding: 0;
   border: 0;
 }
+.usage-presets {
+  flex: 1 1 auto;
+}
 .usage-period .btn[aria-pressed="true"] {
   background: var(--accent-soft);
   border-color: var(--accent);
   color: var(--accent-ink);
 }
+.usage-dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-width: 0;
+}
+.usage-date-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.usage-date-field label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.usage-page .usage-date-input {
+  width: 148px;
+  max-width: 100%;
+  height: 32px;
+  padding: 0 9px;
+  font-size: 13px;
+}
+.usage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.usage-range-caption {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .usage-panel {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   padding: 14px 16px;
+  min-width: 0;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r);
   box-shadow: var(--lift);
 }
-.usage-total-cost {
+.usage-panel.usage-totals {
+  gap: 8px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.usage-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+.usage-stat {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--lift);
+}
+.usage-stat-label {
+  font-size: 13px;
   font-weight: 500;
+  color: var(--muted);
+}
+.usage-stat-value {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .usage-amount {
   white-space: nowrap;
@@ -75,16 +154,189 @@
   gap: 4px 8px;
   min-width: 0;
 }
+.usage-stat-value .usage-cost {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.usage-stat-value .usage-amount {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.usage-stat-value .usage-amount .usage-estimate {
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.usage-stat-note {
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.usage-total-cost {
+  font-weight: 500;
+}
 .usage-coverage {
   display: grid;
   gap: 2px;
 }
-.usage-export {
+.usage-charts {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.usage-chart-card {
+  gap: 8px;
+}
+.usage-chart-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.usage-chart-head h4 {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.usage-chart-callout {
+  font: 500 12.5px var(--f-mono);
+  color: var(--muted);
+}
+.usage-chart-wrap {
+  display: grid;
   gap: 8px;
-  padding-top: 4px;
+  min-width: 0;
+}
+.usage-chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  min-width: 0;
+}
+.usage-chart-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.usage-chart-axis {
+  fill: var(--muted);
+  font: 500 11px var(--f-ui);
+}
+.usage-chart-empty {
+  fill: var(--muted);
+  font: 500 12px var(--f-ui);
+}
+.usage-chart-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.usage-chart-area {
+  fill: var(--accent-soft);
+}
+.usage-chart-dot {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.usage-chart-note,
+.usage-chart-direct {
+  overflow-wrap: anywhere;
+}
+.usage-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.usage-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.usage-kind-chat {
+  --usage-kind: var(--accent);
+}
+.usage-kind-automation {
+  --usage-kind: var(--warn);
+}
+.usage-kind-capture {
+  --usage-kind: var(--ok);
+}
+.usage-kind-summary {
+  --usage-kind: var(--swatch-xanh);
+}
+.usage-kind-other {
+  --usage-kind: var(--muted);
+}
+.usage-swatch {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 2px;
+  background: var(--usage-kind);
+}
+.usage-bar-seg {
+  fill: var(--usage-kind);
+}
+.usage-table-panel {
+  padding: 0;
+  overflow: hidden;
+}
+.usage-table-wrap {
+  overflow-x: auto;
+  min-width: 0;
+}
+.usage-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.usage-table th,
+.usage-table td {
+  padding: 9px 12px;
+  text-align: left;
+  vertical-align: middle;
+}
+.usage-table thead th {
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.usage-table tbody th,
+.usage-table tbody td {
+  border-top: 1px solid var(--line);
+}
+.usage-table tbody th {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.usage-table td.usage-num {
+  text-align: right;
+}
+.usage-table td:last-child {
+  min-width: 150px;
+}
+.usage-table tbody tr:first-child th,
+.usage-table tbody tr:first-child td {
+  border-top: 0;
+}
+.usage-splits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  align-items: start;
+  gap: 14px;
+  min-width: 0;
 }
 .usage-list {
   list-style: none;
@@ -98,17 +350,22 @@
 }
 .usage-row {
   display: grid;
-  grid-template-columns: minmax(120px, 1.2fr) minmax(60px, 1fr) 90px minmax(150px, 1fr);
+  grid-template-columns: minmax(76px, 0.9fr) minmax(50px, 1fr) 72px minmax(110px, 1fr);
   align-items: center;
-  gap: 10px;
+  gap: 8px 10px;
   padding: 9px 14px;
 }
-.usage-row-model,
+.usage-row-model {
+  grid-template-columns: minmax(0, 1.2fr) minmax(40px, 0.7fr) 62px;
+}
+.usage-row-model .usage-cost {
+  grid-column: 1 / -1;
+}
 .usage-row-chat {
-  grid-template-columns: minmax(0, 1.6fr) 90px minmax(150px, 1fr);
+  grid-template-columns: minmax(0, 1.6fr) 78px minmax(110px, 1fr);
 }
 .usage-row-writer {
-  grid-template-columns: minmax(0, 1.6fr) 90px;
+  grid-template-columns: minmax(0, 1.4fr) minmax(50px, 1fr) 64px;
 }
 .usage-name {
   min-width: 0;
@@ -147,6 +404,7 @@
   display: grid;
   gap: 4px;
   flex: 0 1 220px;
+  min-width: 0;
 }
 .usage-budget-form label {
   font-size: 13px;
@@ -154,6 +412,18 @@
 }
 .usage-budget-used {
   font-weight: 500;
+}
+.usage-progress {
+  height: 10px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.usage-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
 }
 .usage-budget-warn {
   padding: 8px 10px;
@@ -179,4 +449,19 @@
 }
 .usage-row + .usage-row {
   border-top: 1px solid var(--line);
+}
+@media (max-width: 520px) {
+  .usage-row,
+  .usage-row-model,
+  .usage-row-chat,
+  .usage-row-writer {
+    grid-template-columns: minmax(0, 1fr) 84px;
+  }
+  .usage-row .usage-bar {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+  .usage-row .usage-cost {
+    grid-column: 1 / -1;
+  }
 }
