@@ -52,6 +52,14 @@ export function AboutPage() {
               <dd>
                 <span className="idf">{info.data.vault_path}</span>
               </dd>
+              <dt>Search</dt>
+              <dd>
+                {info.data.search_mode === "hybrid" ? "Keyword and meaning" : "Keyword"}
+                <br />
+                <span className="muted sm">{info.data.vector_detail}</span>
+              </dd>
+              <dt>Actions</dt>
+              <dd>{info.data.action_count}</dd>
             </dl>
             <HealthStatus />
           </section>

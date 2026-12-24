@@ -240,7 +240,7 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: var(--ink);
+  background: var(--surface);
   transition: transform 0.12s ease;
 }
 .show-thinking-panel input:checked {

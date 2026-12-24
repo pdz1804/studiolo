@@ -104,6 +104,17 @@ describe("ModelsSettings", () => {
     expect(toggle).toBeChecked();
   });
 
+  it("does not show installation facts", async () => {
+    start();
+    expect(await screen.findByRole("heading", { name: "Who does what" })).toBeInTheDocument();
+    expect(screen.queryByText("Vault folder")).toBeNull();
+    expect(screen.queryByText("App version")).toBeNull();
+    expect(screen.queryByText("Version")).toBeNull();
+    expect(screen.queryByText("Search")).toBeNull();
+    expect(screen.queryByText("Actions")).toBeNull();
+    expect(screen.queryByText("Keyword and meaning")).toBeNull();
+  });
+
   it("saves the show-thinking toggle through the settings client", async () => {
     const calls = start();
     const toggle = await screen.findByRole("checkbox", { name: /Show its thinking in chat/ });
