@@ -10,7 +10,7 @@ A local-first private study. It joins three things that are usually scattered:
 
 Every capability is a typed action in one Action Registry. The web UI, the built-in agents, the MCP server and the CLI all call that same registry. Everything runs on your machine and binds to `127.0.0.1` only. Notes are plain Markdown files in a vault folder, so they outlive the app.
 
-Current release: **v0.8.0**, as a Windows desktop app and as source.
+Current release: **v0.9.0**, as a Windows desktop app and as source.
 
 ## Install
 

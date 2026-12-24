@@ -372,6 +372,19 @@ test("presets and dates change the charts, the table and the CSV range", async (
   await expect(table).toBeVisible();
   await expect(page.getByRole("img", { name: /Estimated cost per day/ })).toHaveCount(0);
   await expect(table.getByRole("rowheader", { name: "5 Dec 2026" })).toBeVisible();
+  const columnAlign = await table.evaluate((element) => {
+    const headers = Array.from(element.querySelectorAll("thead th"));
+    const cells = Array.from(element.querySelector("tbody tr")?.children ?? []);
+    return headers.map((header, index) => ({
+      heading: header.textContent?.trim() ?? "",
+      head: getComputedStyle(header).textAlign,
+      cell: cells[index] ? getComputedStyle(cells[index]).textAlign : null,
+    }));
+  });
+  expect(columnAlign.length).toBeGreaterThan(0);
+  for (const column of columnAlign) {
+    expect(column.head, column.heading).toBe(column.cell);
+  }
   const unknownRow = table.getByRole("row", { name: /10 Dec 2026/ });
   await expect(unknownRow).toContainText("price unknown");
   await expect(unknownRow).not.toContainText("$0");

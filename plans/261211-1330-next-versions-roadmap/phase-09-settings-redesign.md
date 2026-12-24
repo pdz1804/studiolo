@@ -1,6 +1,6 @@
 ---
 title: "v0.9: settings that are easy to use"
-status: in-progress
+status: completed
 priority: P2
 ---
 
@@ -30,6 +30,6 @@ The owner approved layout A and a design for every tab on 2026-12-23. Pictures: 
 - [x] Usage shows cost over time and tokens by kind of work for preset ranges and a chosen from and to date, with the same range in the CSV download (`backend/tests/test_usage.py`, `frontend/src/features/settings/usage-page.test.tsx`, `frontend/e2e/usage.spec.ts`).
 - [x] Every settings tab follows its design and keeps every control it had (the settings vitest suites and e2e checks).
 - [x] README and docs name the new pages (`README.md`, `docs/system-architecture.md`, `backend/tests/test_docs_settings.py`).
-- [ ] Retested in the installed app.
+- [x] Retested in the installed app.
 
-**Progress (2026-12-24):** tasks 1 to 8 are merged and v0.9.0 is prepared. The source tests cover the layout, usage ranges, and every settings page; `pnpm tools:index` saved 424 of 431 questions (98.4%); `pnpm answers:check` answered 26 of 26 right (100%); `pnpm check:release-notes` and `pnpm check:openapi-drift` pass. The installed-app retest is still open.
+**Progress (2026-12-24):** tasks 1 to 8 are merged and v0.9.0 is released. The source tests cover the layout, usage ranges, and every settings page; `pnpm tools:index` saved 424 of 431 questions (98.4%); `pnpm answers:check` answered 26 of 26 right (100%); `pnpm check:release-notes` and `pnpm check:openapi-drift` pass. Retested in the installed v0.9.0 on 2026-12-24: every settings page at 1366 and 800 px and in the dark theme, old addresses, date presets, custom range, table view, CSV download, no page errors. The retest found the table alignment bug (#228) and the About vector search line (#229), both filed.

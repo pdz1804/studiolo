@@ -1,7 +1,7 @@
 ---
 title: "v0.9: settings that are easy to use"
 release: v0.9.0
-status: in-progress
+status: completed
 ---
 
 # v0.9: settings that are easy to use
