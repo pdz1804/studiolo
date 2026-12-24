@@ -205,10 +205,52 @@ def test_capture_get_and_submit_validation(kernel: Kernel) -> None:
     assert missing.value.code is ErrorCode.NOT_FOUND
 
 
+def test_distiller_saves_the_questions_it_writes(kernel: Kernel) -> None:
+    questions = [
+        "Tại sao nên nghe tiếng Việt mỗi ngày?",
+        "Bài viết nhắc đến kỹ năng nào?",
+    ]
+
+    def respond(messages: list[ModelMessage], _n: int) -> ModelResponse:
+        returned = any(
+            isinstance(part, ToolReturnPart) for m in messages for part in getattr(m, "parts", [])
+        )
+        if returned:
+            return ModelResponse(parts=[TextPart("Done.")])
+        args = {
+            "title": "Học tiếng Việt",
+            "body": "## Summary\n\nMột bài viết ngắn.",
+            "tags": ["learning"],
+            "questions": questions,
+        }
+        return ModelResponse(parts=[ToolCallPart("library_draft", args)])
+
+    outcome = run_distill(kernel, _snapshot(kernel), scripted_model(respond), "fast")
+    assert outcome.status is RunStatus.SUCCEEDED
+    draft = call(kernel, "library.review.list").items[0]
+    assert draft.questions == questions
+    # Existing drafts and notes stay as they are: nothing asks a model for questions later.
+    accepted = call(kernel, "library.review.accept", {"id": str(draft.id)})
+    files = list(kernel.vault.root.rglob("*.md"))
+    meta, _ = parse(files[0].read_text(encoding="utf-8"))
+    assert meta["questions"] == questions
+    due = [i for i in call(kernel, "library.recall.due").items if i.note_id == accepted.note.id]
+    assert [i.questions for i in due] == [questions]
+
+
+def test_distiller_tool_still_accepts_a_draft_without_questions(kernel: Kernel) -> None:
+    outcome = run_distill(kernel, _snapshot(kernel), draft_then_done(), "fast")
+    assert outcome.status is RunStatus.SUCCEEDED
+    draft = call(kernel, "library.review.list").items[0]
+    assert draft.questions == []
+
+
 def test_prompt_restates_body_language_after_untrusted_source() -> None:
     assert "Links" in distiller.INSTRUCTIONS
     assert "copied exactly" in distiller.INSTRUCTIONS
     assert "language of the page body text" in distiller.INSTRUCTIONS
+    assert "1-3 short recall questions" in distiller.INSTRUCTIONS
+    assert "including the title and questions" in distiller.INSTRUCTIONS
     prompt = distiller.build_prompt(
         DistillSource(
             UUID(int=1),
