@@ -9,7 +9,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from studiolo.contracts.capture import CaptureStatus, CaptureStep
+from studiolo.contracts.capture import CaptureSourceOutput, CaptureStatus, CaptureStep
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.ids import new_id, utc_now_iso
 from studiolo.kernel.context import CAUSED_BY_RUN
@@ -267,3 +267,26 @@ def get_status(session: Session, snapshot_id: UUID) -> CaptureStatus:
     if row is None:
         raise AppError(ErrorCode.NOT_FOUND, "capture not found")
     return _to_status(row)
+
+
+def read_source(session: Session, snapshot_id: UUID) -> CaptureSourceOutput:
+    """Return the stored page text of one capture, or NOT_FOUND when none was kept."""
+    row = session.execute(
+        text(
+            "SELECT id, url, final_url, title, content, untrusted FROM source_snapshots "
+            "WHERE id = :i"
+        ),
+        {"i": str(snapshot_id)},
+    ).first()
+    if row is None:
+        raise AppError(ErrorCode.NOT_FOUND, "capture not found")
+    if row[4] is None:
+        raise AppError(ErrorCode.NOT_FOUND, "this capture has no stored page text")
+    return CaptureSourceOutput(
+        snapshot_id=UUID(str(row[0])),
+        url=str(row[1]),
+        final_url=row[2],
+        title=row[3],
+        content=str(row[4]),
+        untrusted=bool(row[5]),
+    )

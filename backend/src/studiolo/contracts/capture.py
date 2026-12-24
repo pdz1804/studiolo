@@ -64,3 +64,14 @@ class CaptureListOutput(BaseModel):
 
     captures: list[CaptureStatus]
     total: int  # every match; nothing is cut off
+
+
+class CaptureSourceOutput(BaseModel):
+    """The stored page text a capture kept for its draft; still untrusted."""
+
+    snapshot_id: UUID
+    url: str
+    final_url: str | None
+    title: str | None
+    content: str
+    untrusted: bool

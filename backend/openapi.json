@@ -3365,6 +3365,91 @@
         }
       }
     },
+    "/api/actions/capture.source": {
+      "post": {
+        "tags": [
+          "capture"
+        ],
+        "summary": "capture.source",
+        "description": "Return the stored page text of a capture, for the owner to read beside its draft.",
+        "operationId": "captureSource",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptureGetInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureSourceOutput"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {},
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalRequired"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/actions/capture.submit": {
       "post": {
         "tags": [
@@ -11686,6 +11771,60 @@
         "title": "CaptureListOutput",
         "description": "Failed captures, newest failure first."
       },
+      "CaptureSourceOutput": {
+        "properties": {
+          "snapshot_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Snapshot Id"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "final_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Url"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "untrusted": {
+            "type": "boolean",
+            "title": "Untrusted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "snapshot_id",
+          "url",
+          "final_url",
+          "title",
+          "content",
+          "untrusted"
+        ],
+        "title": "CaptureSourceOutput",
+        "description": "The stored page text a capture kept for its draft; still untrusted."
+      },
       "CaptureStatus": {
         "properties": {
           "snapshot_id": {
@@ -15078,15 +15217,14 @@
                   "minLength": 1
                 },
                 "type": "array",
-                "maxItems": 3,
-                "minItems": 1
+                "maxItems": 3
               },
               {
                 "type": "null"
               }
             ],
             "title": "Questions",
-            "description": "Replace the draft's questions with one to three; omit to keep them."
+            "description": "Replace the draft's questions with zero to three; omit to keep them."
           },
           "collection_id": {
             "anyOf": [

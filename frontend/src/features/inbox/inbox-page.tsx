@@ -1,6 +1,6 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useCallback, useEffect } from "react";
-import { ReviewInbox } from "../review/review-inbox";
+import { ReviewInbox } from "./review-inbox";
 import "./inbox.css";
 
 export type InboxSearch = { note?: string };

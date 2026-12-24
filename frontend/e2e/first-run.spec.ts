@@ -48,8 +48,9 @@ test("the guide alone leads a fresh install from no key to an accepted note", as
   await draftButton.click();
   const draft = page.getByRole("region", { name: "Draft" });
   await expect(draft.getByRole("heading", { name: DRAFT_TITLE, level: 2 })).toBeVisible();
-  await draft.getByRole("button", { name: "Accept note" }).click();
+  await draft.getByRole("button", { name: "Accept and next (A)" }).click();
   await expect(page.getByRole("status")).toContainText("Accepted as");
+  await page.locator(".toast").getByRole("button", { name: "Open", exact: true }).click();
 
   await page
     .getByRole("navigation", { name: "Collections" })

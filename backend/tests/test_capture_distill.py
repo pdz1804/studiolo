@@ -78,6 +78,31 @@ def test_fixture_url_to_searchable_vault_note(kernel: Kernel) -> None:
     assert [v.author for v in detail.history] == [f"agent:{draft.run_id}"]
 
 
+def test_capture_source_returns_the_stored_page_text_to_humans_only(kernel: Kernel) -> None:
+    with local_site(PAGES) as base:
+        status = _capture(kernel, base, draft_then_done())
+    source = call(kernel, "capture.source", {"snapshot_id": str(status.snapshot_id)})
+    assert source.snapshot_id == status.snapshot_id
+    assert source.url.endswith("/article") and source.final_url == source.url
+    assert source.title == ARTICLE_TITLE and source.untrusted is True
+    assert "Sài Gòn" in source.content and "<p>" not in source.content
+    assert (
+        call(
+            kernel, "capture.source", {"snapshot_id": str(status.snapshot_id)}, surface=Surface.CLI
+        ).content
+        == source.content
+    )
+    for surface in (Surface.AGENT, Surface.MCP):
+        with pytest.raises(AppError) as err:
+            call(kernel, "capture.source", {"snapshot_id": str(status.snapshot_id)},
+                 surface=surface)  # fmt: skip
+        assert err.value.code is ErrorCode.SURFACE_NOT_EXPOSED
+    queued = call(kernel, "capture.submit", {"url": f"{base}/article"})
+    with pytest.raises(AppError) as missing:
+        call(kernel, "capture.source", {"snapshot_id": str(queued.snapshot_id)})
+    assert missing.value.code is ErrorCode.NOT_FOUND
+
+
 def test_run_is_persisted_with_live_steps_and_tokens(kernel: Kernel) -> None:
     counts: list[int] = []
 
@@ -236,6 +261,29 @@ def test_distiller_saves_the_questions_it_writes(kernel: Kernel) -> None:
     assert meta["questions"] == questions
     due = [i for i in call(kernel, "library.recall.due").items if i.note_id == accepted.note.id]
     assert [i.questions for i in due] == [questions]
+
+
+def test_accept_with_empty_questions_clears_the_stored_questions(kernel: Kernel) -> None:
+    out = call(
+        kernel,
+        "library.draft",
+        {"title": "Volumes", "body": "A short body.", "questions": ["What keeps a volume?"]},
+        surface=Surface.AGENT,
+        actor="agent:distiller",
+    )
+    draft = call(kernel, "library.review.list").items[0]
+    assert draft.id == out.review_id and draft.questions == ["What keeps a volume?"]
+    accepted = call(kernel, "library.review.accept", {"id": str(draft.id), "questions": []})
+    assert accepted.item.questions == []
+    files = list(kernel.vault.root.rglob("*.md"))
+    meta, _ = parse(files[0].read_text(encoding="utf-8"))
+    assert meta.get("questions") is None
+    with kernel.uow(write=False) as uow:
+        stored = uow.session.execute(
+            text("SELECT questions_json FROM review_items WHERE id = :i"),
+            {"i": str(draft.id)},
+        ).scalar_one()
+    assert stored is None
 
 
 def test_distiller_tool_still_accepts_a_draft_without_questions(kernel: Kernel) -> None:
