@@ -16,7 +16,10 @@ const card = (page: Page, title: string) => page.locator("li.card", { hasText: t
 const column = (page: Page, key: string) => page.locator(`section.col[data-col="${key}"]`);
 const moved = (page: Page) =>
   page.waitForResponse(
-    (r) => r.url().includes("/api/actions/board.tasks.move") && r.request().method() === "POST",
+    (r) =>
+      r.url().includes("/api/actions/board.tasks.move") &&
+      r.request().method() === "POST" &&
+      r.ok(),
   );
 
 async function addTask(page: Page, title: string, columnLabel = "Inbox") {
@@ -39,11 +42,27 @@ async function dragTo(page: Page, from: ReturnType<typeof card>, to: ReturnType<
     steps: 4,
   });
   // Other tests change this shared board while we drag, so look for the target afresh each time.
-  // The top of the column body is always on screen, however many cards sit below it.
+  // Aim inside the visible part of the column body, away from the scroll container's edges: dnd-kit
+  // auto-scrolls near them, which moves the column away from a pointer pinned to the viewport top.
   await expect(async () => {
-    const target = await to.locator("ul.col-body").boundingBox();
-    if (!target) throw new Error("drop target is not visible");
-    await page.mouse.move(target.x + target.width / 2, Math.max(0, target.y) + 12, { steps: 10 });
+    const point = await to.locator("ul.col-body").evaluate((body) => {
+      const view = body.closest(".view")?.getBoundingClientRect();
+      const target = body.getBoundingClientRect();
+      if (!view) return null;
+      const left = Math.max(target.left, view.left) + 4;
+      const right = Math.min(target.right, view.right) - 4;
+      const top = Math.max(target.top, view.top) + 4;
+      const bottom = Math.min(target.bottom, view.bottom) - 4;
+      if (right <= left || bottom <= top) return null;
+      const safeTop = Math.max(top, view.top + view.height * 0.25);
+      const safeBottom = Math.min(bottom, view.top + view.height * 0.75);
+      return {
+        x: (left + right) / 2,
+        y: safeBottom > safeTop ? (safeTop + safeBottom) / 2 : (top + bottom) / 2,
+      };
+    });
+    if (!point) throw new Error("drop target is not visible");
+    await page.mouse.move(point.x, point.y, { steps: 10 });
     await expect(to).toHaveClass(/(^| )drop( |$)/, { timeout: 1000 });
   }).toPass({ timeout: 10_000 });
   await page.mouse.up();
