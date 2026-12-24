@@ -220,6 +220,17 @@ async function expectNoContrastViolations(page: Page, label: string) {
 
 const SCREENS = [
   {
+    id: "today",
+    path: "/today",
+    ready: async (page: Page) => {
+      await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
+      await expect(page.getByRole("list", { name: "Weekly goals" })).toBeVisible();
+      await expect(page.getByRole("list", { name: "Week strip" })).toBeVisible();
+      await expect(page.locator(".today-strip-value.unknown").first()).toBeVisible();
+      await expect(page.locator(".today-next")).not.toContainText("Loading what is waiting");
+    },
+  },
+  {
     id: "library",
     path: "/library",
     ready: async (page: Page) => {

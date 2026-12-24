@@ -3,12 +3,22 @@ import { toApiError } from "../../api/client";
 import { formatDate, formatDateTime, shortId } from "../../ui/format";
 import { Markdown } from "../../ui/markdown";
 import { Tag, untrustedLabel } from "../../ui/tag";
+import { reveal } from "../approvals/visible-text";
 import { dueState, localDay } from "../board/board-logic";
 import { useReviewItems } from "../library/queries";
 import { ApprovalsList } from "./approvals-list";
 import { DigestTurnOn } from "./digest-turn-on";
 import { useDueReviews, useDueTasks, usePendingApprovals, useWeekCounts } from "./queries";
-import { dueTasks, recallDueLabel, recallRepsLabel, taskDueLabel, weekStats } from "./today-logic";
+import {
+  dueTasks,
+  goalRows,
+  nextAction,
+  recallDueLabel,
+  recallRepsLabel,
+  stripDayCells,
+  taskDueLabel,
+  weekStats,
+} from "./today-logic";
 import "./today.css";
 
 function SectionHead({ id, title, count }: { id: string; title: string; count?: number }) {
@@ -57,6 +67,24 @@ export function TodayPage() {
   const pending = approvals.data?.approvals ?? [];
   const stats = week.data ? weekStats(week.data) : null;
 
+  const nextQueries = [approvals, tasks, drafts, due] as const;
+  const nextFailed = nextQueries.some((query) => query.isError);
+  const nextLoading = nextQueries.some((query) => query.isPending);
+  const action = nextAction({
+    approvals: pending,
+    approvalsTotal: approvals.data?.total ?? 0,
+    tasks: tasks.data?.tasks ?? [],
+    tasksTotal: tasks.data?.total ?? 0,
+    draftsTotal: drafts.data?.total ?? 0,
+    dueTotal: due.data?.total ?? 0,
+    now,
+  });
+  const retryNext = () => {
+    for (const query of nextQueries) {
+      if (query.isError) void query.refetch();
+    }
+  };
+
   return (
     <div className="today">
       <div className="view-h">
@@ -65,6 +93,87 @@ export function TodayPage() {
         </h1>
         <span className="muted">{formatDate(now.toISOString())}</span>
       </div>
+
+      <section className="today-next" aria-labelledby="today-next-h">
+        <h2 className="today-next-k" id="today-next-h">
+          Next action
+        </h2>
+        {nextFailed ? (
+          <LoadError message="Could not load what is waiting." onRetry={retryNext} />
+        ) : nextLoading ? (
+          <p className="muted sm" role="status">
+            Loading what is waiting…
+          </p>
+        ) : action.kind === "approval" ? (
+          <div className="today-next-body">
+            <div className="today-next-text">
+              <p className="today-next-title">
+                {reveal(action.approval.summary ?? action.approval.action)}
+              </p>
+              <p className="muted sm">Oldest waiting approval</p>
+            </div>
+            <a className="btn primary sm" href="#today-approvals-h">
+              Review in Waiting for you
+            </a>
+          </div>
+        ) : action.kind === "approvals" ? (
+          <div className="today-next-body">
+            <p className="today-next-title">
+              {action.count === 1
+                ? "1 approval is waiting"
+                : `${action.count} approvals are waiting`}
+            </p>
+            <a className="btn primary sm" href="#today-approvals-h">
+              Review in Waiting for you
+            </a>
+          </div>
+        ) : action.kind === "overdue" ? (
+          <div className="today-next-body">
+            <div className="today-next-text">
+              <p className="today-next-title">{action.task.title}</p>
+              <p className="late sm">
+                {taskDueLabel(action.task.due ?? "", action.task.column, now)}
+              </p>
+            </div>
+            <Link className="btn primary sm" to="/board" search={{ task: action.task.id }}>
+              Open task
+            </Link>
+          </div>
+        ) : action.kind === "tasks" ? (
+          <div className="today-next-body">
+            <p className="today-next-title">
+              {action.count === 1 ? "1 task is due" : `${action.count} tasks are due`}
+            </p>
+            <Link className="btn primary sm" to="/board">
+              Open board
+            </Link>
+          </div>
+        ) : action.kind === "drafts" ? (
+          <div className="today-next-body">
+            <p className="today-next-title">
+              {action.count === 1
+                ? "1 draft is waiting in Inbox"
+                : `${action.count} drafts are waiting in Inbox`}
+            </p>
+            <Link className="btn primary sm" to="/inbox">
+              Open Inbox
+            </Link>
+          </div>
+        ) : action.kind === "recall" ? (
+          <div className="today-next-body">
+            <p className="today-next-title">
+              {action.count === 1
+                ? "1 note is due for recall"
+                : `${action.count} notes are due for recall`}
+            </p>
+            <Link className="btn primary sm" to="/recall">
+              Start recall
+            </Link>
+          </div>
+        ) : (
+          <p className="today-next-title">Nothing is waiting</p>
+        )}
+      </section>
 
       <section className="today-sec" aria-labelledby="today-week-h">
         <h2 className="today-sec-h" id="today-week-h">
@@ -77,15 +186,58 @@ export function TodayPage() {
           />
         )}
         {week.isPending && <p className="muted sm">Loading</p>}
-        {stats && (
-          <dl className="today-week">
-            {stats.map((stat) => (
-              <div key={stat.label} className="today-stat">
-                <dt>{stat.label}</dt>
-                <dd>{stat.value}</dd>
-              </div>
-            ))}
-          </dl>
+        {week.data && (
+          <>
+            <ul className="today-goals" aria-label="Weekly goals">
+              {goalRows(week.data.goals).map((row) => (
+                <li key={row.key} className={row.met ? "today-goal met" : "today-goal"}>
+                  <div className="today-goal-head">
+                    <span className="today-goal-label">{row.label}</span>
+                    <span className="today-goal-value">{row.value}</span>
+                  </div>
+                  {row.detail && <p className="muted sm today-goal-detail">{row.detail}</p>}
+                  {row.percent !== null && (
+                    <div className="today-goal-bar" aria-hidden="true">
+                      <span style={{ width: `${row.percent}%` }} />
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <dl className="today-week">
+              {stats?.map((stat) => (
+                <div key={stat.label} className="today-stat">
+                  <dt>{stat.label}</dt>
+                  <dd>{stat.value}</dd>
+                </div>
+              ))}
+            </dl>
+            <ol className="today-strip" aria-label="Week strip">
+              {week.data.week_strip.map((stripDay) => (
+                <li key={stripDay.date} className="today-strip-day">
+                  <time className="today-strip-date" dateTime={stripDay.date}>
+                    {stripDay.date}
+                  </time>
+                  <ul className="today-strip-facts">
+                    {stripDayCells(stripDay).map((cell) => (
+                      <li key={cell.key} className="today-strip-fact">
+                        <span className="today-strip-label">{cell.label}:</span>{" "}
+                        <span
+                          className={
+                            cell.value === "unknown"
+                              ? "today-strip-value unknown"
+                              : "today-strip-value"
+                          }
+                        >
+                          {cell.value}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ol>
+          </>
         )}
       </section>
 
@@ -150,11 +302,7 @@ export function TodayPage() {
                       {recallDueLabel(item, due.data.today)}
                     </span>
                   </div>
-                  <Link
-                    className="lnk strong today-title"
-                    to="/library"
-                    search={{ note: item.note_id }}
-                  >
+                  <Link className="lnk strong today-title" to="/recall">
                     {item.title}
                   </Link>
                   {item.snippet && <Markdown source={item.snippet} className="today-snip md" />}
@@ -233,11 +381,7 @@ export function TodayPage() {
                     {item.tainted && <Tag kind="web">{untrustedLabel(item.writer)}</Tag>}
                     <span className="muted sm">{formatDateTime(item.created)}</span>
                   </div>
-                  <Link
-                    className="lnk strong today-title"
-                    to="/library"
-                    search={{ c: "review", note: item.id }}
-                  >
+                  <Link className="lnk strong today-title" to="/inbox" search={{ note: item.id }}>
                     {item.title}
                   </Link>
                   {item.source_url && <span className="muted sm today-src">{item.source_url}</span>}
