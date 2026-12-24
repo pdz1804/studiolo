@@ -3,14 +3,8 @@ import { api } from "../../api/actions";
 import { toApiError } from "../../api/client";
 import { formatDate } from "../../ui/format";
 import { useToast } from "../../ui/toast";
+import { GRADES } from "../recall/recall-logic";
 import "./library.css";
-
-const GRADES = [
-  { grade: "forgot", label: "Forgot" },
-  { grade: "hard", label: "Hard" },
-  { grade: "good", label: "Good" },
-  { grade: "easy", label: "Easy" },
-] as const;
 
 /**
  * Spaced review for one note: when it is next due, and four buttons to say how well it was
