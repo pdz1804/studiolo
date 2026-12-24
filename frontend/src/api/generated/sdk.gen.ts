@@ -1091,7 +1091,7 @@ export const libraryTrashRestore = <ThrowOnError extends boolean = false>(option
 /**
  * library.week.get
  *
- * Count notes accepted and reviews graded in the last seven days.
+ * Report the weekly goals, the week strip and the seven-day counts.
  */
 export const libraryWeekGet = <ThrowOnError extends boolean = false>(options: Options<LibraryWeekGetData, ThrowOnError>): RequestResult<LibraryWeekGetResponses, LibraryWeekGetErrors, ThrowOnError> => (options.client ?? client).post<LibraryWeekGetResponses, LibraryWeekGetErrors, ThrowOnError>({
     url: '/api/actions/library.week.get',

@@ -13,6 +13,8 @@ export const todayKeys = {
 export const useDueReviews = () =>
   useQuery({ queryKey: todayKeys.dueReviews, queryFn: api.dueReviews });
 
+export type { WeekCountGoal, WeekGoals, WeekRatioGoal, WeekStripDay } from "../../api/actions";
+
 export const useWeekCounts = () => useQuery({ queryKey: todayKeys.week, queryFn: api.weekCounts });
 
 export const useDueTasks = (day: string) =>

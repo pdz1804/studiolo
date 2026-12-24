@@ -295,11 +295,50 @@ class ReviewAcceptOutput(BaseModel):
     note: NoteSummary
 
 
+class WeekCountGoal(BaseModel):
+    """A weekly goal counted as a value out of a target (for example 12 of 10 links)."""
+
+    value: int = Field(ge=0)
+    target: int = Field(ge=1)
+
+
+class WeekRatioGoal(BaseModel):
+    """A weekly goal measured as a share; `value` is None when no records can supply it."""
+
+    value: int | None = Field(default=None, ge=0)
+    total: int = Field(ge=0)
+    target_percent: int = Field(ge=0, le=100)
+
+
+class WeekGoals(BaseModel):
+    """The five PRODUCT.md success measures over the week."""
+
+    links_kept: WeekCountGoal
+    captures_accepted: WeekRatioGoal
+    tasks_linked: WeekRatioGoal
+    notes_by_agents: WeekRatioGoal
+    weekly_digest: WeekCountGoal
+
+
+class WeekStripDay(BaseModel):
+    """One local day of the Monday-to-Sunday week strip; None means no records can supply it."""
+
+    date: str
+    links_kept: int | None
+    recalls: int | None
+    tasks_done: int | None
+    drafts_waiting: int | None
+    overdue_tasks: int | None
+    digest_slot: str | None
+
+
 class WeekCountsOutput(BaseModel):
-    """Activity in the last seven days: notes accepted and reviews finished."""
+    """Weekly counts, the five goals and the current week strip."""
 
     notes_accepted: int = Field(ge=0)
     reviews_finished: int = Field(ge=0)
+    goals: WeekGoals
+    week_strip: list[WeekStripDay]
 
 
 class DraftInput(BaseModel):

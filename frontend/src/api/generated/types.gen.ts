@@ -4992,9 +4992,25 @@ export type ValidationError = {
 };
 
 /**
+ * WeekCountGoal
+ *
+ * A weekly goal counted as a value out of a target (for example 12 of 10 links).
+ */
+export type WeekCountGoal = {
+    /**
+     * Value
+     */
+    value: number;
+    /**
+     * Target
+     */
+    target: number;
+};
+
+/**
  * WeekCountsOutput
  *
- * Activity in the last seven days: notes accepted and reviews finished.
+ * Weekly counts, the five goals and the current week strip.
  */
 export type WeekCountsOutput = {
     /**
@@ -5005,6 +5021,80 @@ export type WeekCountsOutput = {
      * Reviews Finished
      */
     reviews_finished: number;
+    goals: WeekGoals;
+    /**
+     * Week Strip
+     */
+    week_strip: Array<WeekStripDay>;
+};
+
+/**
+ * WeekGoals
+ *
+ * The five PRODUCT.md success measures over the week.
+ */
+export type WeekGoals = {
+    links_kept: WeekCountGoal;
+    captures_accepted: WeekRatioGoal;
+    tasks_linked: WeekRatioGoal;
+    notes_by_agents: WeekRatioGoal;
+    weekly_digest: WeekCountGoal;
+};
+
+/**
+ * WeekRatioGoal
+ *
+ * A weekly goal measured as a share; `value` is None when no records can supply it.
+ */
+export type WeekRatioGoal = {
+    /**
+     * Value
+     */
+    value?: number | null;
+    /**
+     * Total
+     */
+    total: number;
+    /**
+     * Target Percent
+     */
+    target_percent: number;
+};
+
+/**
+ * WeekStripDay
+ *
+ * One local day of the Monday-to-Sunday week strip; None means no records can supply it.
+ */
+export type WeekStripDay = {
+    /**
+     * Date
+     */
+    date: string;
+    /**
+     * Links Kept
+     */
+    links_kept: number | null;
+    /**
+     * Recalls
+     */
+    recalls: number | null;
+    /**
+     * Tasks Done
+     */
+    tasks_done: number | null;
+    /**
+     * Drafts Waiting
+     */
+    drafts_waiting: number | null;
+    /**
+     * Overdue Tasks
+     */
+    overdue_tasks: number | null;
+    /**
+     * Digest Slot
+     */
+    digest_slot: string | null;
 };
 
 export type GetHealthData = {

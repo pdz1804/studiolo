@@ -206,7 +206,11 @@ export type {
   UsageModelSplit,
   UsageReport,
   UsageTotals,
+  WeekCountGoal,
   WeekCountsOutput,
+  WeekGoals,
+  WeekRatioGoal,
+  WeekStripDay,
 } from "./generated";
 
 export type UsagePeriod = "day" | "week" | "month" | "year";
