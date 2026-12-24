@@ -12,7 +12,15 @@ import { ToastProvider } from "../ui/toast";
 import { NAV_ITEMS } from "./nav-items";
 import { useLiveEvents } from "./use-live-events";
 
-function NavLinks({ group, label }: { group: "main" | "foot"; label: string }) {
+function NavLinks({
+  group,
+  label,
+  toReviewCount,
+}: {
+  group: "main" | "foot";
+  label: string;
+  toReviewCount?: number | null;
+}) {
   return (
     <nav className={group === "foot" ? "nav nav-foot" : "nav"} aria-label={label}>
       {NAV_ITEMS.filter((i) => i.group === group).map((item) => (
@@ -20,9 +28,15 @@ function NavLinks({ group, label }: { group: "main" | "foot"; label: string }) {
           key={item.to}
           to={item.to}
           activeProps={{ "aria-current": "page" }}
-          search={item.to === "/library" ? {} : undefined}
+          search={item.to === "/library" || item.to === "/inbox" ? {} : undefined}
         >
           {item.label}
+          {item.to === "/inbox" && (
+            <>
+              {" "}
+              <span className="count">{toReviewCount ?? "?"}</span>
+            </>
+          )}
         </Link>
       ))}
     </nav>
@@ -30,22 +44,19 @@ function NavLinks({ group, label }: { group: "main" | "foot"; label: string }) {
 }
 
 function Topbar({ onSearch }: { onSearch: () => void }) {
-  const count = useToReviewCount();
   return (
     <header className="topbar">
       <button type="button" className="search-btn" onClick={onSearch}>
         <span>Search</span> <span className="kbd">Ctrl K</span>
       </button>
       <CaptureForm />
-      <Link to="/library" search={{ c: "review" }} className="btn review-btn">
-        To review <span className="count">{count ?? "?"}</span>
-      </Link>
     </header>
   );
 }
 
 function ShellBody() {
   const { refresh } = useCaptures();
+  const toReviewCount = useToReviewCount();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const live = useLiveEvents(() => refresh(true));
 
@@ -88,7 +99,7 @@ function ShellBody() {
           </span>
           <span className="brand-name">Studiolo</span>
         </div>
-        <NavLinks group="main" label="Main" />
+        <NavLinks group="main" label="Main" toReviewCount={toReviewCount} />
         <NavLinks group="foot" label="More" />
         <p className="side-foot">Local only · 127.0.0.1</p>
       </aside>

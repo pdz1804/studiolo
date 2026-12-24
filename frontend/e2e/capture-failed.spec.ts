@@ -13,8 +13,10 @@ test("a capture the app refuses lands in 'Captures that didn't work', and Dismis
   const strip = page.getByRole("list", { name: "Captures in progress" });
   await expect(strip.getByTestId("capture-state")).toContainText("failed", { timeout: 15_000 });
 
-  // The red count on To review includes the failure.
-  const toReview = page.getByRole("banner").getByRole("link", { name: /^To review/ });
+  // The red count on Inbox includes the failure.
+  const toReview = page.getByRole("navigation", { name: "Main" }).getByRole("link", {
+    name: /^Inbox/,
+  });
   await expect(toReview).toContainText("1");
   await toReview.click();
 

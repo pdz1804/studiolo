@@ -5,7 +5,7 @@ export type LibraryTab = "note" | "details" | "history";
 
 /** URL state of the Library: which list, which note, which tab. Reloadable and linkable. */
 export type LibrarySearch = {
-  /** "all" (default), "review", "unfiled", or a collection id. */
+  /** "all" (default), "unfiled", or a collection id. */
   c?: string;
   tag?: string;
   q?: string;
@@ -45,7 +45,7 @@ export function toNotesInput(search: LibrarySearch): NotesListInput {
     limit: 200,
   };
   if (search.c === "unfiled") input.unfiled = true;
-  else if (search.c && search.c !== "all" && search.c !== "review") input.collection_id = search.c;
+  else if (search.c && search.c !== "all") input.collection_id = search.c;
   if (search.tag) input.tag = search.tag;
   if (search.q?.trim()) input.q = search.q.trim();
   return input;

@@ -9,8 +9,10 @@ import { validateBoardSearch } from "../features/board/board-search";
 import { validateCaptureSearch } from "../features/capture/capture-link";
 import { CaptureLinkPage } from "../features/capture/capture-link-page";
 import { ChatPage, validateChatSearch } from "../features/chat/chat-page";
+import { InboxPage, validateInboxSearch } from "../features/inbox/inbox-page";
 import { LibraryPage } from "../features/library/library-page";
 import { validateLibrarySearch } from "../features/library/library-search";
+import { RecallPage } from "../features/recall/recall-page";
 import { AboutPage } from "../features/settings/about-page";
 import { AgentsPage as SettingsAgentsPage } from "../features/settings/agents-page";
 import { AppearancePage } from "../features/settings/appearance-page";
@@ -39,10 +41,26 @@ const todayRoute = createRoute({
   path: "/today",
   component: TodayPage,
 });
+const inboxRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/inbox",
+  validateSearch: validateInboxSearch,
+  component: InboxPage,
+});
+const recallRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/recall",
+  component: RecallPage,
+});
 const libraryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/library",
   validateSearch: validateLibrarySearch,
+  beforeLoad: ({ search }) => {
+    if (search.c === "review") {
+      throw redirect({ to: "/inbox", search: search.note ? { note: search.note } : {} });
+    }
+  },
   component: LibraryPage,
 });
 const boardRoute = createRoute({
@@ -145,6 +163,8 @@ const automationsRoute = createRoute({
 export const routeTree = rootRoute.addChildren([
   indexRoute,
   todayRoute,
+  inboxRoute,
+  recallRoute,
   libraryRoute,
   boardRoute,
   trashRoute,
