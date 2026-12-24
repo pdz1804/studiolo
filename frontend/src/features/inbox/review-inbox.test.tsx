@@ -26,6 +26,7 @@ const draft = (over: Record<string, unknown> = {}) => ({
   decided_at: null,
   note_id: null,
   questions: ["What keeps a named volume after its container is removed?"],
+  claims: [],
   ...over,
 });
 
@@ -136,6 +137,84 @@ describe("Inbox three panes", () => {
       within(draftPane).getByText("What keeps a named volume after its container is removed?"),
     ).toBeInTheDocument();
     expect(within(draftPane).getByText("world")).toBeInTheDocument();
+  });
+
+  it("shows verified and flagged claim marks while keeping the full body and source", async () => {
+    stubApi(
+      baseRoutes({
+        "library.review.list": () => ({
+          items: [
+            draft({
+              body: "## Summary\n\nWhole body text stays here.",
+              claims: [
+                {
+                  text: "A named volume keeps data",
+                  quote: "A named volume keeps data.",
+                  verified: true,
+                },
+                {
+                  text: "Volumes are always shared",
+                  quote: "Volumes are always shared.",
+                  verified: false,
+                },
+                { text: "No quote claim", quote: null, verified: false },
+              ],
+            }),
+          ],
+          total: 1,
+        }),
+      }),
+    );
+    renderInbox(ID_1);
+    const draftPane = await screen.findByRole("region", { name: "Draft" });
+    const claims = await within(draftPane).findByRole("region", { name: "Claim checks" });
+    expect(within(claims).getByText("Verified")).toBeInTheDocument();
+    expect(within(claims).getAllByText("Flagged")).toHaveLength(2);
+    expect(within(claims).getByText("A named volume keeps data")).toBeInTheDocument();
+    expect(within(claims).getByText("Volumes are always shared")).toBeInTheDocument();
+    expect(
+      within(claims).getByText("This quote was not found in the stored source."),
+    ).toBeInTheDocument();
+    expect(
+      within(claims).getByText("No quote from the source was given for this claim."),
+    ).toBeInTheDocument();
+    expect(within(draftPane).getByText("Whole body text stays here.")).toBeInTheDocument();
+    const sourcePane = screen.getByRole("region", { name: "Source" });
+    expect(
+      await within(sourcePane).findByText("Stored page text from the snapshot."),
+    ).toBeInTheDocument();
+  });
+
+  it("marks every claim flagged when the draft has no stored source", async () => {
+    stubApi(
+      baseRoutes({
+        "library.review.list": () => ({
+          items: [
+            draft({
+              snapshot_id: null,
+              claims: [{ text: "A claim", quote: "A quote", verified: false }],
+            }),
+          ],
+          total: 1,
+        }),
+      }),
+    );
+    renderInbox(ID_1);
+    const draftPane = await screen.findByRole("region", { name: "Draft" });
+    const claims = await within(draftPane).findByRole("region", { name: "Claim checks" });
+    expect(within(claims).getByText("Flagged")).toBeInTheDocument();
+    expect(within(claims).getByText("A quote")).toBeInTheDocument();
+    expect(
+      within(claims).getByText("There is no stored source to check this claim."),
+    ).toBeInTheDocument();
+  });
+
+  it("shows no claim marks for a draft without stored claims", async () => {
+    stubApi(baseRoutes());
+    renderInbox(ID_1);
+    const draftPane = await screen.findByRole("region", { name: "Draft" });
+    await within(draftPane).findByRole("heading", { name: "Docker volumes", level: 2 });
+    expect(within(draftPane).queryByRole("region", { name: "Claim checks" })).toBeNull();
   });
 
   it("renders stored page text as plain text, never HTML, and links only web addresses", async () => {

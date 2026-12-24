@@ -79,6 +79,17 @@ test("capture a page, watch it become a draft, accept it into the Library", asyn
   await expect(draft.getByText("From the web, untrusted")).toBeVisible();
   await expect(draft.getByText(`Source: ${fixtureUrl}`)).toBeVisible();
   await expect(draft.getByText(/succeeded/)).toBeVisible();
+  // The server checked each claim quote against the stored page; the full body and source stay.
+  const claims = draft.getByRole("region", { name: "Claim checks" });
+  await expect(claims.getByText("Verified")).toHaveCount(2);
+  await expect(claims.getByText("Flagged")).toHaveCount(2);
+  await expect(claims.getByText("This quote was not found in the stored source.")).toBeVisible();
+  await expect(
+    claims.getByText("No quote from the source was given for this claim."),
+  ).toBeVisible();
+  await expect(draft.getByText("Nghe nhiều")).toBeVisible();
+  const source = page.getByRole("region", { name: "Source" });
+  await expect(source.getByText("Chợ Bến Thành mở cửa từ rất sớm.")).toBeVisible();
 
   // Nothing is a note until it is accepted.
   await draft.getByRole("button", { name: "Accept and next (A)" }).click();

@@ -33,7 +33,7 @@ from sqlalchemy.orm import Session
 from studiolo.agents import budget, run_store
 from studiolo.agents.profile_store import current_profile
 from studiolo.contracts.errors import AppError, ErrorCode
-from studiolo.contracts.library import DraftOutput
+from studiolo.contracts.library import DraftClaim, DraftOutput
 from studiolo.contracts.permissions import Surface
 from studiolo.contracts.runs import RunStatus
 from studiolo.kernel import CallerContext, Kernel, invoke
@@ -51,11 +51,13 @@ Call library_draft exactly once with: a short specific title; a Markdown body wi
 "Summary" (2-4 sentences), "Key ideas" (bullets), "Milestones" (bullets, only if the page has
 steps or dates), "Links" (only when the page has links: up to 8 of the most relevant, each as
 [text](URL) with the URL copied exactly from the page text) and "Quote" (one short verbatim
-quote); 2-5 lowercase tags; and 1-3 short recall questions in the page language, each answerable
-from the note.
+quote); 2-5 lowercase tags; 1-3 short recall questions in the page language, each answerable
+from the note; and claims: one entry for each Key ideas point with text and quote, where quote is
+copied exactly and verbatim from the page text, never paraphrased.
 Write the entire note, including the title and questions, in the language of the page body text;
 never translate it into another language. The URL, site name and title do not decide the
-language.
+language. Copy every claim quote in the page's original language; leave a claim's quote empty
+when the page does not state it, and never add a confidence score or any other field.
 After the tool answers, reply with one short sentence."""
 
 
@@ -100,6 +102,7 @@ def build_distiller(model: Model) -> Agent[DistillDeps, str]:
         body: str,
         tags: list[str],
         questions: list[str] | None = None,
+        claims: list[DraftClaim] | None = None,
     ) -> str:
         """Save your note as a draft for the owner to review. Call it once."""
         deps = ctx.deps
@@ -113,6 +116,8 @@ def build_distiller(model: Model) -> Agent[DistillDeps, str]:
         }
         if questions is not None:
             payload["questions"] = questions
+        if claims is not None:
+            payload["claims"] = [claim.model_dump() for claim in claims]
         # Tainted by construction: this call is influenced by the untrusted page. The run and the
         # snapshot travel in the caller context, which the draft action trusts over the payload.
         caller = CallerContext(

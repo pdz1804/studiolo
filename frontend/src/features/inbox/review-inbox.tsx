@@ -14,6 +14,7 @@ import { safeHref, useFailedCaptures } from "./failed-captures-data";
 import { cleanQuestions, focusDraftRow, neighbourDraftId } from "./inbox-logic";
 
 const NO_QUESTIONS: string[] = [];
+const NO_CLAIMS: NonNullable<ReviewItem["claims"]> = [];
 
 type QuestionRow = { id: number; text: string };
 let questionSeq = 0;
@@ -119,6 +120,42 @@ function SourcePane({ item }: { item?: ReviewItem }) {
           )}
         </>
       )}
+    </section>
+  );
+}
+
+/** Server-checked marks for the draft's claims; verification comes only from the stored source. */
+function ClaimMarks({ item }: { item: ReviewItem }) {
+  const claims = item.claims ?? NO_CLAIMS;
+  if (claims.length === 0) return null;
+  return (
+    <section className="inbox-claims" aria-label="Claim checks">
+      <h3 className="inbox-subh">Claim checks</h3>
+      <ul className="inbox-claim-list">
+        {claims.map((claim) => (
+          <li
+            key={`${claim.text}|${claim.quote ?? ""}|${claim.verified}`}
+            className={claim.verified ? "inbox-claim verified" : "inbox-claim flagged"}
+          >
+            <div className="inbox-claim-head">
+              <Tag kind={claim.verified ? "ok" : "web"}>
+                {claim.verified ? "Verified" : "Flagged"}
+              </Tag>
+              <span className="inbox-claim-text">{claim.text}</span>
+            </div>
+            {claim.quote && <blockquote className="inbox-claim-quote">{claim.quote}</blockquote>}
+            {!claim.verified && (
+              <p className="inbox-claim-note">
+                {item.snapshot_id
+                  ? claim.quote
+                    ? "This quote was not found in the stored source."
+                    : "No quote from the source was given for this claim."
+                  : "There is no stored source to check this claim."}
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -433,6 +470,7 @@ function ReviewDetail({
               </ol>
             </section>
           )}
+          <ClaimMarks item={item} />
           <Markdown source={item.body} />
         </div>
       )}

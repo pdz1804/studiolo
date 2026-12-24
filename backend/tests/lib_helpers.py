@@ -111,7 +111,10 @@ def scripted_model(
     return FunctionModel(respond)
 
 
-def draft_then_done(title: str = "Học tiếng Việt ở Sài Gòn") -> FunctionModel:
+def draft_then_done(
+    title: str = "Học tiếng Việt ở Sài Gòn",
+    claims: list[dict[str, str]] | None = None,
+) -> FunctionModel:
     """Model that calls library_draft once, then ends with a short sentence."""
 
     def respond(messages: list[ModelMessage], n: int) -> ModelResponse:
@@ -120,11 +123,13 @@ def draft_then_done(title: str = "Học tiếng Việt ở Sài Gòn") -> Functi
         )
         if returned:
             return ModelResponse(parts=[TextPart("Done.")])
-        args = {
+        args: dict[str, object] = {
             "title": title,
             "body": "# Summary\n\nNghe, nói và ghi chép mỗi ngày.\n\n## Key ideas\n- Nghe nhiều",
             "tags": ["Tiếng Việt", "#learning"],
         }
+        if claims is not None:
+            args["claims"] = claims
         return ModelResponse(parts=[ToolCallPart("library_draft", args)])
 
     return scripted_model(respond)

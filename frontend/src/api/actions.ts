@@ -185,6 +185,7 @@ export type {
   RecallPreview,
   RecallState,
   ReviewAcceptInput,
+  ReviewClaim,
   ReviewItem,
   RunDetail,
   SearchHit,

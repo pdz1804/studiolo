@@ -399,6 +399,23 @@ def test_note_questions_upgrade_adds_columns_and_keeps_rows(tmp_path: Path) -> N
     db.dispose()
 
 
+def test_draft_claims_upgrade_adds_column_and_keeps_rows(tmp_path: Path) -> None:
+    db = Database(tmp_path / "s.db")
+    migrate(db.engine, db.path, tmp_path / "backups", scripts_up_to(tmp_path, "0021"))
+    with db.engine.begin() as conn:
+        conn.exec_driver_sql(
+            "INSERT INTO review_items (id, status, title, body, author, tainted, created) "
+            "VALUES ('r1','pending','Draft','Body','studiolo',0,'now')"
+        )
+    assert migrate(db.engine, db.path, tmp_path / "backups") is not None
+    assert current_revision(db.engine) == head_revision()
+    with db.engine.begin() as conn:
+        assert conn.exec_driver_sql(
+            "SELECT id, title, questions_json, claims_json FROM review_items"
+        ).one() == ("r1", "Draft", None, None)
+    db.dispose()
+
+
 def test_questions_upgrade_and_recall_read_need_no_model(
     registry, isolated_home: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

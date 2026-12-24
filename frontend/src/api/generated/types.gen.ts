@@ -3026,6 +3026,26 @@ export type ReviewAcceptOutput = {
 };
 
 /**
+ * ReviewClaim
+ *
+ * A claim after the server checked its quote against the stored source text.
+ */
+export type ReviewClaim = {
+    /**
+     * Text
+     */
+    text: string;
+    /**
+     * Quote
+     */
+    quote?: string | null;
+    /**
+     * Verified
+     */
+    verified: boolean;
+};
+
+/**
  * ReviewItem
  *
  * A note an agent proposed; it is not in the vault until the owner accepts it.
@@ -3088,6 +3108,10 @@ export type ReviewItem = {
      * Questions
      */
     questions?: Array<string>;
+    /**
+     * Claims
+     */
+    claims?: Array<ReviewClaim>;
 };
 
 /**

@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from pydantic import BaseModel, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from studiolo.contracts.notes import NoteStatus
 from studiolo.contracts.usage import NoteWriter
@@ -15,6 +15,7 @@ Title = Field(min_length=1, max_length=300)
 # Bodies are Markdown; the cap keeps one request from filling the vault with a single file.
 MAX_BODY = 500_000
 Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+ClaimText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
 
 
 class ReviewStatus(StrEnum):
@@ -238,6 +239,23 @@ class PurgedOutput(BaseModel):
 
 
 # --- review inbox ------------------------------------------------------------------------------
+class DraftClaim(BaseModel):
+    """One claim in a draft and the verbatim quote said to support it from the captured page."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: ClaimText
+    quote: str | None = Field(default=None, max_length=4000)
+
+
+class ReviewClaim(BaseModel):
+    """A claim after the server checked its quote against the stored source text."""
+
+    text: str
+    quote: str | None = None
+    verified: bool
+
+
 class ReviewItem(BaseModel):
     """A note an agent proposed; it is not in the vault until the owner accepts it."""
 
@@ -256,6 +274,7 @@ class ReviewItem(BaseModel):
     decided_at: str | None = None
     note_id: UUID | None = None
     questions: list[str] = Field(default_factory=list[str])
+    claims: list[ReviewClaim] = Field(default_factory=list[ReviewClaim])
 
 
 class ReviewListInput(BaseModel):
@@ -343,6 +362,8 @@ class WeekCountsOutput(BaseModel):
 class DraftInput(BaseModel):
     """What an agent may propose. Only the owner's accept makes it a note."""
 
+    model_config = ConfigDict(extra="forbid")
+
     title: str = Title
     body: str = Field(max_length=MAX_BODY)
     tags: list[str] = Field(default_factory=list, max_length=20)
@@ -351,6 +372,11 @@ class DraftInput(BaseModel):
         min_length=1,
         max_length=3,
         description="One to three recall questions for this note; omit when there are none.",
+    )
+    claims: list[DraftClaim] | None = Field(
+        default=None,
+        max_length=20,
+        description="Claims with verbatim quotes from the captured page; the server checks each.",
     )
     source_url: str | None = Field(default=None, max_length=2000)
     # Optional claims: they must match the invoking context (the run), which is what is trusted.
