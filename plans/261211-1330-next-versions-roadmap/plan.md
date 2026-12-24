@@ -28,7 +28,7 @@ created: 2026-12-11
 | 7 | [v0.7: Any coding agent writes into it](./phase-07-agent-bridge.md) | In progress: v0.7.0 released and retested 2026-12-23 (#92); Claude Code connected in the v0.8.0 retest (#100); `codex exec` not tested |
 | 8 | [v0.8: Ready for other people](./phase-08-ready-for-others.md) | In progress: v0.8.0 released and retested in the installed app 2026-12-23 (#100); Edge bookmarklet click and dragging the bookmarklet from the desktop window not done (v0.10 task 13 checks the drag and adds a copy-button fallback if needed); owner-only checks not done |
 | 9 | [v0.9: Settings that are easy to use](./phase-09-settings-redesign.md) | Done: released and retested 2026-12-24 (#228) |
-| 10 | [v0.10: A study loop that fits a week](./phase-10-study-loop.md) | Pending |
+| 10 | [v0.10: A study loop that fits a week](./phase-10-study-loop.md) | Released 2026-12-25; browser bookmarklet click and desktop-window file drop not yet checked |
 
 | Phase | New design? | Done when |
 |---|---|---|

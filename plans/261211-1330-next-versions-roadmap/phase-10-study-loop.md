@@ -1,6 +1,6 @@
 ---
 title: "v0.10: a study loop that fits a week"
-status: pending
+status: in-progress
 priority: P1
 ---
 
@@ -151,50 +151,64 @@ and new agent/MCP surfaces for reading snapshot text.
 
 ## Done when
 
-- [ ] Issue #231 is fixed: the board journey and Xanh lá Board contrast test pass repeated runs with
+- [x] Issue #231 is fixed: the board journey and Xanh lá Board contrast test pass repeated runs with
   retries off (`frontend/e2e/board.spec.ts`, `frontend/e2e/themes.spec.ts`).
-- [ ] `/inbox` and `/recall` are in the sidebar, the topbar `To review <count>` control lives on the
+- [x] `/inbox` and `/recall` are in the sidebar, the topbar `To review <count>` control lives on the
   Inbox sidebar item with the count shown once, the old `/library?c=review` address lands in Inbox
   with `note=` selection preserved, and back/forward/nav active states work.
-- [ ] Recall sessions ask the question first, reveal on `Space`, grade only after reveal, show
+- [x] Recall sessions ask the question first, reveal on `Space`, grade only after reveal, show
   previews computed by the backend's real SM-2 schedule, fall back to the note title when no
   questions exist, write through `library.recall.grade` without rewriting the note, and keep the
   note reader's recall bar.
-- [ ] Distiller writes 1-3 questions in the page language; `library.draft` accepts questions
+- [x] Distiller writes 1-3 questions in the page language; `library.draft` accepts questions
   optionally; `pnpm answers:check` passes; no upgrade or read calls a model to backfill old data.
-- [ ] Questions are editable in Inbox, saved on accept, survive in the note's `questions`
+- [x] Questions are editable in Inbox, saved on accept, survive in the note's `questions`
   frontmatter and its mirrored `note_props.questions_json` column through reindex, and are read by
   recall; notes without them use the title.
-- [ ] Inbox has the three panes and keeps every current review-inbox control and fact
+- [x] Inbox has the three panes and keeps every current review-inbox control and fact
   (failed-capture Retry/Dismiss/Bring back/Show dismissed, waiting-for-model Settings link, filing
   collection, pending approval state, tainted banner, run line, source metadata); `R` rejects, `E`
   opens the edit panel without saving, `A` accepts the current values and moves to the next draft,
   and shortcuts never fire while typing or in a dialog.
-- [ ] Claim marks on Inbox are backed by a verbatim quote checked by server code against stored
+- [x] Claim marks on Inbox are backed by a verbatim quote checked by server code against stored
   `source_snapshots.content`; unverified or missing-source claims are flagged; no confidence number
   is shown as verification.
-- [ ] Today shows one next-action card chosen by the rule above (with its loading, error/retry and
+- [x] Today shows one next-action card chosen by the rule above (with its loading, error/retry and
   empty states), every item and goal computed from records using the five definitions above, no
   invented number, the week strip only from the defined stored fields with `null` shown as unknown,
   and keeps every current Today control and fact, including per-card and batch approvals.
-- [ ] Settings > Coding agents gives a command and copy block for coding-session lessons, never edits
+- [x] Settings > Coding agents gives a command and copy block for coding-session lessons, never edits
   the user's config, promises no automatic end-of-session capture, tells the agent to leave out
   secrets, and is proven by a real headless Claude Code run landing a draft in a temporary data
   folder.
-- [ ] Docs and README describe Today, Inbox, Recall, questions, verified claims, weekly goal
+- [x] Docs and README describe Today, Inbox, Recall, questions, verified claims, weekly goal
   definitions and coding-session lessons (`test_docs_settings.py` and docs checks pass).
-- [ ] Issue #229 is fixed by one clear path, and the v0.10.0 release includes the installed-app retest
+- [ ] (one check open: dropping a file into the desktop window) Issue #229 is fixed by one clear path, and the v0.10.0 release includes the installed-app retest
   of the v0.4 and v0.5 checks that need no paid model: theme survives a restart, Usage totals match
   the records, CSV matches the records, attachment drag/drop upload, and Settings > Memory
   add/edit/forget; image-profile and context-compaction installed retests stay unrecorded because
   they need a model; all screen checks pass at 1366 px and 800 px in all four themes.
-- [ ] Installed app: dragging `Save to Studiolo` from Settings > Browser into a real browser's
+- [ ] Installed app (still open): dragging `Save to Studiolo` from Settings > Browser into a real browser's
   bookmarks bar and clicking it on an http(s) page opens the app with that address in the capture
   field and saves nothing until Capture; if the drag cannot work from the desktop window, the copy
   button added by task 13 copies the full `javascript:` bookmarklet source and pasting and clicking
   it passes the same installed check with evidence recorded.
 - [ ] Phase status, release notes and evidence are recorded on the release task/PR; tag, signed
   updater and installed-app retest complete before `completed`.
+
+### Release evidence, 2026-12-25
+
+- v0.10.0 (commit `bd181d9`) published; `main` CI, CodeQL and secret scan green.
+- The installed v0.9.0 app updated itself to 0.10.0 through the signed updater. Row counts in every table and the 11 vault files were unchanged.
+- Installed engine on a throwaway data folder: Today, Inbox (flagged claim, accept), Recall (question, reveal, grade), coding-session card, Copy bookmarklet, About, memory add/edit/forget, a drop event attaching a file in chat (browser against the installed engine, not the desktop window), theme kept after an engine restart, `studiolo doctor` all ok.
+- 18 screens in four themes at 1366 px and 800 px (144 checks) had no sideways scroll.
+- Real data, read only: Usage and its CSV match the `runs` table (19 runs, 59,393 tokens in, 2,721 out, $0.0044).
+- A `studiolo://capture` link opened the installed app with the address in the capture field and saved nothing.
+- Open: dragging a file from Explorer into the desktop window's chat. It needs a person at the window.
+- Open: dragging or pasting the bookmarklet into a real browser and clicking it there. It needs a person at the browser.
+- Not recorded: image-profile and context-compaction retests (they need a model).
+- "Distiller writes 1-3 questions" means it is asked to. Recall questions are requested from the model, not guaranteed; a draft can arrive without any.
+- Cosmetic faults found: #258, #259.
 
 ## Risks
 
