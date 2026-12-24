@@ -5666,7 +5666,7 @@
           "library"
         ],
         "summary": "library.recall.due",
-        "description": "List accepted notes due for spaced review today, with how many times each was graded.",
+        "description": "List accepted notes due for review today with their questions and grade previews.",
         "operationId": "libraryRecallDue",
         "requestBody": {
           "content": {
@@ -14806,6 +14806,20 @@
             ],
             "title": "Writer",
             "default": "unknown"
+          },
+          "questions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Questions"
+          },
+          "previews": {
+            "items": {
+              "$ref": "#/components/schemas/RecallPreview"
+            },
+            "type": "array",
+            "title": "Previews"
           }
         },
         "type": "object",
@@ -14814,7 +14828,9 @@
           "title",
           "due_on",
           "reps",
-          "snippet"
+          "snippet",
+          "questions",
+          "previews"
         ],
         "title": "RecallItem",
         "description": "One note to review."
@@ -14833,6 +14849,36 @@
         ],
         "title": "RecallNoteInput",
         "description": "Target one note."
+      },
+      "RecallPreview": {
+        "properties": {
+          "grade": {
+            "type": "string",
+            "enum": [
+              "forgot",
+              "hard",
+              "good",
+              "easy"
+            ],
+            "title": "Grade"
+          },
+          "due_on": {
+            "type": "string",
+            "title": "Due On"
+          },
+          "interval_days": {
+            "type": "integer",
+            "title": "Interval Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "grade",
+          "due_on",
+          "interval_days"
+        ],
+        "title": "RecallPreview",
+        "description": "What one grade would schedule next, from the note's current schedule."
       },
       "RecallState": {
         "properties": {
@@ -15023,6 +15069,25 @@
             ],
             "title": "Tags"
           },
+          "questions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "minLength": 1
+                },
+                "type": "array",
+                "maxItems": 3,
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Questions",
+            "description": "Replace the draft's questions with one to three; omit to keep them."
+          },
           "collection_id": {
             "anyOf": [
               {
@@ -15165,6 +15230,13 @@
               }
             ],
             "title": "Note Id"
+          },
+          "questions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Questions"
           }
         },
         "type": "object",

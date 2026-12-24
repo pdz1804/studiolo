@@ -1,5 +1,6 @@
 """Tags and note properties mirrored from frontmatter into SQLite (so reindex can rebuild them)."""
 
+import json
 from collections.abc import Iterable
 from typing import Any
 from uuid import UUID
@@ -36,12 +37,24 @@ def normalize_tags(raw: Iterable[object]) -> list[str]:
     return list(seen)
 
 
+def normalize_questions(raw: Iterable[object]) -> list[str]:
+    """Trim questions and drop blanks, keeping first-seen order."""
+    seen: dict[str, None] = {}
+    for item in raw:
+        if item is None:
+            continue
+        question = str(item).strip()
+        if question:
+            seen.setdefault(question, None)
+    return list(seen)
+
+
 def _text_or_none(value: object) -> str | None:
     return None if value is None or str(value).strip() == "" else str(value)
 
 
 def sync_from_meta(session: Session, note_id: UUID, meta: dict[str, Any]) -> None:
-    """Replace a note's tags and its source/snapshot/author props from its frontmatter.
+    """Replace a note's tags and its source/snapshot/author/questions props from its frontmatter.
 
     The `collection` key (a name) is resolved case-insensitively to a live collection, which is
     created when missing, so a reindex rebuilds collections and membership from the files.
@@ -49,6 +62,11 @@ def sync_from_meta(session: Session, note_id: UUID, meta: dict[str, Any]) -> Non
     key = str(note_id)
     raw_tags: object = meta.get("tags", [])
     tags = normalize_tags(raw_tags if isinstance(raw_tags, list) else [raw_tags])  # type: ignore[reportUnknownArgumentType]  # YAML value
+    raw_questions: object = meta.get("questions", [])
+    listed_questions: list[object] = (
+        list(raw_questions) if isinstance(raw_questions, list) else [raw_questions]  # type: ignore[reportUnknownArgumentType]  # YAML value
+    )
+    questions = normalize_questions(listed_questions)
     session.execute(text("DELETE FROM note_tags WHERE note_id = :i"), {"i": key})
     for tag in tags:
         session.execute(
@@ -57,10 +75,11 @@ def sync_from_meta(session: Session, note_id: UUID, meta: dict[str, Any]) -> Non
     session.execute(
         text(
             "INSERT INTO note_props (note_id, collection_id, source_url, snapshot_id, author, "
-            "import_hash) VALUES (:i, :c, :u, :s, :a, :h) ON CONFLICT(note_id) DO UPDATE SET "
+            "import_hash, questions_json) VALUES (:i, :c, :u, :s, :a, :h, :q) "
+            "ON CONFLICT(note_id) DO UPDATE SET "
             "collection_id = excluded.collection_id, source_url = excluded.source_url, "
             "snapshot_id = excluded.snapshot_id, author = excluded.author, "
-            "import_hash = excluded.import_hash"
+            "import_hash = excluded.import_hash, questions_json = excluded.questions_json"
         ),
         {
             "i": key,
@@ -69,6 +88,7 @@ def sync_from_meta(session: Session, note_id: UUID, meta: dict[str, Any]) -> Non
             "s": _text_or_none(meta.get("snapshot_id")),
             "a": _text_or_none(meta.get("author")),
             "h": _text_or_none(meta.get("import_hash")),
+            "q": json.dumps(questions, ensure_ascii=False) if questions else None,
         },
     )
 

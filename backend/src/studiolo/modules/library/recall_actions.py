@@ -6,6 +6,7 @@ tests use a fake one.
 Only the owner grades: an agent cannot know how well the owner remembered a note.
 """
 
+import json
 from datetime import date, timedelta
 from uuid import UUID
 
@@ -21,13 +22,15 @@ from studiolo.contracts.recall import (
     RecallGradeInput,
     RecallItem,
     RecallNoteInput,
+    RecallPreview,
     RecallState,
 )
 from studiolo.kernel import ActionContext, ActionRegistry
-from studiolo.storage.note_props import writer_of
+from studiolo.storage.note_props import normalize_questions, writer_of
 
 HUMAN = frozenset({Surface.UI, Surface.CLI})
 READERS = frozenset({Surface.UI, Surface.CLI, Surface.AGENT, Surface.MCP})
+GRADES: tuple[Grade, ...] = ("forgot", "hard", "good", "easy")
 QUALITY: dict[Grade, int] = {"forgot": 1, "hard": 3, "good": 4, "easy": 5}
 START_EASE = 2.5
 MIN_EASE = 1.3
@@ -45,6 +48,29 @@ def next_schedule(
         reps += 1
         interval = 1 if reps == 1 else 6 if reps == 2 else max(1, round(interval * ease))
     return reps, interval, ease, today + timedelta(days=interval)
+
+
+def _questions(raw: object, title: str) -> list[str]:
+    """Return a note's stored questions, or its title when it has none."""
+    if raw is not None:
+        try:
+            loaded: object = json.loads(str(raw))
+        except json.JSONDecodeError:
+            loaded = None
+        if isinstance(loaded, list):
+            questions = normalize_questions(loaded)  # type: ignore[reportUnknownArgumentType]
+            if questions:
+                return questions
+    return [title]
+
+
+def _previews(reps: int, interval: int, ease: float, today: date) -> list[RecallPreview]:
+    """Compute each grade's next date and interval from the note's current schedule."""
+    previews: list[RecallPreview] = []
+    for grade in GRADES:
+        _, days, _, due = next_schedule(grade, reps, interval, ease, today)
+        previews.append(RecallPreview(grade=grade, due_on=due.isoformat(), interval_days=days))
+    return previews
 
 
 def _live_note(session: Session, note_id: UUID) -> str:
@@ -80,8 +106,10 @@ def register(registry: ActionRegistry) -> None:
         permission=Permission.READ, surfaces=READERS,
     )  # fmt: skip
     def due(ctx: ActionContext, data: RecallDueInput) -> RecallDueOutput:
-        """List accepted notes due for spaced review today, with how many times each was graded."""
-        today = ctx.kernel.clock().date().isoformat()
+        """List accepted notes due for review today with their questions and grade previews."""
+        now = ctx.kernel.clock()
+        day = now.date()
+        today = day.isoformat()
         base = (
             "FROM notes n LEFT JOIN note_recall r ON r.note_id = n.id "
             "LEFT JOIN note_props p ON p.note_id = n.id "
@@ -95,10 +123,11 @@ def register(registry: ActionRegistry) -> None:
         rows = ctx.session.execute(
             text(
                 "SELECT n.id, n.title, COALESCE(r.due_on, :today), COALESCE(r.reps, 0), "
-                f"COALESCE(substr(c.text, 1, 160), ''), n.tainted, p.author, p.import_hash {base} "
+                "COALESCE(substr(c.text, 1, 160), ''), n.tainted, p.author, p.import_hash, "
+                f"p.questions_json, COALESCE(r.interval_days, 0), COALESCE(r.ease, :ease) {base} "
                 "ORDER BY (r.note_id IS NULL), COALESCE(r.due_on, n.created), n.id LIMIT :n"
             ),
-            {"today": today, "n": data.limit},
+            {"today": today, "n": data.limit, "ease": START_EASE},
         ).all()
         items = [
             RecallItem(
@@ -107,6 +136,8 @@ def register(registry: ActionRegistry) -> None:
                 writer=writer_of(
                     None if r[6] is None else str(r[6]), r[7] is not None
                 ),
+                questions=_questions(r[8], str(r[1])),
+                previews=_previews(int(r[3]), int(r[9]), float(r[10]), day),
             )
             for r in rows
         ]  # fmt: skip

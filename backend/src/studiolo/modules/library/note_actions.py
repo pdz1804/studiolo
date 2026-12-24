@@ -1,5 +1,6 @@
 """Note actions: list, get, create, update, duplicate, delete to Trash, restore."""
 
+import json
 from uuid import UUID
 
 from sqlalchemy import text
@@ -201,8 +202,14 @@ def register(registry: ActionRegistry) -> None:
         """Copy a note into a new note with a fresh id."""
         rec = store.live_note(ctx.session, data.id)
         original = note_detail(ctx, data.id)
+        stored = ctx.session.execute(
+            text("SELECT questions_json FROM note_props WHERE note_id = :i"),
+            {"i": str(data.id)},
+        ).first()
+        questions = None if stored is None or stored[0] is None else json.loads(str(stored[0]))
         copy = store.write_note(
             ctx, title=f"{rec.title} (copy)", body=original.body, tags=original.tags,
+            questions=questions,
             author="user", collection_id=original.collection_id, tainted=rec.tainted,
             status=rec.status, extra={
                 "author": "user", "source_url": original.source_url,

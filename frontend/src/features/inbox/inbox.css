@@ -1,0 +1,14 @@
+/* Inbox is the review inbox without the Library rail: the list pane beside the draft reader. */
+.lib.inbox-view {
+  grid-template-columns: minmax(300px, 0.95fr) minmax(0, 1.35fr);
+}
+@media (max-width: 1180px) {
+  .lib.inbox-view {
+    grid-template-columns: minmax(240px, 1fr) minmax(0, 1.2fr);
+  }
+}
+@media (max-width: 900px) {
+  .lib.inbox-view {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

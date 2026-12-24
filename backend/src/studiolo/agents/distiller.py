@@ -51,9 +51,11 @@ Call library_draft exactly once with: a short specific title; a Markdown body wi
 "Summary" (2-4 sentences), "Key ideas" (bullets), "Milestones" (bullets, only if the page has
 steps or dates), "Links" (only when the page has links: up to 8 of the most relevant, each as
 [text](URL) with the URL copied exactly from the page text) and "Quote" (one short verbatim
-quote); and 2-5 lowercase tags.
-Write the entire note in the language of the page body text; never translate it into another
-language. The URL, site name and title do not decide the language.
+quote); 2-5 lowercase tags; and 1-3 short recall questions in the page language, each answerable
+from the note.
+Write the entire note, including the title and questions, in the language of the page body text;
+never translate it into another language. The URL, site name and title do not decide the
+language.
 After the tool answers, reply with one short sentence."""
 
 
@@ -92,13 +94,25 @@ def build_distiller(model: Model) -> Agent[DistillDeps, str]:
     agent = Agent(model, deps_type=DistillDeps, output_type=str, instructions=INSTRUCTIONS)
 
     @agent.tool
-    def library_draft(ctx: RunContext[DistillDeps], title: str, body: str, tags: list[str]) -> str:
+    def library_draft(
+        ctx: RunContext[DistillDeps],
+        title: str,
+        body: str,
+        tags: list[str],
+        questions: list[str] | None = None,
+    ) -> str:
         """Save your note as a draft for the owner to review. Call it once."""
         deps = ctx.deps
         if deps.drafts:
             return "A draft for this page is already saved. Reply with one short sentence now."
         allowed = _captured_urls(deps.source)
-        payload = {"title": title, "body": _strip_unverified_links(body, allowed), "tags": tags}
+        payload: dict[str, object] = {
+            "title": title,
+            "body": _strip_unverified_links(body, allowed),
+            "tags": tags,
+        }
+        if questions is not None:
+            payload["questions"] = questions
         # Tainted by construction: this call is influenced by the untrusted page. The run and the
         # snapshot travel in the caller context, which the draft action trusts over the payload.
         caller = CallerContext(

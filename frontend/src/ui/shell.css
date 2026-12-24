@@ -220,7 +220,8 @@ p {
   flex: 1 1 360px;
   min-width: 0;
 }
-.review-btn .count {
+.nav a .count {
+  margin-left: auto;
   background: var(--danger);
   color: var(--on-danger);
   border-radius: var(--r-sm);
@@ -518,12 +519,6 @@ textarea.editor {
   margin-left: auto;
   font: 500 12.5px var(--f-mono);
   color: var(--muted);
-}
-.rail-i .accent-n {
-  background: var(--danger);
-  color: var(--on-danger);
-  border-radius: var(--r-sm);
-  padding: 0 7px;
 }
 .rail-form {
   display: grid;
