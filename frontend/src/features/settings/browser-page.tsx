@@ -13,6 +13,7 @@ function captureBookmarklet(): string {
   );
 }
 
+const BOOKMARKLET = captureBookmarklet();
 const CAPTURE_LINK_FORMAT = "studiolo://capture?url={url}";
 const COPIED_MS = 1600;
 
@@ -31,19 +32,35 @@ const STEPS = [
   },
 ] as const;
 
+type CopyKind = "bookmarklet" | "format";
+
 export function BrowserPage() {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<CopyKind | null>(null);
   const resetTimer = useRef<number | undefined>(undefined);
   const toast = useToast();
 
   useEffect(() => () => window.clearTimeout(resetTimer.current), []);
 
+  function markCopied(kind: CopyKind) {
+    setCopied(kind);
+    window.clearTimeout(resetTimer.current);
+    resetTimer.current = window.setTimeout(() => setCopied(null), COPIED_MS);
+  }
+
+  async function copyBookmarklet() {
+    try {
+      await navigator.clipboard.writeText(BOOKMARKLET);
+      markCopied("bookmarklet");
+      toast("Bookmarklet code copied");
+    } catch {
+      toast("Could not reach the clipboard. Select the bookmarklet code and copy it by hand.");
+    }
+  }
+
   async function copyFormat() {
     try {
       await navigator.clipboard.writeText(CAPTURE_LINK_FORMAT);
-      setCopied(true);
-      window.clearTimeout(resetTimer.current);
-      resetTimer.current = window.setTimeout(() => setCopied(false), COPIED_MS);
+      markCopied("format");
       toast("Capture link format copied");
     } catch {
       toast("Could not reach the clipboard. Select the format and copy it by hand.");
@@ -68,7 +85,7 @@ export function BrowserPage() {
             id="save-from-browser"
             href="#save-from-browser"
             ref={(node) => {
-              if (node) node.setAttribute("href", captureBookmarklet());
+              if (node) node.setAttribute("href", BOOKMARKLET);
             }}
             className="settings-bookmarklet browser-bookmarklet"
             draggable
@@ -81,6 +98,17 @@ export function BrowserPage() {
               Press Ctrl+Shift+B in your browser if the bar is hidden.
             </span>
           </p>
+          <div className="browser-bookmarklet-manual">
+            <p className="muted sm">
+              If dragging does not work, copy this code into a new bookmark.
+            </p>
+            <div className="browser-bookmarklet-source-row">
+              <code className="browser-code browser-bookmarklet-source">{BOOKMARKLET}</code>
+              <button type="button" className="btn" onClick={copyBookmarklet}>
+                {copied === "bookmarklet" ? "Copied" : "Copy bookmarklet"}
+              </button>
+            </div>
+          </div>
         </section>
         <ol className="browser-steps" aria-label="How it works">
           {STEPS.map((step, index) => (
@@ -101,7 +129,7 @@ export function BrowserPage() {
             </p>
           </div>
           <button type="button" className="btn" onClick={copyFormat}>
-            {copied ? "Copied" : "Copy format"}
+            {copied === "format" ? "Copied" : "Copy format"}
           </button>
         </section>
       </div>
