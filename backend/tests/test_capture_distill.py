@@ -316,6 +316,7 @@ def test_distiller_claims_are_verified_only_by_exact_stored_quote(kernel: Kernel
         {"text": "No quote given", "quote": ""},
         {"text": "No quote at all"},
         {"text": "Spaced quote", "quote": " Checkpoints copy pages."},
+        {"text": "Windows line endings", "quote": "Readers keep working.\r\nNo writer blocks."},
     ]
 
     def respond(messages: list[ModelMessage], _n: int) -> ModelResponse:
@@ -336,7 +337,7 @@ def test_distiller_claims_are_verified_only_by_exact_stored_quote(kernel: Kernel
     outcome = run_distill(kernel, source, scripted_model(respond), "fast")
     assert outcome.status is RunStatus.SUCCEEDED and new_id() != snapshot_id
     draft = call(kernel, "library.review.list").items[0]
-    assert [c.verified for c in draft.claims] == [True, False, False, False, False, False]
+    assert [c.verified for c in draft.claims] == [True, False, False, False, False, False, True]
     assert draft.claims[0].quote == "Checkpoints copy pages.\nReaders keep working."
     assert draft.claims[3].quote is None and draft.claims[4].quote is None
     assert draft.claims[5].quote == " Checkpoints copy pages."
@@ -345,7 +346,7 @@ def test_distiller_claims_are_verified_only_by_exact_stored_quote(kernel: Kernel
             text("SELECT claims_json FROM review_items WHERE id = :i"), {"i": str(draft.id)}
         ).scalar_one()
     rows = json.loads(stored)
-    assert [r["verified"] for r in rows] == [True, False, False, False, False, False]
+    assert [r["verified"] for r in rows] == [True, False, False, False, False, False, True]
     assert all(set(r) == {"text", "quote", "verified"} for r in rows)
 
 

@@ -430,6 +430,7 @@ function ReviewDetail({
               Add question
             </button>
           </fieldset>
+          <ClaimMarks item={item} />
           <div className="field">
             <label htmlFor="draft-body">Body, in Markdown</label>
             <textarea

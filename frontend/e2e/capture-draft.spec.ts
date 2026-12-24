@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, type TestInfo, test } from "@playwright/test";
 import { FAIL_ONCE_TITLE, FIXTURE_TITLE } from "./global-setup";
 
@@ -50,7 +51,9 @@ function inboxLink(page: Page) {
   return page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /^Inbox/ });
 }
 
-test("capture a page, watch it become a draft, accept it into the Library", async ({ page }) => {
+test("capture a page, watch it become a draft, accept it into the Library", async ({
+  page,
+}, testInfo) => {
   const fixtureUrl = `http://127.0.0.1:${process.env.STUDIOLO_FIXTURE_PORT}/article`;
   await page.goto("/library");
   const before = await reviewState(page);
@@ -90,6 +93,34 @@ test("capture a page, watch it become a draft, accept it into the Library", asyn
   await expect(draft.getByText("Nghe nhiều")).toBeVisible();
   const source = page.getByRole("region", { name: "Source" });
   await expect(source.getByText("Chợ Bến Thành mở cửa từ rất sớm.")).toBeVisible();
+
+  // The marks stay while editing, so nothing flagged is accepted unseen.
+  await draft.getByRole("button", { name: "Edit first (E)" }).click();
+  await expect(claims.getByText("Flagged")).toHaveCount(2);
+  await draft.getByRole("button", { name: "Cancel edit" }).click();
+
+  // The marks stay readable in every theme, at the narrow and the usual width.
+  for (const width of [800, 1366]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const theme of ["oli", "nga", "la", "bang"]) {
+      await page.evaluate((name) => {
+        document.documentElement.dataset.theme = name;
+      }, theme);
+      await claims.scrollIntoViewIfNeeded();
+      await claims.screenshot({ path: testInfo.outputPath(`claims-${theme}-${width}.png`) });
+      await page.screenshot({ path: testInfo.outputPath(`inbox-${theme}-${width}.png`) });
+      const scan = await new AxeBuilder({ page })
+        .include(".inbox-claims")
+        .withRules(["color-contrast"])
+        .analyze();
+      expect(scan.violations, `${theme} ${width}px contrast`).toEqual([]);
+      const overflow = await claims.evaluate((el) => el.scrollWidth - el.clientWidth);
+      expect(overflow, `${theme} ${width}px overflow`).toBeLessThanOrEqual(0);
+    }
+  }
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = "oli";
+  });
 
   // Nothing is a note until it is accepted.
   await draft.getByRole("button", { name: "Accept and next (A)" }).click();
