@@ -9,7 +9,6 @@ import { refreshLibrary, useCollections, useTags } from "./queries";
 
 type Props = {
   search: LibrarySearch;
-  reviewCount: number;
   onChange: (patch: Partial<LibrarySearch>) => void;
 };
 
@@ -131,7 +130,7 @@ function CollectionForm({
   );
 }
 
-export function CollectionsRail({ search, reviewCount, onChange }: Props) {
+export function CollectionsRail({ search, onChange }: Props) {
   const collections = useCollections();
   const tags = useTags();
   const [creating, setCreating] = useState(false);
@@ -159,15 +158,6 @@ export function CollectionsRail({ search, reviewCount, onChange }: Props) {
           </button>
         </div>
       </div>
-      <button
-        type="button"
-        className="rail-i"
-        aria-pressed={current === "review"}
-        onClick={() => pick("review")}
-      >
-        <span>To review</span>
-        <span className={reviewCount > 0 ? "n accent-n" : "n"}>{reviewCount}</span>
-      </button>
       <button
         type="button"
         className="rail-i"

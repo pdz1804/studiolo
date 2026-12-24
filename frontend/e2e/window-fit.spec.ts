@@ -2,7 +2,17 @@ import { expect, type Page, test } from "@playwright/test";
 
 // The app frame fills the window, and only the panes inside it scroll. A page even one pixel taller
 // than the window gets a second, full-height scrollbar beside the real one.
-const SCREENS = ["/library", "/board", "/chat", "/agents", "/automations", "/trash", "/settings"];
+const SCREENS = [
+  "/inbox",
+  "/recall",
+  "/library",
+  "/board",
+  "/chat",
+  "/agents",
+  "/automations",
+  "/trash",
+  "/settings",
+];
 // The window's first size, and a small one that still has the side-by-side layout.
 const WINDOWS = [
   { width: 1280, height: 840 },
