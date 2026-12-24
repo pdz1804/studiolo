@@ -122,6 +122,7 @@ def write_note(
     body: str,
     tags: list[str] | None,
     author: str,
+    questions: list[str] | None = None,
     path: str | None = None,
     collection_id: UUID | None = None,
     set_collection: bool = False,
@@ -145,6 +146,8 @@ def write_note(
         )
     if tags is not None:
         meta_extra["tags"] = note_props.normalize_tags(tags) or None
+    if questions is not None:
+        meta_extra["questions"] = note_props.normalize_questions(questions) or None
     rec = ctx.kernel.vault.write_note(
         ctx.uow, path=target, title=title, body=body, status=status, tainted=tainted,
         expected_hash=expected_hash, extra=meta_extra, author=author, reason=reason,

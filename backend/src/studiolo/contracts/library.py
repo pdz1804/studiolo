@@ -1,11 +1,11 @@
 """Shapes of the Library actions: collections, notes, tags, trash, review inbox and search."""
 
 from enum import StrEnum
-from typing import Literal
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 from studiolo.contracts.notes import NoteStatus
 from studiolo.contracts.usage import NoteWriter
@@ -14,6 +14,7 @@ Name = Field(min_length=1, max_length=120)
 Title = Field(min_length=1, max_length=300)
 # Bodies are Markdown; the cap keeps one request from filling the vault with a single file.
 MAX_BODY = 500_000
+Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 
 
 class ReviewStatus(StrEnum):
@@ -254,6 +255,7 @@ class ReviewItem(BaseModel):
     created: str
     decided_at: str | None = None
     note_id: UUID | None = None
+    questions: list[str] = Field(default_factory=list[str])
 
 
 class ReviewListInput(BaseModel):
@@ -277,6 +279,12 @@ class ReviewAcceptInput(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=300)
     body: str | None = Field(default=None, max_length=MAX_BODY)
     tags: list[str] | None = Field(default=None, max_length=50)
+    questions: list[Question] | None = Field(
+        default=None,
+        min_length=1,
+        max_length=3,
+        description="Replace the draft's questions with one to three; omit to keep them.",
+    )
     collection_id: UUID | None = None
 
 
@@ -300,6 +308,12 @@ class DraftInput(BaseModel):
     title: str = Title
     body: str = Field(max_length=MAX_BODY)
     tags: list[str] = Field(default_factory=list, max_length=20)
+    questions: list[Question] | None = Field(
+        default=None,
+        min_length=1,
+        max_length=3,
+        description="One to three recall questions for this note; omit when there are none.",
+    )
     source_url: str | None = Field(default=None, max_length=2000)
     # Optional claims: they must match the invoking context (the run), which is what is trusted.
     snapshot_id: UUID | None = None

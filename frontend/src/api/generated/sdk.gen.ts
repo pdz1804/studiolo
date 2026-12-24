@@ -951,7 +951,7 @@ export const libraryNotesUpdate = <ThrowOnError extends boolean = false>(options
 /**
  * library.recall.due
  *
- * List accepted notes due for spaced review today, with how many times each was graded.
+ * List accepted notes due for review today with their questions and grade previews.
  */
 export const libraryRecallDue = <ThrowOnError extends boolean = false>(options: Options<LibraryRecallDueData, ThrowOnError>): RequestResult<LibraryRecallDueResponses, LibraryRecallDueErrors, ThrowOnError> => (options.client ?? client).post<LibraryRecallDueResponses, LibraryRecallDueErrors, ThrowOnError>({
     url: '/api/actions/library.recall.due',

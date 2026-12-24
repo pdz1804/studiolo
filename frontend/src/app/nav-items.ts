@@ -7,6 +7,20 @@ export const NAV_ITEMS = [
     group: "main",
     ready: true,
   },
+  {
+    to: "/inbox",
+    label: "Inbox",
+    blurb: "Drafts to check and failed captures.",
+    group: "main",
+    ready: true,
+  },
+  {
+    to: "/recall",
+    label: "Recall",
+    blurb: "Notes due to review.",
+    group: "main",
+    ready: true,
+  },
   { to: "/library", label: "Library", blurb: "What you learned.", group: "main", ready: true },
   {
     to: "/board",

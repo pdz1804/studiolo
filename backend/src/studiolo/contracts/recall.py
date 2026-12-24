@@ -17,6 +17,14 @@ class RecallDueInput(BaseModel):
     limit: int = Field(default=10, ge=1, le=50)
 
 
+class RecallPreview(BaseModel):
+    """What one grade would schedule next, from the note's current schedule."""
+
+    grade: Grade
+    due_on: str
+    interval_days: int
+
+
 class RecallItem(BaseModel):
     """One note to review."""
 
@@ -29,6 +37,10 @@ class RecallItem(BaseModel):
     # True for a note that came from the web: an agent that reads it is marked tainted.
     tainted: bool = False
     writer: NoteWriter = "unknown"
+    # The note's stored questions, or its title when it has none.
+    questions: list[str]
+    # Next date and interval for each grade, in forgot, hard, good, easy order.
+    previews: list[RecallPreview]
 
 
 class RecallDueOutput(BaseModel):
