@@ -22,11 +22,11 @@ created: 2026-12-11
 | 1 | [v0.1.4: Fix what is broken now](./phase-01-fixes.md) | Done: released and retested 2026-12-11 |
 | 2 | [v0.2: The assistant finds its own tools, and a check proves it](./phase-02-agent-finds-its-tools.md) | Done: released and retested 2026-12-14 |
 | 3 | [v0.3: A chat that shows its work](./phase-03-new-chat.md) | Done: released and retested 2026-12-17 (v0.3.1) |
-| 4 | [v0.4: Files in chat, and memory](./phase-04-files-and-memory.md) | Done: released and retested 2026-12-19 (#60) |
+| 4 | [v0.4: Files in chat, and memory](./phase-04-files-and-memory.md) | Done: released 2026-12-19 (#60); image-profile, drag/drop and memory/compaction installed retests not recorded; v0.10 task 12 covers the checks that need no paid model |
 | 5 | [v0.5: Settings that cover the whole app](./phase-05-settings.md) | Done: released 2026-12-21 (v0.5.0, #71); installed-app retest not recorded; v0.10 task 12 covers the checks that need no paid model |
 | 6 | [v0.6: A reason to open it every day](./phase-06-daily-loop.md) | Done: released and retested 2026-12-22 (v0.6.1) |
 | 7 | [v0.7: Any coding agent writes into it](./phase-07-agent-bridge.md) | In progress: v0.7.0 released and retested 2026-12-23 (#92); Claude Code connected in the v0.8.0 retest (#100); `codex exec` not tested |
-| 8 | [v0.8: Ready for other people](./phase-08-ready-for-others.md) | In progress: v0.8.0 released and retested in the installed app 2026-12-23 (#100); Edge bookmarklet click and owner-only checks not done |
+| 8 | [v0.8: Ready for other people](./phase-08-ready-for-others.md) | In progress: v0.8.0 released and retested in the installed app 2026-12-23 (#100); Edge bookmarklet click and dragging the bookmarklet from the desktop window not done (v0.10 task 13 checks the drag and adds a copy-button fallback if needed); owner-only checks not done |
 | 9 | [v0.9: Settings that are easy to use](./phase-09-settings-redesign.md) | Done: released and retested 2026-12-24 (#228) |
 | 10 | [v0.10: A study loop that fits a week](./phase-10-study-loop.md) | Pending |
 
@@ -41,7 +41,7 @@ created: 2026-12-11
 | 7 | No, built from `DESIGN.md` | Claude Code, `codex exec` and OpenCode each connect in under a minute from the copied setup; other clients get setup from their docs. Owner only: 20% of new notes come from agents |
 | 8 | No, built from `DESIGN.md` | A fresh install with no key reaches a first accepted note through the guide alone. Owner only: 3 people still use it after 2 weeks; a paid signing certificate; trademark clearance |
 | 9 | Yes, approved | Menu beside content on the production build at desktop width and at 800 px; usage charts and CSV for any date range; every tab follows its design and keeps its controls; README and docs name the new pages |
-| 10 | Yes, approved | Today shows real goals and one next action; Inbox has three panes with verified claim marks; Recall asks before reveal; questions travel with drafts; coding-session lessons are proven by a headless run; every screen works at 800 px in all four themes; v0.10 release retests the v0.5.0 checks that need no paid model in the installed app |
+| 10 | Yes, approved | Today shows real goals, defined week-strip values and one next action; Inbox has three panes with verified claim marks; Recall asks before reveal; questions travel with drafts; coding-session lessons are proven by a headless run; every screen works at 800 px in all four themes; v0.10 release retests the v0.4 and v0.5 checks that need no paid model in the installed app and the browser bookmarklet drag/click from the desktop window |
 
 Phases 6 to 8 have no drawn screens. They use only the tokens and components in `DESIGN.md`, with no new visual direction. Phase 9 has approved designs in [plans/v0.9.0/design/](../v0.9.0/design/). Phase 10 has designs in [plans/v0.10.0/design/](../v0.10.0/design/) (Today light and dark, Inbox, Recall question and answer); only Today has a dark picture. "Owner only" checks need the owner's real use, money or a lawyer; each phase file says what ships instead.
 

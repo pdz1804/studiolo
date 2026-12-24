@@ -1,6 +1,6 @@
 ---
 title: "v0.4: files in chat, and memory"
-status: completed
+status: in-progress
 priority: P1
 ---
 
