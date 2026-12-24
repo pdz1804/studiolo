@@ -113,7 +113,6 @@ export function AboutPage() {
                     <span className="about-search-mode">
                       {info.data.search_mode === "hybrid" ? "Keyword and meaning" : "Keyword"}
                     </span>
-                    <span className="muted sm">{info.data.vector_detail}</span>
                   </dd>
                 </div>
                 <div className="about-row">

@@ -49,7 +49,8 @@ def test_system_info_runs_in_process(kernel: Kernel) -> None:
     assert out is not None
     data = out.model_dump()
     assert data["schema_revision"] == head_revision() and data["action_count"] >= 4
-    assert isinstance(data["vector_search"], bool) and "sqlite-vec" in data["vector_detail"]
+    assert data["search_mode"] in ("keyword", "hybrid")
+    assert "vector_search" not in data and "vector_detail" not in data
 
 
 def test_surface_not_exposed_and_unknown_action(kernel: Kernel) -> None:

@@ -1,8 +1,5 @@
-"""SQLite engine factory: WAL, foreign keys, busy timeout, optional sqlite-vec."""
+"""SQLite engine factory: WAL, foreign keys and busy timeout."""
 
-import importlib
-import sqlite3
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -12,37 +9,12 @@ from sqlalchemy import Connection, Engine, create_engine, event
 WRITE_OPTION = "studiolo_write"
 
 
-@dataclass
-class VectorStatus:
-    """Whether vector search can run on this machine, and why not if it cannot."""
-
-    available: bool
-    detail: str
-
-
-def _load_vec(dbapi_conn: sqlite3.Connection) -> VectorStatus:
-    """Try to load the sqlite-vec extension; never raises."""
-    try:
-        # importlib keeps pyright strict green whether or not the optional extra is installed.
-        sqlite_vec: Any = importlib.import_module("sqlite_vec")
-    except ImportError:
-        return VectorStatus(False, "vector search unavailable: sqlite-vec is not installed")
-    try:
-        dbapi_conn.enable_load_extension(True)
-        sqlite_vec.load(dbapi_conn)
-        dbapi_conn.enable_load_extension(False)
-    except (AttributeError, sqlite3.Error, OSError) as exc:
-        return VectorStatus(False, f"vector search unavailable: cannot load sqlite-vec ({exc})")
-    return VectorStatus(True, "sqlite-vec loaded")
-
-
 class Database:
     """An engine plus the facts learned while opening it."""
 
     def __init__(self, path: Path) -> None:
         """Open (and create) the SQLite file at `path`."""
         self.path = path
-        self.vector = VectorStatus(False, "vector search unavailable: not probed")
         # check_same_thread=False: sync routes run in a threadpool; SSE polls from another thread.
         self.engine: Engine = create_engine(
             f"sqlite:///{path}", connect_args={"check_same_thread": False}
@@ -59,7 +31,6 @@ class Database:
         cursor.execute("PRAGMA busy_timeout=5000")
         cursor.execute("PRAGMA synchronous=NORMAL")
         cursor.close()
-        self.vector = _load_vec(dbapi_conn)
 
     @staticmethod
     def _on_begin(conn: Connection) -> None:

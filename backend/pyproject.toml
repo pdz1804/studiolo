@@ -31,9 +31,6 @@ dependencies = [
 studiolo = "studiolo.cli.main:app"
 
 [project.optional-dependencies]
-vector = [
-    "sqlite-vec>=0.1.9",
-]
 embeddings = [
     "fastembed>=0.9.1",
 ]
