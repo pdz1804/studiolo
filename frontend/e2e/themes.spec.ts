@@ -246,7 +246,7 @@ const SCREENS = [
     ready: async (page: Page) => {
       await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
       await expect(page.getByRole("list", { name: "Model profiles" })).toBeVisible();
-      await expect(page.getByText("Vault folder", { exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Who does what" })).toBeVisible();
     },
   },
   {

@@ -13,7 +13,11 @@ test("shell renders and the API reports ok", async ({ page }) => {
   }
   await expect(page.getByRole("heading", { name: "All notes" })).toBeVisible();
   await page.getByRole("link", { name: "Settings" }).click();
-  await expect(page.getByTestId("api-health")).toContainText("API: ok");
+  await page
+    .getByRole("navigation", { name: "Settings sections" })
+    .getByRole("link", { name: "About" })
+    .click();
+  await expect(page.getByText("Running", { exact: true })).toBeVisible();
 });
 
 test("navigation switches the page, and every screen is a real one", async ({ page }) => {

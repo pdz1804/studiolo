@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Handler, problem, renderWithProviders, stubApi } from "../../test/api-stub";
 import { ProfilesPanel } from "./profiles-panel";
@@ -82,7 +82,7 @@ describe("ProfilesPanel", () => {
     start();
     expect(await screen.findByText("OpenAI · gpt-4.1-mini")).toBeInTheDocument();
     expect(screen.getByText("key set ✓")).toBeInTheDocument();
-    expect(screen.getAllByText(/Not set up/)).toHaveLength(2);
+    expect(screen.getAllByText("Not set up")).toHaveLength(2);
   });
 
   it("reports a successful connection test", async () => {
@@ -139,7 +139,8 @@ describe("setting up a profile", () => {
   it("loads the list by itself when a key is already saved", async () => {
     start();
     await openForm("Set up");
-    expect(await screen.findByRole("option", { name: "gpt-new" })).toBeInTheDocument();
+    const form = screen.getByRole("form");
+    expect(await within(form).findByRole("option", { name: "gpt-new" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Load models" })).toBeNull();
   });
 
@@ -205,10 +206,11 @@ describe("setting up a profile", () => {
       }),
     });
     await openForm("Set up");
-    expect(await screen.findByText("Could not reach the provider.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Type a model id instead" }));
-    fireEvent.change(screen.getByLabelText("Model id"), { target: { value: "gpt-typed" } });
+    const form = screen.getByRole("form");
+    expect(await within(form).findByText("Could not reach the provider.")).toBeInTheDocument();
+    expect(within(form).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    fireEvent.click(within(form).getByRole("button", { name: "Type a model id instead" }));
+    fireEvent.change(within(form).getByLabelText("Model id"), { target: { value: "gpt-typed" } });
     fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
     await waitFor(() => expect(calls.some((c) => c.action === "profiles.save")).toBe(true));
     expect(calls.find((c) => c.action === "profiles.save")?.body).toMatchObject({
@@ -220,7 +222,8 @@ describe("setting up a profile", () => {
     const old = { ...fast, model: "gpt-retired", temperature: 0.4, max_tokens: 900 };
     const calls = start({ "profiles.list": () => ({ profiles: [old] }) });
     await openForm("Edit");
-    expect(await screen.findByRole("option", { name: "gpt-new" })).toBeInTheDocument();
+    const form = screen.getByRole("form");
+    expect(await within(form).findByRole("option", { name: "gpt-new" })).toBeInTheDocument();
     expect(screen.getByLabelText("Model")).toHaveValue("gpt-retired");
     fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
     await waitFor(() => expect(calls.some((c) => c.action === "profiles.save")).toBe(true));

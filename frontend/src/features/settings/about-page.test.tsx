@@ -16,7 +16,7 @@ const INFO = {
 
 afterEach(() => vi.unstubAllGlobals());
 
-it("shows the app version, the data folder and links", async () => {
+it("shows the app version, the data folder, search state, actions and links", async () => {
   stubApi({
     "system.info": () => INFO,
     "/api/health": () => ({ status: "ok", version: "0.5.0" }),
@@ -25,6 +25,10 @@ it("shows the app version, the data folder and links", async () => {
   expect(await screen.findByRole("heading", { name: "About" })).toBeInTheDocument();
   expect(await screen.findByText("0.5.0")).toBeInTheDocument();
   expect(screen.getByText("C:/Users/owner/Studiolo/vault")).toBeInTheDocument();
+  expect(screen.getAllByText("Keyword and meaning")).toHaveLength(1);
+  expect(screen.getAllByText("ready")).toHaveLength(1);
+  expect(screen.getAllByText("Actions")).toHaveLength(1);
+  expect(screen.getAllByText("42")).toHaveLength(1);
   const links = screen.getByRole("list", { name: "Links" });
   expect(screen.getByRole("link", { name: "GitHub repository" })).toHaveAttribute(
     "href",
@@ -49,7 +53,24 @@ it("shows the version, vault and search state once each", async () => {
   expect(screen.getAllByText("Search")).toHaveLength(1);
   expect(screen.getAllByText("Keyword and meaning")).toHaveLength(1);
   expect(screen.getAllByText("ready")).toHaveLength(1);
-  expect(screen.getByText("42")).toBeInTheDocument();
+  expect(screen.getAllByText("Actions")).toHaveLength(1);
+  expect(screen.getAllByText("42")).toHaveLength(1);
+});
+
+it("shows keyword search when meaning search is off", async () => {
+  stubApi({
+    "system.info": () => ({
+      ...INFO,
+      vector_search: false,
+      vector_detail: "off",
+      search_mode: "keyword",
+      embedding_model: null,
+    }),
+    "/api/health": () => ({ status: "ok", version: "0.5.0" }),
+  });
+  renderWithProviders(<AboutPage />);
+  expect(await screen.findByText("Keyword")).toBeInTheDocument();
+  expect(screen.queryByText("Keyword and meaning")).toBeNull();
 });
 
 it("copies the vault folder path", async () => {
