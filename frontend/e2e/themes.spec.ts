@@ -66,9 +66,12 @@ async function shot(page: Page, name: string) {
 }
 
 // The grid paper, margin rule, hover bridge and typing cursor are decoration; hide for the scan.
+// The transparent full-card button covers card text without changing its colours; hiding it lets
+// axe measure the contrast itself instead of leaving those nodes incomplete.
 const SCAN_STYLE =
   ".view, .appearance-preview-paper { background-image: none !important; }" +
-  " .view::before, .usage-card::before, .typing::after, .typing *::after { content: none !important; }";
+  " .view::before, .usage-card::before, .typing::after, .typing *::after { content: none !important; }" +
+  " .card-open { display: none !important; }";
 
 // Axe leaves color-contrast "incomplete" when it cannot resolve what sits behind the text, such
 // as card text under a full-card transparent button. Check those nodes ourselves from computed
@@ -419,6 +422,9 @@ for (const theme of THEMES) {
     await page.route("**/api/actions/settings.appearance.get", (route) =>
       route.fulfill({ json: { ...DEFAULT_LOOK, theme } }),
     );
+    // Other specs write to the shared Board; hold its live event stream so their writes cannot
+    // re-render the screen between axe's analysis and the manual check of incomplete nodes.
+    await page.route("**/api/events", () => new Promise<void>(() => {}));
     for (const screen of SCREENS) {
       await page.goto(screen.path);
       await screen.ready(page);

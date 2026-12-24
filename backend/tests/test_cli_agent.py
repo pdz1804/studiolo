@@ -90,3 +90,32 @@ def test_agent_call_rejects_input_that_is_not_a_json_object() -> None:
     wrong = runner.invoke(app, ["agent", "call", "search.query", "--input", "[]"])
     assert wrong.exit_code == 2
     assert "input must be a JSON object" in wrong.output
+
+
+def test_agent_call_draft_lands_one_pending_draft_in_the_inbox() -> None:
+    drafted = json.loads(
+        run(
+            "agent",
+            "call",
+            "library.draft",
+            "--input",
+            json.dumps(
+                {
+                    "title": "Lesson from a coding session",
+                    "body": "What was learned and why it matters.",
+                    "tags": ["lesson"],
+                }
+            ),
+        ).output
+    )
+    assert drafted["review_id"]
+    inbox = json.loads(run("action", "library.review.list", "{}").output)
+    assert inbox["total"] == 1
+    item = inbox["items"][0]
+    assert item["id"] == drafted["review_id"]
+    assert item["status"] == "pending"
+    assert item["title"] == "Lesson from a coding session"
+    assert item["author"] == "cli-agent"
+    assert item["writer"] == "outside_agent"
+    assert item["tainted"] is True
+    assert list(StudioloHome.resolve().vault_dir.rglob("*.md")) == []

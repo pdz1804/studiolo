@@ -147,6 +147,54 @@ describe("ConnectPage", () => {
     }
   });
 
+  it("shows and copies the coding-session lesson command and block", async () => {
+    const writeText = vi.fn(async (_text: string) => undefined);
+    stubClipboard(writeText);
+    stubApi({ "system.connect.info": () => FROZEN });
+    renderWithProviders(<ConnectPage />);
+
+    expect(
+      await screen.findByRole("heading", { name: "Coding-session lessons", level: 3 }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/no automatic end-of-session capture/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/never edits your agent's config files/i)).toBeInTheDocument();
+    const command = screen.getByRole("region", { name: "Coding-session lesson command" });
+    expect(command.textContent).toBe(`'${EXE}' agent tools`);
+    const block = screen.getByRole("region", { name: "Coding-session lesson block" });
+    expect(block.textContent).toContain("agent call library.draft --input");
+    expect(block.textContent).toContain("Leave out secrets");
+    expect(block.textContent).toContain("There is no automatic end-of-session capture");
+
+    const lesson = screen.getByRole("region", { name: "Coding-session lessons" });
+    fireEvent.click(within(lesson).getByRole("button", { name: "Copy command" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(writeText.mock.calls[0]?.[0]).toBe(`'${EXE}' agent tools`);
+    expect(within(lesson).getByRole("button", { name: "Copied" })).toBeInTheDocument();
+
+    fireEvent.click(within(lesson).getByRole("button", { name: "Copy lesson block" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
+    expect(writeText.mock.calls[1]?.[0]).toBe(block.textContent);
+  });
+
+  it("reports clipboard failures for both lesson copy buttons", async () => {
+    const writeText = vi.fn(async () => Promise.reject(new Error("denied")));
+    stubClipboard(writeText);
+    stubApi({ "system.connect.info": () => FROZEN });
+    renderWithProviders(<ConnectPage />);
+
+    const lesson = await screen.findByRole("region", { name: "Coding-session lessons" });
+    const failure = "Could not reach the clipboard. Select the text and copy it by hand.";
+    fireEvent.click(within(lesson).getByRole("button", { name: "Copy command" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(failure)).toBeInTheDocument();
+    expect(within(lesson).getByRole("button", { name: "Copy command" })).toBeInTheDocument();
+
+    fireEvent.click(within(lesson).getByRole("button", { name: "Copy lesson block" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getAllByText(failure)).toHaveLength(2));
+    expect(within(lesson).getByRole("button", { name: "Copy lesson block" })).toBeInTheDocument();
+  });
+
   it("reports a connect info error", async () => {
     stubApi({
       "system.connect.info": () => problem(400, "unavailable", "connect info unavailable"),
