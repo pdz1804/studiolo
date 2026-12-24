@@ -79,6 +79,13 @@
   --swatch-xanh: #1a5da8;
   --swatch-la: #1f6b4c;
 
+  /* usage chart series: fixed per theme, independent of ink choices */
+  --chart-chat: #5b3fc4;
+  --chart-automation: #a86400;
+  --chart-capture: #1f7a45;
+  --chart-summary: #1a5da8;
+  --chart-other: #6b6880;
+
   /* type */
   --f-plain: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
   --f-ui: var(--f-plain);
@@ -136,6 +143,11 @@
   --swatch-tim: #5b3fc4;
   --swatch-xanh: #1a5da8;
   --swatch-la: #1f6b4c;
+  --chart-chat: #5b3fc4;
+  --chart-automation: #a86400;
+  --chart-capture: #1f7a45;
+  --chart-summary: #1a5da8;
+  --chart-other: #6b6880;
   --margin: #d0604f;
   --sel: #e5daf9;
   --focus: #5b3fc4;
@@ -190,6 +202,11 @@
   --swatch-tim: #5b3fc4;
   --swatch-xanh: #1a5da8;
   --swatch-la: #1f6b4c;
+  --chart-chat: #5b3fc4;
+  --chart-automation: #a86400;
+  --chart-capture: #1f7a45;
+  --chart-summary: #1a5da8;
+  --chart-other: #6b6880;
   --margin: #e05168;
   --sel: #e0d8fb;
   --focus: #5b3fc4;
@@ -244,6 +261,11 @@
   --swatch-tim: #bba9ff;
   --swatch-xanh: #9cc8ff;
   --swatch-la: #95dab0;
+  --chart-chat: #bba9ff;
+  --chart-automation: #f2cb7e;
+  --chart-capture: #95dab0;
+  --chart-summary: #9cc8ff;
+  --chart-other: #c0c6cf;
   --margin: #c45c6c;
   --sel: #493f73;
   --focus: #bba9ff;

@@ -134,7 +134,7 @@
   color: var(--muted);
 }
 .usage-stat-value {
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 700;
   line-height: 1.25;
   min-width: 0;
@@ -160,7 +160,7 @@
   line-height: 1.5;
 }
 .usage-stat-value .usage-amount {
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 700;
   line-height: 1.25;
 }
@@ -262,26 +262,26 @@
   gap: 6px;
 }
 .usage-kind-chat {
-  --usage-kind: var(--accent);
+  --usage-kind: var(--chart-chat);
 }
 .usage-kind-automation {
-  --usage-kind: var(--warn);
+  --usage-kind: var(--chart-automation);
 }
 .usage-kind-capture {
-  --usage-kind: var(--ok);
+  --usage-kind: var(--chart-capture);
 }
 .usage-kind-summary {
-  --usage-kind: var(--swatch-xanh);
+  --usage-kind: var(--chart-summary);
 }
 .usage-kind-other {
-  --usage-kind: var(--muted);
+  --usage-kind: var(--chart-other);
 }
 .usage-swatch {
   display: inline-block;
   width: 9px;
   height: 9px;
   flex: none;
-  border-radius: 2px;
+  border-radius: var(--r-sm);
   background: var(--usage-kind);
 }
 .usage-bar-seg {

@@ -1,7 +1,12 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BudgetStatus } from "../../api/actions";
+import type { UsageDay } from "../../api/generated";
 import { type Handler, renderWithProviders, stubApi } from "../../test/api-stub";
+import { KindBarChart } from "./usage-charts";
 import { UsagePage } from "./usage-page";
 
 afterEach(() => {
@@ -10,6 +15,8 @@ afterEach(() => {
   const mutable = URL as unknown as Record<string, unknown>;
   delete mutable.createObjectURL;
   delete mutable.revokeObjectURL;
+  delete document.documentElement.dataset.theme;
+  delete document.documentElement.dataset.ink;
 });
 
 const totals = (over: Record<string, unknown> = {}) => ({
@@ -378,6 +385,25 @@ function start(
   });
   renderWithProviders(<UsagePage />);
   return calls;
+}
+
+function cssVarBlocks(css: string): Array<{ selector: string; vars: Record<string, string> }> {
+  const source = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const blocks: Array<{ selector: string; vars: Record<string, string> }> = [];
+  for (const match of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const selector = match[1]?.trim() ?? "";
+    const vars: Record<string, string> = {};
+    for (const declaration of (match[2] ?? "").split(";")) {
+      const colon = declaration.indexOf(":");
+      if (colon === -1) continue;
+      const property = declaration.slice(0, colon).trim();
+      if (property.startsWith("--")) {
+        vars[property] = declaration.slice(colon + 1).trim();
+      }
+    }
+    blocks.push({ selector, vars });
+  }
+  return blocks;
 }
 
 describe("UsagePage", () => {
@@ -750,6 +776,225 @@ describe("UsagePage", () => {
       }),
     );
     await waitFor(() => expect(click).toHaveBeenCalled());
+  });
+
+  it("labels tiny cost ticks with their real value", async () => {
+    const tiny = {
+      ...REPORT,
+      start: "2026-12-01T00:00:00+00:00",
+      end: "2026-12-03T00:00:00+00:00",
+      daily: [
+        day(
+          "2026-12-01",
+          {
+            runs: 1,
+            input_tokens: 80,
+            output_tokens: 20,
+            tokens: 100,
+            cost_usd: 0.00045,
+            priced_runs: 1,
+          },
+          [["chat", 100]],
+          0,
+        ),
+        day(
+          "2026-12-02",
+          {
+            runs: 1,
+            input_tokens: 80,
+            output_tokens: 20,
+            tokens: 100,
+            cost_usd: 0.00045,
+            priced_runs: 1,
+          },
+          [["chat", 100]],
+          0,
+        ),
+      ],
+    };
+    start({}, { report: tiny as unknown as typeof REPORT });
+    const chart = await screen.findByRole("img", {
+      name: "Estimated cost per day from 1 Dec to 2 Dec",
+    });
+    const ticks = Array.from(chart.querySelectorAll(".usage-chart-axis"))
+      .map((node) => node.textContent ?? "")
+      .filter((text) => text.startsWith("$"));
+    expect(ticks).toEqual(["$0", "$0.00025", "$0.0005"]);
+  });
+
+  it("breaks the cost line around days with no known cost", async () => {
+    const priced = {
+      runs: 1,
+      input_tokens: 80,
+      output_tokens: 20,
+      tokens: 100,
+      cost_usd: 0.04,
+      priced_runs: 1,
+    };
+    const gapped = {
+      ...REPORT,
+      start: "2026-12-01T00:00:00+00:00",
+      end: "2026-12-06T00:00:00+00:00",
+      daily: [
+        day("2026-12-01", priced, [["chat", 100]], 0),
+        day("2026-12-02", { ...priced, cost_usd: 0.06 }, [["chat", 100]], 0),
+        day("2026-12-03", { runs: 1, tokens: 100, input_tokens: 80, output_tokens: 20 }, [], 0),
+        day("2026-12-04", { ...priced, cost_usd: 0.03 }, [["chat", 100]], 0),
+        day("2026-12-05", { ...priced, cost_usd: 0.05 }, [["chat", 100]], 0),
+      ],
+    };
+    start({}, { report: gapped as unknown as typeof REPORT });
+    const chart = await screen.findByRole("img", {
+      name: "Estimated cost per day from 1 Dec to 5 Dec",
+    });
+    expect(chart.querySelectorAll("circle")).toHaveLength(4);
+    const lines = Array.from(chart.querySelectorAll("path.usage-chart-line"));
+    expect(lines).toHaveLength(2);
+    const unknownX = 54 + (2 / 4) * (640 - 54 - 14);
+    for (const line of lines) {
+      expect(line.getAttribute("d")).not.toContain(` ${unknownX}`);
+    }
+  });
+
+  it("labels a single-day chart at the centre and promotes rounded compact numbers", async () => {
+    const single = {
+      ...REPORT,
+      start: "2026-12-01T00:00:00+00:00",
+      end: "2026-12-02T00:00:00+00:00",
+      daily: [
+        day(
+          "2026-12-01",
+          {
+            runs: 1,
+            input_tokens: 999_999,
+            output_tokens: 0,
+            tokens: 999_999,
+            cost_usd: 0.05,
+            priced_runs: 1,
+          },
+          [["chat", 999_999]],
+          0,
+        ),
+      ],
+    };
+    start({}, { report: single as unknown as typeof REPORT });
+    const cost = await screen.findByRole("img", { name: "Estimated cost per day on 1 Dec" });
+    const dateLabel = Array.from(cost.querySelectorAll(".usage-chart-axis")).find(
+      (node) => node.textContent === "1 Dec",
+    );
+    expect(dateLabel).toHaveAttribute("text-anchor", "middle");
+    expect(Number(dateLabel?.getAttribute("x"))).toBe((54 + 54 + 572) / 2);
+    expect(
+      (await screen.findByRole("img", { name: "Tokens by kind of work per day on 1 Dec" })).closest(
+        ".usage-chart-wrap",
+      )?.textContent,
+    ).toContain("1 Dec: chat 1M");
+  });
+
+  it("gives every work kind a fixed distinct colour in every theme and ink", () => {
+    const settingsDir = dirname(fileURLToPath(import.meta.url));
+    const srcDir = join(settingsDir, "..", "..");
+    const themeBlocks = cssVarBlocks(readFileSync(join(srcDir, "ui", "tokens.css"), "utf8"));
+    const usageBlocks = cssVarBlocks(readFileSync(join(settingsDir, "usage.css"), "utf8"));
+    const kinds = ["chat", "automation", "capture", "summary", "other"];
+    const kindVars: Record<string, string> = {};
+    for (const block of usageBlocks) {
+      for (const kind of kinds) {
+        if (block.selector === `.usage-kind-${kind}` && block.vars["--usage-kind"]) {
+          kindVars[kind] = block.vars["--usage-kind"];
+        }
+      }
+    }
+    expect(Object.keys(kindVars)).toHaveLength(kinds.length);
+    const sample = [
+      day("2026-12-01", { runs: 1, tokens: 100 }, [["chat", 100]], 0),
+    ] as unknown as UsageDay[];
+
+    for (const theme of ["oli", "nga", "la", "bang"]) {
+      for (const ink of ["tim", "xanh", "la"]) {
+        let tokens: Record<string, string> = {};
+        for (const block of themeBlocks) {
+          const inkMatch = /\[data-ink="([a-z]+)"\]/.exec(block.selector);
+          if (inkMatch) {
+            if (inkMatch[1] !== ink) continue;
+            const blockTheme = /\[data-theme="([a-z]+)"\]/.exec(block.selector)?.[1];
+            if (blockTheme && blockTheme !== theme) continue;
+            tokens = { ...tokens, ...block.vars };
+            continue;
+          }
+          if (!block.selector.includes(`[data-theme="${theme}"]`)) continue;
+          tokens = { ...tokens, ...block.vars };
+        }
+
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.dataset.ink = ink;
+        const view = render(<KindBarChart daily={sample} />);
+        expect(view.container.querySelectorAll(".usage-swatch")).toHaveLength(kinds.length);
+        const colours = Object.entries(kindVars).map(([kind, value]) => {
+          let resolved = value;
+          for (let depth = 0; depth < 5; depth += 1) {
+            const name = /^var\((--[a-z0-9-]+)\)$/.exec(resolved)?.[1];
+            if (!name) break;
+            resolved = tokens[name] ?? "";
+          }
+          return [kind, resolved] as const;
+        });
+        view.unmount();
+
+        for (const [kind, colour] of colours) {
+          expect(colour, `${theme}/${ink} ${kind}`).toMatch(/^#[0-9a-f]{6}$/i);
+        }
+        expect(
+          new Set(colours.map(([, colour]) => colour.toLowerCase())).size,
+          `${theme}/${ink}: ${JSON.stringify(colours)}`,
+        ).toBe(kinds.length);
+      }
+    }
+  });
+
+  it("keeps cleared dates on the shown report and follows a later date change", async () => {
+    const createObjectURL = vi.fn((_blob: Blob) => "blob:usage-csv");
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, "createObjectURL", {
+      configurable: true,
+      writable: true,
+      value: createObjectURL,
+    });
+    Object.defineProperty(URL, "revokeObjectURL", {
+      configurable: true,
+      writable: true,
+      value: revokeObjectURL,
+    });
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const calls = start({
+      "settings.usage.get": rangeReport,
+      "settings.usage.export": () => EXPORT,
+    });
+    await screen.findByRole("region", { name: "This month" });
+    const fromInput = screen.getByLabelText("From");
+    const toInput = screen.getByLabelText("To");
+    await waitFor(() => expect(fromInput).toHaveValue("2026-12-01"));
+    expect(toInput).toHaveValue("2026-12-31");
+
+    fireEvent.change(fromInput, { target: { value: "" } });
+    await waitFor(() => expect(fromInput).toHaveValue("2026-12-01"));
+    expect(screen.getByRole("heading", { name: "This month" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Download CSV" }));
+    await waitFor(() =>
+      expect(calls.filter((call) => call.action === "settings.usage.export")).toContainEqual({
+        action: "settings.usage.export",
+        body: { period: "month" },
+      }),
+    );
+
+    fireEvent.change(toInput, { target: { value: "2026-12-10" } });
+    await waitFor(() =>
+      expect(calls.filter((call) => call.action === "settings.usage.get")).toContainEqual({
+        action: "settings.usage.get",
+        body: { from: "2026-12-01", to: "2026-12-10" },
+      }),
+    );
   });
 
   it("compares with the previous period and never shows unknown cost as zero", async () => {

@@ -21,7 +21,7 @@ export function dayLabel(iso: string): string {
 }
 
 function compactNumber(value: number): string {
-  if (value >= 1_000_000) {
+  if (value >= 999_500) {
     const n = value / 1_000_000;
     return `${n >= 10 ? n.toFixed(0) : n.toFixed(1).replace(/\.0$/, "")}M`;
   }
@@ -34,7 +34,7 @@ function compactNumber(value: number): string {
 
 function formatAxisUsd(value: number): string {
   if (value === 0) return "$0";
-  if (value < 0.1) return `$${value.toFixed(3).replace(/0$/, "")}`;
+  if (value < 0.1) return `$${Number(value.toPrecision(2))}`;
   if (value < 1) return `$${value.toFixed(2)}`;
   return `$${value.toFixed(2).replace(/\.00$/, "")}`;
 }
@@ -53,6 +53,7 @@ type XLabel = { index: number; x: number; anchor: "start" | "middle" | "end" };
 
 function xLabels(count: number, left: number, right: number): XLabel[] {
   if (count <= 0) return [];
+  if (count === 1) return [{ index: 0, x: (left + right) / 2, anchor: "middle" }];
   const indices = [...new Set([0, Math.floor((count - 1) / 2), count - 1])].sort((a, b) => a - b);
   return indices.map((index) => {
     const anchor = index === 0 ? "start" : index === count - 1 ? "end" : "middle";
@@ -102,13 +103,16 @@ export function CostLineChart({ daily }: { daily: UsageDay[] }) {
   if (current.length > 0) segments.push(current);
 
   const labels = xLabels(daily.length, left, left + plotW);
-  const ticks = yMax > 0 ? [0, 0.5, 1] : [0];
+  const ticks = yMax > 0 ? [0, 0.5, 1] : [];
   const firstDay = daily[0]?.date;
   const lastDay = daily[daily.length - 1]?.date;
+  const showRange = firstDay === undefined || lastDay === undefined || firstDay !== lastDay;
   const aria =
     priced.length === 0
       ? "Estimated cost per day: no priced runs in this range"
-      : `Estimated cost per day from ${dayLabel(firstDay ?? "")} to ${dayLabel(lastDay ?? "")}`;
+      : showRange
+        ? `Estimated cost per day from ${dayLabel(firstDay ?? "")} to ${dayLabel(lastDay ?? "")}`
+        : `Estimated cost per day on ${dayLabel(firstDay ?? "")}`;
 
   return (
     <div className="usage-chart-wrap">
@@ -223,9 +227,10 @@ export function KindBarChart({ daily }: { daily: UsageDay[] }) {
 
   const firstDay = daily[0]?.date;
   const lastDay = daily[daily.length - 1]?.date;
-  const aria = `Tokens by kind of work per day from ${dayLabel(firstDay ?? "")} to ${dayLabel(
-    lastDay ?? "",
-  )}`;
+  const showRange = firstDay === undefined || lastDay === undefined || firstDay !== lastDay;
+  const aria = showRange
+    ? `Tokens by kind of work per day from ${dayLabel(firstDay ?? "")} to ${dayLabel(lastDay ?? "")}`
+    : `Tokens by kind of work per day on ${dayLabel(firstDay ?? "")}`;
 
   return (
     <div className="usage-chart-wrap">

@@ -602,15 +602,23 @@ export function UsagePage() {
   }
 
   function changeFrom(value: string) {
+    if (!value) {
+      setFromInput(reportStart ? datePart(reportStart) : fromInput);
+      return;
+    }
     setFromInput(value);
     setRollingPreset(null);
-    if (value && toInput) setMode({ kind: "range", from: value, to: toInput });
+    if (toInput) setMode({ kind: "range", from: value, to: toInput });
   }
 
   function changeTo(value: string) {
+    if (!value) {
+      setToInput(reportEnd ? endDatePart(reportEnd) : toInput);
+      return;
+    }
     setToInput(value);
     setRollingPreset(null);
-    if (fromInput && value) setMode({ kind: "range", from: fromInput, to: value });
+    if (fromInput) setMode({ kind: "range", from: fromInput, to: value });
   }
 
   function isPeriod(period: UsagePeriod): boolean {
