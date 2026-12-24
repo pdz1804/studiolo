@@ -81,7 +81,7 @@ describe("BrowserPage", () => {
     const link = await screen.findByRole("link", { name: "Save to Studiolo" });
     const href = link.getAttribute("href") ?? "";
     expect(screen.getByText(href)).toHaveClass("browser-bookmarklet-source");
-    expect(href.startsWith("javascript:")).toBe(true);
+    expect(new URL(href).protocol).toBe("javascript:");
 
     fireEvent.click(screen.getByRole("button", { name: "Copy bookmarklet" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(href));
