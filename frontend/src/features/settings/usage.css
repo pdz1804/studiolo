@@ -321,7 +321,8 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.usage-table td.usage-num {
+.usage-table td.usage-num,
+.usage-table thead th.usage-num-col {
   text-align: right;
 }
 .usage-table td:last-child {

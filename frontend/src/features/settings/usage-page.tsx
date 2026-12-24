@@ -242,9 +242,15 @@ function DailyTable({ daily }: { daily: UsageDay[] }) {
           <thead>
             <tr>
               <th scope="col">Date</th>
-              <th scope="col">Runs</th>
-              <th scope="col">New notes</th>
-              <th scope="col">Tokens</th>
+              <th scope="col" className="usage-num-col">
+                Runs
+              </th>
+              <th scope="col" className="usage-num-col">
+                New notes
+              </th>
+              <th scope="col" className="usage-num-col">
+                Tokens
+              </th>
               <th scope="col">Estimated cost</th>
             </tr>
           </thead>
