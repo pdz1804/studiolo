@@ -1,8 +1,22 @@
 import { describe, expect, it } from "vitest";
+import type { WeekCountsOutput } from "../../api/actions";
 import { task } from "../board/board-fixtures";
 import { dueTasks, recallDueLabel, recallRepsLabel, taskDueLabel, weekStats } from "./today-logic";
 
 const NOW = new Date(2026, 11, 22, 10, 0);
+
+const WEEK: WeekCountsOutput = {
+  notes_accepted: 10,
+  reviews_finished: 5,
+  goals: {
+    links_kept: { value: 0, target: 10 },
+    captures_accepted: { value: null, total: 0, target_percent: 70 },
+    tasks_linked: { value: null, total: 0, target_percent: 40 },
+    notes_by_agents: { value: null, total: 0, target_percent: 20 },
+    weekly_digest: { value: 0, target: 4 },
+  },
+  week_strip: [],
+};
 
 describe("tasks due", () => {
   it("keeps open tasks due today or earlier, earliest first", () => {
@@ -35,7 +49,7 @@ describe("review labels", () => {
 
 describe("week counts", () => {
   it("names both numbers in the order the page shows them", () => {
-    expect(weekStats({ notes_accepted: 10, reviews_finished: 5 })).toEqual([
+    expect(weekStats(WEEK)).toEqual([
       { label: "Notes accepted", value: 10 },
       { label: "Reviews finished", value: 5 },
     ]);

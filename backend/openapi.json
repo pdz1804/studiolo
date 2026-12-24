@@ -6516,7 +6516,7 @@
           "library"
         ],
         "summary": "library.week.get",
-        "description": "Count notes accepted and reviews graded in the last seven days.",
+        "description": "Report the weekly goals, the week strip and the seven-day counts.",
         "operationId": "libraryWeekGet",
         "requestBody": {
           "content": {
@@ -18357,6 +18357,27 @@
         ],
         "title": "ValidationError"
       },
+      "WeekCountGoal": {
+        "properties": {
+          "value": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Value"
+          },
+          "target": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Target"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "target"
+        ],
+        "title": "WeekCountGoal",
+        "description": "A weekly goal counted as a value out of a target (for example 12 of 10 links)."
+      },
       "WeekCountsOutput": {
         "properties": {
           "notes_accepted": {
@@ -18368,15 +18389,177 @@
             "type": "integer",
             "minimum": 0.0,
             "title": "Reviews Finished"
+          },
+          "goals": {
+            "$ref": "#/components/schemas/WeekGoals"
+          },
+          "week_strip": {
+            "items": {
+              "$ref": "#/components/schemas/WeekStripDay"
+            },
+            "type": "array",
+            "title": "Week Strip"
           }
         },
         "type": "object",
         "required": [
           "notes_accepted",
-          "reviews_finished"
+          "reviews_finished",
+          "goals",
+          "week_strip"
         ],
         "title": "WeekCountsOutput",
-        "description": "Activity in the last seven days: notes accepted and reviews finished."
+        "description": "Weekly counts, the five goals and the current week strip."
+      },
+      "WeekGoals": {
+        "properties": {
+          "links_kept": {
+            "$ref": "#/components/schemas/WeekCountGoal"
+          },
+          "captures_accepted": {
+            "$ref": "#/components/schemas/WeekRatioGoal"
+          },
+          "tasks_linked": {
+            "$ref": "#/components/schemas/WeekRatioGoal"
+          },
+          "notes_by_agents": {
+            "$ref": "#/components/schemas/WeekRatioGoal"
+          },
+          "weekly_digest": {
+            "$ref": "#/components/schemas/WeekCountGoal"
+          }
+        },
+        "type": "object",
+        "required": [
+          "links_kept",
+          "captures_accepted",
+          "tasks_linked",
+          "notes_by_agents",
+          "weekly_digest"
+        ],
+        "title": "WeekGoals",
+        "description": "The five PRODUCT.md success measures over the week."
+      },
+      "WeekRatioGoal": {
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total"
+          },
+          "target_percent": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Target Percent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "total",
+          "target_percent"
+        ],
+        "title": "WeekRatioGoal",
+        "description": "A weekly goal measured as a share; `value` is None when no records can supply it."
+      },
+      "WeekStripDay": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "title": "Date"
+          },
+          "links_kept": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Links Kept"
+          },
+          "recalls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recalls"
+          },
+          "tasks_done": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tasks Done"
+          },
+          "drafts_waiting": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drafts Waiting"
+          },
+          "overdue_tasks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overdue Tasks"
+          },
+          "digest_slot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digest Slot"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "links_kept",
+          "recalls",
+          "tasks_done",
+          "drafts_waiting",
+          "overdue_tasks",
+          "digest_slot"
+        ],
+        "title": "WeekStripDay",
+        "description": "One local day of the Monday-to-Sunday week strip; None means no records can supply it."
       }
     }
   }
