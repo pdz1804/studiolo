@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { buildAgentClients, type ConnectInfo, TESTED_CLIENT_IDS } from "./agent-clients";
+import {
+  buildAgentClients,
+  buildCodingSessionLesson,
+  type ConnectInfo,
+  TESTED_CLIENT_IDS,
+} from "./agent-clients";
 
 class TomlValue {
   private index = 0;
@@ -326,5 +331,54 @@ describe("buildAgentClients", () => {
     expect(() => parseToml('[mcp_servers.studiolo]\ncommand = "unterminated')).toThrow();
     expect(() => parseToml("args = [1, 2")).toThrow();
     expect(() => parseToml("[a.b]\nx = 1\nx = 2")).toThrow();
+  });
+});
+
+describe("buildCodingSessionLesson", () => {
+  it("gives one command the owner runs with the full install path and data folder", () => {
+    const lesson = buildCodingSessionLesson(INSTALLED);
+    expect(lesson.command).toBe(
+      "STUDIOLO_HOME='D:\\Study Data' 'C:\\Program Files\\Studiolo\\studiolo.exe' agent tools",
+    );
+  });
+
+  it("gives a block that uses the library.draft path and leaves out secrets", () => {
+    const lesson = buildCodingSessionLesson(INSTALLED);
+    expect(lesson.block).toContain("library_draft");
+    expect(lesson.block).toContain(
+      "STUDIOLO_HOME='D:\\Study Data' 'C:\\Program Files\\Studiolo\\studiolo.exe' " +
+        "agent call library.draft --input '",
+    );
+    expect(lesson.block).toContain('"title":');
+    expect(lesson.block).toContain('"body":');
+    expect(lesson.block).toContain('"tags":');
+    for (const word of ["keys", "tokens", "passwords", "personal data"]) {
+      expect(lesson.block, word).toContain(word);
+    }
+    expect(lesson.block).toContain("no automatic end-of-session capture");
+  });
+
+  it("uses the source checkout command without a data folder when it is the default", () => {
+    const lesson = buildCodingSessionLesson(SOURCE);
+    expect(lesson.command).toBe(
+      "uv run --project 'D:\\work\\studiolo\\backend' studiolo agent tools",
+    );
+    expect(lesson.block).toContain(
+      "uv run --project 'D:\\work\\studiolo\\backend' studiolo agent call library.draft",
+    );
+    expect(lesson.block).not.toContain("STUDIOLO_HOME");
+    expect(lesson.block).not.toContain(INSTALLED.command);
+  });
+
+  it("quotes a draft example that is valid JSON", () => {
+    const lesson = buildCodingSessionLesson(SOURCE);
+    const match = /--input '(.+)'/.exec(lesson.block);
+    expect(match).not.toBeNull();
+    const parsed = JSON.parse(match?.[1] ?? "");
+    expect(parsed).toEqual({
+      title: "Short specific lesson title",
+      body: "What I learned, what went wrong, and why it matters (Markdown).",
+      tags: ["lesson"],
+    });
   });
 });

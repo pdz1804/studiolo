@@ -30,6 +30,19 @@ export type AgentClient = {
   check: string;
 };
 
+export type CodingSessionLesson = {
+  /** One command the owner runs in a terminal before a session. */
+  command: string;
+  /** The text the owner pastes into their coding agent at the end of a session. */
+  block: string;
+};
+
+const LESSON_DRAFT_EXAMPLE = JSON.stringify({
+  title: "Short specific lesson title",
+  body: "What I learned, what went wrong, and why it matters (Markdown).",
+  tags: ["lesson"],
+});
+
 const READ_ON = "2026-12-22";
 const STUDIOLO_HOME = "STUDIOLO_HOME";
 
@@ -72,19 +85,42 @@ function shellQuote(value: string): string {
   return /^[A-Za-z0-9_./:-]+$/.test(value) ? value : `'${value.replace(/'/g, "'\\''")}'`;
 }
 
-function cliBlock(connect: ConnectInfo): string {
-  const parts = [
+function studioloCommand(connect: ConnectInfo): string {
+  return [
     ...(connect.dataFolder ? [`${STUDIOLO_HOME}=${shellQuote(connect.dataFolder)}`] : []),
     shellQuote(connect.command),
     ...(connect.prefixArgs ?? []).map(shellQuote),
-  ];
-  const command = parts.join(" ");
+  ].join(" ");
+}
+
+function cliBlock(connect: ConnectInfo): string {
+  const command = studioloCommand(connect);
   return [
     "# Run these commands in a POSIX shell such as bash or Git Bash.",
     "# Use only `studiolo agent` from this agent; every write waits for your approval in Studiolo.",
     `${command} agent tools`,
     `${command} agent call library.notes.create --input '{"title": "..."}'`,
   ].join("\n");
+}
+
+/** The command to check before a session and the block to paste into the coding agent. */
+export function buildCodingSessionLesson(connect: ConnectInfo): CodingSessionLesson {
+  const command = studioloCommand(connect);
+  const draft = `${command} agent call library.draft --input ${shellQuote(LESSON_DRAFT_EXAMPLE)}`;
+  return {
+    command: `${command} agent tools`,
+    block: [
+      "Save one lesson draft to my Studiolo Inbox now, using Studiolo's `library.draft` path.",
+      "If the Studiolo MCP server is connected, call the MCP tool `library_draft`; otherwise run",
+      "this command in a shell:",
+      `  ${draft}`,
+      "",
+      "Use a short, specific title, a Markdown body with what I learned in this coding session",
+      "and why it matters, and 2-5 lowercase tags.",
+      "Leave out secrets: no keys, tokens, passwords, credentials or personal data.",
+      "There is no automatic end-of-session capture; the draft waits in Inbox until I accept it.",
+    ].join("\n"),
+  };
 }
 
 function blockFor(
