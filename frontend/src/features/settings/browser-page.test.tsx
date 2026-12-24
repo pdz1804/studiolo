@@ -3,7 +3,20 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "../../test/api-stub";
 import { BrowserPage } from "./browser-page";
 
-afterEach(() => vi.unstubAllGlobals());
+const originalClipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+
+function stubClipboard(writeText: (text: string) => Promise<void>) {
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText },
+  });
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  if (originalClipboard) Object.defineProperty(navigator, "clipboard", originalClipboard);
+  else Reflect.deleteProperty(navigator, "clipboard");
+});
 
 describe("BrowserPage", () => {
   it("shows the browser page with the bookmarklet", async () => {
@@ -60,16 +73,31 @@ describe("BrowserPage", () => {
     expect(items[2]).toHaveTextContent("Nothing is saved before this.");
   });
 
-  it("copies the capture link format", async () => {
+  it("copies the capture link format and shows the exact format", async () => {
     const writeText = vi.fn(async (_text: string) => undefined);
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: { writeText },
-    });
+    stubClipboard(writeText);
     renderWithProviders(<BrowserPage />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Copy format" }));
+    const format = await screen.findByText("studiolo://capture?url={url}");
+    expect(format).toHaveClass("browser-code");
+    fireEvent.click(screen.getByRole("button", { name: "Copy format" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("studiolo://capture?url={url}"));
     expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
+  });
+
+  it("points to the shown format when the clipboard fails", async () => {
+    const writeText = vi.fn(async () => {
+      throw new Error("denied");
+    });
+    stubClipboard(writeText);
+    renderWithProviders(<BrowserPage />);
+
+    const format = await screen.findByText("studiolo://capture?url={url}");
+    fireEvent.click(screen.getByRole("button", { name: "Copy format" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Could not reach the clipboard. Select the format and copy it by hand.",
+    );
+    expect(format).toHaveTextContent("studiolo://capture?url={url}");
+    expect(screen.getByRole("button", { name: "Copy format" })).toBeInTheDocument();
   });
 });

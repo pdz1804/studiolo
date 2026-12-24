@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useToast } from "../../ui/toast";
 import { SettingsLayout } from "./settings-layout";
 import "./browser.css";
@@ -14,6 +14,7 @@ function captureBookmarklet(): string {
 }
 
 const CAPTURE_LINK_FORMAT = "studiolo://capture?url={url}";
+const COPIED_MS = 1600;
 
 const STEPS = [
   {
@@ -32,12 +33,17 @@ const STEPS = [
 
 export function BrowserPage() {
   const [copied, setCopied] = useState(false);
+  const resetTimer = useRef<number | undefined>(undefined);
   const toast = useToast();
+
+  useEffect(() => () => window.clearTimeout(resetTimer.current), []);
 
   async function copyFormat() {
     try {
       await navigator.clipboard.writeText(CAPTURE_LINK_FORMAT);
       setCopied(true);
+      window.clearTimeout(resetTimer.current);
+      resetTimer.current = window.setTimeout(() => setCopied(false), COPIED_MS);
       toast("Capture link format copied");
     } catch {
       toast("Could not reach the clipboard. Select the format and copy it by hand.");
@@ -91,7 +97,7 @@ export function BrowserPage() {
           <div className="browser-capture-copy">
             <h3 id="browser-capture-h">Capture links</h3>
             <p className="muted sm">
-              Other apps can open <code className="browser-code">studiolo://capture?url=...</code>.
+              Other apps can open <code className="browser-code">{CAPTURE_LINK_FORMAT}</code>.
             </p>
           </div>
           <button type="button" className="btn" onClick={copyFormat}>

@@ -13,43 +13,95 @@ const FROZEN = {
   data_dir: null,
 };
 
-afterEach(() => vi.unstubAllGlobals());
+const originalClipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+
+function stubClipboard(writeText: (text: string) => Promise<void>) {
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText },
+  });
+}
+
+function clientButton(name: string): HTMLElement {
+  const list = screen.getByRole("list", { name: "Clients" });
+  const button = within(list).getByText(name).closest("button");
+  if (!button) throw new Error(`missing client button for ${name}`);
+  return button;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  if (originalClipboard) Object.defineProperty(navigator, "clipboard", originalClipboard);
+  else Reflect.deleteProperty(navigator, "clipboard");
+});
 
 describe("ConnectPage", () => {
   it("shows a selected client with where its block goes, a check and a docs link", async () => {
     stubApi({ "system.connect.info": () => FROZEN });
     renderWithProviders(<ConnectPage />);
 
-    expect(await screen.findByRole("heading", { name: "Connect an agent" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Coding agents", level: 2 }),
+    ).toBeInTheDocument();
     expect(
       await screen.findByRole("heading", { name: "Claude Code", level: 3 }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Tested")).toBeInTheDocument();
-    expect(screen.getByText("Tested on this machine")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Claude Code documentation" })).toHaveAttribute(
+    const detail = screen.getByRole("region", { name: "Claude Code" });
+    expect(within(detail).getByText("Tested")).toBeInTheDocument();
+    expect(within(detail).getByText("Tested on this machine")).toBeInTheDocument();
+    expect(within(detail).getByRole("link", { name: "Claude Code documentation" })).toHaveAttribute(
       "href",
       "https://code.claude.com/docs/en/mcp",
     );
-    expect(screen.getByText(/read on 2026-12-22/)).toBeInTheDocument();
+    expect(within(detail).getByText(/read on 2026-12-22/)).toBeInTheDocument();
 
     const block = screen.getByRole("region", { name: "Claude Code block" });
     const parsed = JSON.parse(block.textContent ?? "");
     expect(parsed.mcpServers.studiolo.command).toBe(EXE);
 
-    const select = screen.getByLabelText("Client");
-    fireEvent.change(select, { target: { value: "codex" } });
+    fireEvent.click(clientButton("Codex"));
     expect(await screen.findByRole("heading", { name: "Codex", level: 3 })).toBeInTheDocument();
     const codex = screen.getByRole("region", { name: "Codex block" }).textContent ?? "";
     expect(codex).toContain("[mcp_servers.studiolo]");
     expect(codex).toContain(JSON.stringify(EXE));
   });
 
+  it("numbers the three setup sections and links to approvals", async () => {
+    stubApi({ "system.connect.info": () => FROZEN });
+    renderWithProviders(<ConnectPage />);
+
+    expect(
+      await screen.findByRole("heading", { name: "1. Open the config file" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "2. Paste this block" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "3. Check that it worked" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Waiting for your approval" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open approvals" })).toHaveAttribute("href", "/today");
+  });
+
+  it("filters the client list by search", async () => {
+    stubApi({ "system.connect.info": () => FROZEN });
+    renderWithProviders(<ConnectPage />);
+
+    const search = await screen.findByLabelText("Find a client");
+    const list = screen.getByRole("list", { name: "Clients" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(5);
+    expect(screen.getByRole("button", { name: "5 more" })).toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: "codex" } });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(list).getByRole("button", { name: /^Codex/ })).toBeInTheDocument();
+    expect(within(list).queryByRole("button", { name: /Claude Code/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /more$/ })).not.toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: "no such client" } });
+    expect(within(list).queryAllByRole("listitem")).toHaveLength(0);
+    expect(screen.getByText("No client matches.")).toBeInTheDocument();
+  });
+
   it("copies the selected block with the full install path", async () => {
     const writeText = vi.fn(async (_text: string) => undefined);
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: { writeText },
-    });
+    stubClipboard(writeText);
     stubApi({ "system.connect.info": () => FROZEN });
     renderWithProviders(<ConnectPage />);
 
@@ -62,8 +114,7 @@ describe("ConnectPage", () => {
     expect(copied).toBe(screen.getByRole("region", { name: "Claude Code block" }).textContent);
     expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
 
-    const select = screen.getByLabelText("Client");
-    fireEvent.change(select, { target: { value: "cursor" } });
+    fireEvent.click(clientButton("Cursor"));
     const detail = await screen.findByRole("region", { name: "Cursor" });
     expect(within(detail).getByText("Not tested here")).toBeInTheDocument();
     expect(within(detail).getByText(/not tested here$/)).toBeInTheDocument();
@@ -72,19 +123,17 @@ describe("ConnectPage", () => {
 
   it("gives every client a block and a copy button", async () => {
     const writeText = vi.fn(async (_text: string) => undefined);
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: { writeText },
-    });
+    stubClipboard(writeText);
     stubApi({ "system.connect.info": () => FROZEN });
     renderWithProviders(<ConnectPage />);
 
-    const select = await screen.findByLabelText("Client");
+    await screen.findByLabelText("Find a client");
     const clients = buildAgentClients({ command: EXE, dataFolder: null });
-    expect(clients.length).toBeGreaterThan(1);
+    expect(clients.length).toBeGreaterThan(5);
+    fireEvent.click(screen.getByRole("button", { name: `${clients.length - 5} more` }));
     let copies = 0;
     for (const client of clients) {
-      fireEvent.change(select, { target: { value: client.id } });
+      fireEvent.click(clientButton(client.name));
       expect(
         await screen.findByRole("heading", { name: client.name, level: 3 }),
       ).toBeInTheDocument();

@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { type ReactNode, useMemo, useState } from "react";
 import { api, type ConnectInfoOutput } from "../../api/actions";
 import { toApiError } from "../../api/client";
@@ -6,6 +7,8 @@ import { useToast } from "../../ui/toast";
 import { buildAgentClients, type ConnectInfo } from "./agent-clients";
 import { SettingsLayout } from "./settings-layout";
 import "./connect.css";
+
+const INITIAL_CLIENTS = 5;
 
 function asConnectInfo(info: ConnectInfoOutput): ConnectInfo {
   const [command = info.command, ...prefixArgs] = info.argv;
@@ -41,9 +44,15 @@ export function ConnectPage() {
     [query.data],
   );
   const [selectedId, setSelectedId] = useState("claude-code");
+  const [search, setSearch] = useState("");
+  const [showAll, setShowAll] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const toast = useToast();
   const client = clients.find((entry) => entry.id === selectedId) ?? clients[0];
+  const needle = search.trim().toLowerCase();
+  const matches = clients.filter((entry) => entry.name.toLowerCase().includes(needle));
+  const visible = showAll ? matches : matches.slice(0, INITIAL_CLIENTS);
+  const hiddenCount = matches.length - visible.length;
 
   async function copyBlock() {
     if (!client) return;
@@ -60,10 +69,10 @@ export function ConnectPage() {
     <SettingsLayout>
       <div className="settings-page connect-page">
         <header className="settings-intro">
-          <h2 className="settings-title">Connect an agent</h2>
+          <h2 className="settings-title">Coding agents</h2>
           <p className="muted">
-            Give a coding agent on this computer access to Studiolo. Every write it makes waits for
-            your approval here.
+            Give a coding agent on this computer access to Studiolo. Every write an agent makes
+            waits for your approval.
           </p>
         </header>
         {query.isError && (
@@ -73,45 +82,86 @@ export function ConnectPage() {
         )}
         {query.isPending && <p className="muted">Loading connect info…</p>}
         {client && (
-          <>
-            <div className="connect-picker">
-              <label htmlFor="connect-client">Client</label>
-              <select
-                id="connect-client"
-                value={client.id}
-                onChange={(event) => {
-                  setSelectedId(event.target.value);
-                  setCopiedId(null);
-                }}
-              >
-                {clients.map((entry) => (
-                  <option key={entry.id} value={entry.id}>
-                    {entry.name}
-                  </option>
+          <div className="connect-grid">
+            <section className="settings-card connect-picker" aria-label="Choose a client">
+              <label className="sr" htmlFor="connect-search">
+                Find a client
+              </label>
+              <input
+                id="connect-search"
+                type="search"
+                className="connect-search"
+                placeholder="Find a client"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+              <ul className="connect-client-list" aria-label="Clients">
+                {visible.map((entry) => (
+                  <li key={entry.id}>
+                    <button
+                      type="button"
+                      className={
+                        entry.id === client.id ? "connect-client selected" : "connect-client"
+                      }
+                      aria-pressed={entry.id === client.id}
+                      onClick={() => {
+                        setSelectedId(entry.id);
+                        setCopiedId(null);
+                      }}
+                    >
+                      <span>{entry.name}</span>
+                      {entry.tested && <span className="connect-tested">Tested</span>}
+                    </button>
+                  </li>
                 ))}
-              </select>
-            </div>
-
-            <section className="connect-card" aria-labelledby="connect-client-h">
-              <div className="connect-head">
-                <h3 id="connect-client-h">{client.name}</h3>
-                <span
-                  className={client.tested ? "connect-tested" : "connect-untested"}
-                  title={client.testedNote}
+              </ul>
+              {matches.length === 0 && <p className="muted sm">No client matches.</p>}
+              {hiddenCount > 0 && (
+                <button
+                  type="button"
+                  className="btn ghost sm connect-more"
+                  onClick={() => setShowAll(true)}
                 >
-                  {client.tested ? "Tested" : "Not tested here"}
-                </span>
-              </div>
-              <p className="connect-note muted sm">{client.testedNote}</p>
+                  {hiddenCount} more
+                </button>
+              )}
+              {showAll && matches.length > INITIAL_CLIENTS && (
+                <button
+                  type="button"
+                  className="btn ghost sm connect-more"
+                  onClick={() => setShowAll(false)}
+                >
+                  Show fewer
+                </button>
+              )}
+            </section>
 
-              <div className="connect-field">
-                <h4>Where it goes</h4>
+            <section className="settings-card connect-card" aria-labelledby="connect-client-h">
+              <div className="connect-head">
+                <div className="connect-head-row">
+                  <h3 id="connect-client-h">{client.name}</h3>
+                  <span
+                    className={client.tested ? "connect-tested" : "connect-untested"}
+                    title={client.testedNote}
+                  >
+                    {client.tested ? "Tested" : "Not tested here"}
+                  </span>
+                </div>
+                <p className="connect-note muted sm">{client.testedNote}</p>
+              </div>
+
+              <section className="connect-step" aria-labelledby="connect-step-file">
+                <h4 id="connect-step-file" className="connect-step-h">
+                  <span className="connect-step-num">1.</span> Open the config file
+                </h4>
                 <p>{inlineCode(client.configFile)}</p>
-              </div>
+              </section>
 
-              <div className="connect-field">
+              <section className="connect-step" aria-labelledby="connect-step-block">
                 <div className="connect-block-head">
-                  <h4>Block</h4>
+                  <h4 id="connect-step-block" className="connect-step-h">
+                    <span className="connect-step-num">2.</span> Paste this block
+                  </h4>
                   <button type="button" className="btn sm" onClick={copyBlock}>
                     {copiedId === client.id ? "Copied" : "Copy block"}
                   </button>
@@ -121,23 +171,42 @@ export function ConnectPage() {
                     <code>{client.block}</code>
                   </pre>
                 </section>
-              </div>
+              </section>
 
-              <div className="connect-field">
-                <h4>Check that it worked</h4>
+              <section className="connect-step" aria-labelledby="connect-step-check">
+                <h4 id="connect-step-check" className="connect-step-h">
+                  <span className="connect-step-num">3.</span> Check that it worked
+                </h4>
                 <p>{inlineCode(client.check)}</p>
-              </div>
-
-              <p className="connect-docs muted sm">
-                From{" "}
-                <a href={client.docsUrl} target="_blank" rel="noreferrer" className="lnk">
-                  {client.name} documentation
-                </a>
-                , read on {client.readOn}.
-              </p>
+                <p className="connect-docs muted sm">
+                  From{" "}
+                  <a href={client.docsUrl} target="_blank" rel="noreferrer" className="lnk">
+                    {client.name} documentation
+                  </a>
+                  , read on {client.readOn}.
+                </p>
+              </section>
             </section>
-          </>
+          </div>
         )}
+
+        <section
+          className="settings-card connect-approvals-card"
+          aria-labelledby="connect-approvals-h"
+        >
+          <div className="connect-approvals-copy">
+            <div className="connect-approvals-head">
+              <h3 id="connect-approvals-h">Waiting for your approval</h3>
+              <span className="connect-new">New on this page</span>
+            </div>
+            <p className="muted sm">
+              Requests from outside agents, listed here as well as on Today.
+            </p>
+          </div>
+          <Link to="/today" className="btn">
+            Open approvals
+          </Link>
+        </section>
       </div>
     </SettingsLayout>
   );
