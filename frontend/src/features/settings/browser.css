@@ -24,6 +24,31 @@
   font-size: 15px;
   font-weight: 650;
 }
+.browser-bookmarklet-manual {
+  flex: 1 0 100%;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.browser-bookmarklet-source-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 12px;
+}
+.browser-bookmarklet-source {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: block;
+  padding: 8px 10px;
+  line-height: 1.5;
+  user-select: all;
+}
+.browser-bookmarklet-source-row .btn {
+  flex: 0 0 auto;
+}
 .browser-steps {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

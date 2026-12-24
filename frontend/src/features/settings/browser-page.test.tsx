@@ -73,6 +73,38 @@ describe("BrowserPage", () => {
     expect(items[2]).toHaveTextContent("Nothing is saved before this.");
   });
 
+  it("copies the full bookmarklet source and shows it for manual copying", async () => {
+    const writeText = vi.fn(async (_text: string) => undefined);
+    stubClipboard(writeText);
+    renderWithProviders(<BrowserPage />);
+
+    const link = await screen.findByRole("link", { name: "Save to Studiolo" });
+    const href = link.getAttribute("href") ?? "";
+    expect(screen.getByText(href)).toHaveClass("browser-bookmarklet-source");
+    expect(new URL(href).protocol).toBe("javascript:");
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy bookmarklet" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(href));
+    expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
+  });
+
+  it("points to the shown bookmarklet code when the clipboard fails", async () => {
+    const writeText = vi.fn(async () => {
+      throw new Error("denied");
+    });
+    stubClipboard(writeText);
+    renderWithProviders(<BrowserPage />);
+
+    const link = await screen.findByRole("link", { name: "Save to Studiolo" });
+    const href = link.getAttribute("href") ?? "";
+    fireEvent.click(screen.getByRole("button", { name: "Copy bookmarklet" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Could not reach the clipboard. Select the bookmarklet code and copy it by hand.",
+    );
+    expect(screen.getByText(href)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy bookmarklet" })).toBeInTheDocument();
+  });
+
   it("copies the capture link format and shows the exact format", async () => {
     const writeText = vi.fn(async (_text: string) => undefined);
     stubClipboard(writeText);
