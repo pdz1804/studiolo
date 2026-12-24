@@ -399,9 +399,18 @@ def test_note_questions_upgrade_adds_columns_and_keeps_rows(tmp_path: Path) -> N
     db.dispose()
 
 
-def test_questions_upgrade_and_recall_read_need_no_model(registry, isolated_home: Path) -> None:
+def test_questions_upgrade_and_recall_read_need_no_model(
+    registry, isolated_home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from pydantic_ai.models import Model
 
+    from studiolo.agents import profile_store, profiles
+
+    def refuse_upgrade(*args: object, **kwargs: object) -> Model:
+        raise AssertionError(f"unexpected model construction: {args} {kwargs}")
+
+    monkeypatch.setattr(profile_store, "resolve_model", refuse_upgrade)
+    monkeypatch.setattr(profiles, "resolve_model", refuse_upgrade)
     kernel = _upgrade_0019_with(
         registry,
         isolated_home,

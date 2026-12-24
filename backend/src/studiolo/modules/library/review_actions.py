@@ -27,7 +27,7 @@ from studiolo.contracts.library import (
 from studiolo.contracts.permissions import Permission, Surface
 from studiolo.kernel import ActionContext, ActionRegistry
 from studiolo.modules.library import store
-from studiolo.storage.note_props import normalize_tags, writer_of
+from studiolo.storage.note_props import normalize_questions, normalize_tags, writer_of
 
 HUMAN = frozenset({Surface.UI, Surface.CLI})
 _COLUMNS = (
@@ -103,7 +103,7 @@ def register(registry: ActionRegistry) -> None:
                 "i": str(review_id), "t": data.title.strip(), "b": data.body,
                 "g": json.dumps(normalize_tags(data.tags), ensure_ascii=False),
                 "q": None if data.questions is None
-                else json.dumps(data.questions, ensure_ascii=False),
+                else json.dumps(normalize_questions(data.questions), ensure_ascii=False),
                 "u": source_url,
                 "s": None if snapshot_id is None else str(snapshot_id),
                 "r": None if run_id is None else str(run_id), "a": author,
@@ -139,7 +139,9 @@ def register(registry: ActionRegistry) -> None:
     def review_accept(ctx: ActionContext, data: ReviewAcceptInput) -> ReviewAcceptOutput:
         """Accept a draft (optionally edited): the write service puts the note in the vault."""
         item = _pending(ctx.session, data.id)
-        questions = item.questions if data.questions is None else data.questions
+        questions = normalize_questions(
+            item.questions if data.questions is None else data.questions
+        )
         rec = store.write_note(
             ctx,
             title=(data.title or item.title).strip(),

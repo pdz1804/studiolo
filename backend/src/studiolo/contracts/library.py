@@ -15,8 +15,6 @@ Title = Field(min_length=1, max_length=300)
 # Bodies are Markdown; the cap keeps one request from filling the vault with a single file.
 MAX_BODY = 500_000
 Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
-# A draft or note carries one to three recall questions; `None` means none were given.
-QuestionsField = Field(default=None, min_length=1, max_length=3)
 
 
 class ReviewStatus(StrEnum):
@@ -281,7 +279,12 @@ class ReviewAcceptInput(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=300)
     body: str | None = Field(default=None, max_length=MAX_BODY)
     tags: list[str] | None = Field(default=None, max_length=50)
-    questions: list[Question] | None = QuestionsField
+    questions: list[Question] | None = Field(
+        default=None,
+        min_length=1,
+        max_length=3,
+        description="Replace the draft's questions with one to three; omit to keep them.",
+    )
     collection_id: UUID | None = None
 
 
@@ -305,7 +308,12 @@ class DraftInput(BaseModel):
     title: str = Title
     body: str = Field(max_length=MAX_BODY)
     tags: list[str] = Field(default_factory=list, max_length=20)
-    questions: list[Question] | None = QuestionsField
+    questions: list[Question] | None = Field(
+        default=None,
+        min_length=1,
+        max_length=3,
+        description="One to three recall questions for this note; omit when there are none.",
+    )
     source_url: str | None = Field(default=None, max_length=2000)
     # Optional claims: they must match the invoking context (the run), which is what is trusted.
     snapshot_id: UUID | None = None

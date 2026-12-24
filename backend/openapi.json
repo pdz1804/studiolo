@@ -15085,7 +15085,8 @@
                 "type": "null"
               }
             ],
-            "title": "Questions"
+            "title": "Questions",
+            "description": "Replace the draft's questions with one to three; omit to keep them."
           },
           "collection_id": {
             "anyOf": [

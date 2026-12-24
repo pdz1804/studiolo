@@ -178,6 +178,59 @@ def test_accept_can_replace_the_stored_questions(kernel: Kernel) -> None:
     assert call(kernel, "library.recall.due", {}).items[0].questions == ["New question?"]
 
 
+def test_duplicate_questions_are_normalized_on_draft_and_accept(kernel: Kernel) -> None:
+    draft = call(
+        kernel, "library.draft",
+        {"title": "Draft", "body": "Body", "questions": ["Q?", " Q? "]},
+        surface=Surface.AGENT,
+    )  # fmt: skip
+    listed = call(kernel, "library.review.list", {"status": "pending"}).items
+    assert listed[0].questions == ["Q?"]
+    with kernel.uow(write=False) as uow:
+        stored = uow.session.execute(
+            text("SELECT questions_json FROM review_items WHERE id = :i"),
+            {"i": str(draft.review_id)},
+        ).scalar_one()
+    assert json.loads(str(stored)) == ["Q?"]
+
+    accepted = call(
+        kernel, "library.review.accept",
+        {"id": str(draft.review_id), "questions": ["New?", " New? "]},
+    )  # fmt: skip
+    assert accepted.item.questions == ["New?"]
+    meta, _ = frontmatter.parse(
+        (kernel.vault.root / accepted.note.path).read_text(encoding="utf-8")
+    )
+    assert meta["questions"] == ["New?"]
+    with kernel.uow(write=False) as uow:
+        mirrored = uow.session.execute(
+            text("SELECT questions_json FROM note_props WHERE note_id = :i"),
+            {"i": str(accepted.note.id)},
+        ).scalar_one()
+    assert json.loads(str(mirrored)) == ["New?"]
+    assert call(kernel, "library.recall.due", {}).items[0].questions == ["New?"]
+
+
+def test_duplicate_keeps_the_stored_questions(kernel: Kernel) -> None:
+    draft = call(
+        kernel, "library.draft",
+        {"title": "Source", "body": "Body", "questions": ["What is step one?"]},
+        surface=Surface.AGENT,
+    )  # fmt: skip
+    accepted = call(kernel, "library.review.accept", {"id": str(draft.review_id)})
+    copy = call(kernel, "library.notes.duplicate", {"id": str(accepted.note.id)})
+    meta, _ = frontmatter.parse((kernel.vault.root / copy.path).read_text(encoding="utf-8"))
+    assert meta["questions"] == ["What is step one?"]
+    with kernel.uow(write=False) as uow:
+        mirrored = uow.session.execute(
+            text("SELECT questions_json FROM note_props WHERE note_id = :i"),
+            {"i": str(copy.id)},
+        ).scalar_one()
+    assert json.loads(str(mirrored)) == ["What is step one?"]
+    items = {i.title: i for i in call(kernel, "library.recall.due", {}).items}
+    assert items["Source (copy)"].questions == ["What is step one?"]
+
+
 def test_notes_without_questions_use_their_title(kernel: Kernel) -> None:
     call(kernel, "library.notes.create", {"title": "Alpha", "body": "Body"})
     item = call(kernel, "library.recall.due", {}).items[0]
@@ -225,7 +278,7 @@ def test_due_returns_grade_previews_from_the_real_schedule(kernel: Kernel) -> No
     assert (second["good"].interval_days, second["good"].due_on) == (6, "2026-12-08")
 
 
-def test_reads_and_upgrade_make_no_model_call(kernel: Kernel) -> None:
+def test_reads_make_no_model_call(kernel: Kernel) -> None:
     requested: list[str] = []
 
     def refuse(name: str) -> Model:

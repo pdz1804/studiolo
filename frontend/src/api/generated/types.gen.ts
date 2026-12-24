@@ -2973,6 +2973,8 @@ export type ReviewAcceptInput = {
     tags?: Array<string> | null;
     /**
      * Questions
+     *
+     * Replace the draft's questions with one to three; omit to keep them.
      */
     questions?: Array<string> | null;
     /**
