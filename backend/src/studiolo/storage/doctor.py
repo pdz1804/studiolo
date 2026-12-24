@@ -23,7 +23,7 @@ class Check:
 
 
 def run_checks(home: StudioloHome) -> list[Check]:
-    """Inspect the database, migrations, vault and vector support without changing anything."""
+    """Inspect the database, migrations and vault without changing anything."""
     checks: list[Check] = []
     if not home.vault_dir.is_dir():
         checks.append(Check("vault", "warn", f"vault directory missing: {home.vault_dir}"))
@@ -43,8 +43,6 @@ def run_checks(home: StudioloHome) -> list[Check]:
             return checks
         checks.append(Check("database", "ok", f"{home.db_path} passes integrity_check"))
         checks.extend(_migration_and_index(db, files))
-        level: Level = "ok" if db.vector.available else "warn"
-        checks.append(Check("vector search", level, db.vector.detail))
     finally:
         db.dispose()
     return checks

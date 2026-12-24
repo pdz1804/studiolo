@@ -3764,14 +3764,6 @@ export type SystemInfoOutput = {
      */
     schema_revision: string | null;
     /**
-     * Vector Search
-     */
-    vector_search: boolean;
-    /**
-     * Vector Detail
-     */
-    vector_detail: string;
-    /**
      * Search Mode
      */
     search_mode: 'keyword' | 'hybrid';

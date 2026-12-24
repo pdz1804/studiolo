@@ -10106,7 +10106,7 @@
           "system"
         ],
         "summary": "system.info",
-        "description": "Report version, schema revision and vector-search availability.",
+        "description": "Report version, schema revision and search mode.",
         "operationId": "systemInfo",
         "requestBody": {
           "content": {
@@ -16552,14 +16552,6 @@
             ],
             "title": "Schema Revision"
           },
-          "vector_search": {
-            "type": "boolean",
-            "title": "Vector Search"
-          },
-          "vector_detail": {
-            "type": "string",
-            "title": "Vector Detail"
-          },
           "search_mode": {
             "type": "string",
             "enum": [
@@ -16592,8 +16584,6 @@
         "required": [
           "version",
           "schema_revision",
-          "vector_search",
-          "vector_detail",
           "search_mode",
           "embedding_model",
           "vault_path",

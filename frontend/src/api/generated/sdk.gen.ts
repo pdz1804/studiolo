@@ -1682,7 +1682,7 @@ export const systemConnectInfo = <ThrowOnError extends boolean = false>(options:
 /**
  * system.info
  *
- * Report version, schema revision and vector-search availability.
+ * Report version, schema revision and search mode.
  */
 export const systemInfo = <ThrowOnError extends boolean = false>(options: Options<SystemInfoData, ThrowOnError>): RequestResult<SystemInfoResponses, SystemInfoErrors, ThrowOnError> => (options.client ?? client).post<SystemInfoResponses, SystemInfoErrors, ThrowOnError>({
     url: '/api/actions/system.info',
