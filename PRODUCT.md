@@ -33,7 +33,7 @@ Every capability is a typed action in one Action Registry. The UI, the built-in 
 
 ## Operating Context
 
-- The usual loop: paste a link → a Distill agent drafts a note from an untrusted snapshot → the user reviews it in the Review inbox and accepts → the note becomes a file in the vault → tasks get linked to it → chat answers questions with citations.
+- The usual loop: paste a link → a Distill agent drafts a note from an untrusted snapshot → the user reviews it in Inbox and accepts → the note becomes a file in the vault → tasks get linked to it → chat answers questions with citations.
 - Agent runs are visible step by step. Writes stop at an Approval Gate, and a write influenced by untrusted web content always asks the user.
 - Automations (cron, app event, file change) run while the app is open. A missed schedule runs once on start.
 - The vault folder may also be opened in Obsidian or tracked in git outside the app.
