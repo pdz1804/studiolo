@@ -238,7 +238,7 @@ def test_notes_without_questions_use_their_title(kernel: Kernel) -> None:
 
 
 @pytest.mark.parametrize("bad", [[], ["", "q"], ["a", "b", "c", "d"], ["   "]])
-def test_questions_must_be_one_to_three_non_blank(kernel: Kernel, bad: list[str]) -> None:
+def test_draft_questions_must_be_one_to_three_non_blank(kernel: Kernel, bad: list[str]) -> None:
     with pytest.raises(AppError) as draft_err:
         call(
             kernel, "library.draft",
@@ -246,6 +246,10 @@ def test_questions_must_be_one_to_three_non_blank(kernel: Kernel, bad: list[str]
             surface=Surface.AGENT,
         )  # fmt: skip
     assert draft_err.value.code is ErrorCode.INVALID_INPUT
+
+
+@pytest.mark.parametrize("bad", [["", "q"], ["a", "b", "c", "d"], ["   "]])
+def test_accept_questions_must_be_zero_to_three_non_blank(kernel: Kernel, bad: list[str]) -> None:
     draft = call(kernel, "library.draft", {"title": "t", "body": "b"}, surface=Surface.AGENT)
     with pytest.raises(AppError) as accept_err:
         call(
