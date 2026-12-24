@@ -6,11 +6,11 @@
 
 ## Platform
 
-web
+Windows desktop app (Tauri 2) and local web app in the browser.
 
 ## Stack
 
-TypeScript monorepo (pnpm + Turborepo): a Node 22 + Hono server bound to 127.0.0.1, a React 19 + Vite web UI, and a CLI and MCP server over the same Action Registry. Storage is a SQLite file plus a Markdown vault folder. A desktop shell (Tauri 2 or Electron) wraps the same UI in a later phase. These are PRD decisions ADR-01 to ADR-04, reviewed by Codex.
+Python 3.12 backend (FastAPI, pydantic-ai) bound to 127.0.0.1, a React 19 + TypeScript + Vite web UI over a generated OpenAPI client, and a CLI and MCP server over the same Action Registry. Storage is a SQLite file plus a Markdown vault folder. The Windows desktop shell is Tauri 2 around a pinned PyInstaller sidecar of the same server (ADR 0002, ADR 0004, ADR 0010). The CLI, MCP server, `studiolo agent`, and the Windows desktop app are implemented.
 
 ## Users
 
@@ -40,29 +40,30 @@ Every capability is a typed action in one Action Registry. The UI, the built-in 
 
 ## Capabilities and Constraints
 
-- **Modules:** Library, Capture, Board, Chat, Agents, Skills, Automations, Search, Settings.
+- **Modules:** Library, Capture, Board, Chat, Agents, Skills, Automations, Search, Settings (backend module folders: `library`, `capture`, `board`, `chat`, `skills`, `automations`, `settings`; search actions live in Library and Settings).
+- **Surfaces:** Today, Library, Board, Chat, Agents & skills, Automations, Trash and Settings in the UI; MCP and `studiolo agent` for coding agents; the `studiolo` CLI for scripts.
 - **Board columns:** Inbox, To do, Doing, Review, Done, plus Blocked. Priority classes are must, should and could. The kanban must be fully operable by keyboard.
 - **Terminology:** note, collection, tag, capture, draft, source snapshot, task, card, run, step, approval, skill, automation, Model Profile.
 - **Constraints:**
   - loopback only;
   - no telemetry by default;
-  - works offline with Ollama, falling back to keyword-only search;
+  - keyword search always works; optional search by meaning and a local Ollama provider work offline, and without a model chat is unavailable while the Library and Board still work;
   - WCAG 2.2 AA.
 - **Undecided:**
-  - desktop shell choice (phase 9);
   - multi-device sync (post-v1);
-  - trademark clearance for the name.
+  - trademark clearance for the name (a dated free search is recorded in `docs/name-search.md`; no legal clearance yet);
+  - macOS and Linux desktop shells (the Windows shell only is built today).
 
 ## Brand Commitments
 
 - The name **Studiolo** (a Renaissance scholar's private study) is the only brand word. Components are named by function. Vendors appear only in binding tables.
 - Credit line on shown deliverables: "Phu Nguyen — HCMC, VN".
-- Intended license: MIT.
+- License: MIT (ADR 0009), with `LICENSE` and `THIRD_PARTY_NOTICES.md`.
 
 ## Evidence on Hand
 
-- The PRD and its artifact, with no real usage data yet. Any notes, tasks or runs shown in mock-ups are clearly sample content.
-- No logo, screenshots, testimonials or metrics exist. None may be invented.
+- The PRD, its artifact and the running app (v0.8.0), with no real usage data yet. Any notes, tasks or runs shown in mock-ups or the concept build `concept/studiolo-app.html` are clearly sample content.
+- No logo, screenshots, testimonials or usage metrics exist. None may be invented.
 
 ## Product Principles
 

@@ -24,8 +24,11 @@ test("copy gives a block with the full install path", async ({ page, context }) 
   await page.goto("/settings/connect");
   const info = await connectInfo(page);
 
-  await expect(page.getByRole("heading", { name: "Connect an agent", level: 2 })).toBeVisible();
-  await expect(page.getByLabel("Client")).toHaveValue("claude-code");
+  await expect(page.getByRole("heading", { name: "Coding agents", level: 2 })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Claude Code/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   const block = page.getByRole("region", { name: "Claude Code block" });
   await expect(block).toBeVisible();
   const shown = (await block.textContent()) ?? "";
@@ -44,7 +47,8 @@ test("copy gives a block with the full install path", async ({ page, context }) 
   expect(hasPath(copied)).toBe(true);
   expect(JSON.parse(copied).mcpServers.studiolo.command).toBe(info.argv[0]);
 
-  await page.getByLabel("Client").selectOption("codex");
+  await page.getByLabel("Find a client").fill("codex");
+  await page.getByRole("button", { name: /^Codex/ }).click();
   await expect(page.getByRole("heading", { name: "Codex", level: 3 })).toBeVisible();
   const codex = page.getByRole("region", { name: "Codex block" });
   const codexShown = (await codex.textContent()) ?? "";

@@ -106,6 +106,20 @@ describe("AppearancePage", () => {
     expect(document.documentElement).toHaveAttribute("data-title-font", "sans");
   });
 
+  it("keeps the preview beside the choices", async () => {
+    stubApi({
+      "settings.appearance.get": () => DEFAULT_LOOK,
+      "settings.appearance.set": (body) => body,
+    });
+    renderWithProviders(<AppearancePage />);
+
+    const preview = await screen.findByRole("region", { name: "Preview" });
+    const controls = screen.getByRole("region", { name: "Theme" }).closest(".appearance-controls");
+    expect(preview.parentElement).toHaveClass("appearance-layout");
+    expect(controls?.parentElement).toBe(preview.parentElement);
+    expect(within(preview).getByText("Quản lý ghi chú")).toBeInTheDocument();
+  });
+
   it("goes back to the original look", async () => {
     const calls = stubApi({
       "settings.appearance.get": () => CHOSEN,
