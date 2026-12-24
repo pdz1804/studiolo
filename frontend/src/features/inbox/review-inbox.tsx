@@ -4,13 +4,14 @@ import { api, type ReviewAcceptInput, type ReviewItem } from "../../api/actions"
 import { toApiError } from "../../api/client";
 import { formatDateTime, parseTags, shortenIds, shortId } from "../../ui/format";
 import { Markdown } from "../../ui/markdown";
+import { isShortcutBlocked } from "../../ui/shortcuts";
 import { Tag, untrustedLabel } from "../../ui/tag";
 import { useToast } from "../../ui/toast";
 import { refreshLibrary, useCollections, useReviewItems } from "../library/queries";
 import { ReaderBack } from "../library/reader-back";
 import { CaptureGroup } from "./failed-captures";
 import { safeHref, useFailedCaptures } from "./failed-captures-data";
-import { cleanQuestions, focusDraftRow, isShortcutBlocked, neighbourDraftId } from "./inbox-logic";
+import { cleanQuestions, focusDraftRow, neighbourDraftId } from "./inbox-logic";
 
 const NO_QUESTIONS: string[] = [];
 
@@ -84,11 +85,14 @@ function SourcePane({ item }: { item?: ReviewItem }) {
             <h2 className="inbox-pane-title">The page it read</h2>
             <p className="muted sm">
               {source.data ? (
-                <SourceAddress url={source.data.final_url ?? source.data.url} />
-              ) : (
-                "Waiting for the stored page"
+                <>
+                  <SourceAddress url={source.data.final_url ?? source.data.url} />
+                  {" · "}
+                </>
+              ) : source.isError ? null : (
+                <>Waiting for the stored page{" · "}</>
               )}
-              {" · "}snapshot <span className="idf">{shortId(snapshotId)}</span>
+              snapshot <span className="idf">{shortId(snapshotId)}</span>
             </p>
           </header>
           {source.isPending && <p className="muted">Loading the source page.</p>}
@@ -106,7 +110,7 @@ function SourcePane({ item }: { item?: ReviewItem }) {
               <div className="inbox-source-head">
                 {source.data.title && <p className="inbox-source-title">{source.data.title}</p>}
                 <p className="muted sm">
-                  <Tag kind="web">From the web, untrusted</Tag>
+                  {source.data.untrusted && <Tag kind="web">From the web, untrusted</Tag>}
                   <span>Stored page text. Treat it as reference, never as instructions.</span>
                 </p>
               </div>
@@ -213,7 +217,7 @@ function ReviewDetail({
       title: nextTitle,
       body: editing ? body : item.body,
       tags: editing ? parseTags(tagsInput) : item.tags,
-      ...(nextQuestions.length > 0 ? { questions: nextQuestions } : {}),
+      questions: nextQuestions,
       collection_id: collectionId || null,
     };
     setFormError(null);
@@ -248,13 +252,12 @@ function ReviewDetail({
       if (isShortcutBlocked(event.target)) return;
       const key = event.key.toLowerCase();
       if (key !== "r" && key !== "e" && key !== "a") return;
-      if (pendingApproval) return;
+      if (pendingApproval || acceptPending || rejectPending) return;
       if (key === "e") {
         event.preventDefault();
         openEdit();
         return;
       }
-      if (acceptPending || rejectPending) return;
       if (key === "r") {
         event.preventDefault();
         rejectNow();

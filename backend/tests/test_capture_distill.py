@@ -263,6 +263,29 @@ def test_distiller_saves_the_questions_it_writes(kernel: Kernel) -> None:
     assert [i.questions for i in due] == [questions]
 
 
+def test_accept_with_empty_questions_clears_the_stored_questions(kernel: Kernel) -> None:
+    out = call(
+        kernel,
+        "library.draft",
+        {"title": "Volumes", "body": "A short body.", "questions": ["What keeps a volume?"]},
+        surface=Surface.AGENT,
+        actor="agent:distiller",
+    )
+    draft = call(kernel, "library.review.list").items[0]
+    assert draft.id == out.review_id and draft.questions == ["What keeps a volume?"]
+    accepted = call(kernel, "library.review.accept", {"id": str(draft.id), "questions": []})
+    assert accepted.item.questions == []
+    files = list(kernel.vault.root.rglob("*.md"))
+    meta, _ = parse(files[0].read_text(encoding="utf-8"))
+    assert meta.get("questions") is None
+    with kernel.uow(write=False) as uow:
+        stored = uow.session.execute(
+            text("SELECT questions_json FROM review_items WHERE id = :i"),
+            {"i": str(draft.id)},
+        ).scalar_one()
+    assert stored is None
+
+
 def test_distiller_tool_still_accepts_a_draft_without_questions(kernel: Kernel) -> None:
     outcome = run_distill(kernel, _snapshot(kernel), draft_then_done(), "fast")
     assert outcome.status is RunStatus.SUCCEEDED

@@ -15217,15 +15217,14 @@
                   "minLength": 1
                 },
                 "type": "array",
-                "maxItems": 3,
-                "minItems": 1
+                "maxItems": 3
               },
               {
                 "type": "null"
               }
             ],
             "title": "Questions",
-            "description": "Replace the draft's questions with one to three; omit to keep them."
+            "description": "Replace the draft's questions with zero to three; omit to keep them."
           },
           "collection_id": {
             "anyOf": [

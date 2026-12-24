@@ -3006,7 +3006,7 @@ export type ReviewAcceptInput = {
     /**
      * Questions
      *
-     * Replace the draft's questions with one to three; omit to keep them.
+     * Replace the draft's questions with zero to three; omit to keep them.
      */
     questions?: Array<string> | null;
     /**

@@ -5,15 +5,10 @@ import { api, type RecallItem } from "../../api/actions";
 import { toApiError } from "../../api/client";
 import { formatDate } from "../../ui/format";
 import { Markdown } from "../../ui/markdown";
+import { isShortcutBlocked } from "../../ui/shortcuts";
 import { Tag, untrustedLabel } from "../../ui/tag";
 import { useToast } from "../../ui/toast";
-import {
-  GRADES,
-  type GradeOption,
-  isShortcutBlocked,
-  previewLabel,
-  promptsOf,
-} from "./recall-logic";
+import { GRADES, type GradeOption, previewLabel, promptsOf } from "./recall-logic";
 import "./recall.css";
 
 const DUE_KEY = ["recall", "due"] as const;

@@ -281,9 +281,8 @@ class ReviewAcceptInput(BaseModel):
     tags: list[str] | None = Field(default=None, max_length=50)
     questions: list[Question] | None = Field(
         default=None,
-        min_length=1,
         max_length=3,
-        description="Replace the draft's questions with one to three; omit to keep them.",
+        description="Replace the draft's questions with zero to three; omit to keep them.",
     )
     collection_id: UUID | None = None
 

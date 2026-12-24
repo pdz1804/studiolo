@@ -138,6 +138,28 @@ describe("Inbox three panes", () => {
     expect(within(draftPane).getByText("world")).toBeInTheDocument();
   });
 
+  it("renders stored page text as plain text, never HTML, and links only web addresses", async () => {
+    const markup = '<img src="x" onerror="window.pwned=1"><b>bold</b>';
+    stubApi(
+      baseRoutes({
+        "capture.source": () => ({
+          ...source,
+          url: "javascript:alert(1)",
+          final_url: null,
+          content: markup,
+        }),
+      }),
+    );
+    renderInbox(ID_1);
+    const sourcePane = await screen.findByRole("region", { name: "Source" });
+    expect(await within(sourcePane).findByText(markup)).toBeInTheDocument();
+    expect(sourcePane.querySelector("img")).toBeNull();
+    expect(sourcePane.querySelector("b")).toBeNull();
+    expect((window as unknown as { pwned?: number }).pwned).toBeUndefined();
+    expect(within(sourcePane).queryByRole("link")).toBeNull();
+    expect(within(sourcePane).getByText("javascript:alert(1)")).toBeInTheDocument();
+  });
+
   it("shows the run line when a draft records a run", async () => {
     stubApi(
       baseRoutes({
@@ -233,6 +255,30 @@ describe("Inbox editing and shortcuts", () => {
     expect(within(form).getByLabelText("Tags, comma separated")).toHaveValue("docker, storage");
     expect(calls.some((call) => call.action === "library.review.accept")).toBe(false);
     expect(calls.some((call) => call.action === "library.review.reject")).toBe(false);
+  });
+
+  it("clears the stored questions when every question in the edit panel is blank", async () => {
+    const calls = stubApi(
+      baseRoutes({
+        "library.review.accept": () => accepted(ID_1, "Docker volumes"),
+      }),
+    );
+    renderInbox(ID_1);
+    await screen.findByRole("heading", { name: "Docker volumes", level: 2 });
+    fireEvent.keyDown(window, { key: "e" });
+    const form = await screen.findByRole("form", { name: "Edit draft" });
+    fireEvent.change(within(form).getByLabelText("Question 1"), { target: { value: "  " } });
+    fireEvent.keyDown(window, { key: "a" });
+    await waitFor(() =>
+      expect(calls.find((call) => call.action === "library.review.accept")?.body).toEqual({
+        id: ID_1,
+        title: "Docker volumes",
+        body: "Hello **world**",
+        tags: ["docker", "storage"],
+        questions: [],
+        collection_id: null,
+      }),
+    );
   });
 
   it("A accepts the edited panel values and moves focus to the next pending draft", async () => {
