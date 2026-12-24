@@ -63,7 +63,7 @@ function toolSummary(tools: Tool[]): string {
   const skills = tools.filter((tool) => !tool.permission).length;
   const parts: string[] = [];
   if (read > 0) parts.push(`${read} read`);
-  if (asks > 0) parts.push(`${asks} ask you first`);
+  if (asks > 0) parts.push(`${asks} ${asks === 1 ? "asks" : "ask"} you first`);
   if (skills > 0) parts.push(`${skills} ${skills === 1 ? "skill" : "skills"}`);
   return parts.length > 0 ? `${parts.join(", ")}.` : "None yet.";
 }
@@ -152,6 +152,7 @@ export function AgentsPage() {
                     type="button"
                     className="btn sm agents-missed-toggle"
                     aria-expanded={showMissed}
+                    aria-controls="agents-missed"
                     onClick={() => setShowMissed((open) => !open)}
                   >
                     {showMissed ? "Hide them" : "Show them"}
@@ -161,7 +162,7 @@ export function AgentsPage() {
             </div>
 
             {showMissed && score && missed.length > 0 && (
-              <section className="agents-section">
+              <section className="agents-section" id="agents-missed">
                 <h3>Missed questions</h3>
                 <ul className="agents-list agents-misses" aria-label="Missed questions">
                   {missed.map((miss) => (
@@ -176,6 +177,7 @@ export function AgentsPage() {
             )}
 
             <section className="agents-section">
+              <h3>Tools</h3>
               <div className="agents-tools-bar">
                 <label className="sr" htmlFor="tools-search">
                   Search tools

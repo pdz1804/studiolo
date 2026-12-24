@@ -95,6 +95,15 @@ describe("MemoryPage", () => {
         "listitem",
       ),
     ).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "From chats" }));
+    expect(screen.queryByRole("list", { name: "Remembered facts" })).toBeNull();
+    expect(screen.getByText("No facts in this filter.")).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Added by you" }));
+    const filtered = await screen.findByRole("list", { name: "Remembered facts" });
+    expect(within(filtered).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(filtered).getByText("Works mostly in Python and TypeScript")).toBeVisible();
   });
 
   it("asks before forgetting every fact", async () => {

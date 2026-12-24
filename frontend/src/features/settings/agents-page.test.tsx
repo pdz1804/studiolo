@@ -98,14 +98,18 @@ describe("AgentsPage", () => {
     expect(within(card).getByText(/Needs 95% to ship/)).toBeInTheDocument();
 
     expect(screen.queryByRole("heading", { name: "Missed questions" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Show them" }));
+    const showMissed = screen.getByRole("button", { name: "Show them" });
+    expect(showMissed).toHaveAttribute("aria-controls", "agents-missed");
+    fireEvent.click(showMissed);
     expect(screen.getByRole("heading", { name: "Missed questions" })).toBeInTheDocument();
+    expect(document.getElementById("agents-missed")).toHaveTextContent("Missed questions");
     const missed = screen.getByRole("list", { name: "Missed questions" });
     expect(within(missed).getByText("plan three steps to learn Raft")).toBeInTheDocument();
     expect(within(missed).getByText("board.tasks.create")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Hide them" }));
     expect(screen.queryByRole("heading", { name: "Missed questions" })).not.toBeInTheDocument();
 
+    expect(screen.getByRole("heading", { name: "Tools" })).toBeInTheDocument();
     const tools = screen.getByRole("list", { name: "Tools" });
     expect(within(tools).getAllByRole("listitem")).toHaveLength(6);
     expect(within(tools).queryByText("skill:weekly-digest")).not.toBeInTheDocument();
@@ -184,8 +188,9 @@ describe("AgentsPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Asks you first" }));
     expect(within(tools).getAllByRole("listitem")).toHaveLength(2);
-    expect(within(tools).getByText("board.tasks.create")).toBeInTheDocument();
-    expect(within(tools).getByText("library.draft")).toBeInTheDocument();
+    const asks = within(tools).getAllByRole("listitem");
+    expect(within(asks[0] as HTMLElement).getByText("board.tasks.create")).toBeInTheDocument();
+    expect(within(asks[1] as HTMLElement).getByText("library.draft")).toBeInTheDocument();
     expect(within(tools).queryByText("library.notes.get")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "All" }));
@@ -203,5 +208,51 @@ describe("AgentsPage", () => {
     const highest = within(tools).getAllByRole("listitem");
     expect(within(highest[0] as HTMLElement).getByText("board.tasks.list")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Show all 8" })).toBeInTheDocument();
+  });
+
+  it("sorts by lowest score by default", async () => {
+    stubApi({
+      "settings.agents.get": () => ({
+        score: null,
+        tools: [
+          {
+            id: "alpha.tool",
+            description: "Perfect score",
+            permission: "read",
+            score: { passed: 5, asked: 5 },
+          },
+          {
+            id: "zeta.tool",
+            description: "Lower score",
+            permission: "read",
+            score: { passed: 4, asked: 5 },
+          },
+        ],
+      }),
+    });
+    renderWithProviders(<AgentsPage />);
+    const tools = await screen.findByRole("list", { name: "Tools" });
+    const rows = within(tools).getAllByRole("listitem");
+    expect(within(rows[0] as HTMLElement).getByText("zeta.tool")).toBeInTheDocument();
+    expect(within(rows[1] as HTMLElement).getByText("alpha.tool")).toBeInTheDocument();
+  });
+
+  it("uses singular wording for one tool that asks first", async () => {
+    stubApi({
+      "settings.agents.get": () => ({
+        score: null,
+        tools: [
+          {
+            id: "board.tasks.create",
+            description: "Adds a task to your Board",
+            permission: "write",
+            score: null,
+          },
+        ],
+      }),
+    });
+    renderWithProviders(<AgentsPage />);
+    const summary = await screen.findByRole("region", { name: "Tools summary" });
+    expect(summary).toHaveTextContent("1 asks you first.");
   });
 });
