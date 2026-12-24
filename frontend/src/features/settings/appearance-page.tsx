@@ -134,7 +134,7 @@ export function AppearancePage() {
       <div className="appearance-settings">
         <header className="appearance-intro">
           <h2 className="appearance-title">Appearance</h2>
-          <p className="muted">Changes show at once, here and everywhere in the app.</p>
+          <p className="muted">Changes show at once. The preview stays in view while you choose.</p>
         </header>
         {error && (
           <p className="err" role="alert">
@@ -143,8 +143,10 @@ export function AppearancePage() {
         )}
         <div className="appearance-layout">
           <div className="appearance-controls">
-            <section aria-labelledby="appearance-theme-h">
-              <h3 id="appearance-theme-h">Theme</h3>
+            <section className="appearance-theme-section" aria-labelledby="appearance-theme-h">
+              <h3 id="appearance-theme-h" className="sr">
+                Theme
+              </h3>
               <div className="theme-choices">
                 {THEMES.map((theme) => (
                   <button
@@ -174,27 +176,27 @@ export function AppearancePage() {
               </div>
             </section>
 
-            <section aria-labelledby="appearance-ink-h">
-              <h3 id="appearance-ink-h">Ink colour</h3>
-              <div className="appearance-choices">
-                {INKS.map((ink) => (
-                  <button
-                    key={ink.id}
-                    type="button"
-                    className="btn appearance-choice"
-                    aria-pressed={current.ink === ink.id}
-                    disabled={disabled}
-                    onClick={() => choose({ ink: ink.id })}
-                  >
-                    <span className="ink-dot" data-ink-swatch={ink.id} aria-hidden="true" />
-                    {ink.name}
-                  </button>
-                ))}
-              </div>
-            </section>
+            <div className="appearance-options">
+              <section className="appearance-option" aria-labelledby="appearance-ink-h">
+                <h3 id="appearance-ink-h">Ink colour</h3>
+                <div className="appearance-choices">
+                  {INKS.map((ink) => (
+                    <button
+                      key={ink.id}
+                      type="button"
+                      className="btn appearance-choice"
+                      aria-pressed={current.ink === ink.id}
+                      disabled={disabled}
+                      onClick={() => choose({ ink: ink.id })}
+                    >
+                      <span className="ink-dot" data-ink-swatch={ink.id} aria-hidden="true" />
+                      {ink.name}
+                    </button>
+                  ))}
+                </div>
+              </section>
 
-            <div className="appearance-grid-2">
-              <section aria-labelledby="appearance-title-font-h">
+              <section className="appearance-option" aria-labelledby="appearance-title-font-h">
                 <h3 id="appearance-title-font-h">Title font</h3>
                 <div className="appearance-choices">
                   {TITLE_FONTS.map((font) => (
@@ -211,7 +213,8 @@ export function AppearancePage() {
                   ))}
                 </div>
               </section>
-              <section aria-labelledby="appearance-text-font-h">
+
+              <section className="appearance-option" aria-labelledby="appearance-text-font-h">
                 <h3 id="appearance-text-font-h">Text font</h3>
                 <div className="appearance-choices">
                   {TEXT_FONTS.map((font) => (
@@ -228,10 +231,8 @@ export function AppearancePage() {
                   ))}
                 </div>
               </section>
-            </div>
 
-            <div className="appearance-grid-2">
-              <section aria-labelledby="appearance-size-h">
+              <section className="appearance-option" aria-labelledby="appearance-size-h">
                 <h3 id="appearance-size-h">Text size</h3>
                 <div className="appearance-choices">
                   {SIZES.map((size) => (
@@ -248,7 +249,8 @@ export function AppearancePage() {
                   ))}
                 </div>
               </section>
-              <section aria-labelledby="appearance-spacing-h">
+
+              <section className="appearance-option" aria-labelledby="appearance-spacing-h">
                 <h3 id="appearance-spacing-h">Spacing</h3>
                 <div className="appearance-choices">
                   {SPACES.map((space) => (
@@ -265,29 +267,40 @@ export function AppearancePage() {
                   ))}
                 </div>
               </section>
+
+              <section className="appearance-option" aria-labelledby="appearance-grid-h">
+                <h3 id="appearance-grid-h">Grid paper</h3>
+                <div className="appearance-choices">
+                  {GRIDS.map((grid) => (
+                    <button
+                      key={grid.id}
+                      type="button"
+                      className="btn appearance-choice"
+                      aria-pressed={current.grid_paper === grid.id}
+                      disabled={disabled}
+                      onClick={() => choose({ grid_paper: grid.id })}
+                    >
+                      {grid.name}
+                    </button>
+                  ))}
+                </div>
+              </section>
             </div>
 
-            <section aria-labelledby="appearance-grid-h">
-              <h3 id="appearance-grid-h">Grid paper</h3>
-              <div className="appearance-choices">
-                {GRIDS.map((grid) => (
-                  <button
-                    key={grid.id}
-                    type="button"
-                    className="btn appearance-choice"
-                    aria-pressed={current.grid_paper === grid.id}
-                    disabled={disabled}
-                    onClick={() => choose({ grid_paper: grid.id })}
-                  >
-                    {grid.name}
-                  </button>
-                ))}
-              </div>
-            </section>
+            <div className="appearance-reset">
+              <button
+                type="button"
+                className="btn sm"
+                disabled={disabled}
+                onClick={() => choose(DEFAULT_LOOK)}
+              >
+                Back to the original look
+              </button>
+            </div>
           </div>
 
-          <div className="appearance-preview-pane">
-            <h3>Preview</h3>
+          <section className="appearance-preview-pane" aria-labelledby="appearance-preview-h">
+            <h3 id="appearance-preview-h">Preview</h3>
             <div className="appearance-preview-paper" data-grid={current.grid_paper}>
               <div
                 className="appearance-preview-body"
@@ -305,17 +318,7 @@ export function AppearancePage() {
                 </div>
               </div>
             </div>
-            <div>
-              <button
-                type="button"
-                className="btn sm"
-                disabled={disabled}
-                onClick={() => choose(DEFAULT_LOOK)}
-              >
-                Back to the original look
-              </button>
-            </div>
-          </div>
+          </section>
         </div>
       </div>
     </SettingsLayout>
