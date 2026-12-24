@@ -45,6 +45,11 @@ function scriptedDrafts(page: Page) {
     .getByRole("button", { name: new RegExp(DRAFT_TITLE) });
 }
 
+/** The Inbox sidebar link, which carries the count of drafts and failed captures. */
+function inboxLink(page: Page) {
+  return page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /^Inbox/ });
+}
+
 test("capture a page, watch it become a draft, accept it into the Library", async ({ page }) => {
   const fixtureUrl = `http://127.0.0.1:${process.env.STUDIOLO_FIXTURE_PORT}/article`;
   await page.goto("/library");
@@ -58,9 +63,7 @@ test("capture a page, watch it become a draft, accept it into the Library", asyn
   const strip = page.getByRole("list", { name: "Captures in progress" });
   await expect(strip.getByTestId("capture-state")).toContainText("drafted", { timeout: 30_000 });
   await expect(strip).toContainText(FIXTURE_TITLE);
-  await expect(page.getByRole("banner").getByRole("link", { name: /^To review/ })).toHaveText(
-    new RegExp(`\\b${before.toReview + 1}$`),
-  );
+  await expect(inboxLink(page)).toHaveText(new RegExp(`\\b${before.toReview + 1}$`));
 
   // The draft waits in To review, marked as untrusted web content, with the run that wrote it.
   // Earlier drafts may share the scripted title, so open the one whose source is this page.
@@ -102,10 +105,7 @@ test("a failed draft step shows in To review and Retry turns it into a draft", a
   const strip = page.getByRole("list", { name: "Captures in progress" });
   await expect(strip.getByTestId("capture-state")).toContainText("failed", { timeout: 30_000 });
 
-  await page
-    .getByRole("banner")
-    .getByRole("link", { name: /^To review/ })
-    .click();
+  await inboxLink(page).click();
   const group = page.getByRole("region", { name: /Captures that didn't work/ });
   const row = group.getByRole("listitem").filter({ hasText: url });
   await expect(row.getByText("Could not draft")).toBeVisible();
@@ -137,10 +137,7 @@ test("a failed fetch shows in To review and Retry fetches the page again", async
     timeout: 30_000,
   });
 
-  await page
-    .getByRole("banner")
-    .getByRole("link", { name: /^To review/ })
-    .click();
+  await inboxLink(page).click();
   const group = page.getByRole("region", { name: /Captures that didn't work/ });
   const row = group.getByRole("listitem").filter({ hasText: url });
   await expect(row.getByText("Could not fetch")).toBeVisible();
