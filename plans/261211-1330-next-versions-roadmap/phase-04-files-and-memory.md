@@ -68,6 +68,8 @@ The task table is in [plans/v0.4.0/plan.md](../v0.4.0/plan.md); the GitHub issue
 - A long chat is compacted without the owner doing anything: the summary shows in the `runs` table with its tokens, every message stays on screen, and no "context too long" error appears.
 - Retested in the installed app, with an image on a profile that can read images and one that can't.
 
+Installed v0.10.0, 2026-12-25: drag-and-drop attach and Memory add/edit/forget passed on a throwaway data folder. The image-profile and compaction checks above are still unrecorded because they need a model.
+
 ## Risks
 
 | Risk | Mitigation |
