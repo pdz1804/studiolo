@@ -7,7 +7,7 @@ status: completed
 # v0.9: settings that are easy to use
 
 Scope, rules and "Done when" for the release: [phase-09-settings-redesign.md](../261211-1330-next-versions-roadmap/phase-09-settings-redesign.md). Designs: [design/](design/). This file holds the tasks only; GitHub issues hold their state.
-Flags and how tasks run: [plan.md](../261211-1330-next-versions-roadmap/plan.md#how-the-tasks-in-phases-4-to-9-run).
+Flags and how tasks run: [plan.md](../261211-1330-next-versions-roadmap/plan.md#how-the-tasks-in-phases-4-to-10-run).
 
 ## Tasks
 
