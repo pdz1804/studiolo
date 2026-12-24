@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Handler, renderWithProviders, stubApi } from "../../test/api-stub";
 import { ModelsSettings } from "./models-settings";
+import { SettingsPage } from "./settings-page";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -105,7 +106,12 @@ describe("ModelsSettings", () => {
   });
 
   it("does not show installation facts", async () => {
-    start();
+    stubApi({
+      "profiles.list": () => profiles,
+      "profiles.models.list": listModels,
+      "settings.chat.get": () => ({ show_thinking: true }),
+    });
+    renderWithProviders(<SettingsPage />);
     expect(await screen.findByRole("heading", { name: "Who does what" })).toBeInTheDocument();
     expect(screen.queryByText("Vault folder")).toBeNull();
     expect(screen.queryByText("App version")).toBeNull();
