@@ -1,4 +1,13 @@
-import type { RecallItem, TaskSummary, WeekCountsOutput } from "../../api/actions";
+import type {
+  ApprovalRecord,
+  RecallItem,
+  TaskSummary,
+  WeekCountGoal,
+  WeekCountsOutput,
+  WeekGoals,
+  WeekRatioGoal,
+  WeekStripDay,
+} from "../../api/actions";
 import { formatDue, localDay } from "../board/board-logic";
 
 /** Open tasks due on or before today, earliest due first, keeping board order for the same day. */
@@ -7,6 +16,53 @@ export function dueTasks(tasks: readonly TaskSummary[], now: Date): TaskSummary[
   return tasks
     .filter((t) => t.column !== "done" && t.due !== null && t.due <= today)
     .sort((a, b) => (a.due ?? "").localeCompare(b.due ?? ""));
+}
+
+/** The earliest-due live task whose due date is before today; ties keep board order. */
+export function overdueTask(tasks: readonly TaskSummary[], now: Date): TaskSummary | null {
+  const today = localDay(now);
+  let found: TaskSummary | null = null;
+  let foundDue = "";
+  for (const task of tasks) {
+    if (task.column === "done" || task.due === null || task.due >= today) continue;
+    if (found === null || task.due < foundDue) {
+      found = task;
+      foundDue = task.due;
+    }
+  }
+  return found;
+}
+
+/** The first waiting approval that was created, whatever order the list arrived in. */
+export function oldestApproval(approvals: readonly ApprovalRecord[]): ApprovalRecord | null {
+  let oldest: ApprovalRecord | null = null;
+  for (const approval of approvals) {
+    if (oldest === null || approval.created_at < oldest.created_at) oldest = approval;
+  }
+  return oldest;
+}
+
+export type NextAction =
+  | { kind: "approval"; approval: ApprovalRecord }
+  | { kind: "overdue"; task: TaskSummary }
+  | { kind: "drafts"; count: number }
+  | { kind: "recall"; count: number }
+  | { kind: "empty" };
+
+export function nextAction(input: {
+  approvals: readonly ApprovalRecord[];
+  tasks: readonly TaskSummary[];
+  draftsTotal: number;
+  dueTotal: number;
+  now: Date;
+}): NextAction {
+  const approval = oldestApproval(input.approvals);
+  if (approval) return { kind: "approval", approval };
+  const task = overdueTask(input.tasks, input.now);
+  if (task) return { kind: "overdue", task };
+  if (input.draftsTotal > 0) return { kind: "drafts", count: input.draftsTotal };
+  if (input.dueTotal > 0) return { kind: "recall", count: input.dueTotal };
+  return { kind: "empty" };
 }
 
 export function taskDueLabel(due: string, column: TaskSummary["column"], now: Date): string {
@@ -29,5 +85,71 @@ export function weekStats(counts: WeekCountsOutput): Array<{ label: string; valu
   return [
     { label: "Notes accepted", value: counts.notes_accepted },
     { label: "Reviews finished", value: counts.reviews_finished },
+  ];
+}
+
+export type GoalRow = {
+  key: keyof WeekGoals;
+  label: string;
+  value: string;
+  detail: string | null;
+  percent: number | null;
+  met: boolean;
+};
+
+function countGoal(key: keyof WeekGoals, label: string, goal: WeekCountGoal): GoalRow {
+  const met = goal.value >= goal.target;
+  return {
+    key,
+    label,
+    value: `${goal.value} / ${goal.target}`,
+    detail: null,
+    percent: Math.min(100, Math.round((goal.value / goal.target) * 100)),
+    met,
+  };
+}
+
+function ratioGoal(key: keyof WeekGoals, label: string, goal: WeekRatioGoal): GoalRow {
+  if (goal.value === null || goal.total === 0) {
+    return { key, label, value: "unknown", detail: null, percent: null, met: false };
+  }
+  const percent = Math.round((goal.value / goal.total) * 100);
+  return {
+    key,
+    label,
+    value: `${percent}% / ${goal.target_percent}%`,
+    detail: `${goal.value} of ${goal.total}`,
+    percent: Math.min(100, percent),
+    met: percent >= goal.target_percent,
+  };
+}
+
+export function goalRows(goals: WeekGoals): GoalRow[] {
+  return [
+    countGoal("links_kept", "Links kept", goals.links_kept),
+    ratioGoal("captures_accepted", "Captures accepted", goals.captures_accepted),
+    ratioGoal("tasks_linked", "Tasks linked to a note", goals.tasks_linked),
+    ratioGoal("notes_by_agents", "Notes written by agents", goals.notes_by_agents),
+    countGoal("weekly_digest", "Weekly digest", goals.weekly_digest),
+  ];
+}
+
+export type StripCell = { key: keyof WeekStripDay; label: string; value: string };
+
+function digestSlotLabel(slot: string | null): string {
+  if (slot === null) return "unknown";
+  const time = slot.slice(11, 16);
+  return /^\d{2}:\d{2}$/.test(time) ? time : slot;
+}
+
+export function stripDayCells(day: WeekStripDay): StripCell[] {
+  const count = (value: number | null) => (value === null ? "unknown" : String(value));
+  return [
+    { key: "links_kept", label: "Links kept", value: count(day.links_kept) },
+    { key: "recalls", label: "Recalls", value: count(day.recalls) },
+    { key: "tasks_done", label: "Tasks done", value: count(day.tasks_done) },
+    { key: "drafts_waiting", label: "Drafts waiting", value: count(day.drafts_waiting) },
+    { key: "overdue_tasks", label: "Overdue tasks", value: count(day.overdue_tasks) },
+    { key: "digest_slot", label: "Digest", value: digestSlotLabel(day.digest_slot) },
   ];
 }

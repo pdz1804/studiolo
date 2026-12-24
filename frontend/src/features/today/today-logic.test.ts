@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
-import type { WeekCountsOutput } from "../../api/actions";
+import type { ApprovalRecord, WeekCountsOutput, WeekStripDay } from "../../api/actions";
 import { task } from "../board/board-fixtures";
-import { dueTasks, recallDueLabel, recallRepsLabel, taskDueLabel, weekStats } from "./today-logic";
+import {
+  dueTasks,
+  goalRows,
+  nextAction,
+  oldestApproval,
+  overdueTask,
+  recallDueLabel,
+  recallRepsLabel,
+  stripDayCells,
+  taskDueLabel,
+  weekStats,
+} from "./today-logic";
 
 const NOW = new Date(2026, 11, 22, 10, 0);
 
@@ -18,6 +29,31 @@ const WEEK: WeekCountsOutput = {
   week_strip: [],
 };
 
+const approval = (over: Partial<ApprovalRecord>): ApprovalRecord => ({
+  id: "approval-1",
+  action: "library.notes.update",
+  action_version: 1,
+  surface: "agent",
+  actor: "agent:librarian",
+  tainted: false,
+  status: "pending",
+  input: {},
+  created_at: "2026-12-22T08:00:00Z",
+  summary: null,
+  ...over,
+});
+
+const stripDay = (over: Partial<WeekStripDay>): WeekStripDay => ({
+  date: "2026-12-22",
+  links_kept: 0,
+  recalls: 0,
+  tasks_done: 0,
+  drafts_waiting: null,
+  overdue_tasks: null,
+  digest_slot: null,
+  ...over,
+});
+
 describe("tasks due", () => {
   it("keeps open tasks due today or earlier, earliest first", () => {
     const earlier = task({ title: "earlier", due: "2026-12-20", column: "todo" });
@@ -29,6 +65,17 @@ describe("tasks due", () => {
     expect(
       dueTasks([today, done, sameDay, later, undated, earlier], NOW).map((t) => t.title),
     ).toEqual(["earlier", "today", "same day"]);
+  });
+
+  it("picks the earliest-due overdue task and keeps board order for ties", () => {
+    const first = task({ title: "first", due: "2026-12-20", column: "todo" });
+    const second = task({ title: "second", due: "2026-12-20", column: "doing" });
+    const later = task({ title: "later", due: "2026-12-21", column: "todo" });
+    const today = task({ title: "today", due: "2026-12-22", column: "todo" });
+    const done = task({ title: "done", due: "2026-12-19", column: "done" });
+    expect(overdueTask([later, done, first, today, second], NOW)?.title).toBe("first");
+    expect(overdueTask([later, done, second, today, first], NOW)?.title).toBe("second");
+    expect(overdueTask([today, done], NOW)).toBeNull();
   });
 
   it("says overdue in words and today plainly", () => {
@@ -47,11 +94,127 @@ describe("review labels", () => {
   });
 });
 
+describe("next action", () => {
+  const overdue = task({ title: "Overdue", due: "2026-12-20", column: "todo" });
+
+  it("takes the oldest pending approval first, then the task, drafts and recall", () => {
+    const older = approval({ id: "old", created_at: "2026-12-21T09:00:00Z" });
+    const newer = approval({ id: "new", created_at: "2026-12-22T09:00:00Z" });
+    expect(oldestApproval([newer, older])?.id).toBe("old");
+    const base = { tasks: [overdue], draftsTotal: 2, dueTotal: 3, now: NOW };
+    expect(nextAction({ ...base, approvals: [newer, older] })).toEqual({
+      kind: "approval",
+      approval: older,
+    });
+    expect(nextAction({ ...base, approvals: [] })).toEqual({ kind: "overdue", task: overdue });
+    expect(nextAction({ ...base, approvals: [], tasks: [] })).toEqual({
+      kind: "drafts",
+      count: 2,
+    });
+    expect(nextAction({ ...base, approvals: [], tasks: [], draftsTotal: 0 })).toEqual({
+      kind: "recall",
+      count: 3,
+    });
+    expect(nextAction({ approvals: [], tasks: [], draftsTotal: 0, dueTotal: 0, now: NOW })).toEqual(
+      { kind: "empty" },
+    );
+  });
+});
+
 describe("week counts", () => {
   it("names both numbers in the order the page shows them", () => {
     expect(weekStats(WEEK)).toEqual([
       { label: "Notes accepted", value: 10 },
       { label: "Reviews finished", value: 5 },
+    ]);
+  });
+
+  it("shows goals from the backend values and says unknown when a ratio has no records", () => {
+    const rows = goalRows({
+      links_kept: { value: 12, target: 10 },
+      captures_accepted: { value: 8, total: 12, target_percent: 70 },
+      tasks_linked: { value: null, total: 0, target_percent: 40 },
+      notes_by_agents: { value: 3, total: 20, target_percent: 20 },
+      weekly_digest: { value: 3, target: 4 },
+    });
+    expect(rows).toEqual([
+      {
+        key: "links_kept",
+        label: "Links kept",
+        value: "12 / 10",
+        detail: null,
+        percent: 100,
+        met: true,
+      },
+      {
+        key: "captures_accepted",
+        label: "Captures accepted",
+        value: "67% / 70%",
+        detail: "8 of 12",
+        percent: 67,
+        met: false,
+      },
+      {
+        key: "tasks_linked",
+        label: "Tasks linked to a note",
+        value: "unknown",
+        detail: null,
+        percent: null,
+        met: false,
+      },
+      {
+        key: "notes_by_agents",
+        label: "Notes written by agents",
+        value: "15% / 20%",
+        detail: "3 of 20",
+        percent: 15,
+        met: false,
+      },
+      {
+        key: "weekly_digest",
+        label: "Weekly digest",
+        value: "3 / 4",
+        detail: null,
+        percent: 75,
+        met: false,
+      },
+    ]);
+  });
+
+  it("says unknown for every null strip field, never zero", () => {
+    const cells = stripDayCells(
+      stripDay({
+        links_kept: null,
+        recalls: null,
+        tasks_done: null,
+        drafts_waiting: null,
+        overdue_tasks: null,
+        digest_slot: null,
+      }),
+    );
+    expect(cells.map((cell) => [cell.label, cell.value])).toEqual([
+      ["Links kept", "unknown"],
+      ["Recalls", "unknown"],
+      ["Tasks done", "unknown"],
+      ["Drafts waiting", "unknown"],
+      ["Overdue tasks", "unknown"],
+      ["Digest", "unknown"],
+    ]);
+    const today = stripDay({
+      links_kept: 2,
+      recalls: 0,
+      tasks_done: 1,
+      drafts_waiting: 3,
+      overdue_tasks: 0,
+      digest_slot: "2026-12-27T20:00:00+07:00",
+    });
+    expect(stripDayCells(today).map((cell) => cell.value)).toEqual([
+      "2",
+      "0",
+      "1",
+      "3",
+      "0",
+      "20:00",
     ]);
   });
 });
