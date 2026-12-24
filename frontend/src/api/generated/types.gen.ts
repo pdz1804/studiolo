@@ -2815,6 +2815,14 @@ export type RecallItem = {
      * Writer
      */
     writer?: 'owner' | 'app_agent' | 'outside_agent' | 'import' | 'unknown';
+    /**
+     * Questions
+     */
+    questions: Array<string>;
+    /**
+     * Previews
+     */
+    previews: Array<RecallPreview>;
 };
 
 /**
@@ -2827,6 +2835,26 @@ export type RecallNoteInput = {
      * Note Id
      */
     note_id: string;
+};
+
+/**
+ * RecallPreview
+ *
+ * What one grade would schedule next, from the note's current schedule.
+ */
+export type RecallPreview = {
+    /**
+     * Grade
+     */
+    grade: 'forgot' | 'hard' | 'good' | 'easy';
+    /**
+     * Due On
+     */
+    due_on: string;
+    /**
+     * Interval Days
+     */
+    interval_days: number;
 };
 
 /**
@@ -2944,6 +2972,10 @@ export type ReviewAcceptInput = {
      */
     tags?: Array<string> | null;
     /**
+     * Questions
+     */
+    questions?: Array<string> | null;
+    /**
      * Collection Id
      */
     collection_id?: string | null;
@@ -3018,6 +3050,10 @@ export type ReviewItem = {
      * Note Id
      */
     note_id?: string | null;
+    /**
+     * Questions
+     */
+    questions?: Array<string>;
 };
 
 /**
