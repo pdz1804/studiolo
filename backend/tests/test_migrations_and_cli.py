@@ -561,7 +561,7 @@ def test_cli_doctor_reindex_backup(isolated_home: Path, kernel: Kernel) -> None:
     assert doctor.exit_code == 0
     assert f"[  ok] migrations: at head ({head_revision()})" in doctor.output
     assert "warn] index: 0 indexed vs 1 files" in doctor.output
-    assert "vector search" in doctor.output
+    assert "vector search" not in doctor.output
 
     reindexed = runner.invoke(app, ["reindex"])
     assert reindexed.exit_code == 0 and "added 1" in reindexed.output

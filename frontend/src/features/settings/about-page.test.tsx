@@ -6,8 +6,6 @@ import { AboutPage } from "./about-page";
 const INFO = {
   version: "0.5.0",
   schema_revision: "0017",
-  vector_search: true,
-  vector_detail: "ready",
   search_mode: "hybrid",
   embedding_model: "test-model",
   vault_path: "C:/Users/owner/Studiolo/vault",
@@ -18,7 +16,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 it("shows the app version, the data folder, search state, actions and links", async () => {
   stubApi({
-    "system.info": () => INFO,
+    // An extra field the page must never render again.
+    "system.info": () => ({ ...INFO, vector_detail: "sqlite-vec is not installed" }),
     "/api/health": () => ({ status: "ok", version: "0.5.0" }),
   });
   renderWithProviders(<AboutPage />);
@@ -26,7 +25,7 @@ it("shows the app version, the data folder, search state, actions and links", as
   expect(await screen.findByText("0.5.0")).toBeInTheDocument();
   expect(screen.getByText("C:/Users/owner/Studiolo/vault")).toBeInTheDocument();
   expect(screen.getAllByText("Keyword and meaning")).toHaveLength(1);
-  expect(screen.getAllByText("ready")).toHaveLength(1);
+  expect(screen.queryByText(/sqlite-vec|vector search|unavailable/i)).toBeNull();
   expect(screen.getAllByText("Actions")).toHaveLength(1);
   expect(screen.getAllByText("42")).toHaveLength(1);
   const links = screen.getByRole("list", { name: "Links" });
@@ -52,7 +51,6 @@ it("shows the version, vault and search state once each", async () => {
   expect(screen.getAllByText("C:/Users/owner/Studiolo/vault")).toHaveLength(1);
   expect(screen.getAllByText("Search")).toHaveLength(1);
   expect(screen.getAllByText("Keyword and meaning")).toHaveLength(1);
-  expect(screen.getAllByText("ready")).toHaveLength(1);
   expect(screen.getAllByText("Actions")).toHaveLength(1);
   expect(screen.getAllByText("42")).toHaveLength(1);
 });
@@ -61,8 +59,6 @@ it("shows keyword search when meaning search is off", async () => {
   stubApi({
     "system.info": () => ({
       ...INFO,
-      vector_search: false,
-      vector_detail: "off",
       search_mode: "keyword",
       embedding_model: null,
     }),

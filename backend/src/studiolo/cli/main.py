@@ -138,7 +138,7 @@ def reindex(
 
 @app.command()
 def doctor() -> None:
-    """Check the installed files, database, migrations, vault and vector-search support."""
+    """Check the installed files, database, migrations and vault."""
     checks = run_bundle_checks(StudioloHome.resolve()) + run_checks(StudioloHome.resolve())
     for check in checks:
         typer.echo(f"[{check.level:>4}] {check.name}: {check.detail}")
