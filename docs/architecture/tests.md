@@ -16,4 +16,4 @@ CI runs the backend and frontend suites on Ubuntu and Windows, with browser jour
 | End to end | `pnpm e2e` | repository root | `e2e (playwright)` |
 | UI design checks | `pnpm design-check` | repository root | `design (impeccable detect)` |
 
-`ci-ok` is the single aggregate required check: it fails if any job above failed or was cancelled. The Playwright suite in `frontend/e2e/` covers first-run, chat (agents, approvals, attachments, queue, cost), Library, Board, capture (including drafts and failed captures), skills and automations, import, memory, themes and appearance, connect, approvals, usage, cookie auth, responsive layouts and window fit.
+`ci-ok` is the single aggregate required check: it fails if any job above failed or was cancelled. The Playwright suite in `frontend/e2e/` covers first-run, chat (agents, approvals, attachments, queue, cost), Library, Board, capture (including drafts and failed captures), skills and automations, import, memory, themes and appearance, coding agents and browser, approvals, usage and budget, cookie auth, responsive layouts and window fit.
