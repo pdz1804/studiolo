@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Handler, renderWithProviders, stubApi } from "../../test/api-stub";
 import { ModelsSettings } from "./models-settings";
+import { SettingsPage } from "./settings-page";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -75,7 +76,7 @@ function start(routes: Record<string, Handler> = {}) {
 }
 
 describe("ModelsSettings", () => {
-  it("renders providers, which model does what, and the show-thinking toggle", async () => {
+  it("renders providers, who does what, and the show-thinking toggle", async () => {
     start();
     expect(await screen.findByRole("heading", { name: "Models" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Providers" })).toBeInTheDocument();
@@ -86,7 +87,7 @@ describe("ModelsSettings", () => {
     expect(screen.getByText("Ollama")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Connect" })).toBeInTheDocument();
 
-    expect(screen.getByRole("heading", { name: "Which model does what" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Who does what" })).toBeInTheDocument();
     expect(await screen.findByRole("option", { name: "gpt-5" })).toBeInTheDocument();
     const fastThinking = screen.getByRole("group", { name: "Thinking for Fast" });
     expect(within(fastThinking).getByRole("button", { name: "Low" })).toHaveAttribute(
@@ -102,6 +103,22 @@ describe("ModelsSettings", () => {
     const toggle = await screen.findByRole("checkbox", { name: /Show its thinking in chat/ });
     await waitFor(() => expect(toggle).toBeEnabled());
     expect(toggle).toBeChecked();
+  });
+
+  it("does not show installation facts", async () => {
+    stubApi({
+      "profiles.list": () => profiles,
+      "profiles.models.list": listModels,
+      "settings.chat.get": () => ({ show_thinking: true }),
+    });
+    renderWithProviders(<SettingsPage />);
+    expect(await screen.findByRole("heading", { name: "Who does what" })).toBeInTheDocument();
+    expect(screen.queryByText("Vault folder")).toBeNull();
+    expect(screen.queryByText("App version")).toBeNull();
+    expect(screen.queryByText("Version")).toBeNull();
+    expect(screen.queryByText("Search")).toBeNull();
+    expect(screen.queryByText("Actions")).toBeNull();
+    expect(screen.queryByText("Keyword and meaning")).toBeNull();
   });
 
   it("saves the show-thinking toggle through the settings client", async () => {

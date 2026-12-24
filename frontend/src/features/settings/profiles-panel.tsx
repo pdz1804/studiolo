@@ -1,20 +1,158 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { api, type ProfileTestOutput, type ProfileView } from "../../api/actions";
+import {
+  api,
+  type ProfileSaveInput,
+  type ProfileTestOutput,
+  type ProfileView,
+} from "../../api/actions";
 import { toApiError } from "../../api/client";
 import { useToast } from "../../ui/toast";
 import "../agents/agents.css";
 import { agentKeys, useProfiles } from "../agents/queries";
 import { ProfileForm, providerLabel } from "./profile-form";
+import { modelCatalogKey } from "./queries";
+import { THINKING_CHOICES, THINKING_LABELS } from "./thinking";
+import "./models.css";
 
 const DEFAULT_NAMES = ["fast", "deep", "offline"];
+const ROLES = [
+  { name: "fast", label: "Fast" },
+  { name: "deep", label: "Deep" },
+] as const;
+type Role = (typeof ROLES)[number];
 const PURPOSE: Record<string, string> = {
   fast: "Everyday chat and drafts from links.",
   deep: "Harder questions and weekly digests.",
   offline: "Runs models on this computer.",
 };
 
-function ProfileRow({ profile, onEdit }: { profile: ProfileView; onEdit: () => void }) {
+function profileBody(profile: ProfileView, changes: Partial<ProfileSaveInput>): ProfileSaveInput {
+  if (!profile.provider) throw new Error("the profile is not set up");
+  return {
+    name: profile.name,
+    provider: profile.provider,
+    model: profile.model ?? "",
+    base_url: profile.base_url ?? null,
+    temperature: profile.temperature ?? null,
+    max_tokens: profile.max_tokens ?? null,
+    input_price_per_mtok: profile.input_price_per_mtok ?? null,
+    cached_input_price_per_mtok: profile.cached_input_price_per_mtok ?? null,
+    output_price_per_mtok: profile.output_price_per_mtok ?? null,
+    window_size: profile.window_size ?? null,
+    thinking: profile.thinking ?? null,
+    can_read_images: profile.can_read_images_set ?? null,
+    ...changes,
+  };
+}
+
+function RoleControls({ role, profile }: { role: Role; profile: ProfileView }) {
+  const client = useQueryClient();
+  const provider = profile.provider ?? null;
+  const configured = profile.source !== "none" && provider !== null;
+  const catalog = useQuery({
+    queryKey: [
+      ...modelCatalogKey,
+      "models-settings",
+      profile.name,
+      provider,
+      profile.base_url ?? null,
+      profile.key_set ?? false,
+    ],
+    queryFn: () => {
+      if (!provider) return { models: [], key_set: false, message: null, key_rejected: false };
+      return api.providerModels({ provider, base_url: profile.base_url ?? null });
+    },
+    enabled: configured,
+    staleTime: Number.POSITIVE_INFINITY,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const save = useMutation({
+    mutationFn: (changes: Partial<ProfileSaveInput>) =>
+      api.saveProfile(profileBody(profile, changes)),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: agentKeys.profiles });
+    },
+  });
+
+  const current = profile.model ?? "";
+  const models = catalog.data?.models ?? [];
+  const options =
+    current && !models.some((m) => m.id === current)
+      ? [{ id: current, label: current }, ...models]
+      : models;
+  const level = profile.thinking ?? null;
+  const choices =
+    level && !THINKING_CHOICES.some((choice) => choice.id === level)
+      ? [...THINKING_CHOICES, { id: level, label: THINKING_LABELS[level] }]
+      : THINKING_CHOICES;
+  const catalogError = catalog.error
+    ? toApiError(catalog.error).message
+    : (catalog.data?.message ?? null);
+  const error = save.error;
+
+  return (
+    <div className="who-controls">
+      <select
+        className="input"
+        aria-label={`${role.label} model`}
+        value={configured ? current : ""}
+        disabled={!configured || save.isPending}
+        onChange={(event) => {
+          const next = event.target.value;
+          if (configured && next && next !== current)
+            save.mutate({ model: next, can_read_images: null });
+        }}
+      >
+        {!configured && <option value="">Not set up yet</option>}
+        {configured && options.length === 0 && <option value={current}>{current}</option>}
+        {configured &&
+          options.map((model) => (
+            <option key={model.id} value={model.id}>
+              {model.label}
+            </option>
+          ))}
+      </select>
+      <fieldset className="thinking-pick" aria-label={`Thinking for ${role.label}`}>
+        {choices.map((choice) => (
+          <button
+            key={choice.id}
+            className="btn sm"
+            type="button"
+            aria-pressed={level === choice.id}
+            disabled={!configured || save.isPending}
+            onClick={() => {
+              if (configured && choice.id !== level) save.mutate({ thinking: choice.id });
+            }}
+          >
+            {choice.label}
+          </button>
+        ))}
+      </fieldset>
+      {catalogError && (
+        <p className="err purpose-err" role="alert">
+          {catalogError}
+        </p>
+      )}
+      {error && (
+        <p className="err purpose-err" role="alert">
+          {toApiError(error).message}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function ProfileRow({
+  profile,
+  role,
+  onEdit,
+}: {
+  profile: ProfileView;
+  role: Role | null;
+  onEdit: () => void;
+}) {
   const client = useQueryClient();
   const toast = useToast();
   const [result, setResult] = useState<ProfileTestOutput | null>(null);
@@ -36,17 +174,19 @@ function ProfileRow({ profile, onEdit }: { profile: ProfileView; onEdit: () => v
     onError: (e) => toast(toApiError(e).message),
   });
   const configured = profile.source !== "none";
+  const purpose = PURPOSE[profile.name];
   return (
-    <li className="item-row profile-row">
-      <div className="ir-main">
+    <li className={role ? "item-row profile-row who-row" : "item-row profile-row who-row no-role"}>
+      <div className="ir-main who-main">
         <span className="ir-name">
           {profile.name}
           {profile.source === "environment" && <span className="tag">from environment</span>}
         </span>
+        {purpose && <span className="muted sm">{purpose}</span>}
         <span className="ir-desc">
           {configured
             ? `${providerLabel(profile.provider ?? null)} · ${profile.model}`
-            : `Not set up. ${PURPOSE[profile.name] ?? ""}`}
+            : "Not set up"}
         </span>
         {configured && (
           <span className="ir-meta">
@@ -61,7 +201,8 @@ function ProfileRow({ profile, onEdit }: { profile: ProfileView; onEdit: () => v
           </span>
         )}
       </div>
-      <span className="row-acts">
+      {role && <RoleControls role={role} profile={profile} />}
+      <span className="row-acts who-acts">
         <button className="btn sm" type="button" onClick={onEdit}>
           {configured ? "Edit" : "Set up"}
         </button>
@@ -101,14 +242,20 @@ export function ProfilesPanel() {
   const [editing, setEditing] = useState<ProfileView | "new" | null>(null);
   const list = profiles.data?.profiles ?? [];
   return (
-    <section className="profiles" aria-labelledby="profiles-h">
-      <div className="view-h">
-        <h2 className="sec-h" id="profiles-h">
-          Model profiles
-        </h2>
-        <span className="muted">
-          Agents ask for a profile by name; the model behind it is chosen here.
-        </span>
+    <section className="profiles who" aria-labelledby="who-h">
+      <div className="who-head">
+        <div className="who-intro">
+          <h3 id="who-h">
+            <span className="step-num" aria-hidden="true">
+              2.
+            </span>{" "}
+            Who does what
+          </h3>
+          <p className="muted sm">
+            Agents ask for a profile by name; the model behind it is chosen here. More thinking is
+            slower and uses more tokens.
+          </p>
+        </div>
         <div className="view-acts">
           <button className="btn sm" type="button" onClick={() => setEditing("new")}>
             Add profile
@@ -121,9 +268,14 @@ export function ProfilesPanel() {
         </p>
       )}
       {profiles.isPending && <p className="muted">Loading profiles</p>}
-      <ul className="item-list" aria-label="Model profiles">
+      <ul className="item-list who-list" aria-label="Model profiles">
         {list.map((profile) => (
-          <ProfileRow key={profile.name} profile={profile} onEdit={() => setEditing(profile)} />
+          <ProfileRow
+            key={profile.name}
+            profile={profile}
+            role={ROLES.find((role) => role.name === profile.name) ?? null}
+            onEdit={() => setEditing(profile)}
+          />
         ))}
       </ul>
       {editing && (
