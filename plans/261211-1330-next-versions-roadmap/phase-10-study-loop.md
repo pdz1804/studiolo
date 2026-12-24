@@ -183,7 +183,7 @@ and new agent/MCP surfaces for reading snapshot text.
   folder.
 - [x] Docs and README describe Today, Inbox, Recall, questions, verified claims, weekly goal
   definitions and coding-session lessons (`test_docs_settings.py` and docs checks pass).
-- [x] Issue #229 is fixed by one clear path, and the v0.10.0 release includes the installed-app retest
+- [ ] (one check open: dropping a file into the desktop window) Issue #229 is fixed by one clear path, and the v0.10.0 release includes the installed-app retest
   of the v0.4 and v0.5 checks that need no paid model: theme survives a restart, Usage totals match
   the records, CSV matches the records, attachment drag/drop upload, and Settings > Memory
   add/edit/forget; image-profile and context-compaction installed retests stay unrecorded because
@@ -200,14 +200,16 @@ and new agent/MCP surfaces for reading snapshot text.
 
 - v0.10.0 (commit `bd181d9`) published; `main` CI, CodeQL and secret scan green.
 - The installed v0.9.0 app updated itself to 0.10.0 through the signed updater. Row counts in every table and the 11 vault files were unchanged.
-- Installed engine on a throwaway data folder: Today, Inbox (flagged claim, accept), Recall (question, reveal, grade), coding-session card, Copy bookmarklet, About, memory add/edit/forget, a dropped file attached in chat, theme kept after an engine restart, `studiolo doctor` all ok.
+- Installed engine on a throwaway data folder: Today, Inbox (flagged claim, accept), Recall (question, reveal, grade), coding-session card, Copy bookmarklet, About, memory add/edit/forget, a drop event attaching a file in chat (browser against the installed engine, not the desktop window), theme kept after an engine restart, `studiolo doctor` all ok.
 - 18 screens in four themes at 1366 px and 800 px (144 checks) had no sideways scroll.
 - Real data, read only: Usage and its CSV match the `runs` table (19 runs, 59,393 tokens in, 2,721 out, $0.0044).
 - A `studiolo://capture` link opened the installed app with the address in the capture field and saved nothing.
+- Open: dragging a file from Explorer into the desktop window's chat. It needs a person at the window.
 - Open: dragging or pasting the bookmarklet into a real browser and clicking it there. It needs a person at the browser.
 - Not recorded: image-profile and context-compaction retests (they need a model).
-- Recall questions are requested from the model, not guaranteed; a draft can arrive without any.
+- "Distiller writes 1-3 questions" means it is asked to. Recall questions are requested from the model, not guaranteed; a draft can arrive without any.
 - Cosmetic faults found: #258, #259.
+
 ## Risks
 
 | Risk | Mitigation |
