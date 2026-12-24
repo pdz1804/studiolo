@@ -7,7 +7,7 @@ status: completed
 # v0.4: files in chat, and memory
 
 Scope, design and "Done when" for the release: [phase-04-files-and-memory.md](../261211-1330-next-versions-roadmap/phase-04-files-and-memory.md). This file holds the tasks only; GitHub issues hold their state.
-Flags and how tasks run: [plan.md](../261211-1330-next-versions-roadmap/plan.md#how-the-tasks-in-phases-4-to-9-run).
+Flags and how tasks run: [plan.md](../261211-1330-next-versions-roadmap/plan.md#how-the-tasks-in-phases-4-to-10-run).
 
 ## Tasks
 
