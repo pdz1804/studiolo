@@ -15263,6 +15263,36 @@
         "title": "ReviewAcceptOutput",
         "description": "The decided item and the note it became."
       },
+      "ReviewClaim": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "verified": {
+            "type": "boolean",
+            "title": "Verified"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "verified"
+        ],
+        "title": "ReviewClaim",
+        "description": "A claim after the server checked its quote against the stored source text."
+      },
       "ReviewItem": {
         "properties": {
           "id": {
@@ -15375,6 +15405,13 @@
             },
             "type": "array",
             "title": "Questions"
+          },
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewClaim"
+            },
+            "type": "array",
+            "title": "Claims"
           }
         },
         "type": "object",

@@ -123,9 +123,23 @@ def _first_failure_for(key: str) -> bool:
         return True
 
 
+E2E_CLAIMS = [
+    {"text": "The market opens very early.", "quote": "Chợ Bến Thành mở cửa từ rất sớm."},
+    {
+        "text": "Sellers remember regular customers.",
+        "quote": "Người bán hàng quen mặt khách quen.",
+    },
+    {
+        "text": "The market stays open all night.",
+        "quote": "Người bán hàng nhớ tên khách quen.",
+    },
+    {"text": "A claim with no quote.", "quote": ""},
+]
+
+
 def model_that_fails_once_for_the_marked_page() -> FunctionModel:
     """Draft like the default model, except the first request that sees the marker errors out."""
-    inner = draft_then_done()
+    inner = draft_then_done(claims=E2E_CLAIMS)
 
     def respond(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         prompt = " ".join(str(getattr(p, "content", "")) for m in messages for p in m.parts)

@@ -1,5 +1,6 @@
 """Capture -> Distill -> review inbox -> accept -> search, with a scripted model (no real LLM)."""
 
+import json
 from pathlib import Path
 from uuid import UUID
 
@@ -293,12 +294,140 @@ def test_distiller_tool_still_accepts_a_draft_without_questions(kernel: Kernel) 
     assert draft.questions == []
 
 
+def test_distiller_claims_are_verified_only_by_exact_stored_quote(kernel: Kernel) -> None:
+    from studiolo.contracts.ids import new_id
+    from studiolo.modules.capture import snapshots
+
+    content = "Checkpoints copy pages.\r\nReaders keep working.\nNo writer blocks."
+    with kernel.uow() as uow:
+        snapshot_id = snapshots.create_queued(uow.session, "https://example.org/page")
+        snapshots.claim(uow.session, snapshot_id)
+        snapshots.mark_fetched(
+            uow.session, snapshot_id, final_url="https://example.org/page", title="T",
+            attribution=None, content=content,
+        )  # fmt: skip
+    claims = [
+        {
+            "text": "Checkpoints copy pages",
+            "quote": "Checkpoints copy pages.\nReaders keep working.",
+        },
+        {"text": "Readers keep working", "quote": "readers keep working"},
+        {"text": "Writers never block", "quote": "Writers never block"},
+        {"text": "No quote given", "quote": ""},
+        {"text": "No quote at all"},
+        {"text": "Spaced quote", "quote": " Checkpoints copy pages."},
+        {"text": "Windows line endings", "quote": "Readers keep working.\r\nNo writer blocks."},
+    ]
+
+    def respond(messages: list[ModelMessage], _n: int) -> ModelResponse:
+        returned = any(
+            isinstance(part, ToolReturnPart) for m in messages for part in getattr(m, "parts", [])
+        )
+        if returned:
+            return ModelResponse(parts=[TextPart("Done.")])
+        args = {
+            "title": "Checkpoints",
+            "body": "## Summary\n\nA page.",
+            "tags": ["db"],
+            "claims": claims,
+        }
+        return ModelResponse(parts=[ToolCallPart("library_draft", args)])
+
+    source = DistillSource(snapshot_id, "https://example.org/page", "T", content)
+    outcome = run_distill(kernel, source, scripted_model(respond), "fast")
+    assert outcome.status is RunStatus.SUCCEEDED and new_id() != snapshot_id
+    draft = call(kernel, "library.review.list").items[0]
+    assert [c.verified for c in draft.claims] == [True, False, False, False, False, False, True]
+    assert draft.claims[0].quote == "Checkpoints copy pages.\nReaders keep working."
+    assert draft.claims[3].quote is None and draft.claims[4].quote is None
+    assert draft.claims[5].quote == " Checkpoints copy pages."
+    with kernel.uow(write=False) as uow:
+        stored = uow.session.execute(
+            text("SELECT claims_json FROM review_items WHERE id = :i"), {"i": str(draft.id)}
+        ).scalar_one()
+    rows = json.loads(stored)
+    assert [r["verified"] for r in rows] == [True, False, False, False, False, False, True]
+    assert all(set(r) == {"text", "quote", "verified"} for r in rows)
+
+
+def test_claims_reject_confidence_and_model_verification_fields(kernel: Kernel) -> None:
+    for extra in ({"confidence": 0.92}, {"verified": True}):
+        with pytest.raises(AppError) as err:
+            call(
+                kernel, "library.draft",
+                {
+                    "title": "T", "body": "b",
+                    "claims": [{"text": "A claim", "quote": "q", **extra}],
+                },
+                surface=Surface.AGENT,
+            )  # fmt: skip
+        assert err.value.code is ErrorCode.INVALID_INPUT
+    with pytest.raises(AppError) as err:
+        call(
+            kernel, "library.draft",
+            {"title": "T", "body": "b", "confidence": 0.8},
+            surface=Surface.AGENT,
+        )  # fmt: skip
+    assert err.value.code is ErrorCode.INVALID_INPUT
+    assert call(kernel, "library.review.list").items == []
+
+
+def test_claims_without_a_stored_source_are_flagged(kernel: Kernel) -> None:
+    from studiolo.modules.capture import snapshots
+
+    with kernel.uow() as uow:
+        queued = snapshots.create_queued(uow.session, "https://example.org/empty")
+    context = CallerContext(
+        surface=Surface.AGENT, actor="agent:distiller", tainted=True, snapshot_id=queued,
+    )  # fmt: skip
+    result = invoke(
+        kernel, "library.draft",
+        {
+            "title": "T", "body": "b",
+            "claims": [{"text": "A claim", "quote": "Some quote"}],
+        },
+        context,
+    )  # fmt: skip
+    assert result.output is not None and result.approval is None
+    draft = call(kernel, "library.review.list").items[0]
+    assert [(c.quote, c.verified) for c in draft.claims] == [("Some quote", False)]
+
+    bare = call(
+        kernel, "library.draft",
+        {
+            "title": "T2", "body": "b",
+            "claims": [{"text": "No source claim", "quote": "Some quote"}],
+        },
+        surface=Surface.AGENT,
+    )  # fmt: skip
+    assert bare.review_id != draft.id
+    second = next(i for i in call(kernel, "library.review.list").items if i.id == bare.review_id)
+    assert second.snapshot_id is None and second.source_url is None
+    assert [c.verified for c in second.claims] == [False]
+
+
+def test_draft_without_claims_reads_as_an_empty_list(kernel: Kernel) -> None:
+    out = call(
+        kernel, "library.draft", {"title": "Plain", "body": "b"}, surface=Surface.AGENT
+    )  # fmt: skip
+    draft = next(i for i in call(kernel, "library.review.list").items if i.id == out.review_id)
+    assert draft.claims == []
+    with kernel.uow(write=False) as uow:
+        stored = uow.session.execute(
+            text("SELECT claims_json FROM review_items WHERE id = :i"), {"i": str(draft.id)}
+        ).scalar_one()
+    assert stored is None
+
+
 def test_prompt_restates_body_language_after_untrusted_source() -> None:
     assert "Links" in distiller.INSTRUCTIONS
     assert "copied exactly" in distiller.INSTRUCTIONS
     assert "language of the page body text" in distiller.INSTRUCTIONS
     assert "1-3 short recall questions" in distiller.INSTRUCTIONS
     assert "including the title and questions" in distiller.INSTRUCTIONS
+    assert "claims:" in distiller.INSTRUCTIONS
+    assert "verbatim from the page text" in distiller.INSTRUCTIONS
+    assert "confidence score" in distiller.INSTRUCTIONS
     prompt = distiller.build_prompt(
         DistillSource(
             UUID(int=1),

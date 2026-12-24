@@ -14,11 +14,13 @@ from sqlalchemy.orm import Session
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.ids import iso_utc, new_id
 from studiolo.contracts.library import (
+    DraftClaim,
     DraftInput,
     DraftOutput,
     IdInput,
     ReviewAcceptInput,
     ReviewAcceptOutput,
+    ReviewClaim,
     ReviewItem,
     ReviewListInput,
     ReviewListOutput,
@@ -32,8 +34,25 @@ from studiolo.storage.note_props import normalize_questions, normalize_tags, wri
 HUMAN = frozenset({Surface.UI, Surface.CLI})
 _COLUMNS = (
     "id, status, title, body, tags_json, source_url, snapshot_id, run_id, author, tainted, "
-    "created, decided_at, note_id, questions_json"
+    "created, decided_at, note_id, questions_json, claims_json"
 )
+
+
+def _normalise_line_endings(value: str) -> str:
+    return value.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def verify_claims(claims: list[DraftClaim], source_text: str | None) -> list[ReviewClaim]:
+    """Mark a claim verified only when its exact quote occurs in the stored source text."""
+    source = None if source_text is None else _normalise_line_endings(source_text)
+    checked: list[ReviewClaim] = []
+    for claim in claims:
+        quote = claim.quote if claim.quote and claim.quote.strip() else None
+        verified = bool(
+            quote is not None and source is not None and _normalise_line_endings(quote) in source
+        )
+        checked.append(ReviewClaim(text=claim.text, quote=quote, verified=verified))
+    return checked
 
 
 def _item(row: tuple[object, ...]) -> ReviewItem:
@@ -48,6 +67,7 @@ def _item(row: tuple[object, ...]) -> ReviewItem:
         writer=writer_of(str(row[8])), created=str(row[10]),
         decided_at=None if row[11] is None else str(row[11]), note_id=uid(row[12]),
         questions=[] if row[13] is None else json.loads(str(row[13])),
+        claims=[] if row[14] is None else json.loads(str(row[14])),
     )  # fmt: skip
 
 
@@ -86,19 +106,24 @@ def register(registry: ActionRegistry) -> None:
             if claimed is not None and claimed != actual:
                 raise AppError(ErrorCode.INVALID_INPUT, f"{label} does not match this run")
         source_url = data.source_url
+        source_text: str | None = None
         if snapshot_id is not None:
             row = ctx.session.execute(
-                text("SELECT COALESCE(final_url, url) FROM source_snapshots WHERE id = :i"),
+                text(
+                    "SELECT COALESCE(final_url, url), content FROM source_snapshots WHERE id = :i"
+                ),
                 {"i": str(snapshot_id)},
             ).first()
             if row is None:
                 raise AppError(ErrorCode.INVALID_INPUT, "snapshot_id does not exist")
             source_url = str(row[0])
+            source_text = None if row[1] is None else str(row[1])
+        claims = None if not data.claims else verify_claims(data.claims, source_text)
         review_id = new_id()
         author = f"agent:{run_id}" if run_id else ctx.caller.actor
         ctx.session.execute(
             text(f"INSERT INTO review_items ({_COLUMNS}) VALUES (:i, 'pending', :t, :b, :g, :u, "
-                 ":s, :r, :a, :x, :c, NULL, NULL, :q)"),
+                 ":s, :r, :a, :x, :c, NULL, NULL, :q, :cl)"),
             {
                 "i": str(review_id), "t": data.title.strip(), "b": data.body,
                 "g": json.dumps(normalize_tags(data.tags), ensure_ascii=False),
@@ -110,6 +135,9 @@ def register(registry: ActionRegistry) -> None:
                 # The invoke path says whether untrusted content influenced this call.
                 "x": int(ctx.caller.tainted or ctx.caller.outside_principal),
                 "c": iso_utc(ctx.kernel.clock()),
+                "cl": None if claims is None else json.dumps(
+                    [claim.model_dump() for claim in claims], ensure_ascii=False
+                ),
             },
         )  # fmt: skip
         ctx.emit("review.drafted", {"id": str(review_id), "title": data.title.strip()})
