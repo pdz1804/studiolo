@@ -38,8 +38,8 @@ test("old and new settings addresses open their pages", async ({ page }) => {
     { path: "/settings/memory", heading: "Memory", level: 2 },
     { path: "/settings/tools", heading: "Agents & tools", level: 2 },
     { path: "/settings/agents", heading: "Agents & tools", level: 2 },
-    { path: "/settings/coding-agents", heading: "Connect an agent", level: 2 },
-    { path: "/settings/connect", heading: "Connect an agent", level: 2 },
+    { path: "/settings/coding-agents", heading: "Coding agents", level: 2 },
+    { path: "/settings/connect", heading: "Coding agents", level: 2 },
     { path: "/settings/browser", heading: "Browser", level: 2 },
     { path: "/settings/appearance", heading: "Appearance", level: 2 },
     { path: "/settings/usage", heading: "Usage & budget", level: 2 },
@@ -65,7 +65,7 @@ test("the bookmarklet is on Browser and storage and search are on Storage & sear
   expect(await bookmarklet.getAttribute("href")).toMatch(/^javascript:/);
 
   await page.goto("/settings/coding-agents");
-  await expect(page.getByRole("heading", { name: "Connect an agent", level: 2 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Coding agents", level: 2 })).toBeVisible();
   await expect(page.getByRole("link", { name: "Save to Studiolo" })).toHaveCount(0);
 
   await page.goto("/settings/storage");
