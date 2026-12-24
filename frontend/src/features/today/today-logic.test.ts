@@ -229,6 +229,19 @@ describe("week counts", () => {
     expect(rows[3]).toMatchObject({ value: "19% / 20%", percent: 19, met: false });
   });
 
+  it("keeps exact whole-number percentages from losing a point to float error", () => {
+    const rows = goalRows({
+      links_kept: { value: 0, target: 10 },
+      captures_accepted: { value: 29, total: 100, target_percent: 70 },
+      tasks_linked: { value: 57, total: 100, target_percent: 40 },
+      notes_by_agents: { value: 58, total: 100, target_percent: 20 },
+      weekly_digest: { value: 0, target: 4 },
+    });
+    expect(rows[1]).toMatchObject({ value: "29% / 70%", percent: 29, met: false });
+    expect(rows[2]).toMatchObject({ value: "57% / 40%", percent: 57, met: true });
+    expect(rows[3]).toMatchObject({ value: "58% / 20%", percent: 58, met: true });
+  });
+
   it("says unknown for every null strip field, never zero", () => {
     const cells = stripDayCells(
       stripDay({

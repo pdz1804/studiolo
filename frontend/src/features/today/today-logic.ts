@@ -123,8 +123,7 @@ function ratioGoal(key: keyof WeekGoals, label: string, goal: WeekRatioGoal): Go
   if (goal.value === null || goal.total === 0) {
     return { key, label, value: "unknown", detail: null, percent: null, met: false };
   }
-  const exact = (goal.value / goal.total) * 100;
-  const percent = Math.min(100, Math.floor(exact));
+  const percent = Math.min(100, Math.floor((goal.value * 100) / goal.total));
   return {
     key,
     label,
