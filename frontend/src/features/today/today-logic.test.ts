@@ -101,23 +101,58 @@ describe("next action", () => {
     const older = approval({ id: "old", created_at: "2026-12-21T09:00:00Z" });
     const newer = approval({ id: "new", created_at: "2026-12-22T09:00:00Z" });
     expect(oldestApproval([newer, older])?.id).toBe("old");
-    const base = { tasks: [overdue], draftsTotal: 2, dueTotal: 3, now: NOW };
-    expect(nextAction({ ...base, approvals: [newer, older] })).toEqual({
+    const base = {
+      approvals: [],
+      approvalsTotal: 0,
+      tasks: [overdue],
+      tasksTotal: 1,
+      draftsTotal: 2,
+      dueTotal: 3,
+      now: NOW,
+    };
+    expect(nextAction({ ...base, approvals: [newer, older], approvalsTotal: 2 })).toEqual({
       kind: "approval",
       approval: older,
     });
-    expect(nextAction({ ...base, approvals: [] })).toEqual({ kind: "overdue", task: overdue });
-    expect(nextAction({ ...base, approvals: [], tasks: [] })).toEqual({
+    expect(nextAction(base)).toEqual({ kind: "overdue", task: overdue });
+    expect(nextAction({ ...base, tasks: [], tasksTotal: 0 })).toEqual({
       kind: "drafts",
       count: 2,
     });
-    expect(nextAction({ ...base, approvals: [], tasks: [], draftsTotal: 0 })).toEqual({
+    expect(nextAction({ ...base, tasks: [], tasksTotal: 0, draftsTotal: 0 })).toEqual({
       kind: "recall",
       count: 3,
     });
-    expect(nextAction({ approvals: [], tasks: [], draftsTotal: 0, dueTotal: 0, now: NOW })).toEqual(
-      { kind: "empty" },
-    );
+    expect(nextAction({ ...base, tasks: [], tasksTotal: 0, draftsTotal: 0, dueTotal: 0 })).toEqual({
+      kind: "empty",
+    });
+  });
+
+  it("falls back to neutral counts when a page does not hold every row", () => {
+    const overdue = task({ title: "Overdue", due: "2026-12-20", column: "todo" });
+    const pending = approval({ id: "newer", created_at: "2026-12-22T09:00:00Z" });
+    expect(
+      nextAction({
+        approvals: [pending],
+        approvalsTotal: 101,
+        tasks: [overdue],
+        tasksTotal: 1,
+        draftsTotal: 0,
+        dueTotal: 0,
+        now: NOW,
+      }),
+    ).toEqual({ kind: "approvals", count: 101 });
+    expect(
+      nextAction({
+        approvals: [],
+        approvalsTotal: 0,
+        tasks: [overdue],
+        tasksTotal: 201,
+        draftsTotal: 3,
+        dueTotal: 4,
+        now: NOW,
+      }),
+    ).toEqual({ kind: "tasks", count: 201 });
   });
 });
 
@@ -149,9 +184,9 @@ describe("week counts", () => {
       {
         key: "captures_accepted",
         label: "Captures accepted",
-        value: "67% / 70%",
+        value: "66% / 70%",
         detail: "8 of 12",
-        percent: 67,
+        percent: 66,
         met: false,
       },
       {
@@ -179,6 +214,19 @@ describe("week counts", () => {
         met: false,
       },
     ]);
+  });
+
+  it("compares a ratio against its exact share and floors the shown percentage", () => {
+    const rows = goalRows({
+      links_kept: { value: 0, target: 10 },
+      captures_accepted: { value: 23, total: 33, target_percent: 70 },
+      tasks_linked: { value: 19, total: 48, target_percent: 40 },
+      notes_by_agents: { value: 14, total: 71, target_percent: 20 },
+      weekly_digest: { value: 0, target: 4 },
+    });
+    expect(rows[1]).toMatchObject({ value: "69% / 70%", percent: 69, met: false });
+    expect(rows[2]).toMatchObject({ value: "39% / 40%", percent: 39, met: false });
+    expect(rows[3]).toMatchObject({ value: "19% / 20%", percent: 19, met: false });
   });
 
   it("says unknown for every null strip field, never zero", () => {

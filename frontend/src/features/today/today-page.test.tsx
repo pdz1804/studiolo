@@ -509,6 +509,41 @@ it("puts the earliest overdue task on the next-action card and links to its boar
   expect(searchOf(link).searchParams.get("task")).toBe("task-earlier");
 });
 
+it("does not name a non-oldest approval when the page holds only part of the list", async () => {
+  stubApi({
+    ...emptyRoutes(),
+    "approvals.list": () => ({
+      total: 101,
+      approvals: [approval({ id: "approval-new", summary: "newer request" })],
+    }),
+  });
+
+  renderToday();
+  const next = await screen.findByRole("region", { name: "Next action" });
+  expect(await within(next).findByText("101 approvals are waiting")).toBeInTheDocument();
+  expect(next).not.toHaveTextContent("Oldest waiting approval");
+  expect(next).not.toHaveTextContent("newer request");
+  const link = within(next).getByRole("link", { name: "Review in Waiting for you" });
+  expect(link).toHaveAttribute("href", "#today-approvals-h");
+});
+
+it("shows a neutral due count when the task page does not hold the earliest task", async () => {
+  const later = task({ id: "task-later", title: "Later task", due: "2026-12-20" });
+  stubApi({
+    ...emptyRoutes(),
+    "board.tasks.list": () => ({ tasks: [later], total: 201 }),
+    "library.review.list": () => ({ items: [draftItem()], total: 1 }),
+  });
+
+  renderToday();
+  const next = await screen.findByRole("region", { name: "Next action" });
+  expect(await within(next).findByText("201 tasks are due")).toBeInTheDocument();
+  expect(next).not.toHaveTextContent("Later task");
+  const link = within(next).getByRole("link", { name: "Open board" });
+  expect(searchOf(link).pathname).toBe("/board");
+  expect(searchOf(link).searchParams.get("task")).toBeNull();
+});
+
 it("puts waiting drafts on the next-action card and links to Inbox", async () => {
   stubApi({
     ...emptyRoutes(),
@@ -617,7 +652,7 @@ it("shows goals and the week strip only from library.week.get, with null fields 
   expect(goals).toHaveTextContent("Links kept");
   expect(goals).toHaveTextContent("12 / 10");
   expect(goals).toHaveTextContent("Captures accepted");
-  expect(goals).toHaveTextContent("67% / 70%");
+  expect(goals).toHaveTextContent("66% / 70%");
   expect(goals).toHaveTextContent("8 of 12");
   expect(goals).toHaveTextContent("Tasks linked to a note");
   expect(goals).toHaveTextContent("unknown");

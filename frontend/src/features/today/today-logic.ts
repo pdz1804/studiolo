@@ -44,20 +44,30 @@ export function oldestApproval(approvals: readonly ApprovalRecord[]): ApprovalRe
 
 export type NextAction =
   | { kind: "approval"; approval: ApprovalRecord }
+  | { kind: "approvals"; count: number }
   | { kind: "overdue"; task: TaskSummary }
+  | { kind: "tasks"; count: number }
   | { kind: "drafts"; count: number }
   | { kind: "recall"; count: number }
   | { kind: "empty" };
 
 export function nextAction(input: {
   approvals: readonly ApprovalRecord[];
+  approvalsTotal: number;
   tasks: readonly TaskSummary[];
+  tasksTotal: number;
   draftsTotal: number;
   dueTotal: number;
   now: Date;
 }): NextAction {
+  if (input.approvalsTotal > input.approvals.length) {
+    return { kind: "approvals", count: input.approvalsTotal };
+  }
   const approval = oldestApproval(input.approvals);
   if (approval) return { kind: "approval", approval };
+  if (input.tasksTotal > input.tasks.length) {
+    return { kind: "tasks", count: input.tasksTotal };
+  }
   const task = overdueTask(input.tasks, input.now);
   if (task) return { kind: "overdue", task };
   if (input.draftsTotal > 0) return { kind: "drafts", count: input.draftsTotal };
@@ -113,14 +123,15 @@ function ratioGoal(key: keyof WeekGoals, label: string, goal: WeekRatioGoal): Go
   if (goal.value === null || goal.total === 0) {
     return { key, label, value: "unknown", detail: null, percent: null, met: false };
   }
-  const percent = Math.round((goal.value / goal.total) * 100);
+  const exact = (goal.value / goal.total) * 100;
+  const percent = Math.min(100, Math.floor(exact));
   return {
     key,
     label,
     value: `${percent}% / ${goal.target_percent}%`,
     detail: `${goal.value} of ${goal.total}`,
-    percent: Math.min(100, percent),
-    met: percent >= goal.target_percent,
+    percent,
+    met: goal.value * 100 >= goal.target_percent * goal.total,
   };
 }
 

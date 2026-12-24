@@ -27,6 +27,35 @@ test("Today is first in the sidebar and lists what is due and waiting", async ({
   await expect(week.locator("dd")).toHaveCount(2);
 });
 
+test("Today fits at 800 px with all five goals, the week strip and unknown facts", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 800, height: 900 });
+  await page.goto("/today");
+  await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
+  const goals = page.getByRole("list", { name: "Weekly goals" });
+  await expect(goals.getByRole("listitem")).toHaveCount(5);
+  const strip = page.getByRole("list", { name: "Week strip" });
+  await expect(strip.locator(":scope > li")).toHaveCount(7);
+  const unknown = strip.locator(".today-strip-fact:has(.today-strip-value.unknown)").first();
+  await expect(unknown).toContainText("unknown");
+  await expect(page.locator(".today-next [role=status]")).toHaveCount(0);
+
+  const layout = await page.evaluate(() => {
+    const root = document.documentElement;
+    const clipped: string[] = [];
+    for (const element of document.querySelectorAll<HTMLElement>(
+      ".today-next, .today-goal, .today-goal-label, .today-goal-value, .today-strip-day, .today-strip-fact",
+    )) {
+      const rect = element.getBoundingClientRect();
+      if (element.scrollWidth > element.clientWidth + 1) clipped.push(element.className);
+      if (rect.left < -1 || rect.right > window.innerWidth + 1) clipped.push(element.className);
+    }
+    return { across: root.scrollWidth - root.clientWidth, clipped };
+  });
+  expect(layout).toEqual({ across: 0, clipped: [] });
+});
+
 test.describe("weekly digest", () => {
   test.describe.configure({ mode: "serial" });
 

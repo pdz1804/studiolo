@@ -72,7 +72,9 @@ export function TodayPage() {
   const nextLoading = nextQueries.some((query) => query.isPending);
   const action = nextAction({
     approvals: pending,
+    approvalsTotal: approvals.data?.total ?? 0,
     tasks: tasks.data?.tasks ?? [],
+    tasksTotal: tasks.data?.total ?? 0,
     draftsTotal: drafts.data?.total ?? 0,
     dueTotal: due.data?.total ?? 0,
     now,
@@ -114,6 +116,17 @@ export function TodayPage() {
               Review in Waiting for you
             </a>
           </div>
+        ) : action.kind === "approvals" ? (
+          <div className="today-next-body">
+            <p className="today-next-title">
+              {action.count === 1
+                ? "1 approval is waiting"
+                : `${action.count} approvals are waiting`}
+            </p>
+            <a className="btn primary sm" href="#today-approvals-h">
+              Review in Waiting for you
+            </a>
+          </div>
         ) : action.kind === "overdue" ? (
           <div className="today-next-body">
             <div className="today-next-text">
@@ -124,6 +137,15 @@ export function TodayPage() {
             </div>
             <Link className="btn primary sm" to="/board" search={{ task: action.task.id }}>
               Open task
+            </Link>
+          </div>
+        ) : action.kind === "tasks" ? (
+          <div className="today-next-body">
+            <p className="today-next-title">
+              {action.count === 1 ? "1 task is due" : `${action.count} tasks are due`}
+            </p>
+            <Link className="btn primary sm" to="/board">
+              Open board
             </Link>
           </div>
         ) : action.kind === "drafts" ? (
