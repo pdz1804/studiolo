@@ -22,6 +22,7 @@ export function promptsOf(questions: readonly string[], title: string): string[]
 
 /** True when a key press belongs to a field or a waiting dialog, not the session. */
 export function isShortcutBlocked(target: EventTarget | null): boolean {
+  if (document.querySelector("dialog[open], [role='dialog']")) return true;
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;
   const editable = target.closest("[contenteditable]");

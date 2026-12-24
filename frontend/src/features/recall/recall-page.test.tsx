@@ -170,6 +170,40 @@ describe("RecallPage", () => {
     }
   });
 
+  it("ignores shortcuts while a dialog is open even when focus is outside it", async () => {
+    const calls = stubApi({
+      "library.recall.due": () => dueWith(item({ questions: ["Only question?"] })),
+      "library.notes.get": () => noteDetail({ id: NOTE_1, title: "Docker volumes" }),
+      "library.recall.grade": () => ({
+        note_id: NOTE_1,
+        due_on: "2026-12-30",
+        interval_days: 6,
+        reps: 2,
+        ease: 2.6,
+      }),
+    });
+    renderRecall();
+    await screen.findByRole("button", { name: /Show the note/ });
+    const dialog = document.createElement("dialog");
+    dialog.setAttribute("open", "");
+    document.body.append(dialog);
+    try {
+      fireEvent.keyDown(window, { key: " " });
+      fireEvent.keyDown(document.body, { key: " " });
+      expect(screen.queryByText(/Hello/)).not.toBeInTheDocument();
+      expect(calls.some((call) => call.action === "library.notes.get")).toBe(false);
+
+      fireEvent.click(screen.getByRole("button", { name: /Show the note/ }));
+      expect(await screen.findByText(/Hello/)).toBeInTheDocument();
+      fireEvent.keyDown(window, { key: "1" });
+      fireEvent.keyDown(document.body, { key: "3" });
+      fireEvent.keyDown(document.body, { key: "4" });
+      expect(calls.some((call) => call.action === "library.recall.grade")).toBe(false);
+    } finally {
+      dialog.remove();
+    }
+  });
+
   it("prompts with the title when a note has no questions", async () => {
     stubApi({
       "library.recall.due": () => dueWith(item({ title: "Fallback title", questions: [] })),
