@@ -9,8 +9,6 @@ from tests.lib_helpers import call
 from studiolo.contracts.ids import new_id
 from studiolo.kernel import Kernel
 
-ENGLISH = "moved"
-
 
 def _local(year: int, month: int, day: int, hour: int = 0, minute: int = 0) -> datetime:
     """A local time in the test's +07:00 zone."""
@@ -119,7 +117,9 @@ def _event(kernel: Kernel, *, topic: str, created: datetime) -> None:
         )
 
 
-def _history(kernel: Kernel, task_id: str, *, at: datetime, detail: str) -> None:
+def _history(
+    kernel: Kernel, task_id: str, *, at: datetime, detail: str, kind: str = "moved"
+) -> None:
     """Append one task-history line with an explicit time."""
     with kernel.uow() as uow:
         uow.session.execute(
@@ -127,7 +127,7 @@ def _history(kernel: Kernel, task_id: str, *, at: datetime, detail: str) -> None
                 "INSERT INTO task_history (task_id, at, actor, kind, detail) "
                 "VALUES (:t, :a, 'user', :k, :d)"
             ),
-            {"t": task_id, "a": _utc_iso(at), "k": ENGLISH, "d": detail},
+            {"t": task_id, "a": _utc_iso(at), "k": kind, "d": detail},
         )
 
 
@@ -301,7 +301,7 @@ def test_weekly_digest_counts_successful_runs_on_the_four_latest_slots(kernel: K
         ("2026-12-13T20:00:00+07:00", "succeeded"),
         ("2026-12-13T20:00:00+07:00", "succeeded"),
         ("2026-12-06T20:00:00+07:00", "failed"),
-        ("2026-11-22T20:00:00+07:00", "succeeded"),
+        ("2026-11-22T20:00:00+07:00", "failed"),
     ):
         _run(
             kernel,
@@ -322,7 +322,7 @@ def test_weekly_digest_counts_successful_runs_on_the_four_latest_slots(kernel: K
     # At Sunday 19:00 the 20:00 slot has not arrived yet, so it is not one of the four.
     kernel.clock = FakeClock(_local(2026, 12, 20, 19))
     goal = call(kernel, "library.week.get").goals.weekly_digest
-    assert (goal.value, goal.target) == (2, 4)  # Dec 13 and Nov 22, the oldest of four
+    assert (goal.value, goal.target) == (1, 4)  # only Dec 13; Nov 22 is the oldest of four
 
     kernel.clock = FakeClock(_local(2026, 12, 20, 20))
     goal = call(kernel, "library.week.get").goals.weekly_digest
@@ -343,8 +343,35 @@ def test_week_strip_fills_records_and_nulls_the_rest(kernel: Kernel) -> None:
     monday_three = call(kernel, "board.tasks.create", {"title": "Monday three"})
     _history(kernel, str(monday.id), at=_local(2026, 12, 21, 15), detail="To do → Done")
     _history(kernel, str(monday.id), at=_local(2026, 12, 21, 16), detail="To do → Done")
-    _history(kernel, str(monday_two.id), at=_local(2026, 12, 21, 17), detail="moved Doing → Done")
+    _history(
+        kernel,
+        str(monday_two.id),
+        at=_local(2026, 12, 21, 17),
+        detail="title changed; moved Doing → Done",
+        kind="updated",
+    )
     _history(kernel, str(monday_three.id), at=_local(2026, 12, 21, 18), detail="Done → To do")
+    _history(
+        kernel,
+        str(monday_three.id),
+        at=_local(2026, 12, 22, 10),
+        detail="Read To do → Done",
+        kind="linked",
+    )
+    _history(
+        kernel,
+        str(monday_three.id),
+        at=_local(2026, 12, 22, 11),
+        detail="added: Move cards → Done",
+        kind="checklist",
+    )
+    _history(
+        kernel,
+        str(monday_three.id),
+        at=_local(2026, 12, 22, 12),
+        detail="owner: me → Done",
+        kind="updated",
+    )
 
     _snapshot(kernel, created=_local(2026, 12, 24, 8))
     _event(kernel, topic="recall.graded", created=_local(2026, 12, 24, 8, 30))

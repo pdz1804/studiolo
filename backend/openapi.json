@@ -18468,6 +18468,7 @@
         },
         "type": "object",
         "required": [
+          "value",
           "total",
           "target_percent"
         ],

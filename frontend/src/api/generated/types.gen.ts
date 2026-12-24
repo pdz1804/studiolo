@@ -5050,7 +5050,7 @@ export type WeekRatioGoal = {
     /**
      * Value
      */
-    value?: number | null;
+    value: number | null;
     /**
      * Total
      */

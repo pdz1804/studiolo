@@ -7,6 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from studiolo.agents import run_store
+from studiolo.contracts.board import COLUMN_LABELS, Column
 from studiolo.contracts.ids import iso_utc
 from studiolo.contracts.library import (
     Empty,
@@ -31,6 +32,11 @@ GOAL_TASKS_LINKED_PERCENT = 40
 GOAL_NOTES_BY_AGENTS_PERCENT = 20
 GOAL_WEEKLY_DIGEST = 4
 _DIGEST_SLOT = re.compile(r"\(slot ([^)]+)\)\s*$")
+_DONE_MOVES = frozenset(
+    f"{label} → {COLUMN_LABELS[Column.DONE]}"
+    for column, label in COLUMN_LABELS.items()
+    if column is not Column.DONE
+)
 
 
 def _rolling_window(today: date, zone: tzinfo) -> tuple[str, str]:
@@ -198,18 +204,32 @@ def _day_counts(
     return counts
 
 
+def _moved_to_done(kind: object, detail: object) -> bool:
+    if kind == "moved":
+        return str(detail) in _DONE_MOVES
+    if kind == "updated":
+        return any(
+            part.startswith("moved ") and part[len("moved ") :] in _DONE_MOVES
+            for part in str(detail).split("; ")
+        )
+    return False
+
+
 def _tasks_done_by_day(
     session: Session, start: str, end: str, zone: tzinfo
 ) -> dict[date, set[str]]:
     done: dict[date, set[str]] = {}
     rows = session.execute(
         text(
-            "SELECT task_id, at FROM task_history "
-            "WHERE at >= :start AND at < :end AND detail LIKE :done"
+            "SELECT task_id, at, kind, detail FROM task_history "
+            "WHERE at >= :start AND at < :end AND kind IN ('moved', 'updated') "
+            "AND detail LIKE :done"
         ),
         {"start": start, "end": end, "done": "%→ Done%"},
     ).all()
-    for task_id, raw in rows:
+    for task_id, raw, kind, detail in rows:
+        if not _moved_to_done(kind, detail):
+            continue
         day = _local_date(raw, zone)
         if day is not None:
             done.setdefault(day, set()).add(str(task_id))

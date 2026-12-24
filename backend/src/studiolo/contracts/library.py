@@ -305,7 +305,7 @@ class WeekCountGoal(BaseModel):
 class WeekRatioGoal(BaseModel):
     """A weekly goal measured as a share; `value` is None when no records can supply it."""
 
-    value: int | None = Field(default=None, ge=0)
+    value: int | None = Field(ge=0)
     total: int = Field(ge=0)
     target_percent: int = Field(ge=0, le=100)
 
