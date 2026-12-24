@@ -2,9 +2,9 @@
 id: "0001"
 title: "Cost, context window and auto-compact"
 status: accepted
-version: "1.2"
+version: "1.3"
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-24
 target_release: "v0.4.0 (compaction), v0.5.0 (cost, context meter, usage page)"
 ---
 
@@ -20,7 +20,7 @@ The owner pays their own model provider. Today Studiolo shows no sign of what a 
 |---|---|---|
 | Is this chat getting heavy? | while typing | a small ring beside Send; details on hover or focus |
 | What did this cost? | after an answer | the ring's hover card; each answer on hover |
-| Where does my money go? | now and then | Settings › Usage |
+| Where does my money go? | now and then | Settings › Usage & budget |
 
 ## Stories
 
@@ -52,7 +52,7 @@ The owner pays their own model provider. Today Studiolo shows no sign of what a 
 - A chat send asks: "Send this one" or "Allow until the end of the month".
 - Automations wait. A web capture saves the raw page, marked "waiting for budget". Both catch up when the month is allowed, or next month.
 - The compaction summary always runs, and counts.
-- "Allow until the end of the month" is also a switch in Settings › Usage. The month follows local time and the switch resets itself.
+- "Allow until the end of the month" is also a switch in Settings › Usage & budget. The month follows local time and the switch resets itself.
 - A streaming answer always finishes.
 
 ## Auto-compact
@@ -99,3 +99,4 @@ Nothing.
 - 1.0 (2026-12-17): first version.
 - 1.1 (2026-12-17): cost and context show only on hover; compaction is fully automatic (owner).
 - 1.2 (2026-12-17): no shipped price or window size at a custom address or on Ollama; a rule for an unknown window; what happens at 100% of the budget.
+- 1.3 (2026-12-24): the Usage page is now Settings › Usage & budget.
