@@ -27,12 +27,12 @@ from studiolo.contracts.library import (
 from studiolo.contracts.permissions import Permission, Surface
 from studiolo.kernel import ActionContext, ActionRegistry
 from studiolo.modules.library import store
-from studiolo.storage.note_props import normalize_tags, writer_of
+from studiolo.storage.note_props import normalize_questions, normalize_tags, writer_of
 
 HUMAN = frozenset({Surface.UI, Surface.CLI})
 _COLUMNS = (
     "id, status, title, body, tags_json, source_url, snapshot_id, run_id, author, tainted, "
-    "created, decided_at, note_id"
+    "created, decided_at, note_id, questions_json"
 )
 
 
@@ -47,6 +47,7 @@ def _item(row: tuple[object, ...]) -> ReviewItem:
         run_id=uid(row[7]), author=str(row[8]), tainted=bool(row[9]),
         writer=writer_of(str(row[8])), created=str(row[10]),
         decided_at=None if row[11] is None else str(row[11]), note_id=uid(row[12]),
+        questions=[] if row[13] is None else json.loads(str(row[13])),
     )  # fmt: skip
 
 
@@ -97,10 +98,12 @@ def register(registry: ActionRegistry) -> None:
         author = f"agent:{run_id}" if run_id else ctx.caller.actor
         ctx.session.execute(
             text(f"INSERT INTO review_items ({_COLUMNS}) VALUES (:i, 'pending', :t, :b, :g, :u, "
-                 ":s, :r, :a, :x, :c, NULL, NULL)"),
+                 ":s, :r, :a, :x, :c, NULL, NULL, :q)"),
             {
                 "i": str(review_id), "t": data.title.strip(), "b": data.body,
                 "g": json.dumps(normalize_tags(data.tags), ensure_ascii=False),
+                "q": None if data.questions is None
+                else json.dumps(normalize_questions(data.questions), ensure_ascii=False),
                 "u": source_url,
                 "s": None if snapshot_id is None else str(snapshot_id),
                 "r": None if run_id is None else str(run_id), "a": author,
@@ -136,11 +139,15 @@ def register(registry: ActionRegistry) -> None:
     def review_accept(ctx: ActionContext, data: ReviewAcceptInput) -> ReviewAcceptOutput:
         """Accept a draft (optionally edited): the write service puts the note in the vault."""
         item = _pending(ctx.session, data.id)
+        questions = normalize_questions(
+            item.questions if data.questions is None else data.questions
+        )
         rec = store.write_note(
             ctx,
             title=(data.title or item.title).strip(),
             body=item.body if data.body is None else data.body,
             tags=item.tags if data.tags is None else data.tags,
+            questions=questions,
             author=item.author, collection_id=data.collection_id,
             # The note stays flagged: it was shaped by untrusted content, whatever the owner edited.
             tainted=item.tainted,
@@ -151,9 +158,12 @@ def register(registry: ActionRegistry) -> None:
         )  # fmt: skip
         now = iso_utc(ctx.kernel.clock())
         ctx.session.execute(
-            text("UPDATE review_items SET status = 'accepted', decided_at = :d, note_id = :n "
-                 "WHERE id = :i"),
-            {"d": now, "n": str(rec.id), "i": str(item.id)},
+            text("UPDATE review_items SET status = 'accepted', decided_at = :d, note_id = :n, "
+                 "questions_json = :q WHERE id = :i"),
+            {
+                "d": now, "n": str(rec.id), "i": str(item.id),
+                "q": json.dumps(questions, ensure_ascii=False) if questions else None,
+            },
         )  # fmt: skip
         ctx.emit("review.accepted", {"id": str(item.id), "note_id": str(rec.id)})
         return ReviewAcceptOutput(

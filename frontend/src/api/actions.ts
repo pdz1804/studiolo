@@ -180,6 +180,7 @@ export type {
   QuestionAnswer,
   RecallDueOutput,
   RecallItem,
+  RecallPreview,
   RecallState,
   ReviewItem,
   RunDetail,

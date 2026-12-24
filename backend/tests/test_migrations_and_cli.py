@@ -370,6 +370,70 @@ def test_import_hash_upgrade_adds_column_and_keeps_note_props(tmp_path: Path) ->
     db.dispose()
 
 
+def test_note_questions_upgrade_adds_columns_and_keeps_rows(tmp_path: Path) -> None:
+    db = Database(tmp_path / "s.db")
+    migrate(db.engine, db.path, tmp_path / "backups", scripts_up_to(tmp_path, "0020"))
+    with db.engine.begin() as conn:
+        conn.exec_driver_sql(
+            "INSERT INTO notes (id, path, title, status, tainted, content_hash, created, "
+            "updated) VALUES ('n1','notes/n1.md','Note','accepted',0,'h','now','now')"
+        )
+        conn.exec_driver_sql(
+            "INSERT INTO note_props (note_id, source_url, author) "
+            "VALUES ('n1','http://site.test/a','user')"
+        )
+        conn.exec_driver_sql(
+            "INSERT INTO review_items (id, status, title, body, author, tainted, created) "
+            "VALUES ('r1','pending','Draft','Body','studiolo',0,'now')"
+        )
+    assert migrate(db.engine, db.path, tmp_path / "backups") is not None
+    assert current_revision(db.engine) == head_revision()
+    with db.engine.begin() as conn:
+        assert conn.exec_driver_sql("SELECT id, questions_json FROM review_items").one() == (
+            "r1",
+            None,
+        )
+        assert conn.exec_driver_sql(
+            "SELECT note_id, source_url, author, questions_json FROM note_props"
+        ).one() == ("n1", "http://site.test/a", "user", None)
+    db.dispose()
+
+
+def test_questions_upgrade_and_recall_read_need_no_model(
+    registry, isolated_home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from pydantic_ai.models import Model
+
+    from studiolo.agents import profile_store, profiles
+
+    def refuse_upgrade(*args: object, **kwargs: object) -> Model:
+        raise AssertionError(f"unexpected model construction: {args} {kwargs}")
+
+    monkeypatch.setattr(profile_store, "resolve_model", refuse_upgrade)
+    monkeypatch.setattr(profiles, "resolve_model", refuse_upgrade)
+    kernel = _upgrade_0019_with(
+        registry,
+        isolated_home,
+        "INSERT INTO notes (id, path, title, status, tainted, content_hash, created, "
+        "updated) VALUES ('00000000-0000-4000-8000-000000000001','notes/n1.md','Old note',"
+        "'accepted',0,'h','now','now')",
+    )
+    asked: list[str] = []
+
+    def refuse(name: str) -> Model:
+        asked.append(name)
+        raise AssertionError(f"unexpected model request for {name}")
+
+    try:
+        kernel.model_resolver = refuse
+        items = call(kernel, "library.recall.due", {}).items
+        assert [(i.title, i.questions) for i in items] == [("Old note", ["Old note"])]
+        assert call(kernel, "library.review.list", {}).total == 0
+        assert asked == []
+    finally:
+        kernel.close()
+
+
 def _upgrade_0019_with(registry, isolated_home: Path, statement: str) -> Kernel:
     isolated_home.mkdir(parents=True, exist_ok=True)
     db = Database(isolated_home / "studiolo.db")
