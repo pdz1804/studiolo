@@ -23,14 +23,38 @@ on **2026-12-22**, and was **not tested here**.
 |---|---|---|
 | Read | `search.query`, `library.notes.list`, `library.notes.get`, `library.recall.due`, `library.tags.list`, `library.collections.list`, `capture.get`, `board.tasks.list`, `board.tasks.get`, `board.tasks.for_note` | Returns data immediately. |
 | Write | `library.notes.create`, `capture.submit`, `board.tasks.create`, `board.tasks.update`, `board.tasks.move`, `board.comments.add` | Never runs directly. Returns an **approval id**; the write happens only after you approve it in Studiolo. |
-| Draft | `library.draft` | Adds a proposal to the review inbox. Nothing reaches the vault until you accept it. |
+| Draft | `library.draft` | Adds a proposal to Inbox. Nothing reaches the vault until you accept it. |
 
-Notes are also readable as resources: `studiolo://note/<id>` (Markdown).
+`library.draft` takes optional `questions` (one to three recall questions) and `claims` (each with a
+text and a verbatim quote). The server checks each quote against the stored page text of the capture
+run that made the call. An MCP or CLI caller has no such run, so every claim it sends is **Flagged**;
+a claim is **Verified** only inside a capture, where its quote occurs exactly in the stored text. The
+agent's own confidence is not stored.
+
+`library.recall.due` returns each note's stored questions, or its title when it has none.
+
+Notes are also readable as resources: `studiolo://note/<id>` (Markdown). No MCP tool or agent tool
+returns the stored page text of a captured link; only the owner reads it, in Inbox.
 
 Tools are generated from the registry actions exposed on the `mcp` surface. Their names,
 descriptions and JSON schemas come from the Pydantic models, so `studiolo mcp` always matches the
 app. The `mcp` surface exposes these 17 tools; Board tasks are readable and writable over MCP, and
 writes wait for approval like every other outside-agent write.
+
+## Coding-session lessons
+
+**Settings > Coding agents** has a second block for lessons, separate from the setup blocks. It holds
+a command and a copy block:
+
+- Run the command once in a POSIX shell (bash or Git Bash): `studiolo agent tools` lists the tools
+  Studiolo offers to agents.
+- Paste the block into your coding agent when you want a lesson. The agent saves one draft through
+  `library.draft`: the MCP tool if it is connected, otherwise a `studiolo agent call` command that the
+  block spells out. The block tells it to leave out keys, tokens, passwords, credentials and personal
+  data.
+
+Studiolo does not capture at the end of a session by itself, and it never edits your agent's config
+files. The draft waits in Inbox until you accept it, like every other draft.
 
 ## Approval behaviour
 

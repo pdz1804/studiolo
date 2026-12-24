@@ -254,7 +254,7 @@ A paper-and-ink palette: blue cover, purple ink, red pen, with ok-green and high
 
 ## Layout
 
-Two columns: a sticky 232px cover sidebar and a main column with a sticky topbar (search button 340px, capture field, "To review" with count), the page, and a credit footer. The Library is three panes (230px rail, list, reader at 72ch) and narrows the rail to 200px at 1180px. The Board is six columns (min 200px, 16px gap). Chat is a 260px thread list plus conversation. The detail panel is fixed at the right, 480px at most.
+Two columns: a sticky 232px cover sidebar and a main column with a sticky topbar (search button 340px, capture field), the page, and a credit footer. The Library is three panes (230px rail, list, reader at 72ch) and narrows the rail to 200px at 1180px. The Board is six columns (min 200px, 16px gap). Chat is a 260px thread list plus conversation. The detail panel is fixed at the right, 480px at most.
 
 Below 900px the sidebar becomes a horizontal strip, the topbar wraps (search and capture take full rows), the library and chat stack to one column, and board columns become a horizontal scroll of 82vw cards with proximity snap.
 
@@ -277,7 +277,7 @@ Gently rounded like a notebook sticker: 6px for tags, nav items, kbd, the switch
 Sky-blue cover with a white framed name label (blue brand mark, handwritten "Studiolo"). Items are 9px 12px, 6px radius, soft-white text; hover adds a 12% white wash; current is a white fill with Cover Blue Deep text at 600. Counts sit right in mono. Trash and Settings sit below a 25% white rule; a handwritten footer reads "Local only · 127.0.0.1".
 
 ### Topbar
-White strip with a bottom hairline: a search button (opens the palette, shows `Ctrl K`), a capture field joined to a Capture button, and "To review" with a red-pen count.
+White strip with a bottom hairline: a search button (opens the palette, shows `Ctrl K`), and a capture field joined to a Capture button. The Inbox sidebar item carries the red-pen count.
 
 ### Buttons
 - **Default:** leaf, 1px rule-strong border, 38px, 14px/600. Hover: leaf tint. Active: 1px down.

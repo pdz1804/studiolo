@@ -22,7 +22,7 @@ exist today and what they do not cover.
   but MCP and `studiolo agent` run as an outside principal (`cli-agent`). Every gated write they
   request is stored as a pending approval and does not run until you approve it in Studiolo (or
   with `studiolo approvals approve`). Approving runs the held call exactly once; rejecting runs
-  nothing. The one ungated agent write, `library.draft`, only adds a draft to the review inbox;
+  nothing. The one ungated agent write, `library.draft`, only adds a draft to Inbox;
   nothing reaches the vault until you accept it.
 - Agents cannot approve their own requests: `approvals.*` and `vault.reindex` are not exposed on MCP
   or to agents.
