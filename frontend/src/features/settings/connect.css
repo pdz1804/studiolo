@@ -157,6 +157,19 @@
 .connect-docs {
   overflow-wrap: anywhere;
 }
+.connect-lesson {
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.connect-lesson .connect-note {
+  overflow-wrap: anywhere;
+}
+.connect-lesson-code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .connect-approvals-card {
   display: flex;
   flex-wrap: wrap;
