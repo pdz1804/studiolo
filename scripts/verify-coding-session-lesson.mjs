@@ -44,10 +44,13 @@ const lesson = buildCodingSessionLesson({
   prefixArgs: ["run", "--project", BACKEND, "studiolo"],
   dataFolder: dataDir,
 });
+const inputMatch = /--input '(.+)'/.exec(lesson.block);
+if (!inputMatch) throw new Error("the block has no draft example");
+const example = JSON.parse((inputMatch[1] ?? "").replaceAll("'\\''", "'"));
 
 try {
   console.log(`\nCommand:\n${lesson.command}\n`);
-  const tools = JSON.parse(call(shell, ["-c", lesson.command], { env }));
+  const tools = JSON.parse(call(shell, [], { env, input: lesson.command }));
   const names = tools.map((tool) => tool.name);
   if (!names.includes("library.draft")) {
     throw new Error("the page command did not list library.draft");
@@ -82,6 +85,9 @@ try {
   const draft = inbox.items[0];
   if (draft.status !== "pending" || !draft.title || !draft.body) {
     throw new Error(`the draft is not a pending lesson:\n${JSON.stringify(draft, null, 2)}`);
+  }
+  if (draft.title === example.title || draft.body === example.body) {
+    throw new Error(`the draft repeated the example text:\n${JSON.stringify(draft, null, 2)}`);
   }
   console.log(
     `OK: one pending draft is in Inbox: "${draft.title}" (${draft.author}, ${draft.writer}).`,

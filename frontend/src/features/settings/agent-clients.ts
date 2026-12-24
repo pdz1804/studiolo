@@ -111,7 +111,7 @@ export function buildCodingSessionLesson(connect: ConnectInfo): CodingSessionLes
     command: `${command} agent tools`,
     block: [
       "Save one lesson draft to my Studiolo Inbox now, using Studiolo's `library.draft` path.",
-      "If the Studiolo MCP server is connected, call the MCP tool `library_draft`; otherwise run",
+      "If the Studiolo MCP server is connected, call the MCP tool `library.draft`; otherwise run",
       "this command in a shell:",
       `  ${draft}`,
       "",

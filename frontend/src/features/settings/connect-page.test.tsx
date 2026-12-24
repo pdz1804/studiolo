@@ -176,18 +176,22 @@ describe("ConnectPage", () => {
     expect(writeText.mock.calls[1]?.[0]).toBe(block.textContent);
   });
 
-  it("reports clipboard failures for the lesson copy buttons", async () => {
-    stubClipboard(vi.fn(async () => Promise.reject(new Error("denied"))));
+  it("reports clipboard failures for both lesson copy buttons", async () => {
+    const writeText = vi.fn(async () => Promise.reject(new Error("denied")));
+    stubClipboard(writeText);
     stubApi({ "system.connect.info": () => FROZEN });
     renderWithProviders(<ConnectPage />);
 
     const lesson = await screen.findByRole("region", { name: "Coding-session lessons" });
+    const failure = "Could not reach the clipboard. Select the text and copy it by hand.";
+    fireEvent.click(within(lesson).getByRole("button", { name: "Copy command" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(failure)).toBeInTheDocument();
+    expect(within(lesson).getByRole("button", { name: "Copy command" })).toBeInTheDocument();
+
     fireEvent.click(within(lesson).getByRole("button", { name: "Copy lesson block" }));
-    expect(
-      await screen.findByText(
-        "Could not reach the clipboard. Select the text and copy it by hand.",
-      ),
-    ).toBeInTheDocument();
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getAllByText(failure)).toHaveLength(2));
     expect(within(lesson).getByRole("button", { name: "Copy lesson block" })).toBeInTheDocument();
   });
 

@@ -344,7 +344,8 @@ describe("buildCodingSessionLesson", () => {
 
   it("gives a block that uses the library.draft path and leaves out secrets", () => {
     const lesson = buildCodingSessionLesson(INSTALLED);
-    expect(lesson.block).toContain("library_draft");
+    expect(lesson.block).toContain("call the MCP tool `library.draft`");
+    expect(lesson.block).not.toContain("library_draft");
     expect(lesson.block).toContain(
       "STUDIOLO_HOME='D:\\Study Data' 'C:\\Program Files\\Studiolo\\studiolo.exe' " +
         "agent call library.draft --input '",
