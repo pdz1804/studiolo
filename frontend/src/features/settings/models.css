@@ -196,7 +196,8 @@
   border-color: var(--accent);
   color: var(--accent-ink);
 }
-.purpose-err {
+.purpose-err,
+.thinking-note {
   grid-column: 1 / -1;
 }
 .who-list .who-acts {
@@ -288,7 +289,8 @@
     flex: 1 1 220px;
     max-width: 320px;
   }
-  .who-list .who-controls .purpose-err {
+  .who-list .who-controls .purpose-err,
+  .who-list .who-controls .thinking-note {
     flex: 1 1 100%;
   }
   .who-list .who-acts {

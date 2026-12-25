@@ -463,3 +463,57 @@ describe("own price and window size", () => {
     });
   });
 });
+
+describe("a model that cannot turn thinking off", () => {
+  const stuck = (thinking: string | null) => ({
+    ...fast,
+    provider: "google",
+    model: "gemini-3-flash-preview",
+    thinking,
+    can_turn_thinking_off: false,
+  });
+  const panel = (thinking: string | null) =>
+    start({ "profiles.list": () => ({ profiles: [stuck(thinking)] }) });
+
+  it("does not offer Off beside the profile, and says why", async () => {
+    const calls = panel("low");
+    const off = await screen.findByRole("button", { name: "Off" });
+    expect(off).toBeDisabled();
+    expect(off).toHaveAccessibleDescription("This model can\u2019t turn thinking off.");
+    fireEvent.click(off);
+    expect(calls.some((c) => c.action === "profiles.save")).toBe(false);
+  });
+
+  it("does not show a saved Off as if thinking were off", async () => {
+    panel("off");
+    const off = await screen.findByRole("button", { name: "Off" });
+    expect(off).toHaveAttribute("aria-pressed", "false");
+    expect(off).toHaveAccessibleDescription(
+      "Saved as Off, but this model still thinks. Choose a level.",
+    );
+  });
+
+  it("does not offer Off in the form for the saved model", async () => {
+    panel("low");
+    await openForm("Edit");
+    expect(within(screen.getByLabelText("Thinking")).queryByText("Off")).toBeNull();
+  });
+
+  it("names a saved Off in the form as not available", async () => {
+    panel("off");
+    await openForm("Edit");
+    expect(screen.getByLabelText("Thinking")).toHaveDisplayValue("Off (this model still thinks)");
+  });
+
+  it("offers Off again in the form once another model is typed or chosen", async () => {
+    start({
+      "profiles.list": () => ({
+        profiles: [{ ...fast, can_turn_thinking_off: false }],
+      }),
+    });
+    await openForm("Edit");
+    await screen.findByRole("option", { name: "gpt-new" });
+    fireEvent.change(screen.getByLabelText("Model"), { target: { value: "gpt-new" } });
+    expect(within(screen.getByLabelText("Thinking")).getByText("Off")).toBeInTheDocument();
+  });
+});
