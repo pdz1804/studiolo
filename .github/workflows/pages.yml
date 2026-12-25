@@ -1,7 +1,7 @@
 name: Website
 
-# Publishes site/ to GitHub Pages. Manual only: the site goes public when the owner says so, and
-# Pages has to be set to "GitHub Actions" in the repository settings before the first run.
+# Publishes site/ to GitHub Pages. Manual only: a merge does not republish the site. Pages has to be
+# set to "GitHub Actions" in the repository settings.
 on:
   workflow_dispatch:
 
