@@ -101,6 +101,32 @@ mark {
   text-decoration: underline;
 }
 
+.tour {
+  max-width: 960px;
+  margin-inline: auto;
+  padding: 0 40px 56px;
+}
+
+.tour h2 {
+  margin-block-end: 16px;
+  color: var(--look-title);
+  font: 400 1.75rem / 1.2 var(--look-hand-font);
+}
+
+.tour video {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--look-line);
+  border-radius: 10px;
+}
+
+.tour p {
+  margin-block-start: 12px;
+  color: var(--look-muted);
+  font-size: 0.9375rem;
+}
+
 main,
 footer {
   max-width: 1200px;
@@ -288,6 +314,10 @@ footer p:first-child {
 @media (max-width: 800px) {
   .hero {
     padding: 28px 20px 40px;
+  }
+
+  .tour {
+    padding: 0 20px 40px;
   }
 
   footer {

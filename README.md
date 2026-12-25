@@ -5,6 +5,10 @@
   <img alt="A Studiolo headline above a screen of the app with sample data." src="docs/assets/readme-hero-light.png">
 </picture>
 
+[![A short silent loop of the app with sample data.](docs/assets/tour-loop.gif)](https://pdz1804.github.io/studiolo/#tour)
+
+[Watch the 75-second tour](https://pdz1804.github.io/studiolo/#tour)
+
 ## What it is
 
 - **Notes you approve.** Capture a link or take a draft from a coding agent; nothing enters your Library until you accept it. Notes are plain Markdown files.

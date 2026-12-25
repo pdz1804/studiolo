@@ -1,0 +1,20 @@
+---
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+---
+
+<section class="tour" id="tour" aria-labelledby="tour-title">
+  <h2 id="tour-title">See it in 75 seconds</h2>
+  <video
+    controls
+    playsinline
+    preload="none"
+    width="1920"
+    height="1080"
+    poster={`${base}/video/tour-poster.jpg`}
+    aria-describedby="tour-note"
+  >
+    <source src={`${base}/video/tour.mp4`} type="video/mp4" />
+    <a href={`${base}/video/tour.mp4`}>Download the tour video</a>
+  </video>
+  <p id="tour-note">Recorded with sample data. Narrated, with captions in the picture.</p>
+</section>
