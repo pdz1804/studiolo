@@ -1,6 +1,7 @@
 """Every path that loads ONNX Runtime turns its telemetry off before a session exists."""
 
 import importlib
+import os
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -26,15 +27,19 @@ def test_telemetry_is_off_before_the_local_model_is_loaded(
     )
 
     def fake_import(name: str) -> object:
-        return runtime if name == "onnxruntime" else MagicMock()
+        if name != "onnxruntime":
+            return MagicMock()
+        events.append(f"imported with {os.environ.get('ORT_DISABLE_TELEMETRY')}")
+        return runtime
 
+    monkeypatch.delenv("ORT_DISABLE_TELEMETRY", raising=False)
     monkeypatch.setattr(importlib, "import_module", fake_import)
     monkeypatch.setattr(local_model, "FILES", ())
 
     with pytest.raises(RuntimeError, match="stop here"):
         local_model.LocalEmbedder(tmp_path).embed(["note"])
 
-    assert events == ["disabled", "session"]
+    assert events == ["imported with 1", "disabled", "session"]
 
 
 def test_telemetry_is_off_before_fastembed_is_imported_or_builds_a_model(
@@ -50,10 +55,12 @@ def test_telemetry_is_off_before_fastembed_is_imported_or_builds_a_model(
 
     def fake_import(name: str) -> object:
         if name == "onnxruntime":
+            assert os.environ.get("ORT_DISABLE_TELEMETRY") == "1"
             return runtime
         events.append(f"import {name}")
         return SimpleNamespace(TextEmbedding=model)
 
+    monkeypatch.delenv("ORT_DISABLE_TELEMETRY", raising=False)
     monkeypatch.setattr(importlib, "import_module", fake_import)
     monkeypatch.setenv(embeddings.EMBEDDING_MODEL_ENV, "a-model")
 
