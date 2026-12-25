@@ -1175,7 +1175,9 @@ textarea.editor {
     min-height: 44px;
     padding: 0 10px;
   }
+  /* on the narrowest screens the foot links take their own row, never over the brand */
   .nav-foot {
+    flex: 1 0 auto;
     flex-wrap: nowrap;
   }
   .brand {

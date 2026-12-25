@@ -9,7 +9,7 @@ import { useToReviewCount } from "../features/inbox/failed-captures-data";
 import { Palette } from "../features/palette/palette";
 import { AppearanceSync } from "../features/settings/appearance-page";
 import { ToastProvider } from "../ui/toast";
-import { NAV_ITEMS } from "./nav-items";
+import { HELP_URL, NAV_ITEMS } from "./nav-items";
 import { useLiveEvents } from "./use-live-events";
 
 function NavLinks({
@@ -39,6 +39,11 @@ function NavLinks({
           )}
         </Link>
       ))}
+      {group === "foot" && (
+        <a href={HELP_URL} target="_blank" rel="noopener noreferrer">
+          Help
+        </a>
+      )}
     </nav>
   );
 }

@@ -35,4 +35,21 @@ describe("Palette chat and agent entries", () => {
     );
     expect(closed).toHaveBeenCalled();
   });
+
+  it("opens the guides in a new window with no opener when Open Help is chosen", async () => {
+    stubApi(routes);
+    const open = vi.fn();
+    vi.stubGlobal("open", open);
+    const closed = vi.fn();
+    renderWithProviders(<Palette open onClose={closed} />);
+    const box = await screen.findByRole("combobox");
+    fireEvent.change(box, { target: { value: "help" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(open).toHaveBeenCalledWith(
+      "https://pdz1804.github.io/studiolo/",
+      "_blank",
+      "noopener,noreferrer",
+    );
+    expect(closed).toHaveBeenCalled();
+  });
 });
