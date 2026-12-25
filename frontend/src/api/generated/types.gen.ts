@@ -910,6 +910,26 @@ export type CaptureListOutput = {
 };
 
 /**
+ * CaptureLookupInput
+ *
+ * Find one capture, by its own id or by the request that asked for it. Give exactly one.
+ */
+export type CaptureLookupInput = {
+    /**
+     * Snapshot Id
+     *
+     * The id of the capture.
+     */
+    snapshot_id?: string | null;
+    /**
+     * Approval Id
+     *
+     * The approval id `capture.submit` returned to you; works once approved.
+     */
+    approval_id?: string | null;
+};
+
+/**
  * CaptureSourceOutput
  *
  * The stored page text a capture kept for its draft; still untrusted.
@@ -6647,7 +6667,7 @@ export type CaptureDismissResponses = {
 export type CaptureDismissResponse = CaptureDismissResponses[keyof CaptureDismissResponses];
 
 export type CaptureGetData = {
-    body: CaptureGetInput;
+    body: CaptureLookupInput;
     path?: never;
     query?: never;
     url: '/api/actions/capture.get';

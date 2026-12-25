@@ -1,9 +1,9 @@
 """Shapes of the capture actions."""
 
-from typing import Literal
+from typing import Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 SnapshotStatus = Literal["queued", "fetching", "fetched", "failed", "waiting_for_budget"]
 # Where a failed capture stopped. `waiting_for_model` means the page was fetched but no drafting
@@ -36,6 +36,22 @@ class CaptureGetInput(BaseModel):
     """Target one capture."""
 
     snapshot_id: UUID
+
+
+class CaptureLookupInput(BaseModel):
+    """Find one capture, by its own id or by the request that asked for it. Give exactly one."""
+
+    snapshot_id: UUID | None = Field(default=None, description="The id of the capture.")
+    approval_id: UUID | None = Field(
+        default=None,
+        description="The approval id `capture.submit` returned to you; works once approved.",
+    )
+
+    @model_validator(mode="after")
+    def _exactly_one_id(self) -> Self:
+        if (self.snapshot_id is None) == (self.approval_id is None):
+            raise ValueError("give either snapshot_id or approval_id")
+        return self
 
 
 class CaptureStatus(BaseModel):
