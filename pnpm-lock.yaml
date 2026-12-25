@@ -23,8 +23,8 @@ importers:
         specifier: ^21.3.0
         version: 21.3.0
       impeccable:
-        specifier: 4.13.16
-        version: 4.13.16
+        specifier: 4.13.20
+        version: 4.13.20
       lefthook:
         specifier: ^2.2.4
         version: 2.2.4
@@ -44,14 +44,14 @@ importers:
         specifier: ^5.3.0
         version: 5.3.0
       '@fontsource/patrick-hand':
-        specifier: ^5.3.0
-        version: 5.3.0
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource/source-serif-4':
         specifier: ^5.3.2
         version: 5.3.2
       '@tanstack/react-query':
-        specifier: ^5.108.4
-        version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
+        specifier: ^5.108.9
+        version: 5.108.9(@types/react@19.3.3)(react@19.3.1)
       '@tanstack/react-router':
         specifier: ^1.170.46
         version: 1.170.46(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -76,13 +76,13 @@ importers:
     devDependencies:
       '@axe-core/playwright':
         specifier: ^4.14.1
-        version: 4.14.1(playwright-core@1.65.1)
+        version: 4.14.1(playwright-core@1.66.1)
       '@hey-api/openapi-ts':
         specifier: ^0.99.0
         version: 0.99.0(typescript@5.9.3)
       '@playwright/test':
-        specifier: ^1.65.1
-        version: 1.65.1
+        specifier: ^1.66.1
+        version: 1.66.1
       '@testing-library/dom':
         specifier: ^10.4.2
         version: 10.4.2
@@ -102,8 +102,8 @@ importers:
         specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.3)
       '@vitejs/plugin-react':
-        specifier: ^6.3.0
-        version: 6.3.0(vite@8.4.4(@types/node@26.6.11)(jiti@2.7.0))
+        specifier: ^6.3.1
+        version: 6.4.0(vite@8.4.4(@types/node@26.6.11)(jiti@2.7.0))
       jsdom:
         specifier: ^31.0.1
         version: 31.0.1
@@ -353,8 +353,8 @@ packages:
   '@fontsource/jetbrains-mono@5.3.0':
     resolution: {integrity: sha512-fqDfB5I9f1p1TV486aUgB9t8zP84P0O1FtQR5Ol9vjwPy+S+EIGlVYm1cvj2W5shcZMTg2nZFdVMoH5wFu8a1A==}
 
-  '@fontsource/patrick-hand@5.3.0':
-    resolution: {integrity: sha512-V8C38IlIFfdWg0Xtri3F7sLCVpm069rUwn6w4n+oyn38gt7H4arOJmuReg3tAw1Q6jHqZp89wTnAAJagq4Atxw==}
+  '@fontsource/patrick-hand@5.3.1':
+    resolution: {integrity: sha512-09gcMbAZtSC6L2zNQbG8gzk/F/899zlTAHTaKZk0J3YepQf0q1XLgWlWztijKfXyg/wTOG2psBgsMd+aPMAkAw==}
 
   '@fontsource/source-serif-4@5.3.2':
     resolution: {integrity: sha512-HA1ODuOAOy/gNDqPIqzFA9R6d0zmqtpHVBnhZzDBfvWVodYSy57CD0V5hHdduZ+67YV6w10tZqJ2ngrUAwuWKQ==}
@@ -384,32 +384,32 @@ packages:
   '@hey-api/types@0.1.4':
     resolution: {integrity: sha512-thWfawrDIP7wSI9ioT13I5soaaqB5vAPIiZmgD8PbeEVKNrkonc0N/Sjj97ezl7oQgusZmaNphGdMKipPO6IBg==}
 
-  '@impeccable/cli-darwin-arm64@0.1.51':
-    resolution: {integrity: sha512-ZSCy/B8QEwHeCdkNiBQPhFwZu+KlPX2jOJtgx+PggYQdwHNr8PocEaGtWv0u+Ip1kMGPwh6/hvTTxODxPAFHMQ==}
+  '@impeccable/cli-darwin-arm64@0.1.55':
+    resolution: {integrity: sha512-OasOOVTezBtKlZ3Y9JtmRCRx45D7rDGSPLZjmUJgG14//ugELaycmaoj+qlBS8q0LsgQMPJnGPx3VwVDEjcb5Q==}
     cpu: [arm64]
     os: [darwin]
     hasBin: true
 
-  '@impeccable/cli-darwin-x64@0.1.51':
-    resolution: {integrity: sha512-np+Nxligl5q0vVgq1U81CUoL50HEF/Esnt760EVzf1khqUnhpGLyJ9fAjK4vRuziIj4EKmnJeB/Hju7vcRxJFw==}
+  '@impeccable/cli-darwin-x64@0.1.55':
+    resolution: {integrity: sha512-ox55nqn9RuJKDS5T884BmDEBr9mKVZRWkQmX3vjc+r397SoEd3KMhgz0ncvssUsl3nIItqUcH6G0pt+Kn9xBZg==}
     cpu: [x64]
     os: [darwin]
     hasBin: true
 
-  '@impeccable/cli-linux-arm64@0.1.51':
-    resolution: {integrity: sha512-kTgc2ZX7A6nmIFsn6hVgvCb8/G8B4JJN3YGJo5ksv0Dt5W9GNvf+61SXO6fqEA+KQDkpgBldknvQm2LLi+smsA==}
+  '@impeccable/cli-linux-arm64@0.1.55':
+    resolution: {integrity: sha512-Kog1Cvc38N+f6Bu/hTmoGxb7jyqSq6rQ8npD+tRzoQUbqy66gBbiZIwyIrArpB2dSpxl0byB49lDUNB1ZWcR1w==}
     cpu: [arm64]
     os: [linux]
     hasBin: true
 
-  '@impeccable/cli-linux-x64@0.1.51':
-    resolution: {integrity: sha512-W3nRLR1RVpAtTdFNPbfbwBPzy5mCdDuZ5epPcSnAWlVtNM5zXmfXq1QAvYe2OPK9At7HegDOvGBHcMOsDyFdGQ==}
+  '@impeccable/cli-linux-x64@0.1.55':
+    resolution: {integrity: sha512-svkX/cyoTnfi38I449E1szGJLBbLikZ3H1OG2uQb8WkEvog5636bR0LnVLKHEF5uwuRfnHGBpSSNGTDvqQcHIA==}
     cpu: [x64]
     os: [linux]
     hasBin: true
 
-  '@impeccable/cli-windows-x64@0.1.51':
-    resolution: {integrity: sha512-2Jv3FRDaigyCrF4NlBsC1D0mdmTZil/lb5ckYAikGEuYw0NNZvTVNUKk60Wbn3pDj4f6nlgVDekZgLSWOyQMIw==}
+  '@impeccable/cli-windows-x64@0.1.55':
+    resolution: {integrity: sha512-ISTVLT1uhnHtGdXsxWMDymuxUKUHKytbLwbjopYAB2mcRlXocf+sdjRWfelNvn5+Iy67JmDuVX63CMZXPh1xjg==}
     cpu: [x64]
     os: [win32]
     hasBin: true
@@ -434,8 +434,8 @@ packages:
   '@oxc-project/types@0.163.0':
     resolution: {integrity: sha512-qhrnX/CaAe5hmDfzReWpZifJ7hJ7hfR4ChsDF355GjyoQAJjB2wXy5aFvJqpNCu1sEevUO45REl7JgtF1X+y8w==}
 
-  '@playwright/test@1.65.1':
-    resolution: {integrity: sha512-y+NCIRm2LvY4slUVWvGh1nujJ8RF/hEisIsq2mtUPgdQC4L701bq5hZGMhrpeXjACvwvO9tj5dJqhvM6TP9lbw==}
+  '@playwright/test@1.66.1':
+    resolution: {integrity: sha512-JDVkFvGJAOGyod8pCw6ts/Xz/IWaL0zo9VFLMRwZhrHocq2jEohmLJo1urZBTISHj2OGodaJX9y+O5Jpi85TgA==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -543,6 +543,9 @@ packages:
   '@rolldown/pluginutils@1.1.1':
     resolution: {integrity: sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA==}
 
+  '@rolldown/pluginutils@1.1.2':
+    resolution: {integrity: sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==}
+
   '@simple-libs/child-process-utils@2.0.0':
     resolution: {integrity: sha512-dvNoRKLijXnD0XoJAz94pbNuB5GQgDr55UhpSPhffDkTT0Cmcqh9jSCOtwfT2d4H6MI9E7c4SgtMuJXZ6F3c6A==}
     engines: {node: '>=22'}
@@ -558,11 +561,11 @@ packages:
     resolution: {integrity: sha512-w1+YvwmTkwt5n8yUqEH3IWZ9DsmorCZW/EQ3KYHnqEgIkOZpH54NvW6/Epq3Dzb8H0ifIeYX8PExvrNLIH5FIA==}
     engines: {node: '>=20.19'}
 
-  '@tanstack/query-core@5.108.4':
-    resolution: {integrity: sha512-2Ks5dlLWz4eXJrthOyG0qW3SLt3xx0RrQmAmN0rnmogiaaOYuWiAe6HAm9KE2b2v8nig+vraNz8fsfZ6fF6zFg==}
+  '@tanstack/query-core@5.108.9':
+    resolution: {integrity: sha512-ymbA7PTXmWQPAxCnw6FyOzsQuUQih6RbA0SE3hUIVitjIbgR0uni2RBg/hmCs5TiPJlQTidtDfwK6DRUrb7zRw==}
 
-  '@tanstack/react-query@5.108.4':
-    resolution: {integrity: sha512-GlTa94kfEKTVsbzXe58rFA3GZ0ZE7N1aFtbZAfOS3XxMv8YNn4C+8rsz40LorHLazdm5PsqCroWaYAR+ZkMXMQ==}
+  '@tanstack/react-query@5.108.9':
+    resolution: {integrity: sha512-YXyY8FDAJhBCoHvvHjbNCHsjIOgUMNMMmzrV+SMGzkMrLtxFOgPP7C0bvtEOQhYFmNqWVQa07xf93IbaX8aiww==}
     peerDependencies:
       '@types/react': ^18 || ^19
       react: ^18 || ^19
@@ -684,13 +687,13 @@ packages:
     resolution: {integrity: sha512-hB5/ECra9GkJ4hVlw4aAglLe5B6HTMBcRAJqGUmWD3SoEuSksrKwjajAmnWguNPxMMioMuXN2H6rFlahV4AcaQ==}
     engines: {node: '>= 22'}
 
-  '@vitejs/plugin-react@6.3.0':
-    resolution: {integrity: sha512-H9E955aVvD2F4zNHCw4eIZbIfF6xKldlh7MNu+hSU7xwQzh65lI/N+CJWqmfhi0PEjDXIt/H7T7J/4wU63KJiw==}
+  '@vitejs/plugin-react@6.4.0':
+    resolution: {integrity: sha512-U2On1kEbvl6L9okr8m5FMTwYmw/FWRStnoiDDJ0LrQFX7MlwliwaauD8xlBwCRGc+GcqqNdymcKd0fdDpAnbfw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     peerDependencies:
       '@rolldown/plugin-babel': ^0.1.7 || ^0.2.0 || ^0.3.0
       babel-plugin-react-compiler: ^1.0.0
-      oxc-transform-react: '>=0.152.0 <0.157.0'
+      oxc-transform-react: '>=0.152.0 <0.165.0'
       vite: ^8.0.0
     peerDependenciesMeta:
       '@rolldown/plugin-babel':
@@ -1042,8 +1045,8 @@ packages:
     resolution: {integrity: sha512-B4FFZ6q/T2jhhksgkbEW3HBvWIfDW85snkQgawt07S7J5QXTk6BkNV+0yAeZrM5QpMAdYlocGoljn0sJ/WQkFw==}
     engines: {node: '>=10.17.0'}
 
-  impeccable@4.13.16:
-    resolution: {integrity: sha512-jD/mdT/Hzchu2KQ3pkK6eRi+qTGVC2NwpgpvlhP9RZe7D4dVRu7IaHVSNewv++y1TgyNG9AuaXfnvv/I+FM2ww==}
+  impeccable@4.13.20:
+    resolution: {integrity: sha512-HJ/IN6eqQUlLemDCgxU4wMXxqrF5v5QEd1MEA1gh5NdZapQLoQM0m76gyKcIOs4sM/kUbmi3CmEH72r06m0upA==}
     engines: {node: '>=18.19.0'}
     hasBin: true
 
@@ -1519,13 +1522,13 @@ packages:
   pkg-types@2.4.0:
     resolution: {integrity: sha512-07Fys7iVx0X6TcviMOgogM1Lk33ZyqOezMnU79S+kffWqwolG/5W9V8EgQSeYCIfFTYVgssRbnH630Oa2+soBA==}
 
-  playwright-core@1.65.1:
-    resolution: {integrity: sha512-hqPpz7blSMPxWVdoeE1yiBSzXsKiVOd2k+kjCvmUywD2GPO2Dd9HfcWnq9NN0GHbNZDFgZ9JfBFr+X5/BLo0qw==}
+  playwright-core@1.66.1:
+    resolution: {integrity: sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg==}
     engines: {node: '>=20'}
     hasBin: true
 
-  playwright@1.65.1:
-    resolution: {integrity: sha512-vJ1FuoOrNwOKHUIVEvSt3jT1L+wjjDpwhwIstKtfvTh8XIG4FG4bIFuvNdMxi81LGfAhUgUZleVFaOLY4RIUUw==}
+  playwright@1.66.1:
+    resolution: {integrity: sha512-dc9JMi1mUPTn0lNKkxLZQBFbFV3pU2xJjjCKx6mNi20ipII36WjWGsf+Yh/J7HrL5dxl4QtR3G892K/FLabMPw==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -1969,10 +1972,10 @@ snapshots:
     transitivePeerDependencies:
       - zod
 
-  '@axe-core/playwright@4.14.1(playwright-core@1.65.1)':
+  '@axe-core/playwright@4.14.1(playwright-core@1.66.1)':
     dependencies:
       axe-core: 4.14.1
-      playwright-core: 1.65.1
+      playwright-core: 1.66.1
 
   '@babel/code-frame@7.29.7':
     dependencies:
@@ -2168,7 +2171,7 @@ snapshots:
 
   '@fontsource/jetbrains-mono@5.3.0': {}
 
-  '@fontsource/patrick-hand@5.3.0': {}
+  '@fontsource/patrick-hand@5.3.1': {}
 
   '@fontsource/source-serif-4@5.3.2': {}
 
@@ -2222,19 +2225,19 @@ snapshots:
 
   '@hey-api/types@0.1.4': {}
 
-  '@impeccable/cli-darwin-arm64@0.1.51':
+  '@impeccable/cli-darwin-arm64@0.1.55':
     optional: true
 
-  '@impeccable/cli-darwin-x64@0.1.51':
+  '@impeccable/cli-darwin-x64@0.1.55':
     optional: true
 
-  '@impeccable/cli-linux-arm64@0.1.51':
+  '@impeccable/cli-linux-arm64@0.1.55':
     optional: true
 
-  '@impeccable/cli-linux-x64@0.1.51':
+  '@impeccable/cli-linux-x64@0.1.55':
     optional: true
 
-  '@impeccable/cli-windows-x64@0.1.51':
+  '@impeccable/cli-windows-x64@0.1.55':
     optional: true
 
   '@jridgewell/resolve-uri@3.1.3': {}
@@ -2252,9 +2255,9 @@ snapshots:
 
   '@oxc-project/types@0.163.0': {}
 
-  '@playwright/test@1.65.1':
+  '@playwright/test@1.66.1':
     dependencies:
-      playwright: 1.65.1
+      playwright: 1.66.1
 
   '@rolldown/binding-android-arm-eabi@1.5.1':
     optional: true
@@ -2308,6 +2311,8 @@ snapshots:
 
   '@rolldown/pluginutils@1.1.1': {}
 
+  '@rolldown/pluginutils@1.1.2': {}
+
   '@simple-libs/child-process-utils@2.0.0':
     dependencies:
       '@simple-libs/stream-utils': 2.0.0
@@ -2318,11 +2323,11 @@ snapshots:
 
   '@tanstack/history@1.162.5': {}
 
-  '@tanstack/query-core@5.108.4': {}
+  '@tanstack/query-core@5.108.9': {}
 
-  '@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1)':
+  '@tanstack/react-query@5.108.9(@types/react@19.3.3)(react@19.3.1)':
     dependencies:
-      '@tanstack/query-core': 5.108.4
+      '@tanstack/query-core': 5.108.9
       react: 19.3.1
     optionalDependencies:
       '@types/react': 19.3.3
@@ -2452,9 +2457,9 @@ snapshots:
       '@vercel/cli-config': 0.6.1
       '@vercel/cli-exec': 2.0.2
 
-  '@vitejs/plugin-react@6.3.0(vite@8.4.4(@types/node@26.6.11)(jiti@2.7.0))':
+  '@vitejs/plugin-react@6.4.0(vite@8.4.4(@types/node@26.6.11)(jiti@2.7.0))':
     dependencies:
-      '@rolldown/pluginutils': 1.1.1
+      '@rolldown/pluginutils': 1.1.2
       vite: 8.4.4(@types/node@26.6.11)(jiti@2.7.0)
 
   '@vitest/mocker@5.1.2(vite@8.4.4(@types/node@26.6.11)(jiti@2.7.0))':
@@ -2754,13 +2759,13 @@ snapshots:
 
   human-signals@2.1.0: {}
 
-  impeccable@4.13.16:
+  impeccable@4.13.20:
     optionalDependencies:
-      '@impeccable/cli-darwin-arm64': 0.1.51
-      '@impeccable/cli-darwin-x64': 0.1.51
-      '@impeccable/cli-linux-arm64': 0.1.51
-      '@impeccable/cli-linux-x64': 0.1.51
-      '@impeccable/cli-windows-x64': 0.1.51
+      '@impeccable/cli-darwin-arm64': 0.1.55
+      '@impeccable/cli-darwin-x64': 0.1.55
+      '@impeccable/cli-linux-arm64': 0.1.55
+      '@impeccable/cli-linux-x64': 0.1.55
+      '@impeccable/cli-windows-x64': 0.1.55
 
   import-fresh@3.3.1:
     dependencies:
@@ -3397,11 +3402,11 @@ snapshots:
       exsolve: 1.2.0
       pathe: 2.0.3
 
-  playwright-core@1.65.1: {}
+  playwright-core@1.66.1: {}
 
-  playwright@1.65.1:
+  playwright@1.66.1:
     dependencies:
-      playwright-core: 1.65.1
+      playwright-core: 1.66.1
 
   postcss@8.5.35:
     dependencies:
