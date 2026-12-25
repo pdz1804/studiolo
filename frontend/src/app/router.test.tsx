@@ -119,3 +119,13 @@ it("renders the Recall page and keeps back and forward across routes", async () 
   await act(async () => history.forward());
   expect(await screen.findByRole("heading", { name: "Recall" })).toBeInTheDocument();
 });
+
+it("offers Help beside Settings as a new-window link to the guides", async () => {
+  stubApi();
+  renderRouter("/library");
+  const more = await screen.findByRole("navigation", { name: "More" });
+  const help = within(more).getByRole("link", { name: "Help" });
+  expect(help).toHaveAttribute("href", "https://pdz1804.github.io/studiolo/");
+  expect(help).toHaveAttribute("target", "_blank");
+  expect(help).toHaveAttribute("rel", "noopener noreferrer");
+});

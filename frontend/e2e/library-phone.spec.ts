@@ -17,7 +17,7 @@ test("every nav destination is reachable without horizontal scrolling", async ({
   await page.goto("/library");
   await expectNoHorizontalScroll(page);
   const links = page.locator(".side nav a");
-  expect(await links.count()).toBe(10);
+  expect(await links.count()).toBe(11);
   for (const link of await links.all()) {
     await expect(link).toBeVisible();
     const box = await link.boundingBox();
@@ -27,10 +27,27 @@ test("every nav destination is reachable without horizontal scrolling", async ({
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   }
   // keyboard: the last destination takes focus without any scrolling container
-  await page
-    .getByRole("navigation", { name: "More" })
-    .getByRole("link", { name: "Settings" })
-    .focus();
+  await page.getByRole("navigation", { name: "More" }).getByRole("link", { name: "Help" }).focus();
+  await expectNoHorizontalScroll(page);
+});
+
+test("on the narrowest phone no nav link covers the brand", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/library");
+  const brand = await page.locator(".side .brand").boundingBox();
+  if (!brand) throw new Error("the brand is not on the page");
+  const links = await page.locator(".side nav a").all();
+  expect(links.length).toBe(11);
+  for (const link of links) {
+    const box = await link.boundingBox();
+    if (!box) throw new Error("a nav link is not on the page");
+    const covers =
+      box.x < brand.x + brand.width &&
+      brand.x < box.x + box.width &&
+      box.y < brand.y + brand.height &&
+      brand.y < box.y + box.height;
+    expect(covers, await link.innerText()).toBe(false);
+  }
   await expectNoHorizontalScroll(page);
 });
 
