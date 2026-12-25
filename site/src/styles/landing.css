@@ -127,6 +127,19 @@ mark {
   font-size: 0.9375rem;
 }
 
+.tour details {
+  margin-block-start: 8px;
+  color: var(--look-muted);
+  font-size: 0.9375rem;
+}
+
+.tour summary {
+  width: fit-content;
+  padding-block: 8px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
 main,
 footer {
   max-width: 1200px;
