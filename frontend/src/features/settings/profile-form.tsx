@@ -118,6 +118,12 @@ export function ProfileForm({ profile, onClose, initialProvider = "openai" }: Pr
   const ownServer = provider === "openai_compatible";
   const url = baseUrl.trim();
   const typedKey = key.trim();
+  // The server's answer is about the saved model only; a changed one is checked on save.
+  const noOff =
+    profile?.can_turn_thinking_off === false &&
+    provider === initial.provider &&
+    model.trim() === initial.model &&
+    url === initial.baseUrl;
 
   const catalog = useQuery({
     // The attempt number stands in for the key, which must not end up in the query cache's keys.
@@ -516,11 +522,16 @@ export function ProfileForm({ profile, onClose, initialProvider = "openai" }: Pr
               onChange={(event) => setThinking(event.target.value as ThinkingLevel | "")}
             >
               <option value="">Provider default</option>
-              {ALL_THINKING_LEVELS.map((level) => (
-                <option key={level} value={level}>
-                  {THINKING_LABELS[level]}
-                </option>
-              ))}
+              {ALL_THINKING_LEVELS.map((level) => {
+                const unavailable = noOff && level === "off";
+                // A saved "off" stays listed, so the field still shows what is stored.
+                if (unavailable && thinking !== "off") return null;
+                return (
+                  <option key={level} value={level} disabled={unavailable}>
+                    {unavailable ? "Off (this model still thinks)" : THINKING_LABELS[level]}
+                  </option>
+                );
+              })}
             </select>
             <span className="muted sm" id={`${formId}-thinking-hint`}>
               More thinking is slower and uses more tokens.

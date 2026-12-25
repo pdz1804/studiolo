@@ -61,9 +61,6 @@ def test_a_saved_off_profile_still_runs_with_the_lowest_level() -> None:
         ("high", 4_096, "low"),
         ("medium", 4_096, "low"),
         ("low", 4_096, "low"),
-        # Under the floor a 2.5 model still thinks when nothing is sent, so a budget is sent.
-        ("high", 2_048, "minimal"),
-        ("low", 256, "minimal"),
     ],
 )
 def test_a_budget_level_steps_down_to_fit_the_output_cap(
@@ -75,13 +72,43 @@ def test_a_budget_level_steps_down_to_fit_the_output_cap(
         assert _sent(profile)["thinking_budget"] * 2 <= max_tokens
 
 
+@pytest.mark.parametrize("max_tokens", [2_048, 256])
+def test_a_model_that_thinks_unasked_keeps_a_budget_under_the_floor(max_tokens: int) -> None:
+    profile = _gemini("gemini-2.5-pro", "high", max_tokens)
+    assert thinking_request(profile).get("thinking") == "minimal"
+    assert _sent(profile)["thinking_budget"] * 2 <= max_tokens
+
+
 def test_nothing_is_asked_when_not_even_the_smallest_budget_fits() -> None:
-    assert dict(thinking_request(_gemini("gemini-2.5-flash", "high", 255))) == {}
-    # Flash-Lite takes no budget under 512.
-    assert dict(thinking_request(_gemini("gemini-2.5-flash-lite", "high", 1_023))) == {}
-    fits = _gemini("gemini-2.5-flash-lite", "high", 1_024)
-    assert thinking_request(fits).get("thinking") == "minimal"
-    assert _sent(fits)["thinking_budget"] == 512
+    assert dict(thinking_request(_gemini("gemini-2.5-pro", "high", 255))) == {}
+
+
+@pytest.mark.parametrize(
+    "model",
+    ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-flash-lite-preview-09-2025"],
+)
+@pytest.mark.parametrize("max_tokens", [1_024, 4_095])
+def test_under_the_floor_a_model_that_only_thinks_when_asked_is_not_asked(
+    model: str, max_tokens: int
+) -> None:
+    profile = _gemini(model, "high", max_tokens)
+    assert dict(thinking_request(profile)) == {}
+    assert _sent(profile) == {}
+
+
+@pytest.mark.parametrize(
+    "model", ["gemini-2.5-flash-lite", "gemini-2.5-flash-lite-preview-09-2025"]
+)
+@pytest.mark.parametrize(
+    ("requested", "max_tokens"),
+    [("minimal", None), ("minimal", 4_096), ("high", 4_096), ("high", None)],
+)
+def test_no_flash_lite_name_is_sent_less_than_its_minimum_budget(
+    model: str, requested: ThinkingLevel, max_tokens: int | None
+) -> None:
+    budget = _sent(_gemini(model, requested, max_tokens))["thinking_budget"]
+    assert budget >= 512
+    assert max_tokens is None or budget * 2 <= max_tokens
 
 
 def test_a_level_based_gemini_model_keeps_its_level() -> None:

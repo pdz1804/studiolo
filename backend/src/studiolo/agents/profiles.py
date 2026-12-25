@@ -339,18 +339,28 @@ def _google_level(profile: ModelProfile) -> ThinkingEffort | None:
 
     A level-based model keeps the owner's level, except under the small-cap floor. A budget-based
     one sends a budget that counts toward `max_tokens`, so the level is lowered until the answer
-    keeps at least as much room. That goes on below the floor: these models still think when
-    nothing is sent.
+    keeps at least as much room. Under the floor only a model that thinks when nothing is sent
+    gets a budget; asking any other would add thinking the cap has no room for.
     """
     requested = cast("ThinkingEffort", profile.thinking)
     cap = profile.max_tokens
-    if cap is None:
-        return requested
     if _google_profile(profile.model).get("google_supports_thinking_level", True):
-        return requested if cap >= ANTHROPIC_THINKING_FLOOR else None
+        return requested if cap is None or cap >= ANTHROPIC_THINKING_FLOOR else None
     budgets = dict(_GEMINI_BUDGETS)
     if profile.model == "gemini-2.5-flash-lite":
         budgets["minimal"] = _GEMINI_FLASH_LITE_MIN_BUDGET
+    elif "flash-lite" in profile.model:
+        # pydantic-ai raises "minimal" to Flash-Lite's minimum for the exact name above only.
+        del budgets["minimal"]
+        if requested == "minimal":
+            requested = "low"
+    if cap is None:
+        return requested
+    # The provider routes gemini-2.5-flash to a model that only thinks when asked.
+    served = "gemini-3.5-flash-lite" if profile.model == "gemini-2.5-flash" else profile.model
+    thinks_unasked = _google_profile(served).get("thinking_enabled_by_default", False)
+    if cap < ANTHROPIC_THINKING_FLOOR and not thinks_unasked:
+        return None
     ceiling = budgets.get(requested, budgets["high"])
     if ceiling * 2 <= cap:
         return requested
