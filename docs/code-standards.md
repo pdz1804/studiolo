@@ -106,7 +106,7 @@ Hooks install on `pnpm install`. They need `gitleaks` installed; the secret scan
 | `status-signal.yml` | Accepts trusted pull request and review events and signals `status.yml` |
 | `status.yml` | Publishes milestone status through the harness tracker on issue, milestone, schedule and signal events |
 
-`pnpm check` runs the same gates locally. Actions are pinned to a major version tag; Dependabot (`.github/dependabot.yml`) bumps actions, npm and uv weekly. `impeccable` is a pinned root dev dependency, run through `pnpm design-check`.
+`pnpm check` runs the same gates locally, except the website build. Actions are pinned to a major version tag; Dependabot (`.github/dependabot.yml`) bumps actions, npm and uv weekly. `impeccable` is a pinned root dev dependency, run through `pnpm design-check`.
 
 ## Branches and required checks
 

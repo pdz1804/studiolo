@@ -12,17 +12,15 @@ html {
 body {
   margin: 0;
   color: var(--look-ink);
-  font:
-    400 1rem / 1.6 "Be Vietnam Pro",
-    "Segoe UI",
-    system-ui,
-    sans-serif;
+  background-image: var(--look-page-image);
+  background-size: var(--look-page-size);
+  font: 400 1rem / 1.6 var(--look-body-font);
   overflow-wrap: break-word;
 }
 
 ::selection {
-  background: #ddd3ff;
-  color: #1c1b2b;
+  background: var(--look-selection-bg);
+  color: var(--look-selection-ink);
 }
 
 :focus-visible {
@@ -85,10 +83,7 @@ mark {
 }
 
 .bar .brand {
-  font:
-    400 1.75rem / 1.2 "Patrick Hand",
-    "Be Vietnam Pro",
-    cursive;
+  font: 400 1.75rem / 1.2 var(--look-hand-font);
   text-decoration: none;
 }
 
@@ -113,7 +108,7 @@ footer {
 }
 
 .switch {
-  display: flex;
+  display: none;
   flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
@@ -124,8 +119,8 @@ footer {
   border: 0;
 }
 
-.switch[hidden] {
-  display: none;
+html[data-js] .switch {
+  display: flex;
 }
 
 .switch legend {
@@ -232,7 +227,7 @@ footer {
 .shot {
   border: 1px solid var(--look-line);
   border-radius: 10px;
-  box-shadow: 0 24px 48px -24px rgba(8, 10, 24, 0.5);
+  box-shadow: 0 24px 48px -24px var(--look-shadow);
 }
 
 .steps {
@@ -243,10 +238,7 @@ footer {
 
 .steps h2 {
   color: var(--look-title);
-  font:
-    400 1.75rem / 1.2 "Patrick Hand",
-    "Be Vietnam Pro",
-    cursive;
+  font: 400 1.75rem / 1.2 var(--look-hand-font);
 }
 
 .terminal {
@@ -254,11 +246,7 @@ footer {
   border: 1px solid var(--look-line);
   border-radius: 10px;
   background: var(--look-card);
-  font:
-    400 0.8438rem / 1.8 "JetBrains Mono",
-    ui-monospace,
-    Consolas,
-    monospace;
+  font: 400 0.8438rem / 1.8 var(--look-mono-font);
   overflow-wrap: anywhere;
 }
 
@@ -268,6 +256,10 @@ footer {
 
 .terminal .dim {
   color: var(--look-muted);
+}
+
+.terminal .ok {
+  color: var(--look-ok);
 }
 
 .session figcaption {

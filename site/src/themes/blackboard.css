@@ -14,6 +14,15 @@ html[data-look="blackboard"] {
   --look-primary-bg: #c9b8ff;
   --look-primary-ink: #1b1340;
   --look-focus: #c9b8ff;
+  --look-body-font: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+  --look-hand-font: "Patrick Hand", "Be Vietnam Pro", cursive;
+  --look-mono-font: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --look-selection-bg: #ddd3ff;
+  --look-selection-ink: #1c1b2b;
+  --look-shadow: rgba(8, 10, 24, 0.5);
+  --look-ok: #8fe0ad;
+  --look-page-image: none;
+  --look-page-size: auto;
 }
 
 [data-look="blackboard"] .bar {
@@ -50,8 +59,4 @@ html[data-look="blackboard"] {
   [data-look="blackboard"] .hero {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-[data-look="blackboard"] .terminal .ok {
-  color: #8fe0ad;
 }

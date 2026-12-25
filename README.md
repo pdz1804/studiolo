@@ -19,7 +19,7 @@ Get `Studiolo_<version>_x64-setup.exe` from the [latest release](https://github.
 
 The installer is not code-signed yet, so Windows may show "Windows protected your PC": choose **More info**, then **Run anyway**. Each release publishes a `.sha256` file; [check your download](docs/desktop.md#installer-trust-without-a-certificate).
 
-Then set up a model key (OpenAI, Anthropic, Google, or a local Ollama), capture your first link and accept the draft. Without a model, the Library and the Board still work.
+Then set up a model (a hosted provider's key, or a model on your own computer), capture your first link and accept the draft. Without a model, the Library and the Board still work.
 
 ## Guides
 

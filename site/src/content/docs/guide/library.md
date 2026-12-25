@@ -35,6 +35,6 @@ Deleted notes and collections go to **Trash**, where you can restore them or del
 
 ## Back up
 
-**Settings > Storage & search** shows how much space your data uses. **Back up** copies the
-database into the `backups` folder. It does not copy your notes, so copy the whole data folder
-for a full backup.
+**Settings > Storage & search** shows how much space your data uses. **Back up** copies only the
+database into the `backups` folder, and keeps the newest ten such copies. For a full backup, close
+Studiolo, then copy the whole data folder.

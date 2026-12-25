@@ -19,8 +19,8 @@ Set up the `fast` profile in **Settings > Models**, then use
 
 ## A capture fails
 
-Open the Inbox and read the reason under **Captures that didn't work**. Pages that need a sign-in,
-very large pages (over 5 MB) and local network addresses are not fetched.
+Open the Inbox and read the reason under **Captures that didn't work**. Studiolo does not sign in
+to sites. Pages over 5 MB, PDFs over 20 MB and local network addresses are refused.
 
 ## Runs stop because of the budget
 

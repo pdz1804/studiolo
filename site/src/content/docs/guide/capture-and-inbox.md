@@ -10,8 +10,11 @@ fetches the page, keeps a copy of its text, and the Distiller agent drafts a not
 draft appears in **Inbox**. Drafting needs a [model](/studiolo/guide/first-run/).
 
 A capture that fails stays in Inbox under **Captures that didn't work**, where you can retry or
-dismiss it, and bring a dismissed one back. Pages that need a sign-in, and addresses on your own
-machine or local network, cannot be captured.
+dismiss it, and bring a dismissed one back.
+
+Capture reads web pages and plain text up to 5 MB, and PDFs up to 20 MB; anything larger is
+refused. Studiolo does not sign in to sites, so a page behind a login cannot be read as you see it.
+Addresses on your own machine or local network are refused.
 
 ## Decide in the Inbox
 

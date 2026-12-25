@@ -19,7 +19,7 @@ pnpm dev                     # API on 127.0.0.1:8000, UI on 127.0.0.1:5173
 | Command | What it does |
 |---|---|
 | `pnpm dev` | Run backend and frontend together |
-| `pnpm check` | Every gate CI runs: ruff format/check, pyright, import-linter, pytest + coverage, tool finder (95%), biome, tsc, vitest, build, OpenAPI drift, release notes |
+| `pnpm check` | Every gate CI runs: ruff format/check, pyright, import-linter, pytest + coverage, tool finder (95%), biome, tsc, vitest, build, OpenAPI drift, release notes (not the website build in `site/`) |
 | `pnpm lint` | Biome over the repository |
 | `pnpm e2e` | Playwright journeys against the real backend and a production build |
 | `pnpm design-check` | `impeccable detect` on the UI |

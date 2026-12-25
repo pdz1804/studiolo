@@ -14,6 +14,15 @@ const TOKENS = [
   "--look-primary-bg",
   "--look-primary-ink",
   "--look-focus",
+  "--look-body-font",
+  "--look-hand-font",
+  "--look-mono-font",
+  "--look-selection-bg",
+  "--look-selection-ink",
+  "--look-shadow",
+  "--look-ok",
+  "--look-page-image",
+  "--look-page-size",
 ];
 
 /** Fails the build when a registry entry and its stylesheet do not match. */

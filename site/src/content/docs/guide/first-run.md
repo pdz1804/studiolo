@@ -16,9 +16,16 @@ available.
 
 ## Choose a provider
 
-Open **Settings > Models**. The providers are OpenAI, Anthropic, Google and Ollama. Ollama runs
-models on your own computer and needs no key. A model profile can also point at an
-OpenAI-compatible server; your key is sent to that address, so use only an address you trust.
+Open **Settings > Models** and pick where your models come from:
+
+| Provider | Needs a key |
+|---|---|
+| OpenAI, Anthropic, Google | Yes |
+| Ollama, on your own computer | No |
+| An OpenAI-compatible server, set in a model profile | If the server asks for one |
+
+A key for your own server is sent to its address with every request, so use only an address you
+trust.
 
 Keys are kept in the Windows password store, never in a file.
 

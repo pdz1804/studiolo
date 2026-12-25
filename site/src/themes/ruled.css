@@ -14,13 +14,16 @@ html[data-look="ruled"] {
   --look-primary-bg: #5b3fc4;
   --look-primary-ink: #ffffff;
   --look-focus: #5b3fc4;
-}
-
-[data-look="ruled"] body {
-  background-image:
-    linear-gradient(#e3e0f1 1px, transparent 1px),
-    linear-gradient(90deg, #e3e0f1 1px, transparent 1px);
-  background-size: 28px 28px;
+  --look-body-font: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+  --look-hand-font: "Patrick Hand", "Be Vietnam Pro", cursive;
+  --look-mono-font: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --look-selection-bg: #ddd3ff;
+  --look-selection-ink: #1c1b2b;
+  --look-shadow: rgba(8, 10, 24, 0.5);
+  --look-ok: #1f7a45;
+  --look-page-image:
+    linear-gradient(#e3e0f1 1px, transparent 1px), linear-gradient(90deg, #e3e0f1 1px, transparent 1px);
+  --look-page-size: 28px 28px;
 }
 
 [data-look="ruled"] .bar :focus-visible {

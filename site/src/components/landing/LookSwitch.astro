@@ -7,8 +7,8 @@ interface Props {
 const { themes } = Astro.props;
 ---
 
-<!-- Shown by the script below: without JavaScript there is nothing to switch. -->
-<fieldset class="switch" hidden>
+<!-- The head script marks the page before the first paint; without it the switch stays hidden. -->
+<fieldset class="switch">
   <legend>Page look</legend>
   {
     themes.map((theme, index) => (
@@ -19,15 +19,19 @@ const { themes } = Astro.props;
     ))
   }
 </fieldset>
+<!-- Runs as soon as the radios exist, so the remembered look is never shown unselected. -->
+<script is:inline>
+  for (const radio of document.querySelectorAll(".switch input")) {
+    radio.checked = radio.value === document.documentElement.dataset.look;
+  }
+</script>
 
 <script>
   import { LOOK_KEY } from "./look-key";
 
   const group = document.querySelector<HTMLFieldSetElement>(".switch");
   if (group) {
-    const current = document.documentElement.dataset["look"];
     for (const radio of group.querySelectorAll("input")) {
-      radio.checked = radio.value === current;
       radio.addEventListener("change", () => {
         document.documentElement.dataset["look"] = radio.value;
         try {
@@ -37,6 +41,5 @@ const { themes } = Astro.props;
         }
       });
     }
-    group.hidden = false;
   }
 </script>

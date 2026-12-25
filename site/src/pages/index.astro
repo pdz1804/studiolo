@@ -5,6 +5,11 @@ import "@fontsource/be-vietnam-pro/700.css";
 import "@fontsource/patrick-hand/400.css";
 import "@fontsource/jetbrains-mono/400.css";
 import "../styles/landing.css";
+import monoFont from "@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2?url";
+import bodyFont from "@fontsource/be-vietnam-pro/files/be-vietnam-pro-latin-400-normal.woff2?url";
+import semiFont from "@fontsource/be-vietnam-pro/files/be-vietnam-pro-latin-600-normal.woff2?url";
+import boldFont from "@fontsource/be-vietnam-pro/files/be-vietnam-pro-latin-700-normal.woff2?url";
+import handFont from "@fontsource/patrick-hand/files/patrick-hand-latin-400-normal.woff2?url";
 import Hero from "../components/landing/Hero.astro";
 import LookSwitch from "../components/landing/LookSwitch.astro";
 import { LOOK_KEY } from "../components/landing/look-key";
@@ -38,8 +43,15 @@ const description =
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="icon" type="image/svg+xml" href={`${base}/favicon.svg`} />
+    <!-- Fetched before the first paint, so the text does not move when the fonts arrive. -->
+    {
+      [bodyFont, semiFont, boldFont, handFont, monoFont].map((href) => (
+        <link rel="preload" href={href} as="font" type="font/woff2" crossorigin />
+      ))
+    }
     <script is:inline define:vars={{ key: LOOK_KEY, ids }}>
-      // Runs before the first paint, so a remembered look never flashes the default one.
+      // Runs before the first paint, so neither the look nor the switch changes after it.
+      document.documentElement.dataset.js = "";
       try {
         const stored = localStorage.getItem(key);
         if (ids.includes(stored)) document.documentElement.dataset.look = stored;
