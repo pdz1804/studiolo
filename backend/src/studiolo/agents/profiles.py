@@ -35,6 +35,7 @@ from studiolo.contracts.profiles import ThinkingLevel
 
 if TYPE_CHECKING:
     from pydantic_ai.profiles import ModelProfile as ProviderProfile
+    from pydantic_ai.profiles.google import GoogleModelProfile
 
 log = logging.getLogger(__name__)
 KEYRING_SERVICE = "studiolo"
@@ -238,11 +239,21 @@ _ANTHROPIC_BUDGETS: tuple[tuple[ThinkingEffort, int], ...] = (
     ("low", 2_048),
     ("minimal", 1_024),
 )
-# Below this `max_tokens` an Anthropic or Google model is not asked to think, whatever the model:
+# Below this `max_tokens` an Anthropic or level-based Google model is not asked for a level:
 # thinking counts against the cap (the budget on older models, an unbounded share on adaptive
 # ones), and 4,096 is the smallest cap that still leaves the "low" budget of 2,048 and as much
 # again for the answer. An owner who wants thinking on a small cap raises `max_tokens`.
 ANTHROPIC_THINKING_FLOOR = 4_096
+# The `thinking_budget` pydantic-ai sends a Gemini 2.5 model for each level, largest first (the map
+# is local to `GoogleModel._translate_thinking`). `xhigh` and `max` send the `high` budget.
+_GEMINI_BUDGETS: tuple[tuple[ThinkingEffort, int], ...] = (
+    ("high", 24_576),
+    ("medium", 8_192),
+    ("low", 2_048),
+    ("minimal", 128),
+)
+# Gemini 2.5 Flash-Lite takes no smaller budget than this.
+_GEMINI_FLASH_LITE_MIN_BUDGET = 512
 
 
 def _thinks_only_when_asked(model: str) -> bool:
@@ -263,12 +274,20 @@ def _can_take_an_effort(profile: ModelProfile) -> bool:
     return _thinks_only_when_asked(profile.model)
 
 
+def _google_profile(model: str) -> "GoogleModelProfile":
+    """Return what pydantic-ai knows about a Gemini model."""
+    from pydantic_ai.profiles.google import google_model_profile
+
+    return cast("GoogleModelProfile", google_model_profile(model) or {})
+
+
 def can_turn_thinking_off(profile: ModelProfile) -> bool:
     """Whether this profile's provider and model can switch thinking off rather than lower it.
 
-    Some models always think: pydantic-ai sends their lowest effort or minimum budget for
-    `thinking=False`, so offering "Off" would pretend. Custom addresses are left alone because
-    no thinking ask is sent to them.
+    Some models always think: pydantic-ai sends their lowest effort, level or budget for
+    `thinking=False`, so offering "Off" would pretend. That covers every Google model that takes
+    a thinking level rather than a budget. Custom addresses are left alone because no thinking
+    ask is sent to them.
     """
     if profile.base_url is not None or profile.provider not in ("anthropic", "google", "openai"):
         return True
@@ -278,12 +297,10 @@ def can_turn_thinking_off(profile: ModelProfile) -> bool:
         known = anthropic_model_profile(profile.model) or {}
         return not known.get("thinking_always_enabled", False)
     if profile.provider == "google":
-        from pydantic_ai.profiles.google import google_model_profile
-
-        known = google_model_profile(profile.model) or {}
+        known = _google_profile(profile.model)
         # Gemini API reroutes this model to one that cannot turn thinking off.
         always = bool(known.get("thinking_always_enabled")) or profile.model == "gemini-2.5-flash"
-        return not always
+        return not (always or known.get("google_supports_thinking_level", True))
     from pydantic_ai.profiles.openai import openai_model_profile
 
     known = openai_model_profile(profile.model) or {}
@@ -317,10 +334,37 @@ def _anthropic_level(profile: ModelProfile) -> ThinkingEffort | None:
     return None
 
 
+def _google_level(profile: ModelProfile) -> ThinkingEffort | None:
+    """Return the highest Gemini thinking level that fits under `max_tokens`, or None.
+
+    A level-based model keeps the owner's level, except under the small-cap floor. A budget-based
+    one sends a budget that counts toward `max_tokens`, so the level is lowered until the answer
+    keeps at least as much room. That goes on below the floor: these models still think when
+    nothing is sent.
+    """
+    requested = cast("ThinkingEffort", profile.thinking)
+    cap = profile.max_tokens
+    if cap is None:
+        return requested
+    if _google_profile(profile.model).get("google_supports_thinking_level", True):
+        return requested if cap >= ANTHROPIC_THINKING_FLOOR else None
+    budgets = dict(_GEMINI_BUDGETS)
+    if profile.model == "gemini-2.5-flash-lite":
+        budgets["minimal"] = _GEMINI_FLASH_LITE_MIN_BUDGET
+    ceiling = budgets.get(requested, budgets["high"])
+    if ceiling * 2 <= cap:
+        return requested
+    for level, budget in budgets.items():
+        if budget < ceiling and budget * 2 <= cap:
+            return level
+    return None
+
+
 def thinking_request(profile: ModelProfile, *, summary: bool = True) -> ModelSettings:
     """Return the thinking setting for a profile's real runs, and nothing where it cannot.
 
-    The owner's chosen level is sent on every run. `summary` asks the provider to share its
+    The owner's chosen level is sent on every run, lowered where its budget would not fit under
+    `max_tokens`. `summary` asks the provider to share its
     thinking (chat shows it); tools that never show thinking pass `False`. A model that cannot
     turn thinking off gets its explicit off setting where pydantic-ai has one, and saving "off"
     for a model that only lowers its thinking is refused (see `can_turn_thinking_off`).
@@ -344,9 +388,10 @@ def thinking_request(profile: ModelProfile, *, summary: bool = True) -> ModelSet
         if profile.provider == "openai":
             return ModelSettings(thinking=profile.thinking, thinking_summary=summary)
         if profile.provider == "google":
-            if small_cap:
+            level = _google_level(profile)
+            if level is None:
                 return ModelSettings()
-            return ModelSettings(thinking=profile.thinking, thinking_summary=summary)
+            return ModelSettings(thinking=level, thinking_summary=summary)
         return ModelSettings()
     if not summary:
         return ModelSettings()
