@@ -8,6 +8,7 @@ name: Release
 #   are set; without them the build stays unsigned and the updater signature is unchanged.
 # - Both refuse to build without docs/releases/v<version>.md; it becomes the release text and the
 #   notes in latest.json.
+# - A tag also refuses to build while the guides that the app's Help entry opens do not answer.
 on:
   push:
     tags: ["v*.*.*"]
@@ -57,6 +58,14 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
       - name: Release notes exist for this version
         run: node scripts/check-release-notes.mjs
+      - name: The Help link the app ships answers
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          url=$(sed -n 's/^export const HELP_URL = "\(.*\)";\r\?$/\1/p' frontend/src/app/nav-items.ts)
+          test -n "$url" || { echo "::error::HELP_URL not found in nav-items.ts"; exit 1; }
+          status=$(curl --silent --show-error --location --retry 3 --max-time 20 --output /dev/null --write-out '%{http_code}' "$url") || status=000
+          test "$status" = 200 || { echo "::error::$url answered $status; publish the site before releasing"; exit 1; }
       - name: Check for a code-signing certificate
         id: certificate
         shell: pwsh
