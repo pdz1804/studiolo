@@ -1,8 +1,9 @@
 # Studiolo website
 
 The landing page and user guides, built with [Astro Starlight](https://starlight.astro.build/). It is
-its own pnpm root with its own lockfile, so the app's install and CI do not depend on it. The site is
-not published yet; `.github/workflows/pages.yml` runs only by hand.
+its own pnpm root with its own lockfile, so the app's install and CI do not depend on it. It is
+published at https://pdz1804.github.io/studiolo/. A merge does not republish it: run
+`gh workflow run pages.yml --ref main` after a change under `site/` lands.
 
 ```bash
 cd site

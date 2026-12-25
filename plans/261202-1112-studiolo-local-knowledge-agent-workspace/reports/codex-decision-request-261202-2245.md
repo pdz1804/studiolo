@@ -1,6 +1,6 @@
 # Decision request for Codex (Studiolo, 2026-12-02 22:45)
 
-You are the decider for technical judgement calls on Studiolo (repo `D:\FPT\Demo\studiolo`, local-first knowledge + kanban + agents app; Python 3.12 FastAPI + pydantic-ai backend, React 19/TS frontend, Vở Ô Li design; MIT; GitHub repo currently PRIVATE, owner approved making it PUBLIC after a privacy sweep). The owner does not want questions; decide each item with short reasons. Read-only: do not edit files.
+You are the decider for technical judgement calls on Studiolo (local-first knowledge + kanban + agents app; Python 3.12 FastAPI + pydantic-ai backend, React 19/TS frontend, Vở Ô Li design; MIT; GitHub repo currently PRIVATE, owner approved making it PUBLIC after a privacy sweep). The owner does not want questions; decide each item with short reasons. Read-only: do not edit files.
 
 Read first: `AGENTS.md`, `docs/adr/0001-local-web-first.md`, `docs/adr/0002-python-core-react-ui.md`, `plans/261202-1112-studiolo-local-knowledge-agent-workspace/phase-09-desktop-shell.md`, `plans/261202-1112-studiolo-local-knowledge-agent-workspace/reports/from-researcher-261202-history-privacy-sweep-report.md`.
 

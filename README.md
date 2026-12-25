@@ -1,5 +1,9 @@
 # Studiolo
 
+A local-first study app for Windows: capture what you read, approve the notes, recall them later.
+
+**[Website](https://pdz1804.github.io/studiolo/)** · **[User guides](https://pdz1804.github.io/studiolo/guide/)** · **[Download](https://github.com/pdz1804/studiolo/releases/latest)**
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-hero-dark.png">
   <img alt="A Studiolo headline above a screen of the app with sample data." src="docs/assets/readme-hero-light.png">
@@ -15,7 +19,7 @@
 - **Recall that comes back.** Accepted notes return as questions, further apart as you get them right.
 - **A board and agents beside them.** Plan tasks, chat with your notes, and approve the changes agents propose.
 
-Everything runs on your computer and listens on `127.0.0.1` only. No Docker and no database server. What leaves your machine is described in the [data and privacy guide](site/src/content/docs/guide/data-and-privacy.md).
+Everything runs on your computer and listens on `127.0.0.1` only. No Docker and no database server. What leaves your machine is described in the [data and privacy guide](https://pdz1804.github.io/studiolo/guide/data-and-privacy/).
 
 ## Download for Windows
 
@@ -27,12 +31,12 @@ Then set up a model (a hosted provider's key, or a model on your own computer), 
 
 ## Guides
 
-The user guides live in [site/](site/) for now; the website is not published yet.
+The [user guides](https://pdz1804.github.io/studiolo/guide/) are on the website, with search.
 
-- [Install](site/src/content/docs/guide/install.md) and [first run](site/src/content/docs/guide/first-run.md)
-- [Capture and Inbox](site/src/content/docs/guide/capture-and-inbox.md), [Recall](site/src/content/docs/guide/recall.md) and [Library](site/src/content/docs/guide/library.md)
-- [Board](site/src/content/docs/guide/board.md), [Chat, agents and skills](site/src/content/docs/guide/chat-agents-skills.md) and [Automations](site/src/content/docs/guide/automations.md)
-- [Troubleshooting](site/src/content/docs/guide/troubleshooting.md) and [release notes](https://github.com/pdz1804/studiolo/releases)
+- [Install](https://pdz1804.github.io/studiolo/guide/install/) and [first run](https://pdz1804.github.io/studiolo/guide/first-run/)
+- [Capture and Inbox](https://pdz1804.github.io/studiolo/guide/capture-and-inbox/), [Recall](https://pdz1804.github.io/studiolo/guide/recall/) and [Library](https://pdz1804.github.io/studiolo/guide/library/)
+- [Board](https://pdz1804.github.io/studiolo/guide/board/), [Chat, agents and skills](https://pdz1804.github.io/studiolo/guide/chat-agents-skills/) and [Automations](https://pdz1804.github.io/studiolo/guide/automations/)
+- [Troubleshooting](https://pdz1804.github.io/studiolo/guide/troubleshooting/) and [release notes](https://github.com/pdz1804/studiolo/releases)
 
 Every screen and setting is also described in [docs/features.md](docs/features.md).
 
@@ -57,7 +61,7 @@ uv sync --directory backend
 pnpm dev   # API on 127.0.0.1:8000, UI on 127.0.0.1:5173
 ```
 
-Commands, tests and layout are in [docs/development.md](docs/development.md). Before contributing, read [AGENTS.md](AGENTS.md), then [docs/code-standards.md](docs/code-standards.md) and [docs/system-architecture.md](docs/system-architecture.md).
+Commands, tests and layout are in [docs/development.md](docs/development.md). Before contributing, read [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md), [docs/code-standards.md](docs/code-standards.md) and [docs/system-architecture.md](docs/system-architecture.md).
 
 ## License
 
