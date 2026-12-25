@@ -22,7 +22,8 @@ from studiolo.modules.capture.extract import extract_readable
 from studiolo.modules.capture.fetch import FetchedPage
 from studiolo.storage.doctor import Check
 from studiolo.storage.document_text import read_pages
-from studiolo.storage.local_model import LocalEmbedder, import_onnxruntime, model_dir
+from studiolo.storage.local_model import LocalEmbedder, model_dir
+from studiolo.storage.onnx_runtime import import_onnxruntime
 from studiolo.storage.paths import StudioloHome
 
 # Chat opens with this agent; the capture pipeline distils with the second one.

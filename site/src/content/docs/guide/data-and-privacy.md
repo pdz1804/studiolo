@@ -5,8 +5,9 @@ description: Where your data is, what leaves your computer, and what is not prot
 
 Studiolo runs on your computer and listens only on `127.0.0.1`. It has no account and sends no
 usage analytics of its own. Its local model runs on Microsoft's ONNX Runtime library, which has
-telemetry of its own: Studiolo switches that off before loading it. Version 0.10.1 and earlier do
-not.
+telemetry of its own. Studiolo turns off the telemetry that the library lets an app turn off; the
+library may still record a start-up event through Windows diagnostics. Version 0.10.1 and earlier
+turn none of it off.
 
 ## Where your data is
 

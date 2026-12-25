@@ -20,6 +20,7 @@ from typing import Any, Protocol
 import httpx
 
 from studiolo.storage.embeddings import Embedder
+from studiolo.storage.onnx_runtime import import_onnxruntime
 from studiolo.storage.paths import StudioloHome
 
 if sys.platform == "win32":
@@ -166,18 +167,6 @@ def download(
                 if not path.is_file() or path.stat().st_size != file.size:
                     _fetch(client, file, folder, cancel)
     return True
-
-
-def import_onnxruntime() -> Any:
-    """Import ONNX Runtime with its own telemetry switched off.
-
-    Official builds have telemetry on by default. The variable has to be set before the library
-    starts; the call covers a process that had already imported it.
-    """
-    os.environ["ORT_DISABLE_TELEMETRY"] = "1"
-    ort: Any = importlib.import_module("onnxruntime")
-    ort.disable_telemetry_events()
-    return ort
 
 
 class LocalModel(Embedder, Protocol):
