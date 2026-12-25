@@ -35,13 +35,14 @@ jobs:
           workspaces: desktop/src-tauri
       - name: Smoke helper tests
         run: pwsh -NoProfile -File desktop/scripts/smoke-helpers.test.ps1
-      - name: Rust and manifest tests
-        run: |
-          cargo test --manifest-path desktop/src-tauri/Cargo.toml
-          pnpm --dir desktop install --frozen-lockfile --ignore-workspace
-          pnpm --dir desktop test
+      - name: Manifest tests
+        run: pnpm --dir desktop install --frozen-lockfile --ignore-workspace
+      - run: pnpm --dir desktop test
       - name: Build the installer
         run: pwsh -NoProfile -File desktop/scripts/build.ps1
+      # After the build: Tauri's build script fails while the packaged backend folder is missing.
+      - name: Rust tests
+        run: cargo test --manifest-path desktop/src-tauri/Cargo.toml
       - name: Smoke test
         run: pwsh -NoProfile -File desktop/scripts/smoke.ps1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
