@@ -5,17 +5,19 @@ description: Common problems, the health check and the log files.
 
 ## Windows blocks the installer
 
-See [Windows SmartScreen](/studiolo/guide/install/#windows-smartscreen).
+See [Windows SmartScreen](install.md#windows-smartscreen).
 
 ## The app says to reinstall
 
 Studiolo checks its own files before starting. After an interrupted update it can show "Reinstall
 Studiolo". Install the latest release again; your vault and database are not touched.
 
-## A capture stays "waiting for a drafting model"
+## A capture says "No drafting model is set up"
 
-Set up the `fast` profile in **Settings > Models**, then use
-[Test connection](/studiolo/guide/first-run/#who-does-what).
+1. Set up the `fast` profile in **Settings > Models** and check it with
+   [Test connection](first-run.md#who-does-what).
+2. Open **Inbox** and press **Retry** on the capture under **Captures that didn't work**. It is not
+   retried by itself.
 
 ## A capture fails
 

@@ -7,7 +7,7 @@ description: Turn a web page into a draft, check its claims, and decide what bec
 
 Paste an `http` or `https` address in the capture field at the top and press **Capture**. Studiolo
 fetches the page, keeps a copy of its text, and the Distiller agent drafts a note from it. The
-draft appears in **Inbox**. Drafting needs a [model](/studiolo/guide/first-run/).
+draft appears in **Inbox**. Drafting needs a [model](first-run.md).
 
 A capture that fails stays in Inbox under **Captures that didn't work**, where you can retry or
 dismiss it, and bring a dismissed one back.

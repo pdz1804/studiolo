@@ -1,6 +1,6 @@
 ---
 title: Connect a coding agent
-description: Use Studiolo over MCP or the command line, with approvals for every write.
+description: Use Studiolo over MCP or the command line. Changes wait for your approval, drafts wait in the Inbox.
 ---
 
 A coding agent that speaks MCP, or that can run a command, can read and add to your notes and

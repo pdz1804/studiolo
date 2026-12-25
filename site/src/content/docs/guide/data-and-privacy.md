@@ -4,7 +4,9 @@ description: Where your data is, what leaves your computer, and what is not prot
 ---
 
 Studiolo runs on your computer and listens only on `127.0.0.1`. It has no account and sends no
-usage analytics.
+usage analytics of its own. Its local model runs on Microsoft's ONNX Runtime library, which has
+telemetry of its own: Studiolo switches that off before loading it. Version 0.10.1 and earlier do
+not.
 
 ## Where your data is
 
@@ -33,7 +35,8 @@ Notes and the database are **not encrypted**. Protect your Windows account and d
 ## Writes and untrusted text
 
 Text from web pages is treated as data, not instructions. Writes by outside agents, and writes
-influenced by web content, wait for your approval.
+influenced by web content, wait for your approval, with one exception: a draft is saved to your
+Inbox without asking, and becomes a note only if you accept it.
 
 ## Limits
 

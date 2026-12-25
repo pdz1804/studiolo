@@ -35,8 +35,8 @@ Agents never name a model. They ask for a **profile**, and you choose what is be
 
 | Profile | Used for |
 |---|---|
-| `fast` | Everyday chat, and drafts from links |
-| `deep` | Harder questions and weekly digests |
+| `fast` | Everyday chat, drafts from links and weekly digests |
+| `deep` | Harder questions |
 | `offline` | Models that run on your computer |
 
 You can add your own profiles. **Test connection** checks that a profile works.
@@ -45,5 +45,5 @@ You can add your own profiles. **Test connection** checks that a profile works.
 
 The first time it starts, Studiolo downloads a small model (about 120 MB) from Hugging Face. It
 helps the assistant pick the right tool, and powers
-[search by meaning](/studiolo/guide/library/#search) if you turn that on. It is separate from the
+[search by meaning](library.md#search) if you turn that on. It is separate from the
 model you chose above.

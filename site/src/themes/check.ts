@@ -32,7 +32,10 @@ export function assertThemesStyled(
 ): void {
   const problems: string[] = [];
   const seen = new Set<string>();
-  for (const { id } of themes) {
+  for (const { id, headline, marked } of themes) {
+    if (marked !== undefined && headline.split(marked).length !== 2) {
+      problems.push(`${id}: "${marked}" must occur exactly once in the headline`);
+    }
     if (!/^[a-z][a-z0-9-]*$/.test(id)) problems.push(`"${id}" is not a lowercase-dash id`);
     if (seen.has(id)) problems.push(`"${id}" is listed twice`);
     seen.add(id);

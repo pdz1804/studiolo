@@ -49,6 +49,18 @@ for (const page of pages) {
   }
 }
 
+// The guides are also read on GitHub, so each link in them has to name a file in the repository.
+const guides = fileURLToPath(new URL("../src/content/docs/guide/", import.meta.url));
+for (const name of readdirSync(guides).filter((entry) => entry.endsWith(".md"))) {
+  for (const [, link] of read(join(guides, name)).matchAll(/\]\(([^)\s]+)\)/g)) {
+    if (/^[a-z]+:/.test(link)) continue;
+    const path = link.split("#")[0];
+    if (link.startsWith("/") || (path && !existsSync(join(guides, path)))) {
+      broken.push(`guide/${name}: ${link}`);
+    }
+  }
+}
+
 if (broken.length > 0) {
   console.error(`Broken internal links:\n- ${broken.join("\n- ")}`);
   process.exit(1);

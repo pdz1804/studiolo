@@ -25,5 +25,5 @@ Grading never changes the note itself. The note reader in the Library has its ow
 ## Where the questions come from
 
 The assistant is asked to write one to three questions for a captured link. You can edit them in
-the [Inbox](/studiolo/guide/capture-and-inbox/) before you accept. Drafts from other sources may
+the [Inbox](capture-and-inbox.md) before you accept. Drafts from other sources may
 have none.

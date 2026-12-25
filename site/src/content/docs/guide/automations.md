@@ -14,8 +14,8 @@ missed schedule runs once when the app starts.
   task is created, a task is moved on the Board, or you grade a note.
 - **A file that changes in your vault**: pick a folder or file. Hidden folders are never watched.
 
-Then choose the agent, and a skill, an instruction, or both. An agent's writes still wait for your
-[approval](/studiolo/guide/chat-agents-skills/#approvals).
+Then choose the agent, and a skill, an instruction, or both. An agent's changes still wait for your
+[approval](chat-agents-skills.md#approvals), and its drafts wait in the Inbox.
 
 ## Weekly digest
 

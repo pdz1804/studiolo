@@ -1,6 +1,6 @@
 ---
 title: Chat, agents and skills
-description: Ask about your notes, call agents with @ and skills with /, and approve writes.
+description: Ask about your notes, call agents with @ and skills with /, and approve changes.
 ---
 
 ## Chat
@@ -33,8 +33,9 @@ file of instructions that you run by name.
 ## Approvals
 
 When an agent wants to write, such as adding a task or a note, you see a card with what would
-change. **Approve** runs it exactly once. **Deny** runs nothing. Anything influenced by content
-from the web always asks.
+change. **Approve** runs it exactly once. **Deny** runs nothing. Writes influenced by content from
+the web always ask, except a draft: it goes to the Inbox without asking and becomes a note only if
+you accept it.
 
 ## Memory
 

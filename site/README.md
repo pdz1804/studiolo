@@ -14,7 +14,8 @@ pnpm preview    # serve the build
 ```
 
 - `src/pages/index.astro`: the landing page.
-- `src/content/docs/guide/`: the user guides. Write links as `/studiolo/guide/<page>/`.
+- `src/content/docs/guide/`: the user guides. Link to another guide as its file (`install.md`): the
+  link then works on GitHub, and the build turns it into the page address.
 - `src/assets/shots/`: screenshots of the app with sample data. Look at a new one before adding it:
   it must not show a file path, a user name or a key.
 

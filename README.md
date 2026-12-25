@@ -2,14 +2,14 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-hero-dark.png">
-  <img alt="Keep what you learn. Check that you still know it. A Studiolo screen with sample data." src="docs/assets/readme-hero-light.png">
+  <img alt="A Studiolo headline above a screen of the app with sample data." src="docs/assets/readme-hero-light.png">
 </picture>
 
 ## What it is
 
 - **Notes you approve.** Capture a link or take a draft from a coding agent; nothing enters your Library until you accept it. Notes are plain Markdown files.
 - **Recall that comes back.** Accepted notes return as questions, further apart as you get them right.
-- **A board and agents beside them.** Plan tasks, chat with your notes, and approve what agents want to write.
+- **A board and agents beside them.** Plan tasks, chat with your notes, and approve the changes agents propose.
 
 Everything runs on your computer and listens on `127.0.0.1` only. No Docker and no database server. What leaves your machine is described in the [data and privacy guide](site/src/content/docs/guide/data-and-privacy.md).
 
@@ -39,7 +39,7 @@ Every screen and setting is also described in [docs/features.md](docs/features.m
 
 ## Coding agents
 
-Any agent that speaks MCP or can run a command can search your notes and tasks, propose changes, and send drafts to your Inbox. Writes wait for your approval. Open **Settings > Coding agents** for a ready-to-copy block, or read [docs/mcp.md](docs/mcp.md) for each client and the tool list.
+Any agent that speaks MCP or can run a command can search your notes and tasks, propose changes, and send drafts to your Inbox. Changes wait for your approval; a draft becomes a note only if you accept it. Open **Settings > Coding agents** for a ready-to-copy block, or read [docs/mcp.md](docs/mcp.md) for each client and the tool list.
 
 Coding-session lessons are on the same page: paste the block into your agent when you want to keep what you learned. Studiolo captures nothing by itself.
 
