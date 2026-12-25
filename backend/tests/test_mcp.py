@@ -179,7 +179,7 @@ def test_outside_principals_cannot_open_trashed_notes(kernel: Kernel) -> None:
 
     tool, resource_error = run_with_client(kernel, scenario)
     assert tool.is_error and "not_found" in tool.content[0].text
-    assert resource_error is not None
+    assert resource_error is not None and "not_found" in str(resource_error)
     agent = CallerContext(surface=Surface.AGENT, actor="agent:x")
     with pytest.raises(AppError) as err:
         invoke(kernel, "library.notes.get", {"id": str(note.id)}, agent)
