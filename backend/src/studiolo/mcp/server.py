@@ -22,6 +22,7 @@ from mcp.server.models import InitializationOptions
 from mcp.server.runner import serve_dual_era_loop
 from mcp.server.stdio import stdio_server
 from mcp.shared._stream_protocols import ReadStream, WriteStream
+from mcp.shared.exceptions import MCPError
 from mcp.shared.message import SessionMessage
 
 from studiolo import __version__
@@ -133,11 +134,11 @@ def _run(kernel: Kernel, name: str, arguments: object) -> types.CallToolResult:
 
 def _read_note(kernel: Kernel, uri: str) -> types.ReadResourceResult:
     if not uri.startswith(NOTE_URI_PREFIX):
-        raise ValueError(f"unknown resource: {uri}")
+        raise MCPError(types.INVALID_PARAMS, f"unknown resource: {uri}")
     try:
         result = invoke(kernel, GET_NOTE, {"id": uri.removeprefix(NOTE_URI_PREFIX)}, _caller())
     except AppError as exc:
-        raise ValueError(f"{exc.code.value}: {exc.message}") from exc
+        raise MCPError(types.INVALID_PARAMS, f"{exc.code.value}: {exc.message}") from exc
     note = result.output
     assert isinstance(note, NoteDetail)
     text = f"# {note.title}\n\n{note.body}"

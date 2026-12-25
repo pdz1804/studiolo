@@ -529,6 +529,9 @@ export const captureDismiss = <ThrowOnError extends boolean = false>(options: Op
  * capture.get
  *
  * Where a capture stands: fetch state, the Distill run and its drafts.
+ *
+ * Give the `snapshot_id`, or the approval id `capture.submit` returned: once the owner
+ * approves, it leads to the capture it created.
  */
 export const captureGet = <ThrowOnError extends boolean = false>(options: Options<CaptureGetData, ThrowOnError>): RequestResult<CaptureGetResponses, CaptureGetErrors, ThrowOnError> => (options.client ?? client).post<CaptureGetResponses, CaptureGetErrors, ThrowOnError>({
     url: '/api/actions/capture.get',

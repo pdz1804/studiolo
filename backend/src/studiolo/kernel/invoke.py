@@ -1,6 +1,6 @@
 """The single invoke path every surface uses.
 
-surface check -> input validation -> idempotency -> approval gate -> handler in one
+surface check -> input validation -> idempotency -> precheck -> approval gate -> handler in one
 transaction (events go to the outbox) -> commit -> relay.
 """
 
@@ -60,7 +60,7 @@ def run_in_uow(
     *,
     approved: bool = False,
 ) -> InvokeResult:
-    """Idempotency, gate and handler inside an already-open unit of work."""
+    """Idempotency, precheck, gate and handler inside an already-open unit of work."""
     key = caller.idempotency_key
     digest = _input_hash(parsed)
     if key is not None:
@@ -75,6 +75,8 @@ def run_in_uow(
                 )
             stored = spec.output_model.model_validate_json(row[2])
             return InvokeResult(output=stored, replayed=True)
+    if not approved and spec.precheck is not None:
+        spec.precheck(parsed)
     if not approved and approvals.needs_approval(spec, caller, uow.session):
         return InvokeResult(approval=approvals.create_pending(uow.session, spec, parsed, caller))
     output = spec.handler(ActionContext(caller, kernel, uow), parsed)

@@ -1,9 +1,13 @@
 """Capture actions: submit a page, read its progress, and manage the ones that failed."""
 
+from uuid import UUID
+
+from studiolo.contracts.approvals import ApprovalStatus
 from studiolo.contracts.capture import (
     CaptureGetInput,
     CaptureListInput,
     CaptureListOutput,
+    CaptureLookupInput,
     CaptureSourceOutput,
     CaptureStatus,
     CaptureSubmitInput,
@@ -11,10 +15,11 @@ from studiolo.contracts.capture import (
 )
 from studiolo.contracts.errors import AppError, ErrorCode
 from studiolo.contracts.permissions import Permission, Surface
-from studiolo.kernel import ActionContext, ActionRegistry
+from studiolo.kernel import ActionContext, ActionRegistry, approvals
 from studiolo.modules.capture import snapshots
 from studiolo.modules.capture.fetch import check_url_syntax
 
+SUBMIT = "capture.submit"
 QUEUED_TOPIC = "capture.queued"
 RETRIED_TOPIC = "capture.retried"
 WAITING_TOPIC = "capture.waiting_for_budget"
@@ -23,29 +28,64 @@ UNDISMISSED_TOPIC = "capture.undismissed"
 HUMAN = frozenset({Surface.UI, Surface.CLI})
 
 
+def _requested_snapshot(ctx: ActionContext, approval_id: UUID) -> UUID:
+    """Return the capture an approved `capture.submit` request created.
+
+    An outside agent only sees requests made under its own surface and actor. Anything else
+    answers exactly like an unknown id, so it learns nothing about other requests.
+    """
+    record, _ = approvals.load(ctx.session, approval_id)
+    caller = ctx.caller
+    own = (record.surface, record.actor) == (caller.surface.value, caller.actor)
+    if record.action != SUBMIT or (caller.outside_principal and not own):
+        raise AppError(ErrorCode.NOT_FOUND, "approval not found")
+    if record.status is ApprovalStatus.PENDING:
+        raise AppError(ErrorCode.CONFLICT, "this request is still waiting for the owner's approval")
+    if record.status is ApprovalStatus.DENIED or record.result is None:
+        raise AppError(ErrorCode.CONFLICT, "the owner rejected this request; nothing was captured")
+    return CaptureSubmitOutput.model_validate(record.result).snapshot_id
+
+
+def _check_url(url: str) -> None:
+    """Refuse file://, javascript: and malformed URLs.
+
+    Addresses (private, loopback) are judged by the fetcher, the only place that can allow
+    loopback (tests inject it).
+    """
+    check_url_syntax(url)
+
+
 def register_capture_actions(registry: ActionRegistry) -> None:
     """Register the capture actions."""
 
     @registry.action(
-        name="capture.submit", input=CaptureSubmitInput, output=CaptureSubmitOutput,
+        name=SUBMIT, input=CaptureSubmitInput, output=CaptureSubmitOutput,
         permission=Permission.WRITE, surfaces=HUMAN | {Surface.MCP},
+        precheck=lambda data: _check_url(data.url),
     )  # fmt: skip
     def submit(ctx: ActionContext, data: CaptureSubmitInput) -> CaptureSubmitOutput:
         """Queue a web page for capture; it is fetched, stored as untrusted and distilled."""
-        # Fails fast on file://, javascript: and malformed URLs. Addresses (private, loopback) are
-        # judged by the fetcher, the only place that can allow loopback (tests inject it).
-        check_url_syntax(data.url)
+        # Checked again here: a request stored before the precheck existed can still be approved.
+        _check_url(data.url)
         snapshot_id = snapshots.create_queued(ctx.session, data.url, ctx.caller.run_id)
         ctx.emit(QUEUED_TOPIC, {"snapshot_id": str(snapshot_id)})
         return CaptureSubmitOutput(snapshot_id=snapshot_id, status="queued")
 
     @registry.action(
-        name="capture.get", input=CaptureGetInput, output=CaptureStatus,
+        name="capture.get", input=CaptureLookupInput, output=CaptureStatus,
         permission=Permission.READ, surfaces=HUMAN | {Surface.MCP},
     )  # fmt: skip
-    def get(ctx: ActionContext, data: CaptureGetInput) -> CaptureStatus:
-        """Where a capture stands: fetch state, the Distill run and its drafts."""
-        return snapshots.get_status(ctx.session, data.snapshot_id)
+    def get(ctx: ActionContext, data: CaptureLookupInput) -> CaptureStatus:
+        """Where a capture stands: fetch state, the Distill run and its drafts.
+
+        Give the `snapshot_id`, or the approval id `capture.submit` returned: once the owner
+        approves, it leads to the capture it created.
+        """
+        snapshot_id = data.snapshot_id
+        if data.approval_id is not None:
+            snapshot_id = _requested_snapshot(ctx, data.approval_id)
+        assert snapshot_id is not None  # the input model requires exactly one id
+        return snapshots.get_status(ctx.session, snapshot_id)
 
     @registry.action(
         name="capture.source", input=CaptureGetInput, output=CaptureSourceOutput,
