@@ -3,3 +3,8 @@ packages: []
 allowBuilds:
   esbuild: true
   sharp: true
+# Security floors for transitive build-time packages (patched advisories); drop once upstream ranges
+# allow them.
+overrides:
+  domutils@<4.0.3: ^4.1.2
+  css-what@<8.1.0: ^8.1.0
