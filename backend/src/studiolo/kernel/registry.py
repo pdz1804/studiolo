@@ -52,6 +52,8 @@ class ActionSpec:
     description: str = ""
     # The gate checks caller provenance first. This callback only checks the owner's setting.
     automatic_chat_write: Callable[[Session], bool] | None = None
+    # Refuses input that could never run, before the owner is asked. No I/O: it only reads input.
+    precheck: Callable[[BaseModel], None] | None = None
 
 
 class ActionRegistry:
@@ -87,6 +89,7 @@ class ActionRegistry:
         version: int = 1,
         gated: bool = True,
         automatic_chat_write: Callable[[Session], bool] | None = None,
+        precheck: Callable[[In], None] | None = None,
     ) -> Callable[[Callable[[ActionContext, In], Out]], Callable[[ActionContext, In], Out]]:
         """Register via decorator; the handler's docstring becomes the description."""
 
@@ -105,6 +108,8 @@ class ActionRegistry:
                     gated=gated,
                     description=(fn.__doc__ or "").strip(),
                     automatic_chat_write=automatic_chat_write,
+                    # Safe: like the handler, it only ever gets validated `input`.
+                    precheck=cast(Callable[[BaseModel], None] | None, precheck),
                 )
             )
             return fn

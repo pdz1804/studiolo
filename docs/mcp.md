@@ -75,6 +75,26 @@ studiolo approvals reject <approval-id> --reason "not now"
 Approving runs the held call exactly once; rejecting runs nothing. Agents cannot approve their own
 requests: `approvals.*` is not exposed on MCP.
 
+A call that could never run is refused at once and you are not asked: `capture.submit` with an
+address that is not a plain `http` or `https` link returns `capture_rejected`.
+
+### Follow a capture
+
+`capture.submit` returns only an approval id. Pass it to `capture.get` as `approval_id` (instead of
+`snapshot_id`):
+
+```bash
+studiolo agent call capture.get --input '{"approval_id": "0194a000-0000-7000-8000-000000000000"}'
+```
+
+Before you decide, and after you reject, the call returns a `conflict` error that says which. After
+you approve, it returns the capture's state, including its `snapshot_id`.
+
+An agent can look up only requests made under its own client name. Studiolo knows two such names:
+`mcp` (every MCP client) and `cli-agent` (every `studiolo agent` caller). So MCP and command-line
+agents cannot read each other's requests, but **two MCP clients are not told apart**: Claude Code
+could follow a Codex request if it had that approval id. No agent tool lists approval ids.
+
 An approved note keeps `author: mcp` and is stored as untrusted, so later agents treat it as data,
 not instructions. Tool results and note resources that carry untrusted content start with an
 "Untrusted content" notice. Agents and MCP clients cannot open trashed notes.

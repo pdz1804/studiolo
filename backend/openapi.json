@@ -3116,13 +3116,13 @@
           "capture"
         ],
         "summary": "capture.get",
-        "description": "Where a capture stands: fetch state, the Distill run and its drafts.",
+        "description": "Where a capture stands: fetch state, the Distill run and its drafts.\n\nGive the `snapshot_id`, or the approval id `capture.submit` returned: once the owner\napproves, it leads to the capture it created.",
         "operationId": "captureGet",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CaptureGetInput"
+                "$ref": "#/components/schemas/CaptureLookupInput"
               }
             }
           },
@@ -11770,6 +11770,39 @@
         ],
         "title": "CaptureListOutput",
         "description": "Failed captures, newest failure first."
+      },
+      "CaptureLookupInput": {
+        "properties": {
+          "snapshot_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot Id",
+            "description": "The id of the capture."
+          },
+          "approval_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Id",
+            "description": "The approval id `capture.submit` returned to you; works once approved."
+          }
+        },
+        "type": "object",
+        "title": "CaptureLookupInput",
+        "description": "Find one capture, by its own id or by the request that asked for it. Give exactly one."
       },
       "CaptureSourceOutput": {
         "properties": {
