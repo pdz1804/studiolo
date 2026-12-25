@@ -94,7 +94,7 @@ def register_capture_actions(registry: ActionRegistry) -> None:
         permission=Permission.WRITE, surfaces=HUMAN,
     )  # fmt: skip
     def dismiss(ctx: ActionContext, data: CaptureGetInput) -> CaptureStatus:
-        """Hide a failed capture from To review; `capture.undismiss` brings it back."""
+        """Hide a failed capture from Inbox; `capture.undismiss` brings it back."""
         return _set_dismissed(ctx, data, True)
 
     @registry.action(
@@ -102,5 +102,5 @@ def register_capture_actions(registry: ActionRegistry) -> None:
         permission=Permission.WRITE, surfaces=HUMAN,
     )  # fmt: skip
     def undismiss(ctx: ActionContext, data: CaptureGetInput) -> CaptureStatus:
-        """Bring a dismissed capture back into To review."""
+        """Bring a dismissed capture back into Inbox."""
         return _set_dismissed(ctx, data, False)

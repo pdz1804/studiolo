@@ -18,7 +18,10 @@ import { keys as libraryKeys } from "../library/queries";
 import { todayKeys } from "./queries";
 import { TodayPage } from "./today-page";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 const approval = (over: Partial<ApprovalRecord>): ApprovalRecord => ({
   id: "approval-1",
@@ -609,7 +612,9 @@ it("shows an error and retry on the next-action card and chooses nothing until r
   expect(calls.filter((call) => call.action === "approvals.list")).toHaveLength(2);
 });
 
-it("shows goals and the week strip only from library.week.get, with null fields unknown", async () => {
+it("shows goals and the week strip only from library.week.get, leaving out what cannot exist", async () => {
+  // Tuesday noon, so Monday is past and Sunday is still to come in every time zone.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 22, 12) });
   stubApi({
     ...emptyRoutes(),
     "library.week.get": () =>
@@ -664,12 +669,13 @@ it("shows goals and the week strip only from library.week.get, with null fields 
   expect(week).toHaveTextContent("Reviews finished");
 
   const strip = within(week).getByRole("list", { name: "Week strip" });
-  const monday = within(strip).getByText("2026-12-21").closest("li") as HTMLElement;
+  const monday = within(strip).getByText("Mon 21").closest("li") as HTMLElement;
   expect(monday).toHaveTextContent("Links kept: 0");
-  expect(monday).toHaveTextContent("Digest: unknown");
-  const sunday = within(strip).getByText("2026-12-27").closest("li") as HTMLElement;
-  expect(sunday).toHaveTextContent("Links kept: unknown");
-  expect(sunday).not.toHaveTextContent("Links kept: 0");
+  expect(monday).not.toHaveTextContent("Digest");
+  expect(monday).not.toHaveTextContent("unknown");
+  const sunday = within(strip).getByText("Sun 27").closest("li") as HTMLElement;
+  expect(sunday).not.toHaveTextContent("Links kept");
+  expect(sunday).not.toHaveTextContent("unknown");
   expect(sunday).toHaveTextContent("Digest: 20:00");
 });
 

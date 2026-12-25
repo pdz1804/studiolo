@@ -181,12 +181,19 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
-  padding: 10px 0 2px;
+  padding: 10px 0 12px;
   border-top: 1px solid var(--line);
   background: var(--surface);
 }
 .inbox-buttons {
   margin-left: auto;
+}
+/* The sticky row must reach the pane's bottom edge: bottom padding on the scrolling pane would
+   leave a strip under the row where the draft shows through. */
+@media (min-width: 901px) {
+  .inbox-draft-pane:has(.inbox-acts) {
+    padding-bottom: 0;
+  }
 }
 @media (max-width: 1180px) {
   .lib.inbox-view {

@@ -31,7 +31,7 @@ function NavLinks({
           search={item.to === "/library" || item.to === "/inbox" ? {} : undefined}
         >
           {item.label}
-          {item.to === "/inbox" && (
+          {item.to === "/inbox" && toReviewCount !== 0 && (
             <>
               {" "}
               <span className="count">{toReviewCount ?? "?"}</span>

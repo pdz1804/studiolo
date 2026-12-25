@@ -27,9 +27,7 @@ test("Today is first in the sidebar and lists what is due and waiting", async ({
   await expect(week.locator("dd")).toHaveCount(2);
 });
 
-test("Today fits at 800 px with all five goals, the week strip and unknown facts", async ({
-  page,
-}) => {
+test("Today fits at 800 px with all five goals, a compact week strip", async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 900 });
   await page.goto("/today");
   await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
@@ -37,8 +35,11 @@ test("Today fits at 800 px with all five goals, the week strip and unknown facts
   await expect(goals.getByRole("listitem")).toHaveCount(5);
   const strip = page.getByRole("list", { name: "Week strip" });
   await expect(strip.locator(":scope > li")).toHaveCount(7);
-  const unknown = strip.locator(".today-strip-fact:has(.today-strip-value.unknown)").first();
-  await expect(unknown).toContainText("unknown");
+  // Days read "Mon 21", and nothing that cannot exist yet is listed as unknown.
+  await expect(strip.locator("time")).toHaveText(
+    Array(7).fill(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2}$/),
+  );
+  await expect(strip.getByText("unknown")).toHaveCount(0);
   await expect(page.locator(".today-next [role=status]")).toHaveCount(0);
 
   const layout = await page.evaluate(() => {

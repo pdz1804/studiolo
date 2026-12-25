@@ -34,7 +34,8 @@ a coding session can hand a lesson to Inbox with a copied command and block.
 - **Show no number that is not computed from the data.** Every count, percentage, date, goal label
   and week-strip value comes from a query or action and has a test on a fake clock. The pictures'
   sample numbers, weekdays, names, "About 12 minutes", "Goal reached on Tuesday" and "3 from Claude
-  Code" are not facts: omit a value (or say it is unknown) when no record can supply it.
+  Code" are not facts: leave a value out when no record can exist for it, and say it is unknown only
+  where a number is expected but missing.
 - **Keyboard grades and accept/reject keys never fire while typing, and grading is impossible
   before reveal.** In Recall: the question card is shown first; `Space` reveals the note; only then
   are `1`-`4` grades active. In Inbox: `R` rejects the focused draft through
@@ -108,8 +109,12 @@ The week strip covers the seven local days of the current Monday-to-Sunday week 
 | `overdue_tasks` | live tasks (`deleted_at IS NULL`) not in Done with `due` before today, from current rows, filled only for today | `null` for every other day |
 | `digest_slot` | local time of the weekly-digest automation's Sunday 20:00 slot (`0 20 * * 0`) when that Sunday is this day and the automation is enabled | `null` otherwise, including when the digest is off |
 
-A `null` field means no record can supply it: Today shows "unknown" for it, never 0. Count fields
-are 0 only on a past or today local day whose records contain none. Timestamps are stored in UTC
+A `null` field means no record supplies it, and Today never shows it as 0. Where the value cannot
+exist, Today leaves it out: every count on a future day, `drafts_waiting` and `overdue_tasks` on a
+past day, and `digest_slot` whenever it is `null`. Today shows "unknown" only where a number is
+expected but missing: `links_kept`, `recalls` or `tasks_done` on a past or today day, and
+`drafts_waiting` or `overdue_tasks` today. Days are labelled by short weekday and day of month.
+Count fields are 0 only on a past or today local day whose records contain none. Timestamps are stored in UTC
 and bucketed by the local day of the kernel clock's timezone. The five goal values use the
 definitions above, and today's strip snapshot fields use the same live rows.
 
@@ -175,7 +180,7 @@ and new agent/MCP surfaces for reading snapshot text.
   is shown as verification.
 - [x] Today shows one next-action card chosen by the rule above (with its loading, error/retry and
   empty states), every item and goal computed from records using the five definitions above, no
-  invented number, the week strip only from the defined stored fields with `null` shown as unknown,
+  invented number, the week strip only from the defined stored fields with `null` never shown as 0,
   and keeps every current Today control and fact, including per-card and batch approvals.
 - [x] Settings > Coding agents gives a command and copy block for coding-session lessons, never edits
   the user's config, promises no automatic end-of-session capture, tells the agent to leave out

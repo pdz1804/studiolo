@@ -108,9 +108,9 @@ export function Palette({ open, onClose }: Props) {
     },
     {
       key: "a-review",
-      label: "Open To review",
+      label: "Open Inbox",
       sub: "Action",
-      run: go(() => void navigate({ to: "/library", search: { c: "review" } })),
+      run: go(() => void navigate({ to: "/inbox" })),
     },
     {
       key: "a-trash",

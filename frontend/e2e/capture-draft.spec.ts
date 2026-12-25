@@ -39,7 +39,7 @@ async function reviewState(page: Page) {
   }, DRAFT_TITLE);
 }
 
-/** Every draft with the scripted title in To review. */
+/** Every draft with the scripted title in Inbox. */
 function scriptedDrafts(page: Page) {
   return page
     .getByRole("region", { name: /Drafts to check/ })
@@ -68,9 +68,9 @@ test("capture a page, watch it become a draft, accept it into the Library", asyn
   await expect(strip).toContainText(FIXTURE_TITLE);
   await expect(inboxLink(page)).toHaveText(new RegExp(`\\b${before.toReview + 1}$`));
 
-  // The draft waits in To review, marked as untrusted web content, with the run that wrote it.
+  // The draft waits in Inbox, marked as untrusted web content, with the run that wrote it.
   // Earlier drafts may share the scripted title, so open the one whose source is this page.
-  await strip.getByRole("link", { name: "Open To review" }).click();
+  await strip.getByRole("link", { name: "Open Inbox" }).click();
   const draft = page.getByRole("region", { name: "Draft" });
   const candidates = scriptedDrafts(page);
   await expect(candidates).toHaveCount(before.scripted + 1);
@@ -87,6 +87,19 @@ test("capture a page, watch it become a draft, accept it into the Library", asyn
   await expect(claims.getByText("Verified")).toHaveCount(2);
   await expect(claims.getByText("Flagged")).toHaveCount(2);
   await expect(claims.getByText("This quote was not found in the stored source.")).toBeVisible();
+  // In a short window the pane scrolls: the action row must reach its bottom edge, or the draft
+  // shows through underneath it.
+  const size = page.viewportSize() ?? { width: 1280, height: 720 };
+  await page.setViewportSize({ width: 1366, height: 600 });
+  const gap = await page.locator(".inbox-draft-pane").evaluate((pane) => {
+    pane.scrollTop = 0;
+    const row = pane.querySelector(".inbox-acts");
+    if (!row || pane.scrollHeight <= pane.clientHeight) return null;
+    return Math.abs(pane.getBoundingClientRect().bottom - row.getBoundingClientRect().bottom);
+  });
+  expect(gap).not.toBeNull();
+  expect(gap).toBeLessThanOrEqual(1);
+  await page.setViewportSize(size);
   await expect(
     claims.getByText("No quote from the source was given for this claim."),
   ).toBeVisible();
@@ -138,7 +151,7 @@ test("capture a page, watch it become a draft, accept it into the Library", asyn
   ).toBeVisible();
 });
 
-test("a failed draft step shows in To review and Retry turns it into a draft", async ({
+test("a failed draft step shows in Inbox and Retry turns it into a draft", async ({
   page,
 }, testInfo) => {
   const url = failingFixtureUrl("fail-once", testInfo);
@@ -167,7 +180,7 @@ test("a failed draft step shows in To review and Retry turns it into a draft", a
   await expect(strip).toContainText(FAIL_ONCE_TITLE, { timeout: 30_000 });
 });
 
-test("a failed fetch shows in To review and Retry fetches the page again", async ({
+test("a failed fetch shows in Inbox and Retry fetches the page again", async ({
   page,
 }, testInfo) => {
   // The fixture answers 503 the first time for this attempt's key and the article after that.

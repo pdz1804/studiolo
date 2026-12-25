@@ -17,6 +17,21 @@ test("the guide alone leads a fresh install from no key to an accepted note", as
   await expect(linkStep).toContainText("To do");
   await expect(draftStep).toContainText("To do");
 
+  // In a narrow window the steps sit side by side, each still with its button.
+  const size = page.viewportSize() ?? { width: 1280, height: 720 };
+  await page.setViewportSize({ width: 800, height: 860 });
+  const tops = await guide
+    .getByRole("listitem")
+    .evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top)));
+  expect(tops).toHaveLength(3);
+  expect(new Set(tops).size).toBe(1);
+  expect((await guide.boundingBox())?.height).toBeLessThan(140);
+  await expect(guide.getByRole("link", { name: "Set up a model" })).toBeVisible();
+  await expect(guide.getByRole("button", { name: "Focus capture field" })).toBeVisible();
+  await expect(guide.getByRole("link", { name: "Open Inbox" })).toBeVisible();
+  await expect(guide.getByRole("button", { name: "Skip guide" })).toBeVisible();
+  await page.setViewportSize(size);
+
   await guide.getByRole("link", { name: "Set up a model" }).click();
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
   const profiles = page.getByRole("list", { name: "Model profiles" });
@@ -41,8 +56,8 @@ test("the guide alone leads a fresh install from no key to an accepted note", as
   await page.getByRole("button", { name: "Capture", exact: true }).click();
   await expect(linkStep).toContainText("Done", { timeout: 30_000 });
 
-  await guide.getByRole("link", { name: "Open review inbox" }).click();
-  const review = page.getByRole("region", { name: "To review" });
+  await guide.getByRole("link", { name: "Open Inbox" }).click();
+  const review = page.getByRole("region", { name: "Inbox" });
   const draftButton = review.getByRole("button", { name: new RegExp(DRAFT_TITLE) });
   await expect(draftButton).toBeVisible({ timeout: 30_000 });
   await draftButton.click();

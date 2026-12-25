@@ -16,6 +16,7 @@ import {
   recallDueLabel,
   recallRepsLabel,
   stripDayCells,
+  stripDayLabel,
   taskDueLabel,
   weekStats,
 } from "./today-logic";
@@ -213,29 +214,34 @@ export function TodayPage() {
               ))}
             </dl>
             <ol className="today-strip" aria-label="Week strip">
-              {week.data.week_strip.map((stripDay) => (
-                <li key={stripDay.date} className="today-strip-day">
-                  <time className="today-strip-date" dateTime={stripDay.date}>
-                    {stripDay.date}
-                  </time>
-                  <ul className="today-strip-facts">
-                    {stripDayCells(stripDay).map((cell) => (
-                      <li key={cell.key} className="today-strip-fact">
-                        <span className="today-strip-label">{cell.label}:</span>{" "}
-                        <span
-                          className={
-                            cell.value === "unknown"
-                              ? "today-strip-value unknown"
-                              : "today-strip-value"
-                          }
-                        >
-                          {cell.value}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
+              {week.data.week_strip.map((stripDay) => {
+                const cells = stripDayCells(stripDay, day);
+                return (
+                  <li key={stripDay.date} className="today-strip-day">
+                    <time className="today-strip-date" dateTime={stripDay.date}>
+                      {stripDayLabel(stripDay.date)}
+                    </time>
+                    {cells.length > 0 && (
+                      <ul className="today-strip-facts">
+                        {cells.map((cell) => (
+                          <li key={cell.key} className="today-strip-fact">
+                            <span className="today-strip-label">{cell.label}:</span>{" "}
+                            <span
+                              className={
+                                cell.value === "unknown"
+                                  ? "today-strip-value unknown"
+                                  : "today-strip-value"
+                              }
+                            >
+                              {cell.value}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                );
+              })}
             </ol>
           </>
         )}

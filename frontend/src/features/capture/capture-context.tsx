@@ -101,7 +101,7 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
                 next.status === "failed"
                   ? `Capture failed: ${next.error ?? "the page could not be fetched"}`
                   : drafted(next)
-                    ? `Draft ready from ${next.title ?? next.url}. It is waiting in To review.`
+                    ? `Draft ready from ${next.title ?? next.url}. It is waiting in Inbox.`
                     : "Fetched, but no draft yet. A drafting model must be set up in Settings.",
               );
             }
@@ -137,7 +137,7 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
           },
           ...all.filter((c) => c.snapshotId !== out.snapshot_id),
         ]);
-        toast("Capturing. The draft will wait in To review.");
+        toast("Capturing. The draft will wait in Inbox.");
         return true;
       } catch (e) {
         toast(`Could not capture: ${toApiError(e).message}`);

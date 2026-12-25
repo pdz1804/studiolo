@@ -55,14 +55,42 @@ it("shows the Inbox count on the sidebar item, not the topbar", async () => {
   await screen.findByRole("heading", { name: "All notes" });
   const nav = screen.getByRole("navigation", { name: "Main" });
   const inbox = within(nav).getByRole("link", { name: /^Inbox/ });
-  await waitFor(() => expect(inbox).toHaveTextContent("0"));
-  expect(screen.getByRole("banner")).not.toHaveTextContent("To review");
+  // Nothing is waiting: once both reads answer, the badge is gone rather than a red 0.
+  await waitFor(() => expect(inbox.querySelector(".count")).toBeNull());
+  expect(inbox).toHaveTextContent(/^Inbox$/);
+});
+
+it.each([
+  ["the number waiting", 200, "3"],
+  ["a question mark when the first read fails", 500, "?"],
+])("shows %s on the Inbox item", async (_, status, badge) => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockImplementation((input: Request) =>
+      Promise.resolve(
+        input.url.endsWith("capture.list")
+          ? Response.json({ captures: [], total: 1 }, { status })
+          : Response.json({
+              notes: [],
+              total: 0,
+              collections: [],
+              unfiled_count: 0,
+              tags: [],
+              items: input.url.endsWith("library.review.list") ? [{ id: "a" }, { id: "b" }] : [],
+            }),
+      ),
+    ),
+  );
+  renderRouter("/library");
+  const nav = await screen.findByRole("navigation", { name: "Main" });
+  const inbox = within(nav).getByRole("link", { name: /^Inbox/ });
+  await waitFor(() => expect(inbox.querySelector(".count")).toHaveTextContent(badge));
 });
 
 it("lands the old review address in Inbox with the selected draft", async () => {
   stubApi();
   const { router } = renderRouter("/library?c=review&note=draft-7");
-  expect(await screen.findByRole("heading", { name: "To review" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Inbox" })).toBeInTheDocument();
   await waitFor(() => expect(router.state.location.pathname).toBe("/inbox"));
   expect(router.state.location.search).toEqual({ note: "draft-7" });
   const nav = screen.getByRole("navigation", { name: "Main" });

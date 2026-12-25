@@ -129,7 +129,7 @@ export function AutomationsPage() {
               <b>No automations yet.</b>
               <p>
                 Try "every Sunday at 20:00, run /weekly-digest with @digest-clerk". The digest lands
-                as a draft in To review.
+                as a draft in Inbox.
               </p>
             </div>
           )}

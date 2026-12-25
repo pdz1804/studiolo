@@ -50,7 +50,7 @@ describe("AutomationDetail", () => {
         runs: [
           run(),
           run({ id: "r-2", status: "retrying", attempt: 2, retry_at: "2026-12-06T20:00:30+07:00" }),
-          run({ id: "r-3", status: "succeeded", summary: "The digest is waiting in To review." }),
+          run({ id: "r-3", status: "succeeded", summary: "The digest is waiting in Inbox." }),
         ],
       }),
     });
@@ -63,7 +63,7 @@ describe("AutomationDetail", () => {
     expect(list).toHaveTextContent("failed");
     expect(list).toHaveTextContent("will try again");
     expect(list).toHaveTextContent("try 4");
-    expect(list).toHaveTextContent("The digest is waiting in To review.");
+    expect(list).toHaveTextContent("The digest is waiting in Inbox.");
   });
 
   it("runs now through the action, and explains when the app is not the one running", async () => {

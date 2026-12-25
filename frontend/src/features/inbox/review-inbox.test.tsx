@@ -95,7 +95,7 @@ describe("Inbox three panes", () => {
     const calls = stubApi(baseRoutes());
     renderInbox(ID_1);
 
-    const list = await screen.findByRole("region", { name: "To review" });
+    const list = await screen.findByRole("region", { name: "Inbox" });
     expect(
       await within(list).findByRole("heading", { name: /Drafts to check/ }),
     ).toBeInTheDocument();
@@ -431,7 +431,7 @@ describe("Inbox editing and shortcuts", () => {
     expect((await screen.findAllByText("Accepted as note-1")).length).toBeGreaterThan(0);
     expect(opened).not.toHaveBeenCalled();
 
-    const list = await screen.findByRole("region", { name: "To review" });
+    const list = await screen.findByRole("region", { name: "Inbox" });
     const nextRow = await within(list).findByRole("button", { name: /Second draft/ });
     await waitFor(() => expect(nextRow).toHaveFocus());
     expect(await screen.findByRole("heading", { name: "Second draft" })).toBeInTheDocument();
@@ -466,7 +466,7 @@ describe("Inbox editing and shortcuts", () => {
       }),
     );
     await waitFor(() =>
-      expect(screen.getByRole("heading", { name: "To review", level: 1 })).toHaveFocus(),
+      expect(screen.getByRole("heading", { name: "Inbox", level: 1 })).toHaveFocus(),
     );
   });
 

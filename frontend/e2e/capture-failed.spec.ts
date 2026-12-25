@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 // Runs in the `chromium` project: the production backend, which refuses loopback addresses. It is
-// the only spec that leaves a failed capture on that backend, so the To review count is exact.
+// the only spec that leaves a failed capture on that backend, so the Inbox count is exact.
 test("a capture the app refuses lands in 'Captures that didn't work', and Dismiss can be undone", async ({
   page,
 }) => {
@@ -40,7 +40,8 @@ test("a capture the app refuses lands in 'Captures that didn't work', and Dismis
   // The row is gone and focus moved to the group heading (nothing is left to land on).
   await expect(row).toHaveCount(0);
   await expect(group.getByRole("heading", { level: 2 })).toBeFocused();
-  await expect(toReview).toContainText("0");
+  // Nothing waits any more, so the badge is gone rather than a red 0.
+  await expect(toReview).toHaveText("Inbox");
 
   // Undo is in the toast and brings the row back.
   await page.locator(".toast").getByRole("button", { name: "Undo", exact: true }).click();
@@ -52,7 +53,8 @@ test("a capture the app refuses lands in 'Captures that didn't work', and Dismis
     .getByRole("region", { name: /Captures that didn't work/ })
     .getByRole("button", { name: /^Dismiss failed capture/ })
     .click();
-  await expect(toReview).toContainText("0");
+  // Nothing waits any more, so the badge is gone rather than a red 0.
+  await expect(toReview).toHaveText("Inbox");
   await page.getByRole("button", { name: "Show dismissed" }).click();
   await expect(page.getByRole("button", { name: /^Bring back failed capture/ })).toBeVisible();
 });
