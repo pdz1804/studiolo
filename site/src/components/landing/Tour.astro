@@ -1,0 +1,38 @@
+---
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+// The captions are part of the picture and too small to read on a phone, so they are repeated as text.
+const captions = [
+  "Studiolo. Your private study. On your machine.",
+  "A coding agent sends a draft. It waits in your Inbox.",
+  "Nothing reaches your Library until you accept it.",
+  "Your notes are plain Markdown files.",
+  "Plan on a board. Link tasks to what you learned.",
+  "Find notes and tasks with Ctrl K.",
+  "Agents propose. You approve.",
+  "Windows installer. MIT. Runs on your machine. github.com/pdz1804/studiolo",
+];
+---
+
+<section class="tour" id="tour" aria-labelledby="tour-title">
+  <h2 id="tour-title">See it in 75 seconds</h2>
+  <video
+    controls
+    playsinline
+    preload="none"
+    width="1920"
+    height="1080"
+    poster={`${base}/video/tour-poster.jpg`}
+    aria-labelledby="tour-title"
+    aria-describedby="tour-note"
+  >
+    <source src={`${base}/video/tour.mp4`} type="video/mp4" />
+    <a href={`${base}/video/tour.mp4`}>Download the tour video</a>
+  </video>
+  <p id="tour-note">Recorded with sample data. Narrated, with captions in the picture.</p>
+  <details>
+    <summary>Read the captions</summary>
+    <ol>
+      {captions.map((caption) => <li>{caption}</li>)}
+    </ol>
+  </details>
+</section>

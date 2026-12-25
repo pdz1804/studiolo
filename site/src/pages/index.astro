@@ -11,6 +11,7 @@ import semiFont from "@fontsource/be-vietnam-pro/files/be-vietnam-pro-latin-600-
 import boldFont from "@fontsource/be-vietnam-pro/files/be-vietnam-pro-latin-700-normal.woff2?url";
 import handFont from "@fontsource/patrick-hand/files/patrick-hand-latin-400-normal.woff2?url";
 import Hero from "../components/landing/Hero.astro";
+import Tour from "../components/landing/Tour.astro";
 import LookSwitch from "../components/landing/LookSwitch.astro";
 import { LOOK_KEY } from "../components/landing/look-key";
 import { assertThemesStyled } from "../themes/check";
@@ -80,6 +81,7 @@ const description =
           </div>
         ))
       }
+      <Tour />
     </main>
     <footer>
       <p>

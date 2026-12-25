@@ -37,6 +37,12 @@ html[data-look="ruled"] {
   padding-inline-start: 88px;
 }
 
+/* The tour spans the same column as the text, clear of the margin rule. */
+[data-look="ruled"] .tour {
+  max-width: none;
+  padding-inline-start: 88px;
+}
+
 /* The margin rule down the page. */
 [data-look="ruled"] .hero::before {
   content: "";
@@ -59,6 +65,10 @@ html[data-look="ruled"] {
 @media (max-width: 800px) {
   [data-look="ruled"] .hero {
     grid-template-columns: minmax(0, 1fr);
+    padding-inline-start: 40px;
+  }
+
+  [data-look="ruled"] .tour {
     padding-inline-start: 40px;
   }
 
