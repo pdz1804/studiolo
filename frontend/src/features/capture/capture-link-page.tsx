@@ -12,7 +12,7 @@ export function CaptureLinkPage() {
   }, [url, setDraft]);
 
   return (
-    <div className="capture-page">
+    <div className="plain-v">
       <div className="view-h">
         <h1 className="view-title" tabIndex={-1}>
           Capture
