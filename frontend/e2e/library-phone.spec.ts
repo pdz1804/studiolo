@@ -17,7 +17,7 @@ test("every nav destination is reachable without horizontal scrolling", async ({
   await page.goto("/library");
   await expectNoHorizontalScroll(page);
   const links = page.locator(".side nav a");
-  expect(await links.count()).toBe(10);
+  expect(await links.count()).toBe(11);
   for (const link of await links.all()) {
     await expect(link).toBeVisible();
     const box = await link.boundingBox();
