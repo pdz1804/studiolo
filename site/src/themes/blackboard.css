@@ -1,0 +1,57 @@
+/* The chalkboard, after the app's dark theme. */
+html[data-look="blackboard"] {
+  color-scheme: dark;
+  --look-bg: #16231f;
+  --look-ink: #eef4ef;
+  --look-muted: #c3d3ca;
+  --look-title: #eef4ef;
+  --look-title-font:
+    700 clamp(2.125rem, 4.8vw, 3.75rem) / 1.12 "Be Vietnam Pro", system-ui, sans-serif;
+  --look-bar-bg: #16231f;
+  --look-bar-ink: #eef4ef;
+  --look-line: #5c766b;
+  --look-card: #0d1614;
+  --look-primary-bg: #c9b8ff;
+  --look-primary-ink: #1b1340;
+  --look-focus: #c9b8ff;
+}
+
+[data-look="blackboard"] .bar {
+  border-block-end-color: #3c5249;
+}
+
+[data-look="blackboard"] .hero {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  column-gap: 28px;
+}
+
+[data-look="blackboard"] .copy {
+  grid-column: 1 / -1;
+  justify-self: center;
+  text-align: center;
+}
+
+[data-look="blackboard"] .copy h1 {
+  max-width: 18ch;
+  margin-inline: auto;
+  letter-spacing: -0.02em;
+}
+
+[data-look="blackboard"] .copy .lead,
+[data-look="blackboard"] .copy .note {
+  margin-inline: auto;
+}
+
+[data-look="blackboard"] .actions {
+  justify-content: center;
+}
+
+@media (max-width: 800px) {
+  [data-look="blackboard"] .hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+[data-look="blackboard"] .terminal .ok {
+  color: #8fe0ad;
+}

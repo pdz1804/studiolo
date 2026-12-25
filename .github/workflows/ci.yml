@@ -142,11 +142,30 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm design-check
 
+  site:
+    name: website (build and links)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: site/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm build
+
   # Single required check for branch protection: fails when any job above failed or was cancelled.
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [backend, tools, frontend, contract, e2e, design]
+    needs: [backend, tools, frontend, contract, e2e, design, site]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

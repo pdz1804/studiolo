@@ -1,0 +1,5 @@
+# The site is its own pnpm root, with its own lockfile, so the app's install and CI never see it.
+packages: []
+allowBuilds:
+  esbuild: true
+  sharp: true

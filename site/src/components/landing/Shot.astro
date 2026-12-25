@@ -1,0 +1,19 @@
+---
+import { Image } from "astro:assets";
+import type { Theme } from "../../themes/registry";
+
+interface Props {
+  shot: Theme["shot"];
+  eager: boolean;
+}
+const { shot, eager } = Astro.props;
+---
+
+<Image
+  class="shot"
+  src={shot.image}
+  alt={shot.alt}
+  widths={[480, 800, 1200, 1600]}
+  sizes="(max-width: 800px) 90vw, 690px"
+  loading={eager ? "eager" : "lazy"}
+/>

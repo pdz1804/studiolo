@@ -95,11 +95,12 @@ Hooks install on `pnpm install`. They need `gitleaks` installed; the secret scan
 
 | Workflow | Jobs |
 |---|---|
-| `ci.yml` | backend (ruff, pyright, import-linter, pytest + coverage), tool finder (95% or more), frontend (biome, release notes, tsc, vitest, build), openapi drift, e2e (Playwright), design (`impeccable detect`), and `ci-ok`, an aggregate that fails if any other job failed or was cancelled |
+| `ci.yml` | backend (ruff, pyright, import-linter, pytest + coverage), tool finder (95% or more), frontend (biome, release notes, tsc, vitest, build), openapi drift, e2e (Playwright), design (`impeccable detect`), website (`site/` type check, build and internal links), and `ci-ok`, an aggregate that fails if any other job failed or was cancelled |
 | `clear-status.yml` | Removes `status:` labels when an issue closes |
 | `codeql.yml` | CodeQL for Python and JavaScript/TypeScript |
 | `dependency-review.yml` | Dependency review on pull requests |
 | `desktop.yml` | Build-only Windows installer (`windows installer`): smoke-helper, Rust and manifest tests, build and smoke |
+| `pages.yml` | Builds `site/` and deploys it to GitHub Pages, on manual dispatch only |
 | `release.yml` | Builds, smoke-tests and drafts the release with installer, SHA-256, signature and `latest.json` on `v*` tags or manual dispatch |
 | `secret-scan.yml` | gitleaks binary over the full git history |
 | `status-signal.yml` | Accepts trusted pull request and review events and signals `status.yml` |

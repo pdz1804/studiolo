@@ -1,0 +1,314 @@
+/* Shared layout. Colours, fonts and per-look arrangement live in src/themes. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--look-bg);
+}
+
+body {
+  margin: 0;
+  color: var(--look-ink);
+  font:
+    400 1rem / 1.6 "Be Vietnam Pro",
+    "Segoe UI",
+    system-ui,
+    sans-serif;
+  overflow-wrap: break-word;
+}
+
+::selection {
+  background: #ddd3ff;
+  color: #1c1b2b;
+}
+
+:focus-visible {
+  outline: 3px solid var(--look-focus);
+  outline-offset: 3px;
+}
+
+h1,
+h2,
+p,
+figure {
+  margin: 0;
+}
+
+h1,
+h2 {
+  text-wrap: balance;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+mark {
+  background: none;
+  color: inherit;
+}
+
+.skip {
+  position: absolute;
+  inset-inline-start: -999px;
+}
+
+.skip:focus {
+  inset: 8px auto auto 8px;
+  z-index: 1;
+  padding: 8px 12px;
+  background: var(--look-card);
+  color: var(--look-ink);
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 14px max(20px, (100% - 1160px) / 2);
+  border-block-end: 1px solid transparent;
+  background: var(--look-bar-bg);
+  color: var(--look-bar-ink);
+  font-weight: 600;
+}
+
+.bar .brand {
+  font:
+    400 1.75rem / 1.2 "Patrick Hand",
+    "Be Vietnam Pro",
+    cursive;
+  text-decoration: none;
+}
+
+.bar nav {
+  display: flex;
+  gap: 20px;
+}
+
+.bar nav a {
+  padding-block: 4px;
+  text-decoration: none;
+}
+
+.bar nav a:hover {
+  text-decoration: underline;
+}
+
+main,
+footer {
+  max-width: 1200px;
+  margin-inline: auto;
+}
+
+.switch {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 16px 20px 0;
+  border: 0;
+}
+
+.switch[hidden] {
+  display: none;
+}
+
+.switch legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.switch label {
+  position: relative;
+  cursor: pointer;
+}
+
+.switch input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.switch span {
+  display: block;
+  padding: 6px 14px;
+  border: 1px solid var(--look-line);
+  border-radius: 6px;
+  background: var(--look-card);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.switch input:checked + span {
+  border-color: var(--look-primary-bg);
+  background: var(--look-primary-bg);
+  color: var(--look-primary-ink);
+}
+
+.switch input:focus-visible + span {
+  outline: 3px solid var(--look-focus);
+  outline-offset: 2px;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  row-gap: 40px;
+  padding: 40px 40px 56px;
+}
+
+.hero h1 {
+  font: var(--look-title-font);
+  color: var(--look-title);
+}
+
+.lead {
+  max-width: 48ch;
+  margin-block-start: 20px;
+  color: var(--look-muted);
+  font-size: 1.125rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-block-start: 28px;
+}
+
+.btn {
+  display: inline-block;
+  padding: 12px 22px;
+  border: 2px solid var(--look-line);
+  border-radius: 8px;
+  background: var(--look-card);
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn.primary {
+  border-color: var(--look-primary-bg);
+  background: var(--look-primary-bg);
+  color: var(--look-primary-ink);
+}
+
+.btn:hover {
+  transform: translateY(-2px);
+}
+
+.note {
+  max-width: 52ch;
+  margin-block-start: 14px;
+  color: var(--look-muted);
+  font-size: 0.875rem;
+}
+
+.hero [data-block] {
+  min-width: 0;
+}
+
+.shot {
+  border: 1px solid var(--look-line);
+  border-radius: 10px;
+  box-shadow: 0 24px 48px -24px rgba(8, 10, 24, 0.5);
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 24px 40px;
+}
+
+.steps h2 {
+  color: var(--look-title);
+  font:
+    400 1.75rem / 1.2 "Patrick Hand",
+    "Be Vietnam Pro",
+    cursive;
+}
+
+.terminal {
+  padding: 20px;
+  border: 1px solid var(--look-line);
+  border-radius: 10px;
+  background: var(--look-card);
+  font:
+    400 0.8438rem / 1.8 "JetBrains Mono",
+    ui-monospace,
+    Consolas,
+    monospace;
+  overflow-wrap: anywhere;
+}
+
+.terminal .ask {
+  color: var(--look-primary-bg);
+}
+
+.terminal .dim {
+  color: var(--look-muted);
+}
+
+.session figcaption {
+  margin-block-start: 12px;
+  color: var(--look-muted);
+  font-size: 0.9375rem;
+}
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 24px 40px 40px;
+  border-block-start: 1px solid var(--look-line);
+  color: var(--look-muted);
+  font-size: 0.875rem;
+}
+
+footer p:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+@media (max-width: 800px) {
+  .hero {
+    padding: 28px 20px 40px;
+  }
+
+  footer {
+    padding-inline: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn {
+    transition: none;
+  }
+
+  .btn:hover {
+    transform: none;
+  }
+}
