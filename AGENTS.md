@@ -50,6 +50,7 @@ scripts/    cross-platform repo scripts (Node): dev, check, OpenAPI export and d
 docs/       adr/, architecture/, releases/, specs/, decisions/, mcp.md, desktop.md, system-architecture.md,
             code-standards.md, name-search.md
 plans/      versioned plans; every phase file carries status frontmatter
+site/       website and user guides (Astro Starlight), its own pnpm root and lockfile
 concept/    design concepts (not shipped)
 ```
 

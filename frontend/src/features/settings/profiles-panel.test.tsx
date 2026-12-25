@@ -78,6 +78,14 @@ function paste(text: string) {
 }
 
 describe("ProfilesPanel", () => {
+  it("lists weekly digests under the profile the Digest Clerk runs on", async () => {
+    start();
+    expect(
+      await screen.findByText("Everyday chat, drafts from links and weekly digests."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Harder questions.")).toBeInTheDocument();
+  });
+
   it("lists the three defaults and says a key is set without showing it", async () => {
     start();
     expect(await screen.findByText("OpenAI · gpt-4.1-mini")).toBeInTheDocument();

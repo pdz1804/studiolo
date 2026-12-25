@@ -1,0 +1,68 @@
+/* The app's own exercise-book page. */
+html[data-look="ruled"] {
+  color-scheme: light;
+  --look-bg: #fdfdff;
+  --look-ink: #1c1b2b;
+  --look-muted: #585670;
+  --look-title: #4a2fb0;
+  --look-title-font:
+    400 clamp(2.5rem, 5.4vw, 4.25rem) / 1.08 "Patrick Hand", "Be Vietnam Pro", cursive;
+  --look-bar-bg: #1f6fb8;
+  --look-bar-ink: #ffffff;
+  --look-line: #c9c4e3;
+  --look-card: #ffffff;
+  --look-primary-bg: #5b3fc4;
+  --look-primary-ink: #ffffff;
+  --look-focus: #5b3fc4;
+  --look-body-font: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+  --look-hand-font: "Patrick Hand", "Be Vietnam Pro", cursive;
+  --look-mono-font: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --look-selection-bg: #ddd3ff;
+  --look-selection-ink: #1c1b2b;
+  --look-shadow: rgba(8, 10, 24, 0.5);
+  --look-ok: #1f7a45;
+  --look-page-image:
+    linear-gradient(#e3e0f1 1px, transparent 1px), linear-gradient(90deg, #e3e0f1 1px, transparent 1px);
+  --look-page-size: 28px 28px;
+}
+
+[data-look="ruled"] .bar :focus-visible {
+  outline-color: #ffffff;
+}
+
+[data-look="ruled"] .hero {
+  position: relative;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  column-gap: 40px;
+  padding-inline-start: 88px;
+}
+
+/* The margin rule down the page. */
+[data-look="ruled"] .hero::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 52px;
+  width: 2px;
+  background: #e05168;
+}
+
+[data-look="ruled"] .hero mark {
+  text-decoration: underline wavy #c8102e 2px;
+  text-underline-offset: 8px;
+}
+
+[data-look="ruled"] [data-block="steps"] {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 800px) {
+  [data-look="ruled"] .hero {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline-start: 40px;
+  }
+
+  [data-look="ruled"] .hero::before {
+    inset-inline-start: 20px;
+  }
+}

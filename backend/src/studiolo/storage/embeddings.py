@@ -18,6 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from studiolo.contracts.ids import utc_now_iso
+from studiolo.storage.onnx_runtime import import_onnxruntime
 from studiolo.storage.sqlutil import execute_dml
 
 log = logging.getLogger(__name__)
@@ -46,6 +47,12 @@ def _unit(vector: list[float]) -> list[float]:
     return [v / norm for v in vector]
 
 
+def _import_fastembed() -> Any:
+    """Import the optional extra, which runs on ONNX Runtime and creates its own sessions."""
+    import_onnxruntime()
+    return importlib.import_module("fastembed")
+
+
 class FastEmbedder:
     """Local ONNX embeddings through the optional `fastembed` extra (loaded on first use)."""
 
@@ -64,7 +71,7 @@ class FastEmbedder:
         """Embed texts with the local model."""
         with self._lock:
             if self._model is None:
-                module: Any = importlib.import_module("fastembed")  # optional extra
+                module = _import_fastembed()
                 self._model = module.TextEmbedding(model_name=self._name)
             vectors: list[Any] = list(self._model.embed(texts))
             return [_unit([float(x) for x in v]) for v in vectors]
@@ -76,7 +83,7 @@ def embedder_from_env() -> Embedder | None:
     if not name:
         return None
     try:
-        importlib.import_module("fastembed")  # availability probe only
+        _import_fastembed()  # availability probe only
     except ImportError:
         log.warning("%s is set but the 'embeddings' extra is not installed", EMBEDDING_MODEL_ENV)
         return None

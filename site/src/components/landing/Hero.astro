@@ -1,0 +1,42 @@
+---
+import type { Theme } from "../../themes/registry";
+import Session from "./Session.astro";
+import Shot from "./Shot.astro";
+import Steps from "./Steps.astro";
+
+interface Props {
+  theme: Theme;
+  /** Only the default look's screenshot loads at once. */
+  eager: boolean;
+}
+const { theme, eager } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const [before, after] = theme.marked ? theme.headline.split(theme.marked) : [theme.headline];
+---
+
+<div class="hero">
+  <div class="copy">
+    <h1>{before}{theme.marked && <mark>{theme.marked}</mark>}{after}</h1>
+    <p class="lead">{theme.lead}</p>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/pdz1804/studiolo/releases/latest">
+        Download for Windows
+      </a>
+      <a class="btn" href={`${base}/guide/`}>Read the guides</a>
+    </div>
+    <p class="note">
+      Free and MIT licensed. Your notes are Markdown files on your computer. The installer is not
+      code-signed yet:{" "}
+      <a href={`${base}/guide/install/#windows-smartscreen`}>about the Windows warning</a>.
+    </p>
+  </div>
+  {
+    theme.blocks.map((block) => (
+      <div data-block={block}>
+        {block === "shot" && <Shot shot={theme.shot} eager={eager} />}
+        {block === "session" && <Session />}
+        {block === "steps" && <Steps />}
+      </div>
+    ))
+  }
+</div>

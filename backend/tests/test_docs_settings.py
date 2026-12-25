@@ -5,7 +5,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 LAYOUT = ROOT / "frontend/src/features/settings/settings-layout.tsx"
-DOCS = [ROOT / "README.md", ROOT / "docs/mcp.md", ROOT / "docs/system-architecture.md"]
+DOCS = [
+    ROOT / path
+    for path in ("README.md", "docs/mcp.md", "docs/system-architecture.md", "docs/features.md")
+]
 
 
 def test_docs_name_the_current_settings_menu() -> None:

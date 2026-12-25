@@ -1,0 +1,45 @@
+---
+import type { Theme } from "../../themes/registry";
+
+interface Props {
+  themes: readonly Theme[];
+}
+const { themes } = Astro.props;
+---
+
+<!-- The head script marks the page before the first paint; without it the switch stays hidden. -->
+<fieldset class="switch">
+  <legend>Page look</legend>
+  {
+    themes.map((theme, index) => (
+      <label>
+        <input type="radio" name="look" value={theme.id} checked={index === 0} />
+        <span>{theme.label}</span>
+      </label>
+    ))
+  }
+</fieldset>
+<!-- Runs as soon as the radios exist, so the remembered look is never shown unselected. -->
+<script is:inline>
+  for (const radio of document.querySelectorAll(".switch input")) {
+    radio.checked = radio.value === document.documentElement.dataset.look;
+  }
+</script>
+
+<script>
+  import { LOOK_KEY } from "./look-key";
+
+  const group = document.querySelector<HTMLFieldSetElement>(".switch");
+  if (group) {
+    for (const radio of group.querySelectorAll("input")) {
+      radio.addEventListener("change", () => {
+        document.documentElement.dataset["look"] = radio.value;
+        try {
+          localStorage.setItem(LOOK_KEY, radio.value);
+        } catch {
+          // Storage can be blocked; the look still changes for this visit.
+        }
+      });
+    }
+  }
+</script>

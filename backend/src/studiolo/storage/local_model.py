@@ -20,6 +20,7 @@ from typing import Any, Protocol
 import httpx
 
 from studiolo.storage.embeddings import Embedder
+from studiolo.storage.onnx_runtime import import_onnxruntime
 from studiolo.storage.paths import StudioloHome
 
 if sys.platform == "win32":
@@ -217,7 +218,7 @@ class LocalEmbedder:
 
     def _load(self) -> tuple[Any, Any]:
         self._verify()
-        ort: Any = importlib.import_module("onnxruntime")
+        ort = import_onnxruntime()
         tokenizers: Any = importlib.import_module("tokenizers")
         tokenizer = tokenizers.Tokenizer.from_file(str(self.folder / "tokenizer.json"))
         tokenizer.enable_truncation(MAX_TOKENS)

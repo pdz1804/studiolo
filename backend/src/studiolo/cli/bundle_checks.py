@@ -23,6 +23,7 @@ from studiolo.modules.capture.fetch import FetchedPage
 from studiolo.storage.doctor import Check
 from studiolo.storage.document_text import read_pages
 from studiolo.storage.local_model import LocalEmbedder, model_dir
+from studiolo.storage.onnx_runtime import import_onnxruntime
 from studiolo.storage.paths import StudioloHome
 
 # Chat opens with this agent; the capture pipeline distils with the second one.
@@ -65,8 +66,8 @@ def _skills() -> Check:
 def _tool_finder(home: StudioloHome) -> Check:
     name = "tool finder"
     try:
-        for module in ("onnxruntime", "tokenizers"):
-            importlib.import_module(module)
+        import_onnxruntime()
+        importlib.import_module("tokenizers")
         index, guides = load_index(), load_guides()
         local = LocalEmbedder(model_dir(home))
         if stale := stale_entries(index, guides, local.model_id):
