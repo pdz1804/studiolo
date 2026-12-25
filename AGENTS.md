@@ -13,7 +13,7 @@ Every capability is a typed **action** in one **Action Registry**. The web UI, t
 
 ## Status
 
-The app is implemented end to end: the Python backend (Library, Board, Capture, Chat, Skills, Automations, Settings), the React UI, the CLI, the MCP server, and the Windows desktop app (Tauri 2 around a PyInstaller sidecar). The current release is v0.10.0; release notes live in `docs/releases/` and phases in `plans/` (run `/plans-kanban` to see the board).
+The app is implemented end to end: the Python backend (Library, Board, Capture, Chat, Skills, Automations, Settings), the React UI, the CLI, the MCP server, and the Windows desktop app (Tauri 2 around a PyInstaller sidecar). The current release is v0.10.1; release notes live in `docs/releases/` and phases in `plans/` (run `/plans-kanban` to see the board).
 
 ## Decisions (read before changing anything structural)
 
