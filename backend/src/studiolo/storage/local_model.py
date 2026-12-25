@@ -168,6 +168,18 @@ def download(
     return True
 
 
+def import_onnxruntime() -> Any:
+    """Import ONNX Runtime with its own telemetry switched off.
+
+    Official builds have telemetry on by default. The variable has to be set before the library
+    starts; the call covers a process that had already imported it.
+    """
+    os.environ["ORT_DISABLE_TELEMETRY"] = "1"
+    ort: Any = importlib.import_module("onnxruntime")
+    ort.disable_telemetry_events()
+    return ort
+
+
 class LocalModel(Embedder, Protocol):
     """An embedder that may not be installed yet and can give its memory back."""
 
@@ -217,7 +229,7 @@ class LocalEmbedder:
 
     def _load(self) -> tuple[Any, Any]:
         self._verify()
-        ort: Any = importlib.import_module("onnxruntime")
+        ort = import_onnxruntime()
         tokenizers: Any = importlib.import_module("tokenizers")
         tokenizer = tokenizers.Tokenizer.from_file(str(self.folder / "tokenizer.json"))
         tokenizer.enable_truncation(MAX_TOKENS)
