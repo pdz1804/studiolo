@@ -22,8 +22,8 @@ const ROLES = [
 ] as const;
 type Role = (typeof ROLES)[number];
 const PURPOSE: Record<string, string> = {
-  fast: "Everyday chat and drafts from links.",
-  deep: "Harder questions and weekly digests.",
+  fast: "Everyday chat, drafts from links and weekly digests.",
+  deep: "Harder questions.",
   offline: "Runs models on this computer.",
 };
 
