@@ -225,8 +225,10 @@ const SCREENS = [
     ready: async (page: Page) => {
       await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
       await expect(page.getByRole("list", { name: "Weekly goals" })).toBeVisible();
-      await expect(page.getByRole("list", { name: "Week strip" })).toBeVisible();
-      await expect(page.locator(".today-strip-value.unknown").first()).toBeVisible();
+      const strip = page.getByRole("list", { name: "Week strip" });
+      await expect(strip.locator("time")).toHaveCount(7);
+      // Stubbed by the theme test, so the muted "unknown" style is on screen for the scan.
+      await expect(strip.locator(".today-strip-value.unknown").first()).toBeVisible();
       await expect(page.locator(".today-next")).not.toContainText("Loading what is waiting");
     },
   },
@@ -436,6 +438,16 @@ for (const theme of THEMES) {
     // Other specs write to the shared Board; hold its live event stream so their writes cannot
     // re-render the screen between axe's analysis and the manual check of incomplete nodes.
     await page.route("**/api/events", () => new Promise<void>(() => {}));
+    // A healthy backend has every number that is expected, so drop one of today's to scan the
+    // style that says it is missing.
+    await page.route("**/api/actions/library.week.get", async (route) => {
+      const response = await route.fetch();
+      const week = (await response.json()) as {
+        week_strip: { drafts_waiting: number | null }[];
+      };
+      for (const day of week.week_strip) day.drafts_waiting = null;
+      await route.fulfill({ response, json: week });
+    });
     for (const screen of SCREENS) {
       await page.goto(screen.path);
       await screen.ready(page);

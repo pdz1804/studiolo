@@ -67,8 +67,7 @@
     padding: 10px 16px;
   }
 }
-/* A narrow window: the three steps sit side by side and the helper sentences are left to screen
-   readers, so the page under the guide stays above the fold. */
+/* A narrow window: the three steps sit side by side so the page under the guide stays high. */
 @media (min-width: 641px) and (max-width: 900px) {
   .first-run {
     gap: 6px;
@@ -76,15 +75,6 @@
   }
   .first-run-head {
     align-items: center;
-  }
-  .first-run-head p,
-  .first-run-step-text .muted {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
   .first-run-steps {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -96,8 +86,22 @@
   }
   .first-run-step-text {
     flex-basis: 100%;
+    align-content: start;
   }
   .first-run-step .btn {
     margin-left: auto;
+  }
+}
+/* From 760px the helper sentences are left to screen readers to keep the page above the fold.
+   Narrower widths keep them: a 1366px window zoomed to 200% lands there. */
+@media (min-width: 760px) and (max-width: 900px) {
+  .first-run-head p,
+  .first-run-step-text .muted {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }

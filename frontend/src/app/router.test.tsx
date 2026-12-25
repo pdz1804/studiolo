@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { failedKey } from "../features/inbox/failed-captures-data";
+import { keys as libraryKeys } from "../features/library/queries";
 import { NAV_ITEMS } from "./nav-items";
 import { routeTree } from "./router";
 
@@ -28,14 +30,13 @@ function stubApi() {
 function renderRouter(entry: string) {
   const history = createMemoryHistory({ initialEntries: [entry] });
   const router = createRouter({ routeTree, history });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
+    <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return { history, router };
+  return { client, history, router };
 }
 
 it("renders every nav item and redirects / to Library", async () => {
@@ -51,13 +52,18 @@ it("renders every nav item and redirects / to Library", async () => {
 
 it("shows the Inbox count on the sidebar item, not the topbar", async () => {
   stubApi();
-  renderRouter("/library");
+  const { client } = renderRouter("/library");
   await screen.findByRole("heading", { name: "All notes" });
   const nav = screen.getByRole("navigation", { name: "Main" });
   const inbox = within(nav).getByRole("link", { name: /^Inbox/ });
-  // Nothing is waiting: once both reads answer, the badge is gone rather than a red 0.
-  await waitFor(() => expect(inbox.querySelector(".count")).toBeNull());
+  // Nothing is waiting: after both reads answer there is no badge, rather than a red 0.
+  await waitFor(() => {
+    expect(client.getQueryState(libraryKeys.review)?.status).toBe("success");
+    expect(client.getQueryState(failedKey("failed"))?.status).toBe("success");
+  });
+  expect(inbox.querySelector(".count")).toBeNull();
   expect(inbox).toHaveTextContent(/^Inbox$/);
+  expect(screen.getByRole("banner").querySelector(".count")).toBeNull();
 });
 
 it.each([
@@ -85,6 +91,7 @@ it.each([
   const nav = await screen.findByRole("navigation", { name: "Main" });
   const inbox = within(nav).getByRole("link", { name: /^Inbox/ });
   await waitFor(() => expect(inbox.querySelector(".count")).toHaveTextContent(badge));
+  expect(screen.getByRole("banner").querySelector(".count")).toBeNull();
 });
 
 it("lands the old review address in Inbox with the selected draft", async () => {

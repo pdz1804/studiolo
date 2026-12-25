@@ -30,6 +30,11 @@ test("the guide alone leads a fresh install from no key to an accepted note", as
   await expect(guide.getByRole("button", { name: "Focus capture field" })).toBeVisible();
   await expect(guide.getByRole("link", { name: "Open Inbox" })).toBeVisible();
   await expect(guide.getByRole("button", { name: "Skip guide" })).toBeVisible();
+  // A 1366px window zoomed to 200% keeps the helper sentences on screen.
+  await page.setViewportSize({ width: 683, height: 384 });
+  const helper = guide.getByText("Add a provider key or an Ollama model in Settings.");
+  expect((await helper.boundingBox())?.width).toBeGreaterThan(100);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(683);
   await page.setViewportSize(size);
 
   await guide.getByRole("link", { name: "Set up a model" }).click();
