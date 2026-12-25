@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { api } from "../../api/actions";
 import { toApiError } from "../../api/client";
+import { HELP_URL } from "../../app/nav-items";
 import { shortId } from "../../ui/format";
 import { useToast } from "../../ui/toast";
 import { DEFAULT_AGENT } from "../chat/chat-logic";
@@ -123,6 +124,12 @@ export function Palette({ open, onClose }: Props) {
       label: "Open Settings",
       sub: "Action",
       run: go(() => void navigate({ to: "/settings" })),
+    },
+    {
+      key: "a-help",
+      label: "Open Help",
+      sub: "Opens in your browser",
+      run: go(() => void window.open(HELP_URL, "_blank", "noopener,noreferrer")),
     },
   ].filter((a) => !q || a.label.toLowerCase().includes(q));
 

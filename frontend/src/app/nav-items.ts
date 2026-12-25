@@ -61,3 +61,6 @@ export const NAV_ITEMS = [
 ] as const;
 
 export type NavItem = (typeof NAV_ITEMS)[number];
+
+/** The guides. Opened in the default browser; the desktop shell hands new-window links to it. */
+export const HELP_URL = "https://pdz1804.github.io/studiolo/";
