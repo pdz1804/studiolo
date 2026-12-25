@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   api,
   type ProfileSaveInput,
@@ -83,6 +83,8 @@ function RoleControls({ role, profile }: { role: Role; profile: ProfileView }) {
       ? [{ id: current, label: current }, ...models]
       : models;
   const level = profile.thinking ?? null;
+  const noOff = configured && profile.can_turn_thinking_off === false;
+  const noteId = useId();
   const choices =
     level && !THINKING_CHOICES.some((choice) => choice.id === level)
       ? [...THINKING_CHOICES, { id: level, label: THINKING_LABELS[level] }]
@@ -115,21 +117,32 @@ function RoleControls({ role, profile }: { role: Role; profile: ProfileView }) {
           ))}
       </select>
       <fieldset className="thinking-pick" aria-label={`Thinking for ${role.label}`}>
-        {choices.map((choice) => (
-          <button
-            key={choice.id}
-            className="btn sm"
-            type="button"
-            aria-pressed={level === choice.id}
-            disabled={!configured || save.isPending}
-            onClick={() => {
-              if (configured && choice.id !== level) save.mutate({ thinking: choice.id });
-            }}
-          >
-            {choice.label}
-          </button>
-        ))}
+        {choices.map((choice) => {
+          const unavailable = noOff && choice.id === "off";
+          return (
+            <button
+              key={choice.id}
+              className="btn sm"
+              type="button"
+              aria-pressed={!unavailable && level === choice.id}
+              aria-describedby={unavailable ? noteId : undefined}
+              disabled={unavailable || !configured || save.isPending}
+              onClick={() => {
+                if (configured && choice.id !== level) save.mutate({ thinking: choice.id });
+              }}
+            >
+              {choice.label}
+            </button>
+          );
+        })}
       </fieldset>
+      {noOff && (
+        <p className="muted sm thinking-note" id={noteId}>
+          {level === "off"
+            ? "Saved as Off, but this model still thinks. Choose a level."
+            : "This model can’t turn thinking off."}
+        </p>
+      )}
       {catalogError && (
         <p className="err purpose-err" role="alert">
           {catalogError}
