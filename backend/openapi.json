@@ -3031,7 +3031,7 @@
           "capture"
         ],
         "summary": "capture.dismiss",
-        "description": "Hide a failed capture from To review; `capture.undismiss` brings it back.",
+        "description": "Hide a failed capture from Inbox; `capture.undismiss` brings it back.",
         "operationId": "captureDismiss",
         "requestBody": {
           "content": {
@@ -3541,7 +3541,7 @@
           "capture"
         ],
         "summary": "capture.undismiss",
-        "description": "Bring a dismissed capture back into To review.",
+        "description": "Bring a dismissed capture back into Inbox.",
         "operationId": "captureUndismiss",
         "requestBody": {
           "content": {

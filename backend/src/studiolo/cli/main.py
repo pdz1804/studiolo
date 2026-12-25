@@ -181,7 +181,7 @@ def action(
 
 @app.command()
 def capture(url: Annotated[str, typer.Argument(help="http(s) page to capture.")]) -> None:
-    """Capture a page and run the Distiller inline; the draft waits in the review inbox."""
+    """Capture a page and run the Distiller inline; the draft waits in Inbox."""
     kernel = Kernel(StudioloHome.resolve(), default_registry())
     caller = CallerContext(surface=Surface.CLI, actor="cli")
     try:

@@ -51,7 +51,7 @@ function renderInbox() {
   );
 }
 
-describe("To review grouping", () => {
+describe("Inbox grouping", () => {
   it("shows drafts and failed captures as two counted groups", async () => {
     stubApi({
       "library.review.list": () => ({ items: [draft] }),

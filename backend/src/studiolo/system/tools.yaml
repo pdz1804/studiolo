@@ -215,7 +215,7 @@ library.collections.list:
 
 library.draft:
   what: >-
-    Save new text as a draft note. It waits in To review until the owner accepts it.
+    Save new text as a draft note. It waits in Inbox until the owner accepts it.
   when: >-
     The owner wants to keep, save or write down something, or asks for a note to be written. Save
     exactly what they gave or asked for, nothing else.

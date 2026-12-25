@@ -10,6 +10,7 @@ import {
   recallDueLabel,
   recallRepsLabel,
   stripDayCells,
+  stripDayLabel,
   taskDueLabel,
   weekStats,
 } from "./today-logic";
@@ -242,40 +243,61 @@ describe("week counts", () => {
     expect(rows[3]).toMatchObject({ value: "58% / 20%", percent: 58, met: true });
   });
 
-  it("says unknown for every null strip field, never zero", () => {
-    const cells = stripDayCells(
-      stripDay({
-        links_kept: null,
-        recalls: null,
-        tasks_done: null,
-        drafts_waiting: null,
-        overdue_tasks: null,
-        digest_slot: null,
-      }),
-    );
-    expect(cells.map((cell) => [cell.label, cell.value])).toEqual([
+  const empty = {
+    links_kept: null,
+    recalls: null,
+    tasks_done: null,
+    drafts_waiting: null,
+    overdue_tasks: null,
+    digest_slot: null,
+  };
+  const facts = (day: WeekStripDay, today: string) =>
+    stripDayCells(day, today).map((cell) => [cell.label, cell.value]);
+
+  it("says unknown, never zero, for a number that is expected today but missing", () => {
+    expect(facts(stripDay({ ...empty, date: "2026-12-22" }), "2026-12-22")).toEqual([
       ["Links kept", "unknown"],
       ["Recalls", "unknown"],
       ["Tasks done", "unknown"],
       ["Drafts waiting", "unknown"],
       ["Overdue tasks", "unknown"],
-      ["Digest", "unknown"],
     ]);
+  });
+
+  it("leaves out the snapshot counts and the digest on a past day", () => {
+    const past = stripDay({ ...empty, date: "2026-12-21", links_kept: 0, tasks_done: 2 });
+    expect(facts(past, "2026-12-22")).toEqual([
+      ["Links kept", "0"],
+      ["Recalls", "unknown"],
+      ["Tasks done", "2"],
+    ]);
+  });
+
+  it("has nothing for a future day except a scheduled digest", () => {
+    expect(facts(stripDay({ ...empty, date: "2026-12-26" }), "2026-12-22")).toEqual([]);
+    const sunday = stripDay({
+      ...empty,
+      date: "2026-12-27",
+      digest_slot: "2026-12-27T20:00:00+07:00",
+    });
+    expect(facts(sunday, "2026-12-22")).toEqual([["Digest", "20:00"]]);
+  });
+
+  it("shows every recorded value today, zero included", () => {
     const today = stripDay({
+      date: "2026-12-22",
       links_kept: 2,
       recalls: 0,
       tasks_done: 1,
       drafts_waiting: 3,
       overdue_tasks: 0,
-      digest_slot: "2026-12-27T20:00:00+07:00",
+      digest_slot: null,
     });
-    expect(stripDayCells(today).map((cell) => cell.value)).toEqual([
-      "2",
-      "0",
-      "1",
-      "3",
-      "0",
-      "20:00",
-    ]);
+    expect(facts(today, "2026-12-22").map(([, value]) => value)).toEqual(["2", "0", "1", "3", "0"]);
+  });
+
+  it("names a strip day by short weekday and day of month", () => {
+    expect(stripDayLabel("2026-12-21")).toBe("Mon 21");
+    expect(stripDayLabel("2027-01-03")).toBe("Sun 3");
   });
 });

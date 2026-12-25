@@ -199,7 +199,7 @@ def test_digest_runs_on_the_fake_clock_and_lands_as_a_draft(
                 "body": "## New notes\n- Rust ownership",
             }
             return ModelResponse(parts=[ToolCallPart("library_draft", body)])
-        return ModelResponse(parts=[TextPart("The digest is waiting in To review.")])
+        return ModelResponse(parts=[TextPart("The digest is waiting in Inbox.")])
 
     kernel.model_resolver = lambda _name: FunctionModel(respond)
     saved = make(kernel)
@@ -209,7 +209,7 @@ def test_digest_runs_on_the_fake_clock_and_lands_as_a_draft(
 
     attempt = runs_of(kernel, saved.id)[0]
     assert attempt.status == "succeeded" and attempt.attempt == 1
-    assert attempt.summary == "The digest is waiting in To review."
+    assert attempt.summary == "The digest is waiting in Inbox."
     assert "Today is 2026-12-06" in asked[0]  # "today" comes from the injected clock
     # The skill is both attached to the agent and named by the automation: its body arrives once.
     assert asked[0].count("Write the owner's weekly digest") == 1

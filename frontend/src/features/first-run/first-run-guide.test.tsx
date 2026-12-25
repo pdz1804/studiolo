@@ -102,10 +102,7 @@ it("shows the three steps to do on an empty install with no key", async () => {
     "href",
     "/settings",
   );
-  expect(within(guide).getByRole("link", { name: "Open review inbox" })).toHaveAttribute(
-    "href",
-    "/library?c=review",
-  );
+  expect(within(guide).getByRole("link", { name: "Open Inbox" })).toHaveAttribute("href", "/inbox");
   expect(within(guide).getByRole("button", { name: "Skip guide" })).toBeEnabled();
   expect(step("Set up a model key")).toHaveTextContent("To do");
   expect(step("Capture your first link")).toHaveTextContent("To do");

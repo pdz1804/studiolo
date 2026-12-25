@@ -514,7 +514,7 @@ export const boardTasksUpdate = <ThrowOnError extends boolean = false>(options: 
 /**
  * capture.dismiss
  *
- * Hide a failed capture from To review; `capture.undismiss` brings it back.
+ * Hide a failed capture from Inbox; `capture.undismiss` brings it back.
  */
 export const captureDismiss = <ThrowOnError extends boolean = false>(options: Options<CaptureDismissData, ThrowOnError>): RequestResult<CaptureDismissResponses, CaptureDismissErrors, ThrowOnError> => (options.client ?? client).post<CaptureDismissResponses, CaptureDismissErrors, ThrowOnError>({
     url: '/api/actions/capture.dismiss',
@@ -604,7 +604,7 @@ export const captureSubmit = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * capture.undismiss
  *
- * Bring a dismissed capture back into To review.
+ * Bring a dismissed capture back into Inbox.
  */
 export const captureUndismiss = <ThrowOnError extends boolean = false>(options: Options<CaptureUndismissData, ThrowOnError>): RequestResult<CaptureUndismissResponses, CaptureUndismissErrors, ThrowOnError> => (options.client ?? client).post<CaptureUndismissResponses, CaptureUndismissErrors, ThrowOnError>({
     url: '/api/actions/capture.undismiss',

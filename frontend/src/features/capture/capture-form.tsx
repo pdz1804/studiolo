@@ -66,8 +66,8 @@ export function CaptureStrip() {
             {statusText(c)}
           </span>
           {c.status === "fetched" && c.draftCount > 0 && (
-            <Link to="/library" search={{ c: "review" }} className="lnk strong">
-              Open To review
+            <Link to="/inbox" className="lnk strong">
+              Open Inbox
             </Link>
           )}
           {c.status === "fetched" && c.draftCount === 0 && c.stalled && (

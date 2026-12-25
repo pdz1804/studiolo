@@ -133,11 +133,11 @@ export function FirstRunGuide() {
         />
         <Step
           title="Accept your first draft"
-          text="Read the draft in To review and accept it into your Library."
+          text="Read the draft in Inbox and accept it into your Library."
           done={draftDone}
           action={
-            <Link to="/library" search={{ c: "review" }} className="btn sm">
-              Open review inbox
+            <Link to="/inbox" className="btn sm">
+              Open Inbox
             </Link>
           }
         />

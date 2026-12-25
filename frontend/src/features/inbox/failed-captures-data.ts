@@ -27,7 +27,7 @@ export const useFailedCaptures = (filter: "failed" | "dismissed" = "failed", ena
   });
 
 /**
- * What "To review" counts: drafts waiting for the owner plus captures that did not work.
+ * What the Inbox badge counts: drafts waiting for the owner plus captures that did not work.
  * A read that fails keeps its last known number (the query keeps its data); `null` means a read
  * failed before any number was known, so the badge must say "?" instead of a false 0.
  */

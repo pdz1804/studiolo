@@ -146,20 +146,41 @@ export function goalRows(goals: WeekGoals): GoalRow[] {
 
 export type StripCell = { key: keyof WeekStripDay; label: string; value: string };
 
-function digestSlotLabel(slot: string | null): string {
-  if (slot === null) return "unknown";
+const STRIP_DAY = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric" });
+
+/** "Mon 21" for a `YYYY-MM-DD` local day; built from the parts so no time zone can shift it. */
+export function stripDayLabel(date: string): string {
+  const [y, m, d] = date.split("-").map(Number);
+  if (!y || !m || !d) return date;
+  return STRIP_DAY.format(new Date(y, m - 1, d)).replace(",", "");
+}
+
+function digestSlotLabel(slot: string): string {
   const time = slot.slice(11, 16);
   return /^\d{2}:\d{2}$/.test(time) ? time : slot;
 }
 
-export function stripDayCells(day: WeekStripDay): StripCell[] {
-  const count = (value: number | null) => (value === null ? "unknown" : String(value));
-  return [
-    { key: "links_kept", label: "Links kept", value: count(day.links_kept) },
-    { key: "recalls", label: "Recalls", value: count(day.recalls) },
-    { key: "tasks_done", label: "Tasks done", value: count(day.tasks_done) },
-    { key: "drafts_waiting", label: "Drafts waiting", value: count(day.drafts_waiting) },
-    { key: "overdue_tasks", label: "Overdue tasks", value: count(day.overdue_tasks) },
-    { key: "digest_slot", label: "Digest", value: digestSlotLabel(day.digest_slot) },
-  ];
+/**
+ * The facts to show for one strip day. A recorded value always shows. A missing one reads
+ * "unknown" only where a number is expected: activity counts up to today, and the two snapshot
+ * counts for today. Everything else cannot exist (future days, past snapshots, no digest slot)
+ * and is left out.
+ */
+export function stripDayCells(day: WeekStripDay, today: string): StripCell[] {
+  const cells: StripCell[] = [];
+  const count = (key: keyof WeekStripDay, label: string, value: number | null, due: boolean) => {
+    if (value !== null) cells.push({ key, label, value: String(value) });
+    else if (due) cells.push({ key, label, value: "unknown" });
+  };
+  const happened = day.date <= today;
+  const current = day.date === today;
+  count("links_kept", "Links kept", day.links_kept, happened);
+  count("recalls", "Recalls", day.recalls, happened);
+  count("tasks_done", "Tasks done", day.tasks_done, happened);
+  count("drafts_waiting", "Drafts waiting", day.drafts_waiting, current);
+  count("overdue_tasks", "Overdue tasks", day.overdue_tasks, current);
+  if (day.digest_slot !== null) {
+    cells.push({ key: "digest_slot", label: "Digest", value: digestSlotLabel(day.digest_slot) });
+  }
+  return cells;
 }

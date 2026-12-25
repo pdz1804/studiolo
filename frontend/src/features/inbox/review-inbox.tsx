@@ -556,10 +556,10 @@ export function ReviewInbox({ selected, onSelect, onOpenNote }: Props) {
 
   return (
     <>
-      <section className="list-pane" aria-label="To review">
+      <section className="list-pane" aria-label="Inbox">
         <div className="list-h">
           <h1 className="view-title" ref={headingRef} tabIndex={-1}>
-            To review
+            Inbox
           </h1>
           <p className="muted sm">
             Drafts waiting for you, and captures that did not work. Capture a link and the draft
